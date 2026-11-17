@@ -38,8 +38,8 @@ export function useResults() {
   // Départs libres (jour, créneau, joueurs) pour les golfs dont le moteur de réservation le publie
   const ids = useMemo(() => all.filter((g) => g.curated).map((g) => g.id).slice(0, 60), [all]);
   const availQ = useQuery({
-    queryKey: ['availability', ids.join(','), criteria.date, criteria.timeFrom, criteria.timeTo, criteria.players],
-    queryFn: ({ signal }) => api.availability(ids, criteria.date, criteria.timeFrom, criteria.timeTo, criteria.players, signal),
+    queryKey: ['availability', ids.join(','), criteria.date, criteria.timeFrom, criteria.timeTo, criteria.players, criteria.holes],
+    queryFn: ({ signal }) => api.availability(ids, criteria.date, criteria.timeFrom, criteria.timeTo, criteria.players, criteria.holes, signal),
     enabled: ids.length > 0,
     staleTime: 5 * 60_000,
     placeholderData: (prev) => prev,
@@ -56,19 +56,17 @@ export function useResults() {
     // Seuls les golfs dont l'indisponibilité est connue sont écartés : complet sur le créneau pour ce nombre de joueurs.
     // Ceux dont le moteur ne publie pas les départs restent proposés (« disponibilité à vérifier »).
     const reachable = (g: (typeof all)[number]) => !!(g.phone || g.website || g.bookingUrl || g.offers?.length);
-    const full = (id: string) => avail?.[id]?.status === 'full';
     // Ordre : départs libres confirmés, puis ouverture confirmée sur le créneau, puis le reste ; ensuite la distance
-    const rank = (id: string) => (avail?.[id]?.status === 'available' ? 0 : matches.get(id)!.openInSlot === true ? 1 : 2);
+    // Complets sur le créneau : affichés en rouge, en fin de liste (plus masqués)
+    const rank = (id: string) => (avail?.[id]?.status === 'available' ? 0 : avail?.[id]?.status === 'full' ? 3 : matches.get(id)!.openInSlot === true ? 1 : 2);
     const visible = all
-      .filter((g) => reachable(g) && !full(g.id) && passes(matches.get(g.id)!, criteria))
+      .filter((g) => reachable(g) && passes(matches.get(g.id)!, criteria))
       .sort((a, b) => rank(a.id) - rank(b.id) || (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
     return { visible, matches };
     // hoursReady : on recalcule quand la bibliothèque d'horaires est chargée
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [all, criteria, hoursReady, avail]);
 
-  // Clubs retirés car complets : nommés sous le compteur (rien n'est masqué sans le dire)
-  const hiddenFull = avail ? all.filter((g) => avail[g.id]?.status === 'full').map((g) => g.name) : [];
   // Disponibilité connue : réponse reçue, ou aucun golf dont on peut consulter les départs
   const availKnown = !!avail || ids.length === 0;
   // Seuls les départs libres confirmés (jour, créneau, nombre de joueurs) comptent comme « disponibles » ;
@@ -77,5 +75,5 @@ export function useResults() {
   const confirmedCount = visible.filter((g) => confirmed(g.id)).length;
   // Rafraîchissement en cours (nouveau rayon, filtres pas encore appliqués, disponibilités) : résultats conservés, état léger
   const refreshing = (golfsQ.isFetching && !!golfsQ.data) || availQ.isFetching || draft !== criteria;
-  return { golfsQ, all, visible, matches, travel, travelLoading, avail, availLoading: availQ.isFetching, availKnown, confirmed, confirmedCount, hiddenFull, refreshing };
+  return { golfsQ, all, visible, matches, travel, travelLoading, avail, availLoading: availQ.isFetching, availKnown, confirmed, confirmedCount, refreshing };
 }

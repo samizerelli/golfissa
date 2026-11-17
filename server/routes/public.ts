@@ -48,11 +48,12 @@ publicRouter.get('/availability', rateLimit(60, 60_000), async (req, res) => {
   const from = String(req.query.from ?? '');
   const to = String(req.query.to ?? '');
   const players = Number(req.query.players ?? 2);
+  const holes = req.query.holes === '9' ? 9 : req.query.holes === '18' ? 18 : null;
   const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !hhmm.test(from) || !hhmm.test(to) || !(players >= 1 && players <= 16)) {
     return res.status(400).json({ error: 'invalid_query' });
   }
-  res.set('Cache-Control', 'no-store').json(await availability({ ids, date, from, to, players: Math.round(players) }));
+  res.set('Cache-Control', 'no-store').json(await availability({ ids, date, from, to, players: Math.round(players), holes }));
 });
 
 publicRouter.post('/travel', rateLimit(60, 60_000), async (req, res) => {

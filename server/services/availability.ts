@@ -17,7 +17,15 @@ import { cached } from '../lib/cache.ts';
 interface GmSlot {
   date: string;
   slots: number;
-  types?: { price?: number; onlyMembers?: boolean; min?: number; max?: number }[];
+  types?: { name?: string; price?: number; onlyMembers?: boolean; min?: number; max?: number }[];
+}
+
+/** Tarif 9 trous (« GF 9H ONLINE », « 9 hoyos »…) ou 18 trous, d'après son nom ; null si le nom ne le dit pas. */
+export function rateHoles(name: string | undefined): 9 | 18 | null {
+  const n = (name ?? '').toLowerCase();
+  if (/(^|\D)9\s*(h\b|hoyos|holes|trous|hole)/.test(n)) return 9;
+  if (/(^|\D)18\s*(h\b|hoyos|holes|trous|hole)/.test(n)) return 18;
+  return null;
 }
 
 const TTL = 10 * 60_000;
@@ -28,15 +36,17 @@ const minutes = (hhmm: string) => {
 
 async function golfmanagerDay(host: string, date: string): Promise<GmSlot[]> {
   const { value } = await cached(
-    `avail:gm2:${host}:${date}`,
+    `avail:gm3:${host}:${date}`,
     async () => {
       const res = await fetch(`https://${host}/ebookings/searchAvailability.api?idResourceType=1&start=${date}`, {
         headers: { 'User-Agent': config.userAgent, Accept: 'application/json' },
         signal: AbortSignal.timeout(6000),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as { availability?: GmSlot[] };
-      return (data.availability ?? []).map((s) => ({ date: s.date, slots: s.slots, types: (s.types ?? []).map((t) => ({ price: t.price, onlyMembers: t.onlyMembers, min: t.min, max: t.max })) }));
+      // Plus aucun départ ce jour-là : Golfmanager renvoie { nextDate } au lieu d'une liste → aucun départ libre
+      const data = (await res.json()) as { availability?: GmSlot[] | { nextDate?: string } };
+      const list = Array.isArray(data.availability) ? data.availability : [];
+      return list.map((s) => ({ date: s.date, slots: s.slots, types: (s.types ?? []).map((t) => ({ name: t.name, price: t.price, onlyMembers: t.onlyMembers, min: t.min, max: t.max })) }));
     },
     TTL,
   );
@@ -49,6 +59,8 @@ export interface AvailabilityQuery {
   from: string;
   to: string;
   players: number;
+  /** Parcours cherché : 9 ou 18 trous (un départ ne compte que si un tarif correspond), ou null = indifférent */
+  holes?: 9 | 18 | null;
 }
 
 export async function availability(q: AvailabilityQuery): Promise<Record<string, Availability>> {
@@ -64,7 +76,10 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
   const teesNeeded = Math.ceil(q.players / 4);
   // Un tarif n'est réservable que pour un nombre de joueurs compris entre son min et son max :
   // « max 1 » ou « max 2 » = il ne reste qu'une ou deux places sur ce parcours à cette heure
-  const fitsGroup = (x: { onlyMembers?: boolean; min?: number; max?: number }) => !x.onlyMembers && (x.min ?? 1) <= perTee && (x.max ?? 4) >= perTee;
+  // Nombre de trous : un tarif « 9 trous » ne rend pas un départ disponible pour une partie de 18 trous (et inversement)
+  const holesOk = (x: { name?: string }) => !q.holes || (rateHoles(x.name) ?? q.holes) === q.holes;
+  const fitsGroup = (x: { name?: string; onlyMembers?: boolean; min?: number; max?: number }) =>
+    !x.onlyMembers && (x.min ?? 1) <= perTee && (x.max ?? 4) >= perTee && holesOk(x);
   const a = minutes(q.from);
   const b = minutes(q.to);
 

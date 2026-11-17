@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarClock, Car, ChevronRight, CircleHelp, Compass, MapPin, MessageCircle, Phone, PhoneCall, Search, X } from 'lucide-react';
+import { CalendarCheck, CalendarClock, CalendarX, Car, ChevronRight, CircleHelp, Compass, Mail, MapPin, MessageCircle, Phone, PhoneCall, Search, X } from 'lucide-react';
 import { Fragment, forwardRef, useRef, useState, type CSSProperties, type MouseEvent, type MutableRefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RADII_KM, type Availability, type GolfSummary, type RadiusKm, type TravelInfo } from '../../shared/types';
@@ -11,6 +11,7 @@ import { telHref, whatsappMobile } from '../lib/links';
 import { useSettings } from '../lib/settings';
 import { useResults } from '../lib/useResults';
 import { DEFAULT_CRITERIA, useSearch, type Criteria } from '../state/search';
+import { BookingButton } from './BookingButton';
 import { GolfPhoto } from './GolfBits';
 import { vtName } from '../lib/golf';
 import { Badge, Button, cx, Notice, Stars } from './ui';
@@ -81,18 +82,28 @@ export function PricePerPerson({ golf, criteria, large = false, inCard = false }
 }
 
 /** Départs libres sur le créneau (moteur de réservation consulté) ou « à vérifier » quand il ne le publie pas. */
+/**
+ * Statut du golf sur le créneau, en trois couleurs :
+ * vert = départs libres vérifiés ; orange = à confirmer auprès du club (départs non publiés) ; rouge = pas disponible.
+ */
 function AvailabilityLine({ avail }: { avail?: Availability }) {
   const { t, tp } = useI18n();
   if (!avail) return null;
   if (avail.status === 'available')
     return (
-      <span className="inline-flex items-center gap-1 text-xs font-semibold text-fairway-700 dark:text-fairway-300">
-        <CalendarCheck className="size-3.5" aria-hidden /> {tp('s2.teeTimesFree', avail.count, { t: avail.first })}
+      <span className="inline-flex min-w-0 max-w-full items-center gap-1 text-xs font-semibold text-fairway-700 dark:text-fairway-300">
+        <CalendarCheck className="size-3.5 shrink-0" aria-hidden /> <span className="truncate">{tp('s2.statusAvailable', avail.count, { t: avail.first })}</span>
+      </span>
+    );
+  if (avail.status === 'full')
+    return (
+      <span className="inline-flex min-w-0 max-w-full items-center gap-1 text-xs font-semibold text-red-700 dark:text-red-300">
+        <CalendarX className="size-3.5 shrink-0" aria-hidden /> <span className="truncate">{t('s2.statusFull')}</span>
       </span>
     );
   return (
-    <span className="inline-flex items-center gap-1 text-xs font-medium text-gold-ink">
-      <CalendarClock className="size-3.5" aria-hidden /> {t('s2.availUnknown')}
+    <span className="inline-flex min-w-0 max-w-full items-center gap-1 text-xs font-semibold text-orange-600 dark:text-orange-300">
+      <CalendarClock className="size-3.5 shrink-0" aria-hidden /> <span className="truncate">{t('s2.statusToConfirm')}</span>
     </span>
   );
 }
@@ -101,23 +112,32 @@ function AvailabilityLine({ avail }: { avail?: Availability }) {
  * Golf « à confirmer avec le club » : appeler ou écrire sur WhatsApp en un geste, message prérempli
  * (golf, nombre de joueurs, jour, heure). WhatsApp seulement pour un numéro mobile : un fixe n'y est presque jamais.
  */
-function ContactClub({ golf, compact = false }: { golf: GolfSummary; compact?: boolean }) {
+function ClubActions({ golf, compact = false }: { golf: GolfSummary; compact?: boolean }) {
   const { t, locale } = useI18n();
   const { criteria } = useSearch();
-  if (!golf.phone) return null;
   const wa = whatsappMobile(golf.phone);
   const date = new Date(`${criteria.date}T12:00:00`).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
   const body = t('book.body', { players: criteria.players, date, time: criteria.timeFrom, golf: golf.name });
+  const subject = t('book.subject', { date, time: criteria.timeFrom });
   const chip = cx('inline-flex items-center gap-1 rounded-full bg-card-2 px-2.5 text-xs font-semibold text-link', compact ? 'h-7' : 'h-8');
+  // Les clics (et la fenêtre Réserver) ne doivent pas ouvrir la fiche de la carte
   const stop = (e: MouseEvent) => e.stopPropagation();
   return (
-    <span className="flex shrink-0 items-center gap-1">
-      <a href={telHref(golf.phone)} onClick={stop} className={chip} aria-label={`${t('action.call')} ${golf.name}`}>
-        <Phone className="size-3.5" aria-hidden /> {t('action.call')}
-      </a>
+    <span className="flex flex-wrap items-center gap-1" onClick={stop}>
+      {(golf.bookingUrl || golf.website || golf.offers?.length) && <BookingButton golf={golf} chip />}
+      {golf.phone && (
+        <a href={telHref(golf.phone)} className={chip} aria-label={`${t('action.call')} ${golf.name}`}>
+          <Phone className="size-3.5" aria-hidden /> {t('action.call')}
+        </a>
+      )}
       {wa && (
-        <a href={`https://wa.me/${wa}?text=${encodeURIComponent(body)}`} target="_blank" rel="noopener noreferrer" onClick={stop} className={chip} aria-label={`WhatsApp ${golf.name}`}>
+        <a href={`https://wa.me/${wa}?text=${encodeURIComponent(body)}`} target="_blank" rel="noopener noreferrer" className={chip} aria-label={`WhatsApp ${golf.name}`}>
           <MessageCircle className="size-3.5" aria-hidden /> WhatsApp
+        </a>
+      )}
+      {golf.email && (
+        <a href={`mailto:${golf.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`} className={chip} aria-label={`${t('action.email')} ${golf.name}`}>
+          <Mail className="size-3.5" aria-hidden /> {t('action.email')}
         </a>
       )}
     </span>
@@ -139,7 +159,6 @@ export function SlotStatus({ golf, match, date }: { golf: GolfSummary; match?: G
   const day = intervalsOn(oh, new Date(`${date}T00:00:00`)) ?? [];
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted">
-      {match?.openInSlot === true && <Badge tone="green">{t('s2.openSlot')}</Badge>}
       {match?.openInSlot === false && <Badge tone="red">{t('s2.closedSlot')}</Badge>}
       <span className="tabular-nums">{day.length ? formatIntervals(day, locale) : t('hours.closedAllDay')}</span>
     </span>
@@ -181,8 +200,7 @@ function CompactPrice({ golf, criteria, hideCall = false }: { golf: GolfSummary;
 function CompactStatus({ golf, match, avail, date }: { golf: GolfSummary; match?: GolfMatch; avail?: Availability; date: string }) {
   const { t, locale } = useI18n();
   const ready = useHoursLib();
-  if (avail?.status === 'available') return <AvailabilityLine avail={avail} />;
-  if (avail && match?.openInSlot !== false) return <span className="truncate text-xs font-medium text-gold-ink">{t('s2.contactClub')}</span>;
+  if (avail && match?.openInSlot !== false) return <AvailabilityLine avail={avail} />;
   const oh = parseHours(golf.openingHours, golf.lat, golf.lon);
   if (!golf.openingHours || (ready && !oh)) return <span className="truncate text-xs text-muted">{t('s2.hoursUnknown')}</span>;
   if (!ready) return <span className="skeleton inline-block h-4 w-28" aria-hidden />;
@@ -191,7 +209,6 @@ function CompactStatus({ golf, match, avail, date }: { golf: GolfSummary; match?
   if (match?.openInSlot === false) return <span className="truncate text-xs font-semibold text-red-700 dark:text-red-300">{t('s2.closedSlot')}</span>;
   return (
     <span className="truncate text-xs text-muted tabular-nums">
-      {match?.openInSlot === true && <span className="font-semibold text-fairway-700 dark:text-fairway-300">{t('s2.openShort')} · </span>}
       {hours}
     </span>
   );
@@ -235,20 +252,19 @@ const ResultCard = forwardRef<
                     .join(' · ')}
                 </p>
               </div>
-              <CompactPrice golf={golf} criteria={criteria} hideCall={unconfirmed} />
+              <CompactPrice golf={golf} criteria={criteria} hideCall />
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="flex min-w-0">
+              <span className="flex min-w-0 flex-1 overflow-hidden">
                 <CompactStatus golf={golf} match={match} avail={avail} date={criteria.date} />
               </span>
-              {unconfirmed && golf.phone ? (
-                <ContactClub golf={golf} compact />
-              ) : alt?.amount != null && (
+              {alt?.amount != null && (
                 <span className="shrink-0 text-[11px] font-semibold text-fairway-700 tabular-nums dark:text-fairway-300">
                   {t('s2.orElsewhere', { p: money(alt.amount, alt.currency).text, where: alt.kind === 'platform' ? alt.name : t('s2.onlineClub') })}
                 </span>
               )}
             </div>
+            <ClubActions golf={golf} compact />
           </div>
         </div>
       </li>
@@ -300,21 +316,9 @@ const ResultCard = forwardRef<
           </div>
           <div className="flex items-center justify-between gap-2">
             <SlotStatus golf={golf} match={match} date={criteria.date} />
-            <span className="flex shrink-0 items-center gap-1">
-              {unconfirmed && <ContactClub golf={golf} />}
-              {!unconfirmed && golf.phone && !pricePerPerson(golf, criteria) && (
-                <a
-                  href={telHref(golf.phone)}
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex h-8 items-center gap-1 rounded-full bg-card-2 px-2.5 text-xs font-semibold text-link"
-                  aria-label={`${t('action.call')} ${name}`}
-                >
-                  <Phone className="size-3.5" aria-hidden /> {t('action.call')}
-                </a>
-              )}
-              <ChevronRight className="size-4 text-muted" aria-hidden />
-            </span>
+            <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
           </div>
+          <ClubActions golf={golf} />
         </div>
       </div>
     </li>
@@ -323,10 +327,10 @@ const ResultCard = forwardRef<
 
 /** Golfs disponibles selon les filtres, recalculés à chaque changement. */
 export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRefObject<Map<string, HTMLElement>>; compact?: boolean }) {
-  const { t, tp, locale } = useI18n();
+  const { t, tp } = useI18n();
   const navigate = useNavigate();
   const { criteria: c, setCriteria, origin, radius, setRadius, selectedId, setSelectedId, hoverId, setHoverId } = useSearch();
-  const { golfsQ, all, visible: listed, matches, travel, avail, availLoading, availKnown, confirmed, confirmedCount, hiddenFull, refreshing } = useResults();
+  const { golfsQ, all, visible: listed, matches, travel, avail, availLoading, availKnown, confirmed, confirmedCount, refreshing } = useResults();
   // Recherche d'un parcours par son nom (loupe) : parmi tous les golfs du rayon, sans les autres filtres
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -335,8 +339,11 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
   const searching = q.length > 0;
   const visible = searching ? all.filter((g) => fold(g.name ?? '').includes(q)) : listed;
   // Premier golf non confirmé : un intertitre sépare les départs libres confirmés de ceux à confirmer avec le club
-  const firstUnconfirmed = availKnown && !searching ? visible.findIndex((g) => !confirmed(g.id)) : -1;
-  const unconfirmedCount = firstUnconfirmed >= 0 ? visible.length - confirmedCount : 0;
+  const isFull = (id: string) => avail?.[id]?.status === 'full';
+  const firstUnconfirmed = availKnown && !searching ? visible.findIndex((g) => !confirmed(g.id) && !isFull(g.id)) : -1;
+  const firstFull = availKnown && !searching ? visible.findIndex((g) => isFull(g.id)) : -1;
+  const fullCount = firstFull >= 0 ? visible.filter((g) => isFull(g.id)).length : 0;
+  const unconfirmedCount = firstUnconfirmed >= 0 ? visible.length - confirmedCount - fullCount : 0;
   // Aucun départ vérifiable en ligne mais des golfs à contacter : ne pas laisser croire qu'ils sont complets
   const noneOnline = availKnown && !searching && confirmedCount === 0 && unconfirmedCount > 0;
   const topRef = useRef<HTMLDivElement>(null);
@@ -397,13 +404,11 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
         </p>
       )}
       {!origin && <p className="text-sm text-muted">{t('s2.pickPlaceBody')}</p>}
-      {origin && golfsQ.data && !searching && (!compact || availLoading || hiddenFull.length > 0) && (
+      {origin && golfsQ.data && !searching && (!compact || availLoading) && (
         <p className="text-xs text-muted" aria-live="polite">
           {availLoading
             ? t('s2.availChecking')
-            : hiddenFull.length > 0
-              ? tp('s2.hiddenFull', hiddenFull.length, { names: new Intl.ListFormat(locale, { type: 'conjunction' }).format(hiddenFull) })
-              : t('s2.availRule')}
+            : t('s2.availRule')}
         </p>
       )}
 
@@ -456,8 +461,14 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
           <Fragment key={g.id}>
           {i === firstUnconfirmed && !noneOnline && (
             <li className={cx('space-y-0.5', i > 0 && 'pt-3')}>
-              <h3 className={cx('font-semibold text-gold-ink', compact ? 'text-sm' : 'text-[15px]')}>{tp('s2.toConfirmTitle', unconfirmedCount)}</h3>
+              <h3 className={cx('font-semibold text-orange-600 dark:text-orange-300', compact ? 'text-sm' : 'text-[15px]')}>{tp('s2.toConfirmTitle', unconfirmedCount)}</h3>
               <p className="text-xs text-muted">{tp('s2.toConfirmBody', c.players)}</p>
+            </li>
+          )}
+          {i === firstFull && (
+            <li className={cx('space-y-0.5', i > 0 && 'pt-3')}>
+              <h3 className={cx('font-semibold text-red-700 dark:text-red-300', compact ? 'text-sm' : 'text-[15px]')}>{tp('s2.fullTitle', fullCount)}</h3>
+              <p className="text-xs text-muted">{t('s2.fullBody')}</p>
             </li>
           )}
           <ResultCard

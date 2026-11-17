@@ -116,6 +116,7 @@ function merge(osm: OsmGolf | null, row: GolfRow | undefined, prices: PriceRow[]
     par: pick(row?.par, osm?.par),
     photo: photos[0] ?? osm?.photo ?? null,
     phone: pick(row?.phone, osm?.phone),
+    email: pick(row?.email, osm?.email),
     website: pick(row?.website, osm?.website),
     bookingUrl: row?.booking_url ?? null,
     pricingUrl: row?.pricing_url ?? null,

@@ -107,6 +107,8 @@ export interface GolfSummary {
   par: number | null;
   photo: string | null;
   phone: string | null;
+  /** E-mail du club (réservation par e-mail depuis la carte) */
+  email: string | null;
   website: string | null;
   bookingUrl: string | null;
   pricingUrl: string | null;

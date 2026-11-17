@@ -43,7 +43,11 @@ function Option({ href, icon, title, hint, external = true, primary = false }: {
  * on propose le lien de réservation connu, le site officiel, ou une demande de départ préremplie
  * (e-mail / WhatsApp) — jamais de confirmation affichée à la place du golf.
  */
-export function BookingButton({ golf, size = 'sm' }: { golf: GolfSummary; size?: 'sm' | 'md' }) {
+export function BookingButton({ golf, size = 'sm', chip = false }: { golf: GolfSummary; size?: 'sm' | 'md'; chip?: boolean }) {
+  // chip : petit bouton vert de la même taille que Appeler / WhatsApp sur les cartes de résultats
+  const btn = chip
+    ? 'inline-flex h-8 items-center gap-1 rounded-full bg-fairway-700 px-3 text-xs font-semibold text-white dark:bg-fairway-300 dark:text-fairway-950'
+    : buttonClass('primary', size);
   const { t, locale } = useI18n();
   const { playAt, criteria } = useSearch();
   const [open, setOpen] = useState(false);
@@ -74,7 +78,7 @@ export function BookingButton({ golf, size = 'sm' }: { golf: GolfSummary; size?:
             haptic();
             setCompareOpen(true);
           }}
-          className={buttonClass('primary', size)}
+          className={btn}
           aria-haspopup="dialog"
         >
           <Ticket className="size-4" aria-hidden />
@@ -100,7 +104,7 @@ export function BookingButton({ golf, size = 'sm' }: { golf: GolfSummary; size?:
           e.stopPropagation();
           haptic();
         }}
-        className={buttonClass('primary', size)}
+        className={btn}
         title={link.filled.date ? t('book.prefilledFor', { date: when, n: criteria.players }) : t('book.onlineHint')}
       >
         <Ticket className="size-4" aria-hidden />
@@ -122,7 +126,7 @@ export function BookingButton({ golf, size = 'sm' }: { golf: GolfSummary; size?:
           setPlayers(criteria.players);
           setOpen(true);
         }}
-        className={buttonClass('primary', size)}
+        className={btn}
         aria-haspopup="dialog"
       >
         <Ticket className="size-4" aria-hidden />

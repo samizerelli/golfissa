@@ -1,11 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2732 2732">
-<defs>
-<radialGradient id="bg" cx="0.5" cy="0.4" r="0.8"><stop offset="0" stop-color="#2f7a5f"/><stop offset="1" stop-color="#0e2a20"/></radialGradient>
-<radialGradient id="ball" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#ffffff"/><stop offset="0.7" stop-color="#eef2ef"/><stop offset="1" stop-color="#c9d3cd"/></radialGradient>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#23704f"/><stop offset="1" stop-color="#0b241c"/></linearGradient>
+<radialGradient id="ball" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#fff"/><stop offset="0.75" stop-color="#eef2ef"/><stop offset="1" stop-color="#bfcac3"/></radialGradient>
+<radialGradient id="sbg" cx="0.5" cy="0.4" r="0.8"><stop offset="0" stop-color="#23704f"/><stop offset="1" stop-color="#0b241c"/></radialGradient>
 </defs>
-<rect width="2732" height="2732" fill="url(#bg)"/>
-<circle cx="1366" cy="1290" r="300" fill="url(#ball)"/>
-<text x="1366" y="1270" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="96" font-weight="700" fill="#1f5d4a">I wanna</text>
-<text x="1366" y="1370" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="96" font-weight="700" fill="#1f5d4a">play</text>
+<rect width="2732" height="2732" fill="url(#sbg)"/>
+<svg x="1016" y="890" width="700" height="700" viewBox="0 0 1024 1024"><ellipse cx="380" cy="812" rx="150" ry="40" fill="#071812"/>
+<rect x="358" y="196" width="44" height="620" rx="22" fill="#fff"/>
+<path d="M402 204H730a64 64 0 0 1 64 64V470a64 64 0 0 1-64 64H520L430 610L450 534H402Z" fill="#d9f05a"/>
+<circle cx="520" cy="369" r="30" fill="#0e2a20"/><circle cx="610" cy="369" r="30" fill="#0e2a20"/><circle cx="700" cy="369" r="30" fill="#0e2a20"/>
+<circle cx="620" cy="780" r="62" fill="url(#ball)"/></svg>
 <text x="1366" y="1760" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="120" font-weight="700" fill="#ffffff">GolfUs</text>
 </svg>

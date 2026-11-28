@@ -19,9 +19,15 @@ export function useResults() {
     queryKey: ['golfs', origin?.lat, origin?.lon, radius],
     queryFn: ({ signal }) => api.golfs(origin!.lat, origin!.lon, radius, signal),
     enabled: !!origin,
+    staleTime: 2 * 60_000,
     retry: (count, err) => count < 1 && (err as { status?: number }).status !== 400,
-    // Changement de rayon : les résultats précédents restent affichés jusqu'aux nouveaux (même point de départ)
-    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[1] === origin?.lat && prevQuery?.queryKey[2] === origin?.lon ? prev : undefined),
+    // Rayon réduit au même endroit : on filtre instantanément ; rayon élargi ou nouveau lieu : pas de faux anciens résultats
+    placeholderData: (prev, prevQuery) =>
+      prevQuery?.queryKey[1] === origin?.lat &&
+      prevQuery?.queryKey[2] === origin?.lon &&
+      Number(prevQuery?.queryKey[3] ?? 0) > radius
+        ? prev
+        : undefined,
   });
   // Rayon réduit : les golfs déjà chargés hors du nouveau cercle disparaissent tout de suite, sans attendre le serveur
   const all = useMemo(() => (golfsQ.data?.golfs ?? []).filter((g) => g.distanceKm == null || g.distanceKm <= radius), [golfsQ.data, radius]);
@@ -46,8 +52,7 @@ export function useResults() {
     queryKey: ['availability', ids.join(','), criteria.date, criteria.timeFrom, criteria.timeTo, criteria.players],
     queryFn: ({ signal }) => api.availability(ids, criteria.date, criteria.timeFrom, criteria.timeTo, criteria.players, signal),
     enabled: ids.length > 0,
-    staleTime: 5 * 60_000,
-    placeholderData: (prev) => prev,
+    staleTime: 60_000,
   });
   const avail = availQ.data;
 

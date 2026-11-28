@@ -13,7 +13,6 @@ import { hasOnlineBooking, useResults } from '../lib/useResults';
 import { DEFAULT_CRITERIA, useSearch, type Criteria } from '../state/search';
 import { BookingButton } from './BookingButton';
 import { GolfPhoto } from './GolfBits';
-import { LocationSearch } from './SearchControls';
 import { vtName } from '../lib/golf';
 import { Badge, Button, cx, haptic, Notice, Stars } from './ui';
 
@@ -425,8 +424,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
       )}
       {!origin && (
         <div className="space-y-3">
-          <p className="text-sm text-muted">{t('s2.welcomePitch')}</p>
-          {compact && <LocationSearch />}
+          {!compact && <p className="text-sm text-muted">{t('s2.welcomePitch')}</p>}
           <div className="space-y-2">
             <p className="text-xs font-semibold tracking-wide text-muted uppercase">{t('s2.quickCities')}</p>
             <div className="flex flex-wrap gap-1.5">

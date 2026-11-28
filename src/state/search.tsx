@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import type { RadiusKm } from '../../shared/types';
 
 export interface Origin {
@@ -37,11 +37,12 @@ const SLOT_LEN = 3 * 60;
 
 /**
  * Créneau par défaut = heure actuelle de l'appareil (fuseau local), arrondie à la demi-heure la plus proche
- * (13:02 → 13:00, 13:20 → 13:30), sur 3 heures. Après 20:30 : le lendemain à partir de 08:00.
+ * (13:02 → 13:00, 13:20 → 13:30), sur 3 heures. À partir de 16:00 : propose directement le lendemain dès 08:00.
  */
+const NEXT_DAY_CUTOFF = 16 * 60;
 export function defaultSlot(now = new Date()): Pick<Criteria, 'date' | 'timeFrom' | 'timeTo'> {
   const rounded = Math.round((now.getHours() * 60 + now.getMinutes()) / 30) * 30;
-  if (rounded > SLOT_MAX - 30) {
+  if (now.getHours() >= 16 || rounded >= NEXT_DAY_CUTOFF) {
     const d = new Date(now);
     d.setDate(d.getDate() + 1);
     return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, timeFrom: '08:00', timeTo: hhmm(8 * 60 + SLOT_LEN) };
@@ -72,11 +73,15 @@ export function criteriaFromUrl(search: string): { criteria: Criteria; radius: R
 }
 
 interface Ctx {
-  /** Critères appliqués aux résultats (mis à jour 250 ms après le dernier changement) */
+  /** Critères appliqués aux résultats (en direct) */
   criteria: Criteria;
   /** Valeurs affichées dans les filtres (mises à jour immédiatement) */
   draft: Criteria;
   setCriteria: (c: Partial<Criteria>) => void;
+  /** Applique immédiatement les critères en attente (ex. clic sur Appliquer) */
+  flushCriteria: () => void;
+  /** Si l'utilisateur a saisi une ville sans cliquer une suggestion, callback pour la résoudre au clic sur Appliquer */
+  resolvePendingPlaceRef: MutableRefObject<(() => Promise<void>) | null>;
   /** Centre de carte de repli quand la position n'est pas disponible */
   mapHint: { lat: number; lon: number } | null;
   setMapHint: (p: { lat: number; lon: number } | null) => void;
@@ -108,11 +113,14 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   const [draft, setDraft] = useState<Criteria>(initial.criteria);
   const [criteria, setApplied] = useState<Criteria>(initial.criteria);
   const [mapHint, setMapHint] = useState<{ lat: number; lon: number } | null>(null);
+  const resolvePendingPlaceRef = useRef<(() => Promise<void>) | null>(null);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
 
-  // Filtres appliqués en direct, avec 250 ms de délai (curseurs) pour éviter les requêtes inutiles
+  // Curseur horaire : léger délai de 120 ms pendant le glissement ; les autres filtres sont appliqués en direct (0 ms)
   useEffect(() => {
     if (draft === criteria) return;
-    const id = setTimeout(() => setApplied(draft), 250);
+    const id = setTimeout(() => setApplied(draft), 120);
     return () => clearTimeout(id);
   }, [draft, criteria]);
   const [now, setNow] = useState(() => new Date());
@@ -136,7 +144,16 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     return {
       criteria,
       draft,
-      setCriteria: (c) => setDraft((prev) => ({ ...prev, ...c })),
+      setCriteria: (c) => {
+        const next = { ...draftRef.current, ...c };
+        draftRef.current = next;
+        setDraft(next);
+        // Changement discret (date, trous, joueurs) : appliqué immédiatement en live
+        const onlyTime = Object.keys(c).every((k) => k === 'timeFrom' || k === 'timeTo');
+        if (!onlyTime) setApplied(next);
+      },
+      flushCriteria: () => setApplied(draftRef.current),
+      resolvePendingPlaceRef,
       mapHint,
       setMapHint,
       origin,

@@ -1,84 +1,214 @@
-import { SlidersHorizontal, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { ChevronDown, ChevronUp, Loader2, Minus, Plus, SlidersHorizontal, Users } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { RADII_KM, type RadiusKm } from '../../shared/types';
 import { useI18n } from '../i18n';
-import { useResults } from '../lib/useResults';
-import { useSearch } from '../state/search';
-import { SearchForm, useAutoLocate } from './SearchForm';
-import { useLocate } from './SearchControls';
-import { Button, haptic } from './ui';
+import { todayStr, useSearch, type HolesFilter } from '../state/search';
+import { LocateError, LocateInline, LocationSearch, useLocate } from './SearchControls';
+import { TimeRange, useAutoLocate } from './SearchForm';
+import { cx, haptic } from './ui';
 
-/** Panneau complet des filtres (mobile) : la liste se met à jour derrière, le bouton du bas ramène aux résultats. */
-function FiltersPanel({ onClose }: { onClose: () => void }) {
-  const { t, tp } = useI18n();
-  const { origin } = useSearch();
-  const { visible, golfsQ } = useResults();
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  return createPortal(
-    <>
-      <div className="fixed inset-0 z-[1550] bg-[rgba(15,26,36,0.25)]" onClick={onClose} aria-hidden />
-      <div role="dialog" aria-label={t('s1.title')} className="glass glass-strong animate-rise safe-x fixed bottom-0 z-[1600] mx-auto flex max-h-[88dvh] max-w-[640px] flex-col rounded-t-[28px] pb-[env(safe-area-inset-bottom)]">
-        <button type="button" onClick={onClose} className="absolute top-3 right-3 z-10 grid size-11 place-items-center rounded-full" aria-label={t('common.close')}>
-          <X className="size-5" aria-hidden />
-        </button>
-        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pt-5 [&_h1]:pr-12 pb-4">
-          <SearchForm />
-        </div>
-        <div className="border-t border-line px-5 py-3">
-          <Button variant="primary" className="w-full" onClick={onClose}>
-            {!origin ? t('bar.apply') : golfsQ.data ? tp('s2.showResults', visible.length) : t('results.loading')}
-          </Button>
-        </div>
-      </div>
-    </>,
-    document.body,
-  );
-}
-
-/** Résumé des filtres sur une barre (mobile) : tout est visible d'un coup d'œil, un toucher ouvre le panneau complet. */
-export function MobileSearchBar() {
+/**
+ * Zone 1 du tiroir mobile : filtres intégrés en direct au-dessus de la liste des parcours.
+ * - Ouvert par défaut au lancement (format compact pour voir Carte + Filtres + Liste en même temps).
+ * - Se replie automatiquement en barre 1 ligne dès que l'utilisateur fait défiler la liste des golfs,
+ *   et se rouvre en 1 clic sur « Filters ▼ ».
+ */
+export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
   const { t, tp, locale } = useI18n();
-  const { draft: c, origin, radius } = useSearch();
-  const [open, setOpen] = useState(false);
+  const { draft: c, setCriteria, origin, radius, setRadius } = useSearch();
+  const [expanded, setExpanded] = useState(true);
+  const lastScroll = useRef(0);
   const loc = useLocate();
   useAutoLocate(loc);
 
+  // Repli automatique quand l'utilisateur scrolle vers le bas dans la liste des parcours
+  useEffect(() => {
+    if (expanded && scrollTop > 28 && scrollTop > lastScroll.current + 16) {
+      setExpanded(false);
+    }
+    lastScroll.current = scrollTop;
+  }, [scrollTop, expanded]);
+
   const place = !origin ? (loc.busy ? t('search.locating') : t('s2.pickPlace')) : `${origin.label ?? t('bar.myPosition')} · ${radius} km`;
-  const date = new Date(`${c.date}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
+  const dateLabel = new Date(`${c.date}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
   const details = [
-    date,
+    dateLabel,
     `${c.timeFrom}–${c.timeTo}`,
     c.holes === '9' ? t('filters.holes9') : c.holes === '18' ? t('filters.holes18') : null,
     tp('bar.players', c.players),
   ].filter(Boolean);
 
-  return (
-    <>
+  const toggleExpanded = (next: boolean) => {
+    haptic();
+    lastScroll.current = scrollTop;
+    setExpanded(next);
+    if (next && origin?.source === 'gps') void loc.refreshIfMoved();
+  };
+
+  if (!expanded) {
+    return (
       <button
         type="button"
-        onClick={() => {
-          haptic();
-          setOpen(true);
-        }}
-        aria-haspopup="dialog"
+        onClick={() => toggleExpanded(true)}
+        aria-expanded={false}
         aria-label={`${t('bar.edit')} : ${place}, ${details.join(', ')}`}
-        className="frost glass-interactive mb-2 flex w-full items-center justify-between gap-2 rounded-[16px] px-3 py-2 text-left"
+        className="flex w-full items-center justify-between gap-2 rounded-[18px] border border-fairway-600/20 bg-fairway-50/90 px-3 py-2 text-left transition-transform active:scale-[0.99] dark:border-fairway-300/25 dark:bg-fairway-950/75"
       >
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold">{place}</span>
           <span className="block truncate text-xs text-muted tabular-nums">{details.join(' · ')}</span>
         </span>
-        <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-link">
-          <SlidersHorizontal className="size-4" aria-hidden /> {t('bar.filters')}
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-fairway-700/10 px-2.5 py-1 text-xs font-semibold text-fairway-700 dark:bg-fairway-300/15 dark:text-fairway-300">
+          <SlidersHorizontal className="size-3.5" aria-hidden />
+          {t('bar.filters')}
+          <ChevronDown className="size-3.5" aria-hidden />
         </span>
       </button>
-      {open && <FiltersPanel onClose={() => setOpen(false)} />}
-    </>
+    );
+  }
+
+  const holeOptions: { value: HolesFilter; label: string }[] = [
+    { value: 'any', label: t('s1.holesAny') },
+    { value: '9', label: t('filters.holes9') },
+    { value: '18', label: t('filters.holes18') },
+  ];
+
+  return (
+    <section
+      aria-label={t('bar.filters')}
+      className="space-y-2 rounded-[22px] border border-fairway-600/20 bg-fairway-50/90 p-2.5 shadow-[0_6px_18px_rgba(31,93,74,0.08)] dark:border-fairway-300/25 dark:bg-fairway-950/75 dark:shadow-[0_6px_20px_rgba(0,0,0,0.3)]"
+    >
+      {/* En-tête distinct de la zone Filtres + bouton replier */}
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-fairway-700 uppercase dark:text-fairway-300">
+          <SlidersHorizontal className="size-3.5" aria-hidden />
+          {t('bar.filters')}
+          {loc.busy && <Loader2 className="size-3 animate-spin" aria-hidden />}
+        </span>
+        <button
+          type="button"
+          onClick={() => toggleExpanded(false)}
+          aria-expanded={true}
+          aria-label={t('common.close')}
+          className="inline-flex h-7 items-center gap-0.5 rounded-full px-2 text-xs font-medium text-muted hover:bg-card-2 hover:text-ink"
+        >
+          <ChevronUp className="size-4" aria-hidden />
+        </button>
+      </div>
+
+      {/* Ligne 1 : Lieu + Me localiser + Rayon */}
+      <div className="flex items-center gap-1.5">
+        <LocationSearch compact className="min-w-0 flex-1" trailing={<LocateInline loc={loc} compact />} />
+        <label className="sr-only" htmlFor="mobile-radius">
+          {t('s1.radius')}
+        </label>
+        <select
+          id="mobile-radius"
+          value={radius}
+          onChange={(e) => {
+            haptic();
+            setRadius(Number(e.target.value) as RadiusKm);
+          }}
+          className="h-10 shrink-0 rounded-full border border-line bg-white/80 px-2.5 text-xs font-semibold text-ink dark:bg-white/10"
+        >
+          {RADII_KM.map((r) => (
+            <option key={r} value={r}>
+              {r} km
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Ligne 2 : Date + Joueurs côte à côte */}
+      <div className="flex items-center gap-1.5">
+        <label className="sr-only" htmlFor="mobile-play-date">
+          {t('s1.date')}
+        </label>
+        <input
+          id="mobile-play-date"
+          type="date"
+          min={todayStr()}
+          value={c.date}
+          onChange={(e) => e.target.value && setCriteria({ date: e.target.value })}
+          className="h-10 min-w-0 flex-1 appearance-none rounded-[14px] border border-line bg-white/80 px-2.5 text-left text-sm font-medium text-ink dark:bg-white/10 [&::-webkit-date-and-time-value]:text-left"
+        />
+        <div
+          className="inline-flex h-10 shrink-0 items-center gap-0.5 rounded-full border border-line bg-white/80 px-1 dark:bg-white/10"
+          role="group"
+          aria-label={t('s1.players')}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              haptic();
+              setCriteria({ players: Math.max(1, c.players - 1) });
+            }}
+            disabled={c.players <= 1}
+            className="grid size-8 place-items-center rounded-full disabled:opacity-35"
+            aria-label={`${t('s1.players')} −1`}
+          >
+            <Minus className="size-3.5" aria-hidden />
+          </button>
+          <output className="inline-flex min-w-9 items-center justify-center gap-1 text-sm font-semibold tabular-nums" aria-live="polite">
+            <Users className="size-3.5 text-muted" aria-hidden />
+            {c.players}
+          </output>
+          <button
+            type="button"
+            onClick={() => {
+              haptic();
+              setCriteria({ players: Math.min(8, c.players + 1) });
+            }}
+            disabled={c.players >= 8}
+            className="grid size-8 place-items-center rounded-full disabled:opacity-35"
+            aria-label={`${t('s1.players')} +1`}
+          >
+            <Plus className="size-3.5" aria-hidden />
+          </button>
+        </div>
+      </div>
+
+      {/* Ligne 3 : Plage horaire compacte */}
+      <div className="px-0.5">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-[11px] font-semibold tracking-wide text-muted uppercase">{t('s1.timeRange')}</span>
+          <span className="text-xs font-semibold tabular-nums">{`${c.timeFrom} – ${c.timeTo}`}</span>
+        </div>
+        <TimeRange compact from={c.timeFrom} to={c.timeTo} onChange={(timeFrom, timeTo) => setCriteria({ timeFrom, timeTo })} />
+      </div>
+
+      {/* Ligne 4 : Trous (Any / 9 / 18) */}
+      <div
+        role="radiogroup"
+        aria-label={t('s1.holes')}
+        className="grid grid-cols-3 gap-1 rounded-full border border-line bg-white/60 p-0.5 dark:bg-white/8"
+      >
+        {holeOptions.map((o) => {
+          const active = o.value === c.holes;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => {
+                haptic();
+                setCriteria({ holes: o.value });
+              }}
+              className={cx(
+                'h-8 rounded-full text-xs font-semibold transition-all',
+                active
+                  ? 'bg-fairway-700 text-white shadow-xs dark:bg-fairway-300 dark:text-fairway-950'
+                  : 'text-muted hover:text-ink',
+              )}
+            >
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <LocateError loc={loc} />
+    </section>
   );
 }

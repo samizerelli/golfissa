@@ -3,7 +3,7 @@
 <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#69b1ea"/><stop offset="0.55" stop-color="#b4d9f7"/><stop offset="1" stop-color="#eef6fd"/></linearGradient>
 <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e6f4c"/><stop offset="1" stop-color="#124a33"/></linearGradient>
 <linearGradient id="green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#359a69"/><stop offset="1" stop-color="#1f6f4b"/></linearGradient>
-<linearGradient id="flag" x1="0" y1="0" x2="1" y2="0.4"><stop offset="0" stop-color="#f2dfb4"/><stop offset="0.65" stop-color="#d8be89"/><stop offset="1" stop-color="#e9d29f"/></linearGradient>
+<linearGradient id="flag" x1="0" y1="0" x2="1" y2="0.4"><stop offset="0" stop-color="#f22938"/><stop offset="0.65" stop-color="#b91220"/><stop offset="1" stop-color="#e31d2c"/></linearGradient>
 </defs>
 <rect width="1024" height="1024" fill="url(#sky)"/>
 <path d="M-64 560Q224 432 544 544T1088 528V1024H-64Z" fill="url(#hill)"/>

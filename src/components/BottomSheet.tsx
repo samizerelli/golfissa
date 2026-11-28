@@ -30,7 +30,19 @@ function safeTop() {
  * Glisser la poignée : la vitesse du geste est prise en compte (inertie) pour choisir le cran.
  * Toucher la poignée ou Entrée : passe au cran suivant.
  */
-export function BottomSheet({ snap, onSnap, header, children }: { snap: Snap; onSnap: (s: Snap) => void; header?: ReactNode; children: ReactNode }) {
+export function BottomSheet({
+  snap,
+  onSnap,
+  header,
+  onBodyScroll,
+  children,
+}: {
+  snap: Snap;
+  onSnap: (s: Snap) => void;
+  header?: ReactNode;
+  onBodyScroll?: (scrollTop: number) => void;
+  children: ReactNode;
+}) {
   const { t } = useI18n();
   const [h, setH] = useState(heights);
   const [drag, setDrag] = useState<number | null>(null);
@@ -107,8 +119,12 @@ export function BottomSheet({ snap, onSnap, header, children }: { snap: Snap; on
       >
         <span className="h-[5px] w-10 rounded-full bg-[rgba(15,26,36,0.22)] dark:bg-white/30" aria-hidden />
       </button>
-      {header && <div className="shrink-0 px-3 pt-1">{header}</div>}
-      <div data-scroll className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
+      {header && <div className="relative z-20 shrink-0 border-b border-line/70 px-3 pt-1 pb-2.5">{header}</div>}
+      <div
+        data-scroll
+        onScroll={(e) => onBodyScroll?.(e.currentTarget.scrollTop)}
+        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pt-2.5 pb-[calc(5.5rem+env(safe-area-inset-bottom))]"
+      >
         {children}
       </div>
     </div>

@@ -77,7 +77,7 @@ export interface BookingChoice {
   cheapest: boolean;
 }
 
-const PLATFORM_NAMES: Record<string, string> = { greenfee365: 'greenfee365', leadingcourses: 'Leading Courses', golfscape: 'Golfscape', golfnow: 'GolfNow' };
+export const PLATFORM_NAMES: Record<string, string> = { greenfee365: 'greenfee365', leadingcourses: 'Leading Courses', golfscape: 'Golfscape', golfnow: 'GolfNow' };
 
 /** Page du golf sur chaque plateforme (chemin relevé et vérifié, pas une recherche) */
 const PLATFORM_ORIGINS: Record<string, string> = { leadingcourses: 'https://www.leadingcourses.com', golfscape: 'https://golfscape.com', golfnow: 'https://www.golfnow.com' };

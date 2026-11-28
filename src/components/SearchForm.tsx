@@ -34,16 +34,27 @@ function Field({ label, htmlFor, children, aside }: { label: string; htmlFor?: s
 }
 
 /** Curseur à deux poignées (deux curseurs natifs superposés : clavier et lecteurs d'écran compris). */
-export function TimeRange({ from, to, onChange }: { from: string; to: string; onChange: (from: string, to: string) => void }) {
+export function TimeRange({
+  from,
+  to,
+  onChange,
+  compact = false,
+}: {
+  from: string;
+  to: string;
+  onChange: (from: string, to: string) => void;
+  compact?: boolean;
+}) {
   const { t } = useI18n();
   const a = toMin(from);
   const b = toMin(to);
   const pct = (m: number) => ((m - MIN) / (MAX - MIN)) * 100;
-  const thumb =
-    'pointer-events-none absolute inset-x-0 top-1/2 h-11 w-full -translate-y-1/2 appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-7 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-fairway-700 [&::-webkit-slider-thumb]:shadow-[0_2px_8px_rgba(0,0,0,0.25)] [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-7 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-fairway-700';
+  const thumb = compact
+    ? 'pointer-events-none absolute inset-x-0 top-1/2 h-8 w-full -translate-y-1/2 appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-6 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-fairway-700 [&::-webkit-slider-thumb]:shadow-[0_2px_6px_rgba(0,0,0,0.25)] [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-6 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-fairway-700'
+    : 'pointer-events-none absolute inset-x-0 top-1/2 h-11 w-full -translate-y-1/2 appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-7 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-fairway-700 [&::-webkit-slider-thumb]:shadow-[0_2px_8px_rgba(0,0,0,0.25)] [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-7 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-fairway-700';
   return (
     <div>
-      <div className="relative h-11">
+      <div className={compact ? 'relative h-8' : 'relative h-11'}>
         <div className="absolute inset-x-3 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-card-2" aria-hidden>
           <div className="absolute h-full rounded-full bg-gradient-to-r from-glacier-400 to-fairway-500" style={{ left: `${pct(a)}%`, right: `${100 - pct(b)}%` }} />
         </div>
@@ -70,10 +81,12 @@ export function TimeRange({ from, to, onChange }: { from: string; to: string; on
           className={thumb}
         />
       </div>
-      <div className="flex justify-between text-xs text-muted tabular-nums" aria-hidden>
-        <span>06:00</span>
-        <span>21:00</span>
-      </div>
+      {!compact && (
+        <div className="flex justify-between text-xs text-muted tabular-nums" aria-hidden>
+          <span>06:00</span>
+          <span>21:00</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -108,10 +121,11 @@ export function useAutoLocate(loc: ReturnType<typeof useLocate>) {
 }
 
 /** Filtres de la partie : chaque changement met à jour la liste des golfs disponibles (pas de bouton à valider). */
-export function SearchForm() {
+export function SearchForm({ loc: externalLoc }: { loc?: ReturnType<typeof useLocate> } = {}) {
   const { t } = useI18n();
   const { draft: c, setCriteria, radius, setRadius, origin } = useSearch();
-  const loc = useLocate();
+  const ownLoc = useLocate();
+  const loc = externalLoc ?? ownLoc;
 
   useAutoLocate(loc);
 

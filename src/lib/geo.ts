@@ -69,9 +69,9 @@ export async function getPositionAuto(): Promise<{ lat: number; lon: number }> {
     if ((await geoPermission()) === 'denied') throw 'denied' satisfies GeoErrorCode;
   }
   try {
-    return await once({ enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }, 6000);
+    return await once({ enableHighAccuracy: true, timeout: 4000, maximumAge: 60000 }, 5000);
   } catch (e) {
-    if (e === 'denied' || e === 'timeout') throw e;
+    if (e === 'denied') throw e;
     // Premier lancement ou intérieur : nouvel essai rapide en précision normale (Wi-Fi / réseau)
     return once({ enableHighAccuracy: false, timeout: 4000, maximumAge: 5 * 60_000 }, 5000);
   }

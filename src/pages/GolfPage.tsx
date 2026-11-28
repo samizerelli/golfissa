@@ -1,42 +1,172 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ExternalLink, Flag, Globe, MapPin, Navigation, Pencil, Phone } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Globe, Mail, MapPin, MessageCircle, Navigation, Pencil, Phone, Search } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { GolfDetail, PriceCategory, PriceRow } from '../../shared/types';
 import { hasAppHistory } from '../components/BackLink';
-import { BookingButton } from '../components/BookingButton';
+import { AfterBookingPrompt } from '../components/BookingButton';
 import { GlassButton, GlassCard } from '../components/glass';
 import { FavoriteButton, GolfPhoto, OpenPill, ShareButton } from '../components/GolfBits';
-import { Badge, Button, buttonClass, cx, Notice } from '../components/ui';
+import { Badge, Button, buttonClass, cx, Dialog, haptic, Notice } from '../components/ui';
 import { useI18n } from '../i18n';
 import { api, ApiError } from '../lib/api';
+import { bookingChoices } from '../lib/booking';
 import { haversineKm } from '../lib/geo';
 import { golfName, vtName } from '../lib/golf';
-import { directionsUrl, telHref } from '../lib/links';
+import { directionsUrl, internationalDigits as whatsappNumber, telHref } from '../lib/links';
 import { inDateRange, priceMatrix } from '../lib/prices';
 import { useSettings } from '../lib/settings';
 import { useSearch } from '../state/search';
 
-function PricesCard({ golf }: { golf: GolfDetail }) {
-  const { t, locale } = useI18n();
+/** Bloc fusionné : liste directe des options de réservation cliquables avec leurs prix. */
+function BookPricesSection({ golf, onBooked }: { golf: GolfDetail; onBooked: () => void }) {
+  const { t, tp, locale } = useI18n();
   const { money } = useSettings();
+  const { criteria } = useSearch();
+  const choices = bookingChoices(golf, criteria);
+  const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
 
-  if (!golf.prices.length) {
-    return (
-      <GlassCard role="region" aria-labelledby="s-prices" className="p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-2">
-          <h2 id="s-prices" className="text-lg font-semibold">
-            {t('detail.prices')}
-          </h2>
-          {golf.pricingUrl && (
-            <a href={golf.pricingUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-link">
-              {t('action.website')} <ExternalLink className="size-3.5" aria-hidden />
+  const wa = whatsappNumber(golf.phone);
+  const niceDate = new Date(`${criteria.date}T12:00:00`).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+  const holesLabel = criteria.holes === '9' ? t('filters.holes9') : criteria.holes === '18' ? t('filters.holes18') : null;
+  const golfLabel = holesLabel ? `${golf.name} (${holesLabel})` : golf.name;
+  const subject = t('book.subject', { date: niceDate, time: criteria.timeFrom });
+  const body = t('book.body', { players: criteria.players, date: niceDate, time: criteria.timeFrom, golf: golfLabel });
+
+  return (
+    <GlassCard role="region" aria-labelledby="s-book" className="space-y-3 p-4 sm:p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+        <h2 id="s-book" className="text-lg font-semibold">
+          {t('action.book')}
+        </h2>
+        <span className="text-xs text-muted tabular-nums">
+          {day(criteria.date)} · {criteria.timeFrom}–{criteria.timeTo} · {tp('bar.players', criteria.players)}
+        </span>
+      </div>
+
+      {choices.length > 0 ? (
+        <ul className="space-y-2">
+          {choices.map((c, idx) => {
+            const v = c.amount != null ? money(c.amount, c.currency) : null;
+            const note = c.kind !== 'platform' ? c.note : null;
+            const highlight = c.cheapest || (idx === 0 && (v != null || choices.length === 1));
+            return (
+              <li key={c.key}>
+                <a
+                  href={c.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    haptic();
+                    onBooked();
+                  }}
+                  className={cx(
+                    'flex min-h-14 items-center justify-between gap-3 rounded-[20px] px-4 py-3 transition-transform active:scale-[0.98]',
+                    highlight
+                      ? 'bg-fairway-700 text-white shadow-[0_6px_20px_rgba(31,93,74,0.28)] dark:bg-fairway-300 dark:text-fairway-950'
+                      : 'frost glass-interactive',
+                  )}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">
+                      {c.kind === 'platform' ? c.name : t('cmp.clubShort')}
+                    </span>
+                    {(c.cheapest || note) && (
+                      <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                        {c.cheapest && <Badge tone="gold">{t('cmp.cheapest')}</Badge>}
+                        {note && <span className="text-xs opacity-80">{note}</span>}
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    {v ? (
+                      <span className="text-lg font-semibold tabular-nums">{v.text}</span>
+                    ) : (
+                      <span className="text-sm font-medium">{t('cmp.seePrice')}</span>
+                    )}
+                    <ExternalLink className="size-4 opacity-70" aria-hidden />
+                  </span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <div className="space-y-2">
+          {golf.email && (
+            <a
+              href={`mailto:${golf.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}
+              onClick={() => {
+                haptic();
+                onBooked();
+              }}
+              className="flex min-h-14 items-center gap-3 rounded-[20px] bg-fairway-700 px-4 py-3 font-semibold text-white shadow-[0_6px_20px_rgba(31,93,74,0.28)] transition-transform active:scale-[0.98] dark:bg-fairway-300 dark:text-fairway-950"
+            >
+              <Mail className="size-5 shrink-0" aria-hidden />
+              <span className="flex-1">{t('book.email')}</span>
+            </a>
+          )}
+          {wa && (
+            <a
+              href={`https://wa.me/${wa}?text=${encodeURIComponent(body)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                haptic();
+                onBooked();
+              }}
+              className="frost glass-interactive flex min-h-14 items-center gap-3 rounded-[20px] px-4 py-3 font-semibold"
+            >
+              <MessageCircle className="size-5 shrink-0" aria-hidden />
+              <span className="flex-1">WhatsApp</span>
+              <ExternalLink className="size-4 opacity-60" aria-hidden />
+            </a>
+          )}
+          {golf.phone && (
+            <a
+              href={telHref(golf.phone)}
+              onClick={() => {
+                haptic();
+                onBooked();
+              }}
+              className={cx(
+                'flex min-h-14 items-center gap-3 rounded-[20px] px-4 py-3 font-semibold',
+                !golf.email && !wa
+                  ? 'bg-fairway-700 text-white shadow-[0_6px_20px_rgba(31,93,74,0.28)] dark:bg-fairway-300 dark:text-fairway-950'
+                  : 'frost glass-interactive',
+              )}
+            >
+              <Phone className="size-5 shrink-0" aria-hidden />
+              <span className="flex-1">{t('action.call')} · {golf.phone}</span>
+            </a>
+          )}
+          {!golf.email && !wa && !golf.phone && (
+            <a
+              href={`https://www.google.com/search?q=${encodeURIComponent(`${golf.name} ${t('book.searchTerms')}`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                haptic();
+                onBooked();
+              }}
+              className="frost glass-interactive flex min-h-14 items-center gap-3 rounded-[20px] px-4 py-3 font-semibold"
+            >
+              <Search className="size-5 shrink-0" aria-hidden />
+              <span className="flex-1">{t('book.search')}</span>
+              <ExternalLink className="size-4 opacity-60" aria-hidden />
             </a>
           )}
         </div>
-        <p className="mt-1.5 text-sm text-muted">{t('price.notProvided')}</p>
-      </GlassCard>
-    );
-  }
+      )}
+    </GlassCard>
+  );
+}
+
+/** Grille des tarifs du club (affichée uniquement si le club publie plusieurs tarifs : 18 trous, 9 trous, twilight…). */
+function ClubRatesCard({ golf }: { golf: GolfDetail }) {
+  const { t, locale } = useI18n();
+  const { money } = useSettings();
+  if (!golf.prices.length) return null;
 
   const timed = golf.prices.some((p) => p.fromTime || p.toTime || p.fromDate || p.toDate);
   const grid: PriceCategory[] = timed ? ['green_fee_18', 'green_fee_9', 'twilight'] : ['green_fee_18', 'green_fee_9'];
@@ -79,7 +209,7 @@ function PricesCard({ golf }: { golf: GolfDetail }) {
             const v = money(p.amount, p.currency);
             const sub = [windowLabel(p), p.dayType !== 'all' && dayLabel(p.dayType), p.note].filter(Boolean).join(' · ');
             return (
-              <li key={i} className="flex items-baseline justify-between gap-3 py-2.5 first:pt-1 last:pb-1">
+              <li key={i} className="flex items-baseline justify-between gap-3 py-2 first:pt-0.5 last:pb-0.5">
                 <div className="min-w-0">
                   <span className="text-[15px] font-medium">{catLabel(p.category)}</span>
                   {sub && <span className="block text-xs text-muted">{sub}</span>}
@@ -186,6 +316,7 @@ export function GolfPage() {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const { origin } = useSearch();
+  const [afterBookOpen, setAfterBookOpen] = useState(false);
   const q = useQuery({ queryKey: ['golf', id], queryFn: () => api.golf(id), retry: (n, e) => n < 1 && (e as ApiError).status !== 404 });
   const session = useQuery({ queryKey: ['admin-session'], queryFn: api.admin.session, staleTime: 60_000, retry: false });
 
@@ -204,8 +335,7 @@ export function GolfPage() {
         {back}
         <div className="skeleton h-28 w-full rounded-[24px]" />
         <div className="skeleton h-32 w-full rounded-[24px]" />
-        <div className="skeleton h-13 w-full rounded-full" />
-        <div className="skeleton h-36 w-full rounded-[24px]" />
+        <div className="skeleton h-48 w-full rounded-[24px]" />
       </div>
     );
   }
@@ -272,40 +402,30 @@ export function GolfPage() {
           <OpenPill golf={g} />
         </GlassCard>
 
-        <div className="space-y-2.5">
-          <BookingButton golf={g} size="md" fullWidth />
-
-          <Link
-            to={`/inviter/${encodeURIComponent(g.id)}`}
-            viewTransition
-            className={cx(buttonClass('secondary'), 'h-12 w-full text-sm font-semibold')}
-          >
-            <Flag className="size-4" aria-hidden /> {t('detail.invite')}
-          </Link>
-
-          <div className="flex gap-2">
-            {g.phone && (
-              <a href={telHref(g.phone)} className={cx(buttonClass('secondary', 'sm'), 'h-11 flex-1')}>
-                <Phone className="size-4" aria-hidden /> {t('action.call')}
-              </a>
-            )}
-            {g.website && (
-              <a href={g.website} target="_blank" rel="noopener noreferrer" className={cx(buttonClass('secondary', 'sm'), 'h-11 flex-1')}>
-                <Globe className="size-4" aria-hidden /> {t('action.website')}
-              </a>
-            )}
-            <a
-              href={directionsUrl(g.lat, g.lon, g.name)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cx(buttonClass('secondary', 'sm'), 'h-11 flex-1')}
-            >
-              <Navigation className="size-4" aria-hidden /> {t('action.directions')}
+        <div className="flex gap-2">
+          {g.phone && (
+            <a href={telHref(g.phone)} className={cx(buttonClass('secondary', 'sm'), 'h-11 flex-1')}>
+              <Phone className="size-4" aria-hidden /> {t('action.call')}
             </a>
-          </div>
+          )}
+          {g.website && (
+            <a href={g.website} target="_blank" rel="noopener noreferrer" className={cx(buttonClass('secondary', 'sm'), 'h-11 flex-1')}>
+              <Globe className="size-4" aria-hidden /> {t('action.website')}
+            </a>
+          )}
+          <a
+            href={directionsUrl(g.lat, g.lon, g.name)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cx(buttonClass('secondary', 'sm'), 'h-11 flex-1')}
+          >
+            <Navigation className="size-4" aria-hidden /> {t('action.directions')}
+          </a>
         </div>
 
-        <PricesCard golf={g} />
+        <BookPricesSection golf={g} onBooked={() => setAfterBookOpen(true)} />
+
+        <ClubRatesCard golf={g} />
 
         {session.data?.admin && (
           <div className="pt-1">
@@ -315,6 +435,10 @@ export function GolfPage() {
           </div>
         )}
       </article>
+
+      <Dialog open={afterBookOpen} onClose={() => setAfterBookOpen(false)} title={name}>
+        <AfterBookingPrompt golf={g} onClose={() => setAfterBookOpen(false)} />
+      </Dialog>
     </div>
   );
 }

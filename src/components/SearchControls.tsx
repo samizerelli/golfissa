@@ -3,14 +3,19 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { PlaceSuggestion } from '../../shared/types';
 import { useI18n } from '../i18n';
 import { api } from '../lib/api';
-import { DEFAULT_MAP_CENTER, getPosition, getPositionAuto, platform, type GeoErrorCode } from '../lib/geo';
+import { DEFAULT_MAP_CENTER, getPosition, getPositionAuto, haversineKm, platform, type GeoErrorCode } from '../lib/geo';
 import { useSearch } from '../state/search';
 import { cx, haptic } from './ui';
 
 /** Champ de recherche de lieu avec autocomplétion (motif ARIA « combobox »). */
-export function LocationSearch({ trailing, className, onFocus }: { trailing?: ReactNode; className?: string; onFocus?: () => void } = {}) {
+export function LocationSearch({
+  trailing,
+  className,
+  onFocus,
+  compact = false,
+}: { trailing?: ReactNode; className?: string; onFocus?: () => void; compact?: boolean } = {}) {
   const { t, lang } = useI18n();
-  const { origin, setOrigin } = useSearch();
+  const { origin, setOrigin, resolvePendingPlaceRef } = useSearch();
   const [text, setText] = useState('');
   const [items, setItems] = useState<PlaceSuggestion[]>([]);
   const [open, setOpen] = useState(false);
@@ -24,6 +29,27 @@ export function LocationSearch({ trailing, className, onFocus }: { trailing?: Re
     if (origin?.source === 'search' && origin.label) setText(origin.label);
     if (origin?.source === 'gps' || origin?.source === 'ip') setText('');
   }, [origin]);
+
+  // Si l'utilisateur tape une ville puis touche « Appliquer » sans cliquer une suggestion, on la résout automatiquement
+  useEffect(() => {
+    const q = text.trim();
+    if (q.length < 2 || q === origin?.label) {
+      resolvePendingPlaceRef.current = null;
+      return;
+    }
+    resolvePendingPlaceRef.current = async () => {
+      const candidate = items[active >= 0 ? active : 0] ?? (await api.autocomplete(q, lang).catch(() => []))[0];
+      if (candidate) {
+        setOrigin({ lat: candidate.lat, lon: candidate.lon, label: candidate.label, source: 'search' });
+        setText(candidate.label);
+        setOpen(false);
+        setItems([]);
+      }
+    };
+    return () => {
+      resolvePendingPlaceRef.current = null;
+    };
+  }, [text, items, active, lang, origin?.label, setOrigin, resolvePendingPlaceRef]);
 
   useEffect(() => {
     const q = text.trim();
@@ -68,8 +94,15 @@ export function LocationSearch({ trailing, className, onFocus }: { trailing?: Re
       <label htmlFor="place-search" className="sr-only">
         {t('search.label')}
       </label>
-      <div className="glass glass-refract flex h-14 items-center gap-2 rounded-full pr-1.5 pl-4 transition-shadow duration-300 focus-within:shadow-[0_0_0_3px_rgba(127,182,230,0.55),0_8px_32px_rgba(31,70,110,0.16)]">
-        <Search className="size-5 shrink-0 text-muted" aria-hidden />
+      <div
+        className={cx(
+          'flex items-center rounded-full transition-shadow duration-300 focus-within:shadow-[0_0_0_2px_rgba(127,182,230,0.55)]',
+          compact
+            ? 'h-10 gap-1.5 border border-line bg-white/80 pr-1 pl-3 dark:bg-white/10'
+            : 'glass glass-refract h-14 gap-2 pr-1.5 pl-4',
+        )}
+      >
+        <Search className={cx('shrink-0 text-muted', compact ? 'size-4' : 'size-5')} aria-hidden />
         <input
           ref={inputRef}
           id="place-search"
@@ -80,7 +113,7 @@ export function LocationSearch({ trailing, className, onFocus }: { trailing?: Re
           aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
           autoComplete="off"
           enterKeyHint="search"
-          placeholder={t('search.placeholder')}
+          placeholder={origin && (origin.source === 'gps' || origin.source === 'ip') ? (origin.label ?? t('bar.myPosition')) : t('search.placeholder')}
           value={text}
           onChange={(e) => {
             setText(e.target.value);
@@ -109,7 +142,10 @@ export function LocationSearch({ trailing, className, onFocus }: { trailing?: Re
               setOpen(false);
             }
           }}
-          className="h-full min-w-0 flex-1 bg-transparent text-base text-ink placeholder:text-muted focus:outline-none"
+          className={cx(
+            'h-full min-w-0 flex-1 bg-transparent text-ink placeholder:text-muted focus:outline-none',
+            compact ? 'text-sm' : 'text-base',
+          )}
         />
         {loading && <Loader2 className="size-4 animate-spin text-muted" aria-label={t('search.searching')} />}
         {text && !loading && (
@@ -119,7 +155,7 @@ export function LocationSearch({ trailing, className, onFocus }: { trailing?: Re
               setText('');
               inputRef.current?.focus();
             }}
-            className="grid size-11 place-items-center rounded-full text-muted hover:text-ink"
+            className={cx('grid place-items-center rounded-full text-muted hover:text-ink', compact ? 'size-7' : 'size-11')}
             aria-label={t('search.clear')}
           >
             <X className="size-4" aria-hidden />
@@ -127,7 +163,7 @@ export function LocationSearch({ trailing, className, onFocus }: { trailing?: Re
         )}
         {trailing && (
           <>
-            <span className="h-6 w-px bg-[var(--line)]" aria-hidden />
+            {!compact && <span className="h-6 w-px bg-[var(--line)]" aria-hidden />}
             {trailing}
           </>
         )}
@@ -167,12 +203,14 @@ export function LocationSearch({ trailing, className, onFocus }: { trailing?: Re
 
 export function useLocate() {
   const { lang } = useI18n();
-  const { setOrigin, setMapHint } = useSearch();
+  const { origin, setOrigin, setMapHint } = useSearch();
   const [busy, setBusy] = useState(false);
   const [ipBusy, setIpBusy] = useState(false);
   const [error, setError] = useState<GeoErrorCode | 'ipFailed' | null>(null);
   /** Échec de la localisation automatique : simple message discret, rien n'est bloqué */
   const [autoFailed, setAutoFailed] = useState(false);
+  const originRef = useRef(origin);
+  originRef.current = origin;
 
   /** auto = à l'ouverture de la page, sans action de l'utilisateur */
   const locate = async (opts: { auto?: boolean } = {}) => {
@@ -199,6 +237,24 @@ export function useLocate() {
     }
   };
 
+  /** Rafraîchit silencieusement la position GPS si l'utilisateur s'est déplacé (> 300 m). */
+  const refreshIfMoved = async () => {
+    if (busy || originRef.current?.source !== 'gps') return;
+    try {
+      const p = await getPositionAuto();
+      const cur = originRef.current;
+      if (!cur || cur.source !== 'gps') return;
+      if (haversineKm(cur.lat, cur.lon, p.lat, p.lon) < 0.3) return;
+      setOrigin({ ...p, label: cur.label, source: 'gps' });
+      api
+        .reverse(p.lat, p.lon, lang)
+        .then((r) => r.label && setOrigin({ ...p, label: r.label, source: 'gps' }))
+        .catch(() => undefined);
+    } catch {
+      /* silencieux : on conserve la position actuelle */
+    }
+  };
+
   /** Repli : position approximative par adresse IP (à la demande uniquement) */
   const locateByIp = async () => {
     setIpBusy(true);
@@ -214,11 +270,11 @@ export function useLocate() {
     }
   };
 
-  return { locate, locateByIp, busy, ipBusy, error, autoFailed, clearError: () => setError(null) };
+  return { locate, refreshIfMoved, locateByIp, busy, ipBusy, error, autoFailed, clearError: () => setError(null) };
 }
 
 /** Bouton « Me localiser » intégré à la barre de recherche */
-export function LocateInline({ loc }: { loc: ReturnType<typeof useLocate> }) {
+export function LocateInline({ loc, compact = false }: { loc: ReturnType<typeof useLocate>; compact?: boolean }) {
   const { t } = useI18n();
   return (
     <button
@@ -227,10 +283,13 @@ export function LocateInline({ loc }: { loc: ReturnType<typeof useLocate> }) {
       aria-busy={loc.busy}
       aria-label={loc.busy ? t('search.locating') : t('search.locate')}
       title={t('search.locate')}
-      className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-fairway-700 px-3.5 text-sm font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 dark:bg-fairway-300 dark:text-fairway-950"
+      className={cx(
+        'flex shrink-0 items-center justify-center rounded-full bg-fairway-700 font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 dark:bg-fairway-300 dark:text-fairway-950',
+        compact ? 'size-8' : 'h-11 gap-1.5 px-3.5 text-sm',
+      )}
     >
-      {loc.busy ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <LocateFixed className="size-5" aria-hidden />}
-      <span className="hidden min-[400px]:inline">{loc.busy ? t('search.locating') : t('search.locate')}</span>
+      {loc.busy ? <Loader2 className={compact ? 'size-4 animate-spin' : 'size-5 animate-spin'} aria-hidden /> : <LocateFixed className={compact ? 'size-4' : 'size-5'} aria-hidden />}
+      {!compact && <span className="hidden min-[400px]:inline">{loc.busy ? t('search.locating') : t('search.locate')}</span>}
     </button>
   );
 }

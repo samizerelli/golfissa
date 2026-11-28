@@ -5,7 +5,7 @@ import type { GolfSummary } from '../../shared/types';
 import { ActionRail } from '../components/ActionRail';
 import { SectionBoundary } from '../components/ErrorBoundary';
 import { BottomSheet, SHEET_LIST_RATIO, SHEET_PEEK, type Snap } from '../components/BottomSheet';
-import { GolfSideCards, InviteForm } from '../components/InviteScreen';
+import { InviteForm } from '../components/InviteScreen';
 import { Logo } from '../components/Logo';
 import { MapView } from '../components/MapView';
 import { MobileSearchBar } from '../components/MobileSearchBar';
@@ -59,10 +59,10 @@ export function HomeScreen() {
 
 /** Écran 3 (route « /inviter/:id ») */
 export function InviteRoute() {
-  const { desktop, inviteGolf } = useLayout();
+  const { inviteGolf } = useLayout();
   return (
     <div className="animate-rise flex min-h-full flex-col">
-      <InviteForm golf={inviteGolf} top={!desktop && inviteGolf ? <GolfSideCards golf={inviteGolf} compact /> : null} />
+      <InviteForm golf={inviteGolf} />
     </div>
   );
 }
@@ -81,6 +81,7 @@ export function MapLayout() {
   const { money, convert } = useSettings();
   const cardRefs = useRef(new Map<string, HTMLElement>());
   const [snap, setSnap] = useState<Snap>('half');
+  const [sheetScroll, setSheetScroll] = useState(0);
 
   const fromList = inviteId ? (all.find((g) => g.id === inviteId) ?? null) : null;
   const detail = useQuery({ queryKey: ['golf', inviteId], queryFn: () => api.golf(inviteId!), enabled: !!inviteId && !fromList, staleTime: 10 * 60_000 });
@@ -161,7 +162,12 @@ export function MapLayout() {
           </div>
         </aside>
       ) : (
-        <BottomSheet snap={snap} onSnap={setSnap} header={inviteId ? null : <MobileSearchBar />}>
+        <BottomSheet
+          snap={snap}
+          onSnap={setSnap}
+          onBodyScroll={setSheetScroll}
+          header={inviteId ? null : <MobileSearchBar scrollTop={sheetScroll} />}
+        >
           {content}
         </BottomSheet>
       )}
@@ -173,12 +179,6 @@ export function MapLayout() {
             <ResultsList cardRefs={cardRefs} />
           </div>
         </aside>
-      )}
-
-      {desktop && inviteId && inviteGolf && (
-        <div className="animate-rise absolute top-4 right-[92px] z-[1000] w-[340px]">
-          <GolfSideCards golf={inviteGolf} />
-        </div>
       )}
 
       <ActionRail />

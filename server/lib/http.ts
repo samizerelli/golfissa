@@ -10,11 +10,13 @@ export class UpstreamError extends Error {
 }
 
 export async function fetchJson<T>(url: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<T> {
-  const { timeoutMs = 15000, headers, ...rest } = init;
+  const { timeoutMs = 15000, headers, signal, ...rest } = init;
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
   const res = await fetch(url, {
     ...rest,
     headers: { 'User-Agent': config.userAgent, Accept: 'application/json', ...headers },
-    signal: AbortSignal.timeout(timeoutMs),
+    signal: combined,
   });
   if (!res.ok) throw new UpstreamError(`${new URL(url).host} a répondu ${res.status}`, res.status);
   const text = await res.text();

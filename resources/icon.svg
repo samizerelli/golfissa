@@ -1,6 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a3cbee"/><stop offset="1" stop-color="#3f7fb5"/></linearGradient></defs>
-<rect width="1024" height="1024" fill="url(#g)"/>
-<path d="M432 736V256l256 104-256 104" fill="none" stroke="#fff" stroke-width="51" stroke-linejoin="round" stroke-linecap="round"/>
-<ellipse cx="512" cy="752" rx="208" ry="51" fill="#1f5d4a"/>
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#69b1ea"/><stop offset="0.55" stop-color="#b4d9f7"/><stop offset="1" stop-color="#eef6fd"/></linearGradient>
+<linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e6f4c"/><stop offset="1" stop-color="#124a33"/></linearGradient>
+<linearGradient id="green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#359a69"/><stop offset="1" stop-color="#1f6f4b"/></linearGradient>
+<linearGradient id="flag" x1="0" y1="0" x2="1" y2="0.4"><stop offset="0" stop-color="#f2dfb4"/><stop offset="0.65" stop-color="#d8be89"/><stop offset="1" stop-color="#e9d29f"/></linearGradient>
+</defs>
+<rect width="1024" height="1024" fill="url(#sky)"/>
+<path d="M-64 560Q224 432 544 544T1088 528V1024H-64Z" fill="url(#hill)"/>
+<ellipse cx="608" cy="768" rx="448" ry="192" fill="url(#green)"/>
+<ellipse cx="512" cy="768" rx="136" ry="38" fill="#134e35"/>
+<ellipse cx="512" cy="781" rx="122" ry="29" fill="#f3f6f8"/>
+<path d="M520 120C656 136 736 200 840 216C736 288 640 312 520 360Z" fill="url(#flag)"/>
+<rect x="488" y="96" width="48" height="704" rx="24" fill="#ffffff"/>
 </svg>

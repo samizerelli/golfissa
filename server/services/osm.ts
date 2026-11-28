@@ -1,5 +1,5 @@
 import { config } from '../config.ts';
-import { cached, cacheGet } from '../lib/cache.ts';
+import { cached, cacheGet, cacheSet } from '../lib/cache.ts';
 import { fetchJson, UpstreamError } from '../lib/http.ts';
 import { round } from '../lib/geo.ts';
 import { nominatimQueue } from '../lib/throttle.ts';
@@ -116,31 +116,37 @@ function fromTags(type: OverpassElement['type'], num: number, lat: number, lon: 
   };
 }
 
-// Budgets réglables : sur Netlify Functions (≈ 10 s max par requête), on raccourcit les délais
-const OVERPASS_BUDGET_MS = Number(process.env.OVERPASS_BUDGET_MS ?? 20000);
+// Budgets réglables : sur Netlify Functions (≈ 10 s max par requête), on interroge les miroirs Overpass en parallèle
 const OVERPASS_TIMEOUT_MS = Number(process.env.OVERPASS_TIMEOUT_MS ?? 15000);
 const NOMINATIM_MAX_PAGES = Number(process.env.NOMINATIM_MAX_PAGES ?? 4);
 
+/** Interroge tous les miroirs Overpass en parallèle et renvoie la réponse la plus rapide. */
 async function runOverpass(query: string): Promise<OverpassElement[]> {
-  let lastErr: unknown;
-  const started = Date.now();
-  for (const endpoint of config.overpassUrls) {
-    // Budget global de 20 s avant de basculer sur Nominatim
-    if (Date.now() - started > OVERPASS_BUDGET_MS) break;
-    try {
-      const data = await fetchJson<{ elements: OverpassElement[] }>(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ data: query }).toString(),
-        timeoutMs: OVERPASS_TIMEOUT_MS,
-      });
-      if (!Array.isArray(data.elements)) throw new UpstreamError('Réponse Overpass inattendue');
-      return data.elements;
-    } catch (err) {
-      lastErr = err;
-    }
+  const endpoints = config.overpassUrls;
+  if (!endpoints.length) throw new UpstreamError('Aucun serveur Overpass configuré');
+  const ac = new AbortController();
+  const body = new URLSearchParams({ data: query }).toString();
+  try {
+    const elements = await Promise.any(
+      endpoints.map(async (endpoint) => {
+        const data = await fetchJson<{ elements: OverpassElement[] }>(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body,
+          timeoutMs: OVERPASS_TIMEOUT_MS,
+          signal: ac.signal,
+        });
+        if (!Array.isArray(data.elements)) throw new UpstreamError('Réponse Overpass inattendue');
+        return data.elements;
+      }),
+    );
+    ac.abort();
+    return elements;
+  } catch (err) {
+    ac.abort();
+    const first = err instanceof AggregateError ? (err.errors[0] as Error | undefined) : (err as Error | undefined);
+    throw new UpstreamError(`Overpass indisponible (${first?.message ?? 'erreur'})`);
   }
-  throw new UpstreamError(`Overpass indisponible (${(lastErr as Error)?.message ?? 'erreur'})`);
 }
 
 // ───────── Repli : Nominatim (mêmes données OSM, 40 résultats par page, 1 requête/s) ─────────
@@ -219,8 +225,11 @@ async function nominatimLookup(type: 'node' | 'way' | 'relation', num: number): 
 const CELL = 0.1;
 const CELL_MARGIN_KM = 8;
 const AREA_RADII = [10, 25, 50, 100] as const;
+const AREA_CACHE_PREFIX = 'osm:area:v3';
 /** Cache OSM long (7 jours par défaut) : les parcours de golf changent rarement, la recherche devient instantanée. */
 const OSM_AREA_TTL_MS = Number(process.env.OSM_CACHE_TTL_HOURS ?? 168) * 3600_000;
+/** Un repli Nominatim (potentiellement tronqué à 40 résultats sur les grands rayons) n'est mis en cache que 5 min. */
+const FALLBACK_TTL_MS = 5 * 60_000;
 
 export function areaCell(lat: number, lon: number) {
   return {
@@ -229,28 +238,60 @@ export function areaCell(lat: number, lon: number) {
   };
 }
 
-export async function golfsAround(lat: number, lon: number, radiusKm: number) {
+/** Boîte englobante (sud, ouest, nord, est) pour Overpass : bien plus rapide que `around:` sur les grands rayons. */
+export function areaBbox(cLat: number, cLon: number, radiusKm: number) {
+  const totalKm = radiusKm + CELL_MARGIN_KM;
+  const dLat = totalKm / 111;
+  const dLon = totalKm / (111 * Math.max(0.1, Math.cos((cLat * Math.PI) / 180)));
+  return {
+    south: round(cLat - dLat, 3),
+    west: round(cLon - dLon, 3),
+    north: round(cLat + dLat, 3),
+    east: round(cLon + dLon, 3),
+  };
+}
+
+const areaInflight = new Map<string, Promise<{ value: OsmGolf[]; stale: boolean }>>();
+
+export async function golfsAround(lat: number, lon: number, radiusKm: number): Promise<{ value: OsmGolf[]; stale: boolean }> {
   const { cLat, cLon } = areaCell(lat, lon);
-  // Si un rayon plus grand de la même maille est déjà en cache frais (ex. pré-chauffé à 50 km), on le réutilise aussitôt
+  const key = `${AREA_CACHE_PREFIX}:${cLat}:${cLon}:${radiusKm}`;
+
+  // 1. Cache frais exact ou rayon plus grand de la même maille
+  const exactHit = await cacheGet<OsmGolf[]>(key);
+  if (exactHit?.fresh) return { value: exactHit.value, stale: false };
   for (const r of AREA_RADII) {
     if (r <= radiusKm) continue;
-    const hit = await cacheGet<OsmGolf[]>(`osm:area:v2:${cLat}:${cLon}:${r}`);
+    const hit = await cacheGet<OsmGolf[]>(`${AREA_CACHE_PREFIX}:${cLat}:${cLon}:${r}`);
     if (hit?.fresh) return { value: hit.value, stale: false };
   }
-  const r = Math.round((radiusKm + CELL_MARGIN_KM) * 1000);
-  const query = `[out:json][timeout:25];nwr["leisure"="golf_course"]["sport"!~"footgolf|disc_golf|swingolf"](around:${r},${cLat},${cLon});out center tags qt;`;
-  return cached(
-    `osm:area:v2:${cLat}:${cLon}:${radiusKm}`,
-    async () => {
+
+  let pending = areaInflight.get(key);
+  if (!pending) {
+    const bb = areaBbox(cLat, cLon, radiusKm);
+    const bbox = `${bb.south},${bb.west},${bb.north},${bb.east}`;
+    // Sans filtre regex `sport!~` : Overpass utilise directement son index spatial (filtrage fin en JS via normalize)
+    const query = `[out:json][timeout:12];nwr["leisure"="golf_course"](${bbox});out center tags qt;`;
+    pending = (async () => {
       try {
         const els = await runOverpass(query);
-        return els.map(normalize).filter((g): g is OsmGolf => g !== null);
+        const golfs = els.map(normalize).filter((g): g is OsmGolf => g !== null);
+        await cacheSet(key, golfs, OSM_AREA_TTL_MS);
+        return { value: golfs, stale: false };
       } catch {
-        return nominatimArea(cLat, cLon, radiusKm + CELL_MARGIN_KM);
+        // Si un ancien cache Overpass complet existe, il est nettement plus complet qu'un repli Nominatim tronqué
+        if (exactHit) return { value: exactHit.value, stale: true };
+        const fbKey = `osm:area:fb:${cLat}:${cLon}:${radiusKm}`;
+        const fbHit = await cacheGet<OsmGolf[]>(fbKey);
+        if (fbHit?.fresh) return { value: fbHit.value, stale: true };
+        const golfs = await nominatimArea(cLat, cLon, radiusKm + CELL_MARGIN_KM);
+        await cacheSet(fbKey, golfs, FALLBACK_TTL_MS);
+        return { value: golfs, stale: true };
       }
-    },
-    OSM_AREA_TTL_MS,
-  );
+    })().finally(() => areaInflight.delete(key));
+    areaInflight.set(key, pending);
+  }
+  return pending;
 }
 
 export async function golfById(id: string): Promise<OsmGolf | null> {

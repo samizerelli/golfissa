@@ -16,7 +16,6 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const toDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const toTime = (d: Date) => `${pad(d.getHours())}:${pad(Math.floor(d.getMinutes() / 15) * 15)}`;
 
-
 function Option({ href, icon, title, hint, external = true, primary = false }: { href: string; icon: ReactNode; title: string; hint?: string; external?: boolean; primary?: boolean }) {
   return (
     <a
@@ -40,11 +39,19 @@ function Option({ href, icon, title, hint, external = true, primary = false }: {
 }
 
 /**
- * Bouton « Réserver » présent sur chaque golf. Il n'existe pas d'API de réservation universelle :
- * on propose le lien de réservation connu, le site officiel, ou une demande de départ préremplie
- * (e-mail / WhatsApp) — jamais de confirmation affichée à la place du golf.
+ * Bouton « Réserver » présent sur chaque golf.
  */
-export function BookingButton({ golf, size = 'sm', compact = false }: { golf: GolfSummary; size?: 'sm' | 'md'; compact?: boolean }) {
+export function BookingButton({
+  golf,
+  size = 'sm',
+  compact = false,
+  fullWidth = false,
+}: {
+  golf: GolfSummary;
+  size?: 'sm' | 'md';
+  compact?: boolean;
+  fullWidth?: boolean;
+}) {
   const { t, locale } = useI18n();
   const { playAt, criteria } = useSearch();
   const [open, setOpen] = useState(false);
@@ -52,7 +59,6 @@ export function BookingButton({ golf, size = 'sm', compact = false }: { golf: Go
   const [time, setTime] = useState(() => toTime(playAt));
   const [players, setPlayers] = useState(criteria.players);
   const [compareOpen, setCompareOpen] = useState(false);
-  // L'e-mail n'est pas dans la liste de résultats : on charge la fiche à l'ouverture (mise en cache)
   const detail = useQuery({ queryKey: ['golf', golf.id], queryFn: () => api.golf(golf.id), enabled: open, staleTime: 10 * 60_000 });
   const email = detail.data?.email ?? null;
   const phone = golf.phone ?? detail.data?.phone ?? null;
@@ -67,9 +73,8 @@ export function BookingButton({ golf, size = 'sm', compact = false }: { golf: Go
 
   const btnCls = compact
     ? 'inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full bg-fairway-700 px-3 text-xs font-semibold text-white whitespace-nowrap shadow-[0_3px_10px_rgba(31,93,74,0.22)] transition-transform active:scale-95 hover:bg-fairway-600 dark:bg-fairway-300 dark:text-fairway-950'
-    : buttonClass('primary', size);
+    : cx(buttonClass('primary', size), fullWidth && 'h-13 w-full text-base');
 
-  // Plusieurs façons de réserver (club, plateformes) : comparatif, chaque ligne ouvre la page déjà réglée
   const choices = bookingChoices(golf, criteria);
   if (choices.length > 1) {
     return (
@@ -87,14 +92,13 @@ export function BookingButton({ golf, size = 'sm', compact = false }: { golf: Go
           <Ticket className={compact ? 'size-3.5' : 'size-4'} aria-hidden />
           {t('action.book')}
         </button>
-        <Dialog open={compareOpen} onClose={() => setCompareOpen(false)} title={`${t('cmp.title')} · ${golf.name || t('card.unnamed')}`}>
-          <CompareList golf={golf} choices={choices} phone={golf.phone} />
+        <Dialog open={compareOpen} onClose={() => setCompareOpen(false)} title={golf.name || t('card.unnamed')}>
+          <CompareList choices={choices} phone={golf.phone} />
         </Dialog>
       </>
     );
   }
 
-  // Réservation en ligne connue : un clic ouvre la page du golf déjà réglée (date, joueurs, matin/après-midi)
   if (golf.bookingUrl) {
     const link = prefilledBookingUrl(golf.bookingUrl, { date: criteria.date, timeFrom: criteria.timeFrom, timeTo: criteria.timeTo, players: criteria.players });
     const when = new Date(`${criteria.date}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
@@ -135,8 +139,8 @@ export function BookingButton({ golf, size = 'sm', compact = false }: { golf: Go
         <Ticket className={compact ? 'size-3.5' : 'size-4'} aria-hidden />
         {t('action.book')}
       </button>
-      <Dialog open={open} onClose={() => setOpen(false)} title={`${t('book.title')} · ${golf.name || t('card.unnamed')}`}>
-        <div className="space-y-4 pb-2">
+      <Dialog open={open} onClose={() => setOpen(false)} title={golf.name || t('card.unnamed')}>
+        <div className="space-y-4 pb-1">
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col text-sm font-medium">
               {t('search.date')}
@@ -165,14 +169,13 @@ export function BookingButton({ golf, size = 'sm', compact = false }: { golf: Go
           </div>
 
           <div className="space-y-2">
-            {golf.bookingUrl && <Option primary href={golf.bookingUrl} icon={<Ticket className="size-5" aria-hidden />} title={t('book.online')} hint={t('book.onlineHint')} />}
+            {golf.bookingUrl && <Option primary href={golf.bookingUrl} icon={<Ticket className="size-5" aria-hidden />} title={t('book.online')} />}
             {golf.website && (
               <Option
                 primary={!golf.bookingUrl}
                 href={golf.pricingUrl ?? golf.website}
                 icon={<Globe className="size-5" aria-hidden />}
-                title={t('book.website')}
-                hint={t('book.onlineHint')}
+                title={t('cmp.clubShort')}
               />
             )}
             {email && (
@@ -181,13 +184,12 @@ export function BookingButton({ golf, size = 'sm', compact = false }: { golf: Go
                 href={`mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}
                 icon={<Mail className="size-5" aria-hidden />}
                 title={t('book.email')}
-                hint={t('book.prefilled')}
               />
             )}
             {wa && (
-              <Option href={`https://wa.me/${wa}?text=${encodeURIComponent(body)}`} icon={<MessageCircle className="size-5" aria-hidden />} title={t('book.whatsapp')} hint={t('book.prefilled')} />
+              <Option href={`https://wa.me/${wa}?text=${encodeURIComponent(body)}`} icon={<MessageCircle className="size-5" aria-hidden />} title="WhatsApp" />
             )}
-            {phone && <Option external={false} href={telHref(phone)} icon={<Phone className="size-5" aria-hidden />} title={t('book.call')} hint={phone} />}
+            {phone && <Option external={false} href={telHref(phone)} icon={<Phone className="size-5" aria-hidden />} title={t('action.call')} hint={phone} />}
             {detail.isLoading && nothing && <div className="skeleton h-14 w-full rounded-[20px]" aria-hidden />}
             {nothing && !detail.isLoading && !email && (
               <>
@@ -205,32 +207,30 @@ export function BookingButton({ golf, size = 'sm', compact = false }: { golf: Go
             onClick={() => setOpen(false)}
             className={cx(buttonClass('secondary', 'sm'), 'w-full')}
           >
-            <Flag className="size-4" aria-hidden /> {t('book.inviteFriends')}
+            <Flag className="size-4" aria-hidden /> {t('detail.invite')}
           </Link>
-          <p className="text-xs text-muted">{t('book.notice')}</p>
         </div>
       </Dialog>
     </>
   );
 }
 
-/** Comparatif : du moins cher au plus cher, avec la base de chaque prix (tarif du jour ou relevé daté). */
-function CompareList({ golf, choices, phone }: { golf: GolfSummary; choices: BookingChoice[]; phone: string | null }) {
-  const { t, locale } = useI18n();
+/** Comparatif ultra-épuré : date/créneau/joueurs + liste directe des options de réservation. */
+function CompareList({ choices, phone }: { choices: BookingChoice[]; phone: string | null }) {
+  const { t, tp, locale } = useI18n();
   const { money } = useSettings();
   const { criteria } = useSearch();
   const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
-  const official = choices.find((c) => c.kind === 'club')?.amount ?? null;
+
   return (
-    <div className="space-y-3 pb-2">
-      <p className="text-sm text-muted">{t('cmp.intro', { date: day(criteria.date), n: criteria.players })}</p>
-      {/* Les pages de réservation ne filtrent pas l'heure : elles montrent tous les départs libres du jour */}
-      <Notice>{t('cmp.slotNotice', { from: criteria.timeFrom, to: criteria.timeTo })}</Notice>
-      <CheaperLater golf={golf} />
+    <div className="space-y-3 pb-1">
+      <p className="text-sm text-muted tabular-nums">
+        {day(criteria.date)} · {criteria.timeFrom}–{criteria.timeTo} · {tp('bar.players', criteria.players)}
+      </p>
       <ul className="space-y-2">
         {choices.map((c) => {
           const v = c.amount != null ? money(c.amount, c.currency) : null;
-          const saving = official != null && c.amount != null && c.kind !== 'club' && official - c.amount >= 1 ? Math.round(official - c.amount) : null;
+          const note = c.kind !== 'platform' ? c.note : null;
           return (
             <li key={c.key}>
               <a
@@ -239,26 +239,30 @@ function CompareList({ golf, choices, phone }: { golf: GolfSummary; choices: Boo
                 rel="noopener noreferrer"
                 onClick={() => haptic()}
                 className={cx(
-                  'flex min-h-16 items-center gap-3 rounded-[20px] px-4 py-3 transition-transform active:scale-[0.98]',
-                  c.cheapest ? 'bg-fairway-700 text-white shadow-[0_6px_20px_rgba(31,93,74,0.28)] dark:bg-fairway-300 dark:text-fairway-950' : 'frost glass-interactive',
+                  'flex min-h-15 items-center justify-between gap-3 rounded-[20px] px-4 py-3 transition-transform active:scale-[0.98]',
+                  c.cheapest
+                    ? 'bg-fairway-700 text-white shadow-[0_6px_20px_rgba(31,93,74,0.28)] dark:bg-fairway-300 dark:text-fairway-950'
+                    : 'frost glass-interactive',
                 )}
               >
                 <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-1.5 font-semibold">
-                    {c.kind === 'platform' ? c.name : c.kind === 'club_online' ? t('cmp.clubOnline') : t('cmp.club')}
-                    {c.cheapest && <Badge tone="gold">{t('cmp.cheapest')}</Badge>}
+                  <span className="block font-semibold">
+                    {c.kind === 'platform' ? c.name : t('cmp.clubShort')}
                   </span>
-                  <span className="block text-xs opacity-80">
-                    {c.basis === 'date' ? t('cmp.basisDate', { date: day(criteria.date) }) : c.basis === 'observed' && c.observedFor ? t('cmp.basisObserved', { date: day(c.observedFor) }) : c.kind === 'platform' ? t('cmp.basisPlatform') : t('cmp.basisNone')}
-                    {saving ? ` · ${t('cmp.saving', { n: saving })}` : ''}
-                  </span>
-                  {c.note && <span className="block text-xs opacity-70">{c.note}</span>}
+                  {(c.cheapest || note) && (
+                    <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                      {c.cheapest && <Badge tone="gold">{t('cmp.cheapest')}</Badge>}
+                      {note && <span className="text-xs opacity-80">{note}</span>}
+                    </span>
+                  )}
                 </span>
-                <span className="shrink-0 text-right">
-                  {v ? <span className="block text-lg font-semibold tabular-nums">{v.text}</span> : <span className="block text-sm font-medium">{t('cmp.seePrice')}</span>}
-                  <span className="inline-flex items-center gap-1 text-xs opacity-80">
-                    {t('action.book')} <ExternalLink className="size-3" aria-hidden />
-                  </span>
+                <span className="flex shrink-0 items-center gap-2">
+                  {v ? (
+                    <span className="text-lg font-semibold tabular-nums">{v.text}</span>
+                  ) : (
+                    <span className="text-sm font-medium">{t('cmp.seePrice')}</span>
+                  )}
+                  <ExternalLink className="size-4 opacity-70" aria-hidden />
                 </span>
               </a>
             </li>
@@ -267,10 +271,9 @@ function CompareList({ golf, choices, phone }: { golf: GolfSummary; choices: Boo
       </ul>
       {phone && (
         <a href={telHref(phone)} className="flex h-11 items-center justify-center gap-1.5 text-sm font-medium text-link">
-          <Phone className="size-4" aria-hidden /> {t('book.call')} · {phone}
+          <Phone className="size-4" aria-hidden /> {t('action.call')} · {phone}
         </a>
       )}
-      <p className="text-xs text-muted">{t('cmp.notice')}</p>
     </div>
   );
 }

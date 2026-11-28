@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { areaCell, isNonGolfVenue } from '../services/osm.ts';
+import { areaBbox, areaCell, isNonGolfVenue } from '../services/osm.ts';
 import { buildIcs, googleCalendarUrl } from '../../shared/calendar.ts';
 
 test('OSM : exclut footgolf, minigolf, disc-golf, practice et simulateurs', () => {
@@ -23,6 +23,19 @@ test('OSM : conserve les vrais parcours de golf', () => {
 test('OSM : maille géographique stable pour le cache', () => {
   const c = areaCell(46.2044, 6.1432);
   assert.deepEqual(c, { cLat: 46.25, cLon: 6.15 });
+});
+
+test('OSM : boîte englobante 100 km autour de Marbella couvre Estepona, Sotogrande et Málaga', () => {
+  const { cLat, cLon } = areaCell(36.51, -4.885);
+  const bb = areaBbox(cLat, cLon, 100);
+  const inside = (lat: number, lon: number) => lat >= bb.south && lat <= bb.north && lon >= bb.west && lon <= bb.east;
+  // Estepona Golf
+  assert.equal(inside(36.418, -5.207), true);
+  // Real Club Valderrama (Sotogrande)
+  assert.equal(inside(36.283, -5.327), true);
+  // El Candado / Añoreta (Málaga Est)
+  assert.equal(inside(36.718, -4.349), true);
+  assert.equal(inside(36.718, -4.236), true);
 });
 
 test('Calendrier : génère un fichier .ics valide et un lien Google Calendar', () => {

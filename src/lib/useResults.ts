@@ -60,7 +60,9 @@ export function useResults() {
     // Ceux dont l'ouverture sur le créneau est confirmée passent en premier, puis tri par distance.
     // Seuls les golfs dont l'indisponibilité est connue sont écartés : complet sur le créneau pour ce nombre de joueurs.
     // Ceux dont le moteur ne publie pas les départs restent proposés (« disponibilité à vérifier »).
-    const reachable = (g: (typeof all)[number]) => !!(g.phone || g.website || g.bookingUrl || g.offers?.length);
+    // Tout golf identifié (nommé ou joignable) reste visible : ne pas masquer des parcours réels d'OSM dont
+    // le téléphone ou le site web n'a pas encore été renseigné (ex. Torrequebrada, Estepona, Sotogrande…).
+    const reachable = (g: (typeof all)[number]) => !!(g.name?.trim() || g.phone || g.website || g.bookingUrl || g.offers?.length);
     const full = (id: string) => avail?.[id]?.status === 'full';
     // 3 niveaux clairs :
     // 0 = départs libres vérifiés en direct (Golfmanager…)

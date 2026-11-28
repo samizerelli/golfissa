@@ -19,6 +19,7 @@ export const SWISS_HUBS = [
   { name: 'St-Moritz', lat: 46.4908, lon: 9.8355 },
   { name: 'Évian', lat: 46.4006, lon: 6.59 },
   { name: 'Annecy', lat: 45.8992, lon: 6.1294 },
+  { name: 'Marbella', lat: 36.51, lon: -4.885, radiusKm: 100 },
 ] as const;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -31,7 +32,8 @@ export async function prewarmSwissCache(radiusKm = 50, pauseMs = 1200) {
   for (let i = 0; i < SWISS_HUBS.length; i++) {
     const hub = SWISS_HUBS[i];
     try {
-      const res = await golfsAround(hub.lat, hub.lon, radiusKm);
+      const r = 'radiusKm' in hub ? hub.radiusKm : radiusKm;
+      const res = await golfsAround(hub.lat, hub.lon, r);
       ok++;
       total += res.value.length;
     } catch (e) {

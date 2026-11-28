@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarClock, Car, ChevronRight, CircleHelp, Compass, MapPin, MessageCircle, Phone, PhoneCall, Search, X } from 'lucide-react';
+import { CalendarCheck, CalendarClock, Car, ChevronRight, CircleHelp, Compass, Globe, MapPin, MessageCircle, Phone, PhoneCall, Search, X } from 'lucide-react';
 import { Fragment, forwardRef, useRef, useState, type CSSProperties, type MouseEvent, type MutableRefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RADII_KM, type Availability, type GolfSummary, type RadiusKm, type TravelInfo } from '../../shared/types';
@@ -9,8 +9,9 @@ import { pricePerPerson, type GolfMatch } from '../lib/criteria';
 import { formatIntervals, intervalsOn, parseHours, useHoursLib } from '../lib/hours';
 import { telHref, whatsappMobile } from '../lib/links';
 import { useSettings } from '../lib/settings';
-import { useResults } from '../lib/useResults';
+import { hasOnlineBooking, useResults } from '../lib/useResults';
 import { DEFAULT_CRITERIA, useSearch, type Criteria } from '../state/search';
+import { BookingButton } from './BookingButton';
 import { GolfPhoto } from './GolfBits';
 import { LocationSearch } from './SearchControls';
 import { vtName } from '../lib/golf';
@@ -90,16 +91,22 @@ export function PricePerPerson({ golf, criteria, large = false, inCard = false }
   );
 }
 
-/** Départs libres sur le créneau (moteur de réservation consulté) ou « à vérifier » quand il ne le publie pas. */
-function AvailabilityLine({ avail }: { avail?: Availability }) {
+/** Départs libres en direct, réservation en ligne disponible, ou « à vérifier » quand le club ne publie rien. */
+function AvailabilityLine({ avail, online = false }: { avail?: Availability; online?: boolean }) {
   const { t, tp } = useI18n();
-  if (!avail) return null;
-  if (avail.status === 'available')
+  if (avail?.status === 'available')
     return (
       <span className="inline-flex items-center gap-1 text-xs font-semibold text-fairway-700 dark:text-fairway-300">
         <CalendarCheck className="size-3.5" aria-hidden /> {tp('s2.teeTimesFree', avail.count, { t: avail.first })}
       </span>
     );
+  if (online)
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-link">
+        <Globe className="size-3.5" aria-hidden /> {t('s2.onlineBooking')}
+      </span>
+    );
+  if (!avail) return null;
   return (
     <span className="inline-flex items-center gap-1 text-xs font-medium text-gold-ink">
       <CalendarClock className="size-3.5" aria-hidden /> {t('s2.availUnknown')}
@@ -188,10 +195,11 @@ function CompactPrice({ golf, criteria, hideCall = false }: { golf: GolfSummary;
 }
 
 /** Disponibilité ou horaires du jour, sur une seule ligne (version compacte). */
-function CompactStatus({ golf, match, avail, date }: { golf: GolfSummary; match?: GolfMatch; avail?: Availability; date: string }) {
+function CompactStatus({ golf, match, avail, online = false, date }: { golf: GolfSummary; match?: GolfMatch; avail?: Availability; online?: boolean; date: string }) {
   const { t, locale } = useI18n();
   const ready = useHoursLib();
   if (avail?.status === 'available') return <AvailabilityLine avail={avail} />;
+  if (online && match?.openInSlot !== false) return <span className="truncate text-xs font-semibold text-link">{t('s2.onlineBooking')}</span>;
   if (avail && match?.openInSlot !== false) return <span className="truncate text-xs font-medium text-gold-ink">{t('s2.contactClub')}</span>;
   const oh = parseHours(golf.openingHours, golf.lat, golf.lon);
   if (!golf.openingHours || (ready && !oh)) return <span className="truncate text-xs text-muted">{t('s2.hoursUnknown')}</span>;
@@ -211,8 +219,10 @@ const ResultCard = forwardRef<
   HTMLLIElement,
   { golf: GolfSummary; match?: GolfMatch; travel?: TravelInfo; avail?: Availability; dimUnconfirmed?: boolean; selected: boolean; compact?: boolean; onHover: (on: boolean) => void; onOpen: () => void; style?: CSSProperties }
 >(function ResultCard({ golf, match, travel, avail, dimUnconfirmed = true, selected, compact = false, onHover, onOpen, style }, ref) {
-  // Départs non confirmés : estompés seulement s'il y a des clubs en ligne au-dessus ; sinon pleine couleur et lisibilité
-  const unconfirmed = !!avail && avail.status !== 'available';
+  // Réservable en ligne (moteur direct ou plateforme) : toujours en pleine couleur avec bouton Réserver
+  const online = hasOnlineBooking(golf);
+  const liveAvailable = avail?.status === 'available';
+  const unconfirmed = !liveAvailable && !online && !!avail;
   const dimmed = unconfirmed && dimUnconfirmed;
   const { t, locale } = useI18n();
   const { money } = useSettings();
@@ -250,7 +260,7 @@ const ResultCard = forwardRef<
             </div>
             <div className="flex items-center justify-between gap-2">
               <span className="flex min-w-0">
-                <CompactStatus golf={golf} match={match} avail={avail} date={criteria.date} />
+                <CompactStatus golf={golf} match={match} avail={avail} online={online} date={criteria.date} />
               </span>
               {unconfirmed && golf.phone ? (
                 <ContactClub golf={golf} compact />
@@ -305,17 +315,21 @@ const ResultCard = forwardRef<
             {golf.isDemo && <Badge tone="demo">{t('demo.badge')}</Badge>}
           </p>
           {/* Note et disponibilité : affichées uniquement quand une info existe (pas de bruit sur les cartes) */}
-          {(golf.rating || avail) && (
+          {(golf.rating || avail || online) && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <RatingLine golf={golf} hideEmpty />
-              <AvailabilityLine avail={avail} />
+              <AvailabilityLine avail={avail} online={online} />
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
             <SlotStatus golf={golf} match={match} date={criteria.date} hideUnknown />
             <span className="ml-auto flex shrink-0 items-center gap-1">
-              {unconfirmed && <ContactClub golf={golf} />}
-              {!unconfirmed && golf.phone && !pricePerPerson(golf, criteria) && (
+              {liveAvailable || online ? (
+                <BookingButton golf={golf} compact />
+              ) : (
+                unconfirmed && <ContactClub golf={golf} />
+              )}
+              {!liveAvailable && !online && !unconfirmed && golf.phone && !pricePerPerson(golf, criteria) && (
                 <a
                   href={telHref(golf.phone)}
                   onClick={(e) => e.stopPropagation()}
@@ -347,8 +361,8 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
   const q = fold(query.trim());
   const searching = q.length > 0;
   const visible = searching ? all.filter((g) => fold(g.name ?? '').includes(q)) : listed;
-  // Premier golf non confirmé : un intertitre sépare les départs libres confirmés de ceux à confirmer avec le club
-  const firstUnconfirmed = availKnown && !searching ? visible.findIndex((g) => !confirmed(g.id)) : -1;
+  // Premier golf sans réservation en ligne : un intertitre sépare les clubs réservables en ligne de ceux à contacter directement
+  const firstUnconfirmed = availKnown && !searching ? visible.findIndex((g) => !confirmed(g)) : -1;
   const unconfirmedCount = firstUnconfirmed >= 0 ? visible.length - confirmedCount : 0;
   // Aucun départ vérifiable en ligne mais des golfs à contacter : ne pas laisser croire qu'ils sont complets
   const noneOnline = availKnown && !searching && confirmedCount === 0 && unconfirmedCount > 0;

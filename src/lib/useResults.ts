@@ -1,10 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import type { TravelInfo } from '../../shared/types';
+import type { GolfSummary, TravelInfo } from '../../shared/types';
 import { useSearch } from '../state/search';
 import { matchGolf, passes, type GolfMatch } from './criteria';
 import { api } from './api';
 import { useHoursLib } from './hours';
+
+/** Un club est réservable en ligne s'il dispose d'un moteur de réservation ou d'au moins une plateforme partenaire. */
+export function hasOnlineBooking(g: GolfSummary) {
+  return Boolean(g.bookingUrl || g.offers?.some((o) => o.platform !== 'club_online' && o.ref));
+}
 
 export function useResults() {
   const { origin, radius, criteria, draft } = useSearch();
@@ -57,13 +62,16 @@ export function useResults() {
     // Ceux dont le moteur ne publie pas les départs restent proposés (« disponibilité à vérifier »).
     const reachable = (g: (typeof all)[number]) => !!(g.phone || g.website || g.bookingUrl || g.offers?.length);
     const full = (id: string) => avail?.[id]?.status === 'full';
-    // Ordre : départs libres confirmés, puis ouverture confirmée sur le créneau, puis le reste ;
-    // quand un filtre 9/18 trous est actif, les parcours dont le nombre de trous est confirmé passent devant ceux sans info
-    const rank = (id: string) => (avail?.[id]?.status === 'available' ? 0 : matches.get(id)!.openInSlot === true ? 1 : 2);
+    // 3 niveaux clairs :
+    // 0 = départs libres vérifiés en direct (Golfmanager…)
+    // 1 = réservation en ligne disponible (TeeOne, greenfee365, Leading Courses…)
+    // 2 = à confirmer directement avec le club (téléphone / WhatsApp)
+    const tier = (g: GolfSummary) => (avail?.[g.id]?.status === 'available' ? 0 : hasOnlineBooking(g) ? 1 : 2);
+    const openRank = (id: string) => (matches.get(id)!.openInSlot === true ? 0 : 1);
     const holesRank = (id: string) => (criteria.holes === 'any' ? 0 : matches.get(id)!.holesOk === true ? 0 : 1);
     const visible = all
       .filter((g) => reachable(g) && !full(g.id) && passes(matches.get(g.id)!, criteria))
-      .sort((a, b) => rank(a.id) - rank(b.id) || holesRank(a.id) - holesRank(b.id) || (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
+      .sort((a, b) => tier(a) - tier(b) || openRank(a.id) - openRank(b.id) || holesRank(a.id) - holesRank(b.id) || (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
     return { visible, matches };
     // hoursReady : on recalcule quand la bibliothèque d'horaires est chargée
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -73,10 +81,9 @@ export function useResults() {
   const hiddenFull = avail ? all.filter((g) => avail[g.id]?.status === 'full').map((g) => g.name) : [];
   // Disponibilité connue : réponse reçue, ou aucun golf dont on peut consulter les départs
   const availKnown = !!avail || ids.length === 0;
-  // Seuls les départs libres confirmés (jour, créneau, nombre de joueurs) comptent comme « disponibles » ;
-  // les autres golfs sont listés à part, « à confirmer avec le club »
-  const confirmed = (id: string) => avail?.[id]?.status === 'available';
-  const confirmedCount = visible.filter((g) => confirmed(g.id)).length;
+  // Réservables en ligne : départs vérifiés en direct OU lien/plateforme de réservation en ligne
+  const confirmed = (g: GolfSummary) => avail?.[g.id]?.status === 'available' || hasOnlineBooking(g);
+  const confirmedCount = visible.filter(confirmed).length;
   // Rafraîchissement en cours (nouveau rayon, filtres pas encore appliqués, disponibilités) : résultats conservés, état léger
   const refreshing = (golfsQ.isFetching && !!golfsQ.data) || availQ.isFetching || draft !== criteria;
   return { golfsQ, all, visible, matches, travel, travelLoading, avail, availLoading: availQ.isFetching, availKnown, confirmed, confirmedCount, hiddenFull, refreshing };

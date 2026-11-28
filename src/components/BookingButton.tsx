@@ -44,7 +44,7 @@ function Option({ href, icon, title, hint, external = true, primary = false }: {
  * on propose le lien de réservation connu, le site officiel, ou une demande de départ préremplie
  * (e-mail / WhatsApp) — jamais de confirmation affichée à la place du golf.
  */
-export function BookingButton({ golf, size = 'sm' }: { golf: GolfSummary; size?: 'sm' | 'md' }) {
+export function BookingButton({ golf, size = 'sm', compact = false }: { golf: GolfSummary; size?: 'sm' | 'md'; compact?: boolean }) {
   const { t, locale } = useI18n();
   const { playAt, criteria } = useSearch();
   const [open, setOpen] = useState(false);
@@ -65,6 +65,10 @@ export function BookingButton({ golf, size = 'sm' }: { golf: GolfSummary; size?:
   const body = t('book.body', { players, date: niceDate, time, golf: golfLabel });
   const nothing = !golf.bookingUrl && !golf.website && !email && !phone;
 
+  const btnCls = compact
+    ? 'inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full bg-fairway-700 px-3 text-xs font-semibold text-white whitespace-nowrap shadow-[0_3px_10px_rgba(31,93,74,0.22)] transition-transform active:scale-95 hover:bg-fairway-600 dark:bg-fairway-300 dark:text-fairway-950'
+    : buttonClass('primary', size);
+
   // Plusieurs façons de réserver (club, plateformes) : comparatif, chaque ligne ouvre la page déjà réglée
   const choices = bookingChoices(golf, criteria);
   if (choices.length > 1) {
@@ -77,10 +81,10 @@ export function BookingButton({ golf, size = 'sm' }: { golf: GolfSummary; size?:
             haptic();
             setCompareOpen(true);
           }}
-          className={buttonClass('primary', size)}
+          className={btnCls}
           aria-haspopup="dialog"
         >
-          <Ticket className="size-4" aria-hidden />
+          <Ticket className={compact ? 'size-3.5' : 'size-4'} aria-hidden />
           {t('action.book')}
         </button>
         <Dialog open={compareOpen} onClose={() => setCompareOpen(false)} title={`${t('cmp.title')} · ${golf.name || t('card.unnamed')}`}>
@@ -103,12 +107,12 @@ export function BookingButton({ golf, size = 'sm' }: { golf: GolfSummary; size?:
           e.stopPropagation();
           haptic();
         }}
-        className={buttonClass('primary', size)}
+        className={btnCls}
         title={link.filled.date ? t('book.prefilledFor', { date: when, n: criteria.players }) : t('book.onlineHint')}
       >
-        <Ticket className="size-4" aria-hidden />
+        <Ticket className={compact ? 'size-3.5' : 'size-4'} aria-hidden />
         {t('action.book')}
-        <ExternalLink className="size-3.5 opacity-60" aria-hidden />
+        <ExternalLink className={compact ? 'size-3 opacity-70' : 'size-3.5 opacity-60'} aria-hidden />
       </a>
     );
   }
@@ -125,10 +129,10 @@ export function BookingButton({ golf, size = 'sm' }: { golf: GolfSummary; size?:
           setPlayers(criteria.players);
           setOpen(true);
         }}
-        className={buttonClass('primary', size)}
+        className={btnCls}
         aria-haspopup="dialog"
       >
-        <Ticket className="size-4" aria-hidden />
+        <Ticket className={compact ? 'size-3.5' : 'size-4'} aria-hidden />
         {t('action.book')}
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title={`${t('book.title')} · ${golf.name || t('card.unnamed')}`}>

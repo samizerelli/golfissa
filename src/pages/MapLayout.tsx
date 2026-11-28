@@ -76,7 +76,7 @@ export function MapLayout() {
   const desktop = useMediaQuery('(min-width: 1024px)');
   const invite = useMatch('/inviter/:id');
   const inviteId = invite?.params.id ? decodeURIComponent(invite.params.id) : null;
-  const { origin, radius, selectedId, setSelectedId, hoverId, mapHint } = useSearch();
+  const { origin, radius, fitTrigger, viewport, setViewport, selectedId, setSelectedId, hoverId, mapHint } = useSearch();
   const { visible, all } = useResults();
   const { money, convert } = useSettings();
   const cardRefs = useRef(new Map<string, HTMLElement>());
@@ -137,12 +137,15 @@ export function MapLayout() {
         origin={origin}
         golfs={golfsOnMap}
         radiusKm={radius}
+        fitTrigger={fitTrigger}
+        hasViewport={!!viewport}
         selectedId={inviteId ?? selectedId}
         onSelect={selectFromMap}
+        onViewportChange={setViewport}
         unnamedLabel={t('card.unnamed')}
         labelFor={labelFor}
         insets={insets}
-        showRadius={!inviteId}
+        showRadius={!inviteId && !viewport}
         focus={inviteId ? inviteGolf : null}
         highlightId={inviteId ? null : hoverId}
         hint={mapHint}

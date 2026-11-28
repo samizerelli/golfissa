@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ExternalLink, Globe, Mail, MapPin, MessageCircle, Navigation, Pencil, Phone, Search } from 'lucide-react';
+import { ArrowLeft, CalendarCheck, ExternalLink, Globe, Mail, MapPin, MessageCircle, Navigation, Pencil, Phone, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { GolfDetail, PriceCategory, PriceRow } from '../../shared/types';
@@ -18,12 +18,20 @@ import { inDateRange, priceMatrix } from '../lib/prices';
 import { useSettings } from '../lib/settings';
 import { useSearch } from '../state/search';
 
-/** Bloc fusionné : liste directe des options de réservation cliquables avec leurs prix. */
+/** Bloc fusionné : liste directe des options de réservation cliquables avec leurs prix (temps réel si disponible). */
 function BookPricesSection({ golf, onBooked }: { golf: GolfDetail; onBooked: () => void }) {
   const { t, tp, locale } = useI18n();
   const { money } = useSettings();
   const { criteria } = useSearch();
-  const choices = bookingChoices(golf, criteria);
+  const hasLiveEngine = Boolean(golf.bookingUrl && /\.golfmanager\.com\b/i.test(golf.bookingUrl));
+  const liveQ = useQuery({
+    queryKey: ['availability', golf.id, criteria.date, criteria.timeFrom, criteria.timeTo, criteria.players],
+    queryFn: ({ signal }) => api.availability([golf.id], criteria.date, criteria.timeFrom, criteria.timeTo, criteria.players, signal),
+    enabled: hasLiveEngine,
+    staleTime: 60_000,
+  });
+  const liveAvail = liveQ.data?.[golf.id];
+  const choices = bookingChoices(golf, criteria, liveAvail);
   const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
 
   const wa = whatsappNumber(golf.phone);
@@ -43,6 +51,12 @@ function BookPricesSection({ golf, onBooked }: { golf: GolfDetail; onBooked: () 
           {day(criteria.date)} · {criteria.timeFrom}–{criteria.timeTo} · {tp('bar.players', criteria.players)}
         </span>
       </div>
+      {liveAvail?.status === 'available' && (
+        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-fairway-700 dark:text-fairway-300">
+          <CalendarCheck className="size-4" aria-hidden />
+          {tp('s2.teeTimesFree', liveAvail.count, { t: liveAvail.first })}
+        </p>
+      )}
 
       {choices.length > 0 ? (
         <ul className="space-y-2">

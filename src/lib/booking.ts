@@ -1,4 +1,4 @@
-import type { BookingOffer, Currency, GolfSummary } from '../../shared/types';
+import type { Availability, BookingOffer, Currency, GolfSummary } from '../../shared/types';
 import type { Criteria } from '../state/search';
 import { pricePerPerson } from './criteria';
 
@@ -89,25 +89,36 @@ function platformUrl(o: BookingOffer, date: string) {
   return null;
 }
 
+/** Un relevé manuel ancien (> 7 jours d'écart avec la date recherchée) n'est plus fiable : on affiche « Voir le prix ». */
+function isFreshObserved(observedFor: string | null | undefined, targetDate: string) {
+  if (!observedFor || !/^\d{4}-\d{2}-\d{2}$/.test(observedFor) || !/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) return false;
+  const a = new Date(`${observedFor}T12:00:00Z`).getTime();
+  const b = new Date(`${targetDate}T12:00:00Z`).getTime();
+  return Math.abs(b - a) <= 7 * 86_400_000;
+}
+
 /**
- * Tous les moyens de réserver ce golf, du moins cher au plus cher : tarif officiel du club pour la date choisie,
- * prix en ligne du club et prix des plateformes relevés (datés). Aucun prix n'est estimé : un canal sans prix
- * connu est listé « à consulter ».
+ * Tous les moyens de réserver ce golf, du moins cher au plus cher : tarif temps réel (si disponible),
+ * tarif officiel du club pour la date choisie, et offres plateformes récentes. Les relevés obsolètes (> 7 j)
+ * sont affichés « à consulter » pour ne jamais montrer un ancien tarif trompeur.
  */
-export function bookingChoices(golf: GolfSummary, c: Criteria): BookingChoice[] {
+export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Availability): BookingChoice[] {
   const prefill = { date: c.date, timeFrom: c.timeFrom, timeTo: c.timeTo, players: c.players };
   const club = golf.bookingUrl ? prefilledBookingUrl(golf.bookingUrl, prefill) : golf.website ? { url: golf.website, filled: { date: false, players: false, halfDay: false } } : null;
   const list: BookingChoice[] = [];
+  const liveMin = liveAvail?.status === 'available' && liveAvail.minPrice != null ? liveAvail.minPrice : null;
   if (club) {
     const p = pricePerPerson(golf, c);
+    const amount = liveMin ?? p?.amount ?? null;
+    const currency: Currency = liveMin != null ? 'EUR' : (p?.currency ?? 'EUR');
     list.push({
       key: 'club',
       kind: 'club',
       name: golf.name,
       url: club.url,
-      amount: p?.amount ?? null,
-      currency: p?.currency ?? 'EUR',
-      basis: p ? 'date' : 'none',
+      amount,
+      currency,
+      basis: amount != null ? 'date' : 'none',
       observedFor: null,
       note: p?.note ?? null,
       prefilled: club.filled.date,
@@ -115,8 +126,9 @@ export function bookingChoices(golf: GolfSummary, c: Criteria): BookingChoice[] 
     });
   }
   for (const [i, o] of (golf.offers ?? []).entries()) {
+    const fresh = o.amount != null && isFreshObserved(o.observedFor, c.date);
     if (o.platform === 'club_online') {
-      if (!club || o.amount == null) continue;
+      if (!club || !fresh || liveMin != null) continue;
       list.push({ key: `club_online-${i}`, kind: 'club_online', name: golf.name, url: club.url, amount: o.amount, currency: o.currency, basis: 'observed', observedFor: o.observedFor, note: o.note ?? null, prefilled: club.filled.date, cheapest: false });
       continue;
     }
@@ -127,11 +139,11 @@ export function bookingChoices(golf: GolfSummary, c: Criteria): BookingChoice[] 
       kind: 'platform',
       name: PLATFORM_NAMES[o.platform] ?? o.platform,
       url,
-      amount: o.amount,
+      amount: fresh ? o.amount : null,
       currency: o.currency,
-      basis: o.amount == null ? 'none' : 'observed',
-      observedFor: o.observedFor,
-      note: o.note ?? null,
+      basis: fresh ? 'observed' : 'none',
+      observedFor: fresh ? o.observedFor : null,
+      note: fresh ? (o.note ?? null) : null,
       prefilled: true,
       cheapest: false,
     });

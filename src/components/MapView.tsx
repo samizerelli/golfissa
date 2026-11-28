@@ -1,10 +1,11 @@
 import L from '../lib/leafletGlobal';
 import 'leaflet.markercluster';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type MutableRefObject } from 'react';
 import { Circle, MapContainer, Marker, TileLayer, Tooltip, useMap } from 'react-leaflet';
-import type { GolfSummary } from '../../shared/types';
+import type { GolfSummary, RadiusKm } from '../../shared/types';
 import { useI18n } from '../i18n';
-import type { Origin } from '../state/search';
+import { haversineKm } from '../lib/geo';
+import type { MapViewport, Origin } from '../state/search';
 
 const EUROPE: L.LatLngExpression = [44.5, 2];
 const FLAG_SVG =
@@ -34,22 +35,69 @@ const hasSize = (map: L.Map) => {
   return s.x > 0 && s.y > 0;
 };
 
-/** Cadrage exact sur le cercle du rayon de recherche autour du point de départ (recadré quand le rayon change). */
-function FitToRadius({ origin, radiusKm, insets, hint }: { origin: Origin | null; radiusKm: number; insets: Insets; hint: { lat: number; lon: number } | null }) {
+/** Arrondit le rayon visible sur l'écran au palier serveur (10 / 25 / 50 / 100 km) qui le couvre. */
+function snapRadiusKm(km: number): RadiusKm {
+  if (km <= 12) return 10;
+  if (km <= 30) return 25;
+  if (km <= 60) return 50;
+  return 100;
+}
+
+/** Cadrage exact sur le cercle du rayon de recherche (uniquement sur action de filtre, jamais pour contrer le zoom utilisateur). */
+function FitToRadius({
+  origin,
+  radiusKm,
+  fitTrigger,
+  hasViewport,
+  insets,
+  hint,
+  programmaticRef,
+}: {
+  origin: Origin | null;
+  radiusKm: number;
+  fitTrigger: number;
+  hasViewport: boolean;
+  insets: Insets;
+  hint: { lat: number; lon: number } | null;
+  programmaticRef: MutableRefObject<boolean>;
+}) {
   const map = useMap();
-  // insets : recadre la carte quand le tiroir mobile ou les panneaux desktop changent
+  // On ne recadre que sur un changement d'origine, un clic dans le sélecteur de rayon (fitTrigger) ou un changement de panneau hors exploration manuelle
   const key = origin
-    ? `${origin.lat},${origin.lon},${radiusKm},${insets.left},${insets.right ?? 0},${insets.bottom}`
+    ? `${origin.lat},${origin.lon},${fitTrigger},${insets.left},${insets.right ?? 0},${insets.bottom}`
     : hint
       ? `hint:${hint.lat},${hint.lon}`
       : 'none';
   const last = useRef('');
   useEffect(() => {
+    let fallback: ReturnType<typeof setTimeout> | null = null;
+    const clear = () => {
+      programmaticRef.current = false;
+      if (fallback) {
+        clearTimeout(fallback);
+        fallback = null;
+      }
+      map.off('moveend', clear);
+      map.off('dragstart', clear);
+    };
     const run = () => {
+      if (hasViewport) {
+        // L'utilisateur explore la carte manuellement : mémoriser la clé sans recadrer si seul le tiroir bouge
+        last.current = key;
+        return;
+      }
       if (key === last.current || key === 'none' || !hasSize(map)) return;
       last.current = key;
+      programmaticRef.current = true;
+      map.once('moveend', clear);
+      map.once('dragstart', clear);
+      // Sécurité si flyToBounds est un no-op (carte déjà exactement cadrée)
+      fallback = setTimeout(clear, 1500);
       if (!origin && hint) return void map.flyTo([hint.lat, hint.lon], 10, { duration: 0.9 });
-      if (!origin) return;
+      if (!origin) {
+        clear();
+        return;
+      }
       // Boîte englobant le cercle : diamètre = 2 × rayon
       const bounds = L.latLng(origin.lat, origin.lon).toBounds(radiusKm * 2000);
       map.flyToBounds(bounds, {
@@ -63,8 +111,73 @@ function FitToRadius({ origin, radiusKm, insets, hint }: { origin: Origin | null
     map.on('resize', run);
     return () => {
       map.off('resize', run);
+      if (fallback) clearTimeout(fallback);
+      map.off('moveend', clear);
+      map.off('dragstart', clear);
     };
-  }, [key, origin, radiusKm, map, insets, hint]);
+  }, [key, origin, radiusKm, hasViewport, map, insets, hint, programmaticRef]);
+  return null;
+}
+
+/**
+ * Suit le zoom et le déplacement manuels de la carte : calcule la zone réellement visible (hors panneaux/tiroir)
+ * et met à jour en direct le périmètre et la liste des parcours.
+ */
+function ViewportTracker({
+  enabled,
+  insets,
+  programmaticRef,
+  onChange,
+}: {
+  enabled: boolean;
+  insets: Insets;
+  programmaticRef: MutableRefObject<boolean>;
+  onChange?: (v: MapViewport) => void;
+}) {
+  const map = useMap();
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const insetsRef = useRef(insets);
+  insetsRef.current = insets;
+
+  useEffect(() => {
+    if (!enabled || !onChangeRef.current) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onMoveEnd = () => {
+      if (programmaticRef.current || !hasSize(map)) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (programmaticRef.current || !hasSize(map)) return;
+        const size = map.getSize();
+        const ins = insetsRef.current;
+        const left = ins.left;
+        const right = size.x - (ins.right ?? 0);
+        const top = ins.top;
+        const bottom = size.y - ins.bottom;
+        // Si la carte est presque entièrement masquée (tiroir plein écran), ne pas altérer la recherche
+        if (right - left < 80 || bottom - top < 80) return;
+        const nw = map.containerPointToLatLng([left, top]);
+        const se = map.containerPointToLatLng([right, bottom]);
+        const c = map.containerPointToLatLng([(left + right) / 2, (top + bottom) / 2]);
+        const south = Math.min(nw.lat, se.lat);
+        const north = Math.max(nw.lat, se.lat);
+        const west = Math.min(nw.lng, se.lng);
+        const east = Math.max(nw.lng, se.lng);
+        const cornerKm = haversineKm(c.lat, c.lng, north, east);
+        onChangeRef.current?.({
+          bounds: { south, west, north, east },
+          center: { lat: c.lat, lon: c.lng },
+          radiusKm: snapRadiusKm(cornerKm),
+        });
+      }, 200);
+    };
+    map.on('moveend', onMoveEnd);
+    return () => {
+      if (timer) clearTimeout(timer);
+      map.off('moveend', onMoveEnd);
+    };
+  }, [enabled, map, programmaticRef]);
+
   return null;
 }
 
@@ -129,6 +242,7 @@ function GolfMarkers({
   insets,
   highlightId,
   follow,
+  programmaticRef,
 }: {
   golfs: GolfSummary[];
   highlightId: string | null;
@@ -139,6 +253,7 @@ function GolfMarkers({
   labelFor: (g: GolfSummary) => string | null;
   unnamedLabel: string;
   insets: Insets;
+  programmaticRef: MutableRefObject<boolean>;
 }) {
   const map = useMap();
   const group = useRef<L.MarkerClusterGroup | null>(null);
@@ -232,11 +347,19 @@ function GolfMarkers({
         const size = map.getSize();
         const free = L.bounds([ins.left + 30, ins.top + 30], [size.x - (ins.right ?? 0) - 30, size.y - ins.bottom - 30]);
         const pt = map.latLngToContainerPoint(sel.m.getLatLng());
-        if (!free.contains(pt)) map.panBy(pt.subtract(free.getCenter()), { animate: true, duration: 0.5 });
+        if (!free.contains(pt)) {
+          programmaticRef.current = true;
+          const clearPan = () => {
+            programmaticRef.current = false;
+          };
+          map.once('moveend', clearPan);
+          setTimeout(clearPan, 800);
+          map.panBy(pt.subtract(free.getCenter()), { animate: true, duration: 0.5 });
+        }
       });
     }
     if (prev && prev !== selectedId) markers.current.get(prev)?.m.setZIndexOffset(0);
-  }, [selectedId, map, follow]);
+  }, [selectedId, map, follow, programmaticRef]);
 
   // Surbrillance au survol de la liste : on change seulement l'apparence du marqueur
   useEffect(() => {
@@ -258,8 +381,11 @@ export function MapView({
   origin,
   golfs,
   radiusKm,
+  fitTrigger = 0,
+  hasViewport = false,
   selectedId,
   onSelect,
+  onViewportChange,
   unnamedLabel,
   labelFor,
   insets = { top: 0, bottom: 0, left: 0 },
@@ -271,8 +397,11 @@ export function MapView({
   origin: Origin | null;
   golfs: GolfSummary[];
   radiusKm: number;
+  fitTrigger?: number;
+  hasViewport?: boolean;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  onViewportChange?: (v: MapViewport) => void;
   unnamedLabel: string;
   labelFor: (g: GolfSummary) => string | null;
   /** Zones couvertes par l'interface (barre de recherche, tiroir, panneau) à éviter lors du cadrage */
@@ -285,6 +414,7 @@ export function MapView({
   hint?: { lat: number; lon: number } | null;
 }) {
   const { t } = useI18n();
+  const programmaticRef = useRef(false);
 
   return (
     <section aria-label={t('map.label')} className="absolute inset-0">
@@ -297,7 +427,18 @@ export function MapView({
           className="map-tiles"
         />
         <AutoResize />
-        {!focus && <FitToRadius origin={origin} radiusKm={radiusKm} insets={insets} hint={hint} />}
+        {!focus && (
+          <FitToRadius
+            origin={origin}
+            radiusKm={radiusKm}
+            fitTrigger={fitTrigger}
+            hasViewport={hasViewport}
+            insets={insets}
+            hint={hint}
+            programmaticRef={programmaticRef}
+          />
+        )}
+        <ViewportTracker enabled={!focus && !!origin} insets={insets} programmaticRef={programmaticRef} onChange={onViewportChange} />
         <FocusGolf golf={focus} insets={insets} />
         {origin && (
           <>
@@ -317,7 +458,7 @@ export function MapView({
             </Marker>
           </>
         )}
-        <GolfMarkers golfs={golfs} selectedId={selectedId} highlightId={highlightId} onSelect={onSelect} labelFor={labelFor} unnamedLabel={unnamedLabel} insets={insets} follow={!focus} />
+        <GolfMarkers golfs={golfs} selectedId={selectedId} highlightId={highlightId} onSelect={onSelect} labelFor={labelFor} unnamedLabel={unnamedLabel} insets={insets} follow={!focus} programmaticRef={programmaticRef} />
       </MapContainer>
     </section>
   );

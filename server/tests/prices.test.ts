@@ -61,6 +61,13 @@ test('comparatif : du moins cher au plus cher, liens datés, aucun prix inventé
   assert.equal(list[0].url, 'https://greenfee365.com/golf-course/test-golf?date=2026-10-24');
   assert.equal(list.find((x) => x.kind === 'club')?.basis, 'date');
   assert.equal(cheaperElsewhere(golf, c)?.amount, 104.38);
+  // Relevé ancien (> 7 jours) : le prix figé n'est pas affiché comme tarif du jour
+  const later = bookingChoices(golf, { ...c, date: '2026-11-29' });
+  assert.equal(later.find((x) => x.name === 'greenfee365')?.amount, null);
+  assert.equal(later.find((x) => x.name === 'greenfee365')?.basis, 'none');
+  // Prix temps réel Golfmanager : prime sur la grille statique
+  const live = bookingChoices(golf, { ...c, date: '2026-11-29' }, { status: 'available', source: 'golfmanager', count: 5, first: '08:20', minPrice: 92 });
+  assert.equal(live.find((x) => x.kind === 'club')?.amount, 92);
 });
 
 test('créneau par défaut = heure de l’appareil arrondie, filtres repris de l’adresse', async () => {

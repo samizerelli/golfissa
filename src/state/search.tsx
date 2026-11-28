@@ -9,6 +9,19 @@ export interface Origin {
   source: 'gps' | 'ip' | 'search';
 }
 
+export interface MapBounds {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+}
+
+export interface MapViewport {
+  bounds: MapBounds;
+  center: { lat: number; lon: number };
+  radiusKm: RadiusKm;
+}
+
 export type SortKey = 'distance' | 'price' | 'rating';
 export type HolesFilter = 'any' | '9' | '18';
 
@@ -89,6 +102,11 @@ interface Ctx {
   setOrigin: (o: Origin | null) => void;
   radius: RadiusKm;
   setRadius: (r: RadiusKm) => void;
+  /** Compteur incrémenté uniquement quand l'utilisateur choisit un lieu/rayon dans les filtres (pour recadrer la carte sans boucler sur le zoom) */
+  fitTrigger: number;
+  /** Zone visible de la carte après un zoom / déplacement manuel de l'utilisateur */
+  viewport: MapViewport | null;
+  setViewport: (v: MapViewport | null) => void;
   playAt: Date;
   isNow: boolean;
   selectedId: string | null;
@@ -105,9 +123,11 @@ const SearchContext = createContext<Ctx | null>(null);
  * (localStorage, URL) ni sur le serveur.
  */
 export function SearchProvider({ children }: { children: ReactNode }) {
-  const [origin, setOrigin] = useState<Origin | null>(null);
+  const [origin, setOriginState] = useState<Origin | null>(null);
   const [initial] = useState(() => criteriaFromUrl(window.location.pathname === '/' ? window.location.search : ''));
-  const [radius, setRadius] = useState<RadiusKm>(initial.radius ?? 25);
+  const [radius, setRadiusState] = useState<RadiusKm>(initial.radius ?? 25);
+  const [fitTrigger, setFitTrigger] = useState(0);
+  const [viewport, setViewportState] = useState<MapViewport | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Criteria>(initial.criteria);
@@ -158,11 +178,23 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       setMapHint,
       origin,
       setOrigin: (o) => {
-        setOrigin(o);
+        setOriginState(o);
+        setViewportState(null);
+        setFitTrigger((n) => n + 1);
         setSelectedId(null);
       },
       radius,
-      setRadius,
+      setRadius: (r) => {
+        setRadiusState(r);
+        setViewportState(null);
+        setFitTrigger((n) => n + 1);
+      },
+      fitTrigger,
+      viewport,
+      setViewport: (v) => {
+        setViewportState(v);
+        if (v) setRadiusState(v.radiusKm);
+      },
       playAt,
       isNow,
       selectedId,
@@ -170,7 +202,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       hoverId,
       setHoverId,
     };
-  }, [hoverId, origin, radius, selectedId, now, criteria, draft, mapHint]);
+  }, [hoverId, origin, radius, fitTrigger, viewport, selectedId, now, criteria, draft, mapHint]);
 
   return <SearchContext.Provider value={value}>{children}</SearchContext.Provider>;
 }

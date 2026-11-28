@@ -4,6 +4,7 @@ import type { GolfSummary, TravelInfo } from '../../shared/types';
 import { useSearch } from '../state/search';
 import { matchGolf, passes, type GolfMatch } from './criteria';
 import { api } from './api';
+import { haversineKm } from './geo';
 import { useHoursLib } from './hours';
 
 /** Un club est réservable en ligne s'il dispose d'un moteur de réservation ou d'au moins une plateforme partenaire. */
@@ -11,26 +12,46 @@ export function hasOnlineBooking(g: GolfSummary) {
   return Boolean(g.bookingUrl || g.offers?.some((o) => o.platform !== 'club_online' && o.ref));
 }
 
+const snapCoord = (v: number) => Math.round(v * 50) / 50; // ~2 km pour maximiser les hits de cache lors d'un déplacement carte
+
 export function useResults() {
-  const { origin, radius, criteria, draft } = useSearch();
+  const { origin, radius, viewport, criteria, draft } = useSearch();
   const hoursReady = useHoursLib();
 
+  // Si l'utilisateur explore la carte (zoom / déplacement), on charge autour du centre visible avec le rayon couvrant l'écran
+  const queryLat = viewport ? snapCoord(viewport.center.lat) : origin?.lat;
+  const queryLon = viewport ? snapCoord(viewport.center.lon) : origin?.lon;
+  const queryRadius = viewport ? viewport.radiusKm : radius;
+
   const golfsQ = useQuery({
-    queryKey: ['golfs', origin?.lat, origin?.lon, radius],
-    queryFn: ({ signal }) => api.golfs(origin!.lat, origin!.lon, radius, signal),
-    enabled: !!origin,
+    queryKey: ['golfs', queryLat, queryLon, queryRadius],
+    queryFn: ({ signal }) => api.golfs(queryLat!, queryLon!, queryRadius, signal),
+    enabled: queryLat != null && queryLon != null,
     staleTime: 2 * 60_000,
     retry: (count, err) => count < 1 && (err as { status?: number }).status !== 400,
-    // Rayon réduit au même endroit : on filtre instantanément ; rayon élargi ou nouveau lieu : pas de faux anciens résultats
+    // En exploration carte ou rayon réduit : garder les résultats précédents pour un zoom fluide en direct
     placeholderData: (prev, prevQuery) =>
-      prevQuery?.queryKey[1] === origin?.lat &&
-      prevQuery?.queryKey[2] === origin?.lon &&
-      Number(prevQuery?.queryKey[3] ?? 0) > radius
+      viewport ||
+      (prevQuery?.queryKey[1] === queryLat &&
+        prevQuery?.queryKey[2] === queryLon &&
+        Number(prevQuery?.queryKey[3] ?? 0) > queryRadius)
         ? prev
         : undefined,
   });
-  // Rayon réduit : les golfs déjà chargés hors du nouveau cercle disparaissent tout de suite, sans attendre le serveur
-  const all = useMemo(() => (golfsQ.data?.golfs ?? []).filter((g) => g.distanceKm == null || g.distanceKm <= radius), [golfsQ.data, radius]);
+
+  // Filtrage en temps réel : soit sur la zone visible à l'écran (zoom/pan carte), soit dans le cercle du rayon choisi
+  const all = useMemo(() => {
+    const raw = golfsQ.data?.golfs ?? [];
+    if (viewport) {
+      const { south, west, north, east } = viewport.bounds;
+      const padLat = (north - south) * 0.04;
+      const padLon = (east - west) * 0.04;
+      return raw
+        .filter((g) => g.lat >= south - padLat && g.lat <= north + padLat && g.lon >= west - padLon && g.lon <= east + padLon)
+        .map((g) => (origin ? { ...g, distanceKm: Math.round(haversineKm(origin.lat, origin.lon, g.lat, g.lon) * 10) / 10 } : g));
+    }
+    return raw.filter((g) => g.distanceKm == null || g.distanceKm <= radius);
+  }, [golfsQ.data, radius, viewport, origin]);
 
   const nearest = useMemo(() => all.slice(0, 40).map((g) => ({ id: g.id, lat: g.lat, lon: g.lon })), [all]);
   const travelQ = useQuery({

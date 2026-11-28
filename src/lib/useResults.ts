@@ -57,11 +57,13 @@ export function useResults() {
     // Ceux dont le moteur ne publie pas les départs restent proposés (« disponibilité à vérifier »).
     const reachable = (g: (typeof all)[number]) => !!(g.phone || g.website || g.bookingUrl || g.offers?.length);
     const full = (id: string) => avail?.[id]?.status === 'full';
-    // Ordre : départs libres confirmés, puis ouverture confirmée sur le créneau, puis le reste ; ensuite la distance
+    // Ordre : départs libres confirmés, puis ouverture confirmée sur le créneau, puis le reste ;
+    // quand un filtre 9/18 trous est actif, les parcours dont le nombre de trous est confirmé passent devant ceux sans info
     const rank = (id: string) => (avail?.[id]?.status === 'available' ? 0 : matches.get(id)!.openInSlot === true ? 1 : 2);
+    const holesRank = (id: string) => (criteria.holes === 'any' ? 0 : matches.get(id)!.holesOk === true ? 0 : 1);
     const visible = all
       .filter((g) => reachable(g) && !full(g.id) && passes(matches.get(g.id)!, criteria))
-      .sort((a, b) => rank(a.id) - rank(b.id) || (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
+      .sort((a, b) => rank(a.id) - rank(b.id) || holesRank(a.id) - holesRank(b.id) || (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
     return { visible, matches };
     // hoursReady : on recalcule quand la bibliothèque d'horaires est chargée
     // eslint-disable-next-line react-hooks/exhaustive-deps

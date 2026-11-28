@@ -254,9 +254,7 @@ function HoursSection({ golf }: { golf: GolfDetail }) {
           })}
         </tbody>
       </table>
-      <p className="text-xs text-muted">
-        {t('hours.localTime')} {t('hours.raw', { h: golf.openingHours ?? '' })}
-      </p>
+      <p className="text-xs text-muted">{t('hours.localTime')}</p>
     </div>
   );
 }
@@ -361,10 +359,12 @@ export function GolfPage() {
   const session = useQuery({ queryKey: ['admin-session'], queryFn: api.admin.session, staleTime: 60_000, retry: false });
 
   // Page précédente de l'app, sinon la carte (jamais bloqué sur la fiche, même ouverte par un lien)
-  const goBack = () => (hasAppHistory() ? navigate(-1) : navigate('/'));
+  const fromApp = hasAppHistory();
+  const backLabel = fromApp ? t('nav.back') : t('detail.back');
+  const goBack = () => (fromApp ? navigate(-1) : navigate('/'));
   const back = (
     <button type="button" onClick={goBack} className="glass glass-interactive inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold">
-      <ArrowLeft className="size-4" aria-hidden /> {t('detail.back')}
+      <ArrowLeft className="size-4" aria-hidden /> {backLabel}
     </button>
   );
 
@@ -406,7 +406,7 @@ export function GolfPage() {
             style={{ viewTransitionName: vtName(g.id) }}
           />
           <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-            <GlassButton round onClick={goBack} aria-label={t('detail.back')}>
+            <GlassButton round onClick={goBack} aria-label={backLabel}>
               <ArrowLeft className="size-5" aria-hidden />
             </GlassButton>
             <div className="flex gap-2">
@@ -453,7 +453,7 @@ export function GolfPage() {
         <Link to={`/inviter/${encodeURIComponent(g.id)}`} viewTransition className={cx(buttonClass('primary'), 'h-14 w-full text-base')}>
           <Flag className="size-5" aria-hidden /> {t('detail.organize')}
         </Link>
-        <GolfActions golf={g} size="md" />
+        <GolfActions golf={g} size="md" showDirections={false} />
         <p className="px-1 text-sm text-muted">
           {t('action.directions')}
           {lang === 'fr' ? ' : ' : ': '}

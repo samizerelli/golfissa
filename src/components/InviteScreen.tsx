@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, BookUser, Check, Copy, ExternalLink, Mail, MessageCircle, Navigation, Plus, Search, Send, Smartphone, UserPlus, X } from 'lucide-react';
+import { ArrowLeft, BookUser, CalendarPlus, Check, Copy, ExternalLink, Mail, MessageCircle, Navigation, Plus, Search, Send, Smartphone, UserPlus, X } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { MapContainer, Marker, TileLayer } from 'react-leaflet';
 import { Link, useNavigate } from 'react-router-dom';
@@ -7,6 +7,7 @@ import type { GolfSummary } from '../../shared/types';
 import { useI18n } from '../i18n';
 import { api, type Outing } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { downloadIcs, googleCalendarUrl } from '../lib/calendar';
 import { canPickContact, guestFromInput, mailLink, phoneDigits, pickContact, smsLink, whatsappLink, type ExternalGuest } from '../lib/contacts';
 import { isNative } from '../lib/platform';
 import { directionsUrl } from '../lib/links';
@@ -175,6 +176,40 @@ function Sent({ outing, guests, matched, onHome }: { outing: Outing; guests: Ext
         </div>
       )}
       <div className="flex flex-wrap justify-center gap-2">
+        <Button
+          size="sm"
+          onClick={() =>
+            downloadIcs({
+              title: `Golf · ${outing.golf.name}`,
+              date: outing.date,
+              timeFrom: outing.timeFrom,
+              timeTo: outing.timeTo,
+              location: outing.golf.name,
+              description: outing.message,
+              lat: outing.golf.lat,
+              lon: outing.golf.lon,
+            })
+          }
+        >
+          <CalendarPlus className="size-4" aria-hidden /> {t('cal.add')}
+        </Button>
+        <a
+          href={googleCalendarUrl({
+            title: `Golf · ${outing.golf.name}`,
+            date: outing.date,
+            timeFrom: outing.timeFrom,
+            timeTo: outing.timeTo,
+            location: outing.golf.name,
+            description: outing.message,
+          })}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={buttonClass('secondary', 'sm')}
+        >
+          <ExternalLink className="size-4" aria-hidden /> {t('cal.google')}
+        </a>
+      </div>
+      <div className="flex flex-wrap justify-center gap-2">
         <Button variant="primary" onClick={onHome}>
           {t('s3.home')}
         </Button>
@@ -182,6 +217,18 @@ function Sent({ outing, guests, matched, onHome }: { outing: Outing; guests: Ext
       </div>
     </div>
   );
+}
+
+const draftKey = (id: string) => `gf.inviteDraft.${id}`;
+
+function readDraft(id?: string): { message?: string; guests?: ExternalGuest[] } | null {
+  if (!id) return null;
+  try {
+    const raw = sessionStorage.getItem(draftKey(id));
+    return raw ? (JSON.parse(raw) as { message?: string; guests?: ExternalGuest[] }) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Écran 3 : inviter des amis (panneau de gauche / tiroir). */
@@ -196,8 +243,9 @@ export function InviteForm({ golf, top }: { golf: GolfSummary | null; top?: Reac
   const friends = useQuery({ queryKey: ['friends'], queryFn: api.friends, enabled: !!user });
   const [filter, setFilter] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  // Invités hors de l'app : nom / numéro / e-mail saisi, ou contact du téléphone
-  const [guests, setGuests] = useState<ExternalGuest[]>([]);
+  const savedDraft = useMemo(() => readDraft(golf?.id), [golf?.id]);
+  // Invités hors de l'app : nom / numéro / e-mail saisi, ou contact du téléphone (conservés en brouillon avant connexion)
+  const [guests, setGuests] = useState<ExternalGuest[]>(() => savedDraft?.guests ?? []);
   const [guestInput, setGuestInput] = useState('');
   const addGuest = (g: ExternalGuest | null) => {
     if (!g) return;
@@ -220,8 +268,22 @@ export function InviteForm({ golf, top }: { golf: GolfSummary | null; top?: Reac
         : '',
     [golf, t, niceDate, c],
   );
-  const [message, setMessage] = useState(defaultMessage);
-  useEffect(() => setMessage(defaultMessage), [defaultMessage]);
+  const [message, setMessage] = useState(() => savedDraft?.message ?? defaultMessage);
+  const [editedMessage, setEditedMessage] = useState(() => !!savedDraft?.message);
+  useEffect(() => {
+    if (!editedMessage) setMessage(defaultMessage);
+  }, [defaultMessage, editedMessage]);
+
+  useEffect(() => {
+    if (!golf?.id) return;
+    try {
+      if (editedMessage || guests.length > 0) {
+        sessionStorage.setItem(draftKey(golf.id), JSON.stringify({ message: editedMessage ? message : undefined, guests }));
+      }
+    } catch {
+      /* stockage indisponible */
+    }
+  }, [golf?.id, message, editedMessage, guests]);
 
   const send = useMutation({
     mutationFn: () =>
@@ -241,6 +303,13 @@ export function InviteForm({ golf, top }: { golf: GolfSummary | null; top?: Reac
       }),
     onSuccess: () => {
       haptic(20);
+      if (golf?.id) {
+        try {
+          sessionStorage.removeItem(draftKey(golf.id));
+        } catch {
+          /* ignoré */
+        }
+      }
       qc.invalidateQueries({ queryKey: ['outings'] });
     },
   });
@@ -294,137 +363,154 @@ export function InviteForm({ golf, top }: { golf: GolfSummary | null; top?: Reac
         </div>
         {top}
 
-        {!user ? (
-          <div className="frost space-y-3 rounded-[22px] p-4">
-            <p className="text-sm">{t('s3.loginNeeded')}</p>
-            <Link to="/connexion" className={buttonClass('primary') + ' w-full'}>
-              {t('auth.cta')}
-            </Link>
-          </div>
-        ) : (
-          <>
-            <section className="space-y-2">
-              <h2 className="text-[13px] font-semibold tracking-wide text-muted uppercase">{t('s3.friends')}</h2>
-              <label className="frost flex h-12 items-center gap-2 rounded-full px-4">
-                <Search className="size-4 text-muted" aria-hidden />
-                <span className="sr-only">{t('s3.searchFriends')}</span>
-                <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t('s3.searchFriends')} className="min-w-0 flex-1 bg-transparent text-base focus:outline-none" />
-              </label>
-              {friends.isLoading && <div className="skeleton h-14 w-full rounded-[20px]" aria-hidden />}
-              {friends.data && friends.data.friends.length === 0 && <p className="text-sm text-muted">{t('s3.noFriends')}</p>}
-              {/* Demandes d'ami pas encore acceptées : ces joueurs ne peuvent pas être invités, on le dit */}
-              {!!friends.data?.outgoing.length && (
-                <p className="frost rounded-[18px] px-3.5 py-2.5 text-sm text-muted">
-                  {t('s3.pendingFriends', { names: friends.data.outgoing.map((f) => f.name ?? '—').join(', ') })}
-                </p>
-              )}
-              <ul className="space-y-2">
-                {list.map((f) => {
-                  const on = selected.has(f.id);
-                  return (
-                    <li key={f.id}>
-                      <label className={cx('frost flex min-h-14 cursor-pointer items-center gap-3 rounded-[20px] p-2.5 pr-3 transition-shadow', on && 'shadow-[0_0_0_2px_#1f5d4a]')}>
-                        <Avatar src={f.image} name={f.name} size={40} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium">{f.name}</span>
-                          {f.handicapIndex != null && <span className="block text-xs text-muted">{t('fr.hcp', { h: f.handicapIndex })}</span>}
-                        </span>
-                        <input type="checkbox" checked={on} onChange={() => toggle(f.id)} className="peer sr-only" />
-                        <span
-                          className={cx(
-                            'grid size-7 place-items-center rounded-full border-2 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-glacier-700',
-                            on ? 'border-fairway-700 bg-fairway-700 text-white' : 'border-[var(--line)]',
-                          )}
-                          aria-hidden
-                        >
-                          {on && <Check className="size-4" />}
-                        </span>
-                        <span className="sr-only">{on ? t('s3.selected') : t('s3.select')}</span>
-                      </label>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
+        {!user && <Notice>{t('s3.draftHint')}</Notice>}
 
-            {/* Autres invités : nom, numéro ou e-mail tapé, ou contact choisi dans le téléphone */}
-            <section className="space-y-2">
-              <h2 className="text-[13px] font-semibold tracking-wide text-muted uppercase">{t('s3.external')}</h2>
-              <form
-                className="flex gap-2"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  addGuest(guestFromInput(guestInput));
-                }}
-              >
-                <label className="frost flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full px-4">
-                  <UserPlus className="size-4 shrink-0 text-muted" aria-hidden />
-                  <span className="sr-only">{t('s3.guestPlaceholder')}</span>
-                  <input
-                    value={guestInput}
-                    onChange={(e) => setGuestInput(e.target.value)}
-                    placeholder={t('s3.guestPlaceholder')}
-                    autoComplete="off"
-                    className="min-w-0 flex-1 bg-transparent text-base focus:outline-none"
-                  />
-                </label>
-                <Button type="submit" disabled={!guestInput.trim()} aria-label={t('s3.add')} className="h-12 shrink-0 px-4">
-                  <Plus className="size-5" aria-hidden />
-                </Button>
-              </form>
-              {canPickContact() && (
-                <Button className="w-full" onClick={async () => addGuest(await pickContact())}>
-                  <BookUser className="size-4" aria-hidden /> {t('s3.contacts')}
-                </Button>
-              )}
-              {guests.length > 0 && (
-                <ul className="flex flex-wrap gap-1.5">
-                  {guests.map((g) => (
-                    <li key={g.key} className="frost flex h-9 items-center gap-1 rounded-full pr-1 pl-3 text-sm font-medium">
-                      <span className="max-w-[12rem] truncate">{g.name}</span>
-                      {g.phone && <Smartphone className="size-3.5 text-muted" aria-hidden />}
-                      {g.email && <Mail className="size-3.5 text-muted" aria-hidden />}
-                      <button
-                        type="button"
-                        onClick={() => setGuests((list) => list.filter((x) => x.key !== g.key))}
-                        className="grid size-7 place-items-center rounded-full hover:bg-card-2"
-                        aria-label={t('s3.remove', { name: g.name })}
+        {user && (
+          <section className="space-y-2">
+            <h2 className="text-[13px] font-semibold tracking-wide text-muted uppercase">{t('s3.friends')}</h2>
+            <label className="frost flex h-12 items-center gap-2 rounded-full px-4">
+              <Search className="size-4 text-muted" aria-hidden />
+              <span className="sr-only">{t('s3.searchFriends')}</span>
+              <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t('s3.searchFriends')} className="min-w-0 flex-1 bg-transparent text-base focus:outline-none" />
+            </label>
+            {friends.isLoading && <div className="skeleton h-14 w-full rounded-[20px]" aria-hidden />}
+            {friends.data && friends.data.friends.length === 0 && <p className="text-sm text-muted">{t('s3.noFriends')}</p>}
+            {/* Demandes d'ami pas encore acceptées : ces joueurs ne peuvent pas être invités, on le dit */}
+            {!!friends.data?.outgoing.length && (
+              <p className="frost rounded-[18px] px-3.5 py-2.5 text-sm text-muted">
+                {t('s3.pendingFriends', { names: friends.data.outgoing.map((f) => f.name ?? '—').join(', ') })}
+              </p>
+            )}
+            <ul className="space-y-2">
+              {list.map((f) => {
+                const on = selected.has(f.id);
+                return (
+                  <li key={f.id}>
+                    <label className={cx('frost flex min-h-14 cursor-pointer items-center gap-3 rounded-[20px] p-2.5 pr-3 transition-shadow', on && 'shadow-[0_0_0_2px_#1f5d4a]')}>
+                      <Avatar src={f.image} name={f.name} size={40} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{f.name}</span>
+                        {f.handicapIndex != null && <span className="block text-xs text-muted">{t('fr.hcp', { h: f.handicapIndex })}</span>}
+                      </span>
+                      <input type="checkbox" checked={on} onChange={() => toggle(f.id)} className="peer sr-only" />
+                      <span
+                        className={cx(
+                          'grid size-7 place-items-center rounded-full border-2 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-glacier-700',
+                          on ? 'border-fairway-700 bg-fairway-700 text-white' : 'border-[var(--line)]',
+                        )}
+                        aria-hidden
                       >
-                        <X className="size-3.5" aria-hidden />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="text-xs text-muted">{t('s3.externalHint')}</p>
-            </section>
+                        {on && <Check className="size-4" />}
+                      </span>
+                      <span className="sr-only">{on ? t('s3.selected') : t('s3.select')}</span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
 
-            <label className="block text-[13px] font-semibold tracking-wide text-muted uppercase">
-              {t('s3.message')}
-              <textarea
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                rows={3}
-                maxLength={1000}
-                className="frost mt-1.5 w-full rounded-[16px] px-4 py-3 text-base font-normal tracking-normal text-ink normal-case"
+        {/* Autres invités : nom, numéro ou e-mail tapé, ou contact choisi dans le téléphone */}
+        <section className="space-y-2">
+          <h2 className="text-[13px] font-semibold tracking-wide text-muted uppercase">{t('s3.external')}</h2>
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              addGuest(guestFromInput(guestInput));
+            }}
+          >
+            <label className="frost flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full px-4">
+              <UserPlus className="size-4 shrink-0 text-muted" aria-hidden />
+              <span className="sr-only">{t('s3.guestPlaceholder')}</span>
+              <input
+                value={guestInput}
+                onChange={(e) => setGuestInput(e.target.value)}
+                placeholder={t('s3.guestPlaceholder')}
+                autoComplete="off"
+                className="min-w-0 flex-1 bg-transparent text-base focus:outline-none"
               />
             </label>
-            {send.isError && <Notice tone="error">{errorMessage(send.error, t, 's3.error')}</Notice>}
-          </>
-        )}
+            <Button type="submit" disabled={!guestInput.trim()} aria-label={t('s3.add')} className="h-12 shrink-0 px-4">
+              <Plus className="size-5" aria-hidden />
+            </Button>
+          </form>
+          {canPickContact() && (
+            <Button className="w-full" onClick={async () => addGuest(await pickContact())}>
+              <BookUser className="size-4" aria-hidden /> {t('s3.contacts')}
+            </Button>
+          )}
+          {guests.length > 0 && (
+            <ul className="flex flex-wrap gap-1.5">
+              {guests.map((g) => (
+                <li key={g.key} className="frost flex h-9 items-center gap-1 rounded-full pr-1 pl-3 text-sm font-medium">
+                  <span className="max-w-[12rem] truncate">{g.name}</span>
+                  {g.phone && <Smartphone className="size-3.5 text-muted" aria-hidden />}
+                  {g.email && <Mail className="size-3.5 text-muted" aria-hidden />}
+                  <button
+                    type="button"
+                    onClick={() => setGuests((list) => list.filter((x) => x.key !== g.key))}
+                    className="grid size-7 place-items-center rounded-full hover:bg-card-2"
+                    aria-label={t('s3.remove', { name: g.name })}
+                  >
+                    <X className="size-3.5" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-xs text-muted">{t('s3.externalHint')}</p>
+        </section>
+
+        <label className="block text-[13px] font-semibold tracking-wide text-muted uppercase">
+          {t('s3.message')}
+          <textarea
+            value={message}
+            onChange={(e) => {
+              setEditedMessage(true);
+              setMessage(e.target.value);
+            }}
+            rows={3}
+            maxLength={1000}
+            className="frost mt-1.5 w-full rounded-[16px] px-4 py-3 text-base font-normal tracking-normal text-ink normal-case"
+          />
+        </label>
+        {send.isError && <Notice tone="error">{errorMessage(send.error, t, 's3.error')}</Notice>}
       </div>
 
-      {user && (
-        <div className="sticky bottom-[calc(-5.5rem-env(safe-area-inset-bottom))] -mx-3 mt-auto lg:bottom-0 -mb-[calc(5.5rem+env(safe-area-inset-bottom))] bg-gradient-to-t from-[var(--surface)] from-70% to-transparent px-3 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:-mx-1 lg:mb-0 lg:px-1 lg:pb-1">
-          <Button type="button" variant="primary" disabled={!canSend} onClick={() => send.mutate()} className="h-14 w-full text-base">
-            <Send className="size-5" aria-hidden />
-            {t('s3.send')}
-            {selected.size + guests.length > 0 && ` (${selected.size + guests.length})`}
-          </Button>
-          {/* Pourquoi le bouton est grisé */}
-          {!canSend && !send.isPending && golf && <p className="mt-2 text-center text-xs text-muted">{t('s3.sendHint')}</p>}
-        </div>
-      )}
+      <div className="sticky bottom-[calc(-5.5rem-env(safe-area-inset-bottom))] -mx-3 mt-auto lg:bottom-0 -mb-[calc(5.5rem+env(safe-area-inset-bottom))] bg-gradient-to-t from-[var(--surface)] from-70% to-transparent px-3 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:-mx-1 lg:mb-0 lg:px-1 lg:pb-1">
+        {user ? (
+          <>
+            <Button type="button" variant="primary" disabled={!canSend} onClick={() => send.mutate()} className="h-14 w-full text-base">
+              <Send className="size-5" aria-hidden />
+              {t('s3.send')}
+              {selected.size + guests.length > 0 && ` (${selected.size + guests.length})`}
+            </Button>
+            {/* Pourquoi le bouton est grisé */}
+            {!canSend && !send.isPending && golf && <p className="mt-2 text-center text-xs text-muted">{t('s3.sendHint')}</p>}
+          </>
+        ) : (
+          <div className="space-y-2">
+            <Link
+              to={`/connexion?mode=register&retour=${encodeURIComponent(golf ? `/inviter/${encodeURIComponent(golf.id)}` : '/')}`}
+              className={cx(buttonClass('primary'), 'h-14 w-full text-base')}
+            >
+              <Send className="size-5" aria-hidden />
+              {t('s3.loginToSend')}
+            </Link>
+            <p className="text-center text-xs text-muted">
+              {t('rail.haveAccount')}{' '}
+              <Link
+                to={`/connexion?retour=${encodeURIComponent(golf ? `/inviter/${encodeURIComponent(golf.id)}` : '/')}`}
+                className="font-semibold text-link hover:underline"
+              >
+                {t('auth.tabLogin')}
+              </Link>
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

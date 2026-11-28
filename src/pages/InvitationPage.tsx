@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, Check, Clock, Download, Flag, HelpCircle, Navigation, Users, X } from 'lucide-react';
+import { CalendarDays, CalendarPlus, Check, Clock, Download, ExternalLink, Flag, HelpCircle, Navigation, Users, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BackLink } from '../components/BackLink';
 import { Logo } from '../components/Logo';
 import { APP_STORE_URL } from '../components/RailPanels';
+import { downloadIcs, googleCalendarUrl } from '../lib/calendar';
 import { isNative } from '../lib/platform';
 import { Badge, buttonClass, cx, haptic } from '../components/ui';
 import { useI18n } from '../i18n';
@@ -149,6 +150,43 @@ export function InvitationPage() {
                   {current === 'yes' ? <Check className="size-8" aria-hidden /> : current === 'no' ? <X className="size-8" aria-hidden /> : <HelpCircle className="size-8" aria-hidden />}
                 </span>
                 <p className="text-xl font-semibold">{t(current === 'yes' ? 'inv.joined' : current === 'no' ? 'inv.declined' : 'inv.maybeDone')}</p>
+                {current === 'yes' && (
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadIcs({
+                          title: `Golf · ${o.golf.name}`,
+                          date: o.date,
+                          timeFrom: o.timeFrom,
+                          timeTo: o.timeTo,
+                          location: o.golf.name,
+                          description: o.message,
+                          lat: o.golf.lat,
+                          lon: o.golf.lon,
+                        })
+                      }
+                      className="inline-flex h-11 items-center gap-1.5 rounded-full bg-white/15 px-4 text-sm font-semibold hover:bg-white/25"
+                    >
+                      <CalendarPlus className="size-4" aria-hidden /> {t('cal.add')}
+                    </button>
+                    <a
+                      href={googleCalendarUrl({
+                        title: `Golf · ${o.golf.name}`,
+                        date: o.date,
+                        timeFrom: o.timeFrom,
+                        timeTo: o.timeTo,
+                        location: o.golf.name,
+                        description: o.message,
+                      })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-11 items-center gap-1.5 rounded-full bg-white/15 px-4 text-sm font-semibold hover:bg-white/25"
+                    >
+                      <ExternalLink className="size-4" aria-hidden /> {t('cal.google')}
+                    </a>
+                  </div>
+                )}
                 <div className="flex flex-wrap justify-center gap-2">
                   <button type="button" onClick={() => setAnswered(null)} className="h-11 rounded-full px-4 text-sm font-semibold text-white/85 underline-offset-4 hover:underline">
                     {t('inv.change')}

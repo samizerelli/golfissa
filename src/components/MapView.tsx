@@ -37,8 +37,12 @@ const hasSize = (map: L.Map) => {
 /** Cadrage exact sur le cercle du rayon de recherche autour du point de départ (recadré quand le rayon change). */
 function FitToRadius({ origin, radiusKm, insets, hint }: { origin: Origin | null; radiusKm: number; insets: Insets; hint: { lat: number; lon: number } | null }) {
   const map = useMap();
-  // insets.bottom : sur mobile, la carte se recadre quand le tiroir est abaissé ou remonté
-  const key = origin ? `${origin.lat},${origin.lon},${radiusKm},${insets.bottom}` : hint ? `hint:${hint.lat},${hint.lon}` : 'none';
+  // insets : recadre la carte quand le tiroir mobile ou les panneaux desktop changent
+  const key = origin
+    ? `${origin.lat},${origin.lon},${radiusKm},${insets.left},${insets.right ?? 0},${insets.bottom}`
+    : hint
+      ? `hint:${hint.lat},${hint.lon}`
+      : 'none';
   const last = useRef('');
   useEffect(() => {
     const run = () => {

@@ -1,5 +1,5 @@
 import { config } from '../config.ts';
-import { cached } from '../lib/cache.ts';
+import { cached, cacheGet } from '../lib/cache.ts';
 import { fetchJson, UpstreamError } from '../lib/http.ts';
 import { round } from '../lib/geo.ts';
 import { nominatimQueue } from '../lib/throttle.ts';
@@ -70,11 +70,28 @@ function photoFromTags(t: Record<string, string>) {
   return null;
 }
 
+const NON_GOLF_SPORT = /\b(footgolf|foot_golf|disc_golf|discgolf|swingolf|miniature_golf|minigolf)\b/i;
+const NON_GOLF_NAME =
+  /\b(foot[- ]?golf|mini[- ]?golf|disc[- ]?golf|swin[- ]?golf|indoor\s+golf|golf\s+simulator|simulateur|driving\s+range|range\s+golf|golf\s+lessons|golf\s+academy|practice)\b/i;
+
+/** Écarte les lieux qui ne sont pas de vrais parcours de golf (footgolf, minigolf, disc-golf, practice seul…). */
+export function isNonGolfVenue(tags: Record<string, string>, name?: string | null): boolean {
+  if (tags.sport && NON_GOLF_SPORT.test(tags.sport)) return true;
+  if (tags.leisure && /^(miniature_golf|disc_golf_course)$/i.test(tags.leisure)) return true;
+  if (tags.golf && /^(driving_range|miniature)$/i.test(tags.golf)) return true;
+  if (tags.indoor === 'yes') return true;
+  const label = name ?? tags.name ?? tags['name:fr'] ?? tags['name:en'] ?? '';
+  if (label && NON_GOLF_NAME.test(label)) return true;
+  return false;
+}
+
 function normalize(el: OverpassElement): OsmGolf | null {
   const lat = el.center?.lat ?? el.lat;
   const lon = el.center?.lon ?? el.lon;
   if (lat === undefined || lon === undefined) return null;
-  return fromTags(el.type, el.id, lat, lon, el.tags ?? {});
+  const tags = el.tags ?? {};
+  if (isNonGolfVenue(tags)) return null;
+  return fromTags(el.type, el.id, lat, lon, tags);
 }
 
 function fromTags(type: OverpassElement['type'], num: number, lat: number, lon: number, t: Record<string, string>): OsmGolf {
@@ -173,7 +190,7 @@ async function nominatimArea(lat: number, lon: number, radiusKm: number): Promis
     const batch = await nominatimQueue(() =>
       fetchJson<NominatimPlace[]>(`https://nominatim.openstreetmap.org/search?${params}`, { timeoutMs: 15000 }),
     );
-    const golfs = batch.filter((p) => p.category === 'leisure' && p.type === 'golf_course');
+    const golfs = batch.filter((p) => p.category === 'leisure' && p.type === 'golf_course' && !isNonGolfVenue(p.extratags ?? {}, p.name));
     out.push(...golfs);
     exclude.push(...batch.map((p) => p.place_id));
     if (batch.length < 40) break;
@@ -201,20 +218,39 @@ async function nominatimLookup(type: 'node' | 'way' | 'relation', num: number): 
  */
 const CELL = 0.1;
 const CELL_MARGIN_KM = 8;
+const AREA_RADII = [10, 25, 50, 100] as const;
+/** Cache OSM long (7 jours par défaut) : les parcours de golf changent rarement, la recherche devient instantanée. */
+const OSM_AREA_TTL_MS = Number(process.env.OSM_CACHE_TTL_HOURS ?? 168) * 3600_000;
+
+export function areaCell(lat: number, lon: number) {
+  return {
+    cLat: round(Math.floor(lat / CELL) * CELL + CELL / 2, 2),
+    cLon: round(Math.floor(lon / CELL) * CELL + CELL / 2, 2),
+  };
+}
 
 export async function golfsAround(lat: number, lon: number, radiusKm: number) {
-  const cLat = round(Math.floor(lat / CELL) * CELL + CELL / 2, 2);
-  const cLon = round(Math.floor(lon / CELL) * CELL + CELL / 2, 2);
+  const { cLat, cLon } = areaCell(lat, lon);
+  // Si un rayon plus grand de la même maille est déjà en cache frais (ex. pré-chauffé à 50 km), on le réutilise aussitôt
+  for (const r of AREA_RADII) {
+    if (r <= radiusKm) continue;
+    const hit = await cacheGet<OsmGolf[]>(`osm:area:v2:${cLat}:${cLon}:${r}`);
+    if (hit?.fresh) return { value: hit.value, stale: false };
+  }
   const r = Math.round((radiusKm + CELL_MARGIN_KM) * 1000);
-  const query = `[out:json][timeout:25];nwr["leisure"="golf_course"](around:${r},${cLat},${cLon});out center tags qt;`;
-  return cached(`osm:area:v1:${cLat}:${cLon}:${radiusKm}`, async () => {
-    try {
-      const els = await runOverpass(query);
-      return els.map(normalize).filter((g): g is OsmGolf => g !== null);
-    } catch {
-      return nominatimArea(cLat, cLon, radiusKm + CELL_MARGIN_KM);
-    }
-  });
+  const query = `[out:json][timeout:25];nwr["leisure"="golf_course"]["sport"!~"footgolf|disc_golf|swingolf"](around:${r},${cLat},${cLon});out center tags qt;`;
+  return cached(
+    `osm:area:v2:${cLat}:${cLon}:${radiusKm}`,
+    async () => {
+      try {
+        const els = await runOverpass(query);
+        return els.map(normalize).filter((g): g is OsmGolf => g !== null);
+      } catch {
+        return nominatimArea(cLat, cLon, radiusKm + CELL_MARGIN_KM);
+      }
+    },
+    OSM_AREA_TTL_MS,
+  );
 }
 
 export async function golfById(id: string): Promise<OsmGolf | null> {

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Loader2, Mail } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { GlassButton, GlassCard } from '../components/glass';
@@ -28,11 +28,12 @@ export function LoginPage() {
   const { t, lang } = useI18n();
   const { user, refresh } = useAuth();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const providers = useQuery({ queryKey: ['auth-providers'], queryFn: api.authProviders, staleTime: Infinity });
   const [mode, setMode] = useState<Mode>(params.get('mode') === 'register' ? 'register' : 'login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
   const [terms, setTerms] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -104,6 +105,10 @@ export function LoginPage() {
               onChange={(m) => {
                 setMode(m);
                 setError(null);
+                const next = new URLSearchParams(params);
+                if (m === 'register') next.set('mode', 'register');
+                else next.delete('mode');
+                setParams(next, { replace: true });
               }}
               options={[
                 { value: 'login', label: t('auth.tabLogin') },
@@ -134,15 +139,25 @@ export function LoginPage() {
               {mode !== 'forgot' && (
                 <label className="block text-sm font-medium">
                   {t('auth.password')}
-                  <input
-                    className={input}
-                    type="password"
-                    required
-                    minLength={8}
-                    autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
+                  <span className="relative mt-1.5 block">
+                    <input
+                      className={input + ' mt-0 pr-12'}
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                      className="absolute top-1/2 right-1 grid size-10 -translate-y-1/2 place-items-center rounded-full text-muted hover:text-ink"
+                    >
+                      {showPassword ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+                    </button>
+                  </span>
                   {mode === 'register' && <span className="mt-1 block text-xs font-normal text-muted">{t('auth.passwordHint')}</span>}
                 </label>
               )}
@@ -156,7 +171,7 @@ export function LoginPage() {
                     </Link>{' '}
                     {t('auth.termsAnd')}{' '}
                     <Link to="/confidentialite" className="text-link underline underline-offset-2">
-                      {t('nav.privacy')}
+                      {t('auth.privacyPolicy')}
                     </Link>
                   </span>
                 </label>

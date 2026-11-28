@@ -21,10 +21,19 @@ interface Ctx {
 
 const SettingsContext = createContext<Ctx | null>(null);
 
+function defaultCurrency(): Currency {
+  if (typeof window !== 'undefined' && window.location.hostname.endsWith('.ch')) return 'CHF';
+  const lang = (typeof navigator !== 'undefined' ? navigator.language : '').toUpperCase();
+  if (lang.endsWith('-CH')) return 'CHF';
+  if (lang.endsWith('-GB')) return 'GBP';
+  if (lang.endsWith('-US')) return 'USD';
+  return 'EUR';
+}
+
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const { locale } = useI18n();
   const [theme, setThemeState] = useState<Theme>(() => readStore<Theme>('gf.theme', 'system'));
-  const [currency, setCurrencyState] = useState<Currency>(() => readStore<Currency>('gf.currency', 'EUR'));
+  const [currency, setCurrencyState] = useState<Currency>(() => readStore<Currency>('gf.currency', defaultCurrency()));
   const { data: rates = null } = useQuery({ queryKey: ['rates'], queryFn: api.rates, staleTime: 6 * 3600_000, retry: 1 });
 
   useEffect(() => {

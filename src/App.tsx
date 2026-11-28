@@ -58,9 +58,8 @@ export default function App() {
   }, [user, lang]);
   // Intro « I wanna play » : visiteur non connecté, à l'arrivée sur l'accueil, une fois par session
   const [introOpen, setIntroOpen] = useState(() => !introSeen());
-  // Affichée d'emblée (sans attendre la session), sauf si l'appareil a déjà servi à se connecter :
-  // on attend alors la réponse pour ne pas la montrer à quelqu'un de connecté
-  const showIntro = introOpen && !user && pathname === '/' && !(loading && hadAccount());
+  // Intro « I wanna play » : affichée dans l'app iOS native ; sur le web, accès immédiat à la carte et aux parcours
+  const showIntro = isNative() && introOpen && !user && pathname === '/' && !(loading && hadAccount());
   // Le visiteur part sur une autre page : l'intro ne doit plus surgir par-dessus en revenant.
   // (Elle ne dépend plus de la position, détectée automatiquement pendant qu'elle est affichée.)
   useEffect(() => {

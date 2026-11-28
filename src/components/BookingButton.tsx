@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { ExternalLink, Globe, Mail, MessageCircle, Minus, Phone, Plus, Search, Ticket } from 'lucide-react';
+import { ExternalLink, Flag, Globe, Mail, MessageCircle, Minus, Phone, Plus, Search, Ticket } from 'lucide-react';
 import { useState, type MouseEvent, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import type { GolfSummary } from '../../shared/types';
 import { useI18n } from '../i18n';
 import { api } from '../lib/api';
@@ -58,8 +59,10 @@ export function BookingButton({ golf, size = 'sm' }: { golf: GolfSummary; size?:
   const wa = whatsappNumber(phone);
 
   const niceDate = new Date(`${date}T12:00:00`).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+  const holesLabel = criteria.holes === '9' ? t('filters.holes9') : criteria.holes === '18' ? t('filters.holes18') : null;
+  const golfLabel = holesLabel ? `${golf.name} (${holesLabel})` : golf.name;
   const subject = t('book.subject', { date: niceDate, time });
-  const body = t('book.body', { players, date: niceDate, time, golf: golf.name });
+  const body = t('book.body', { players, date: niceDate, time, golf: golfLabel });
   const nothing = !golf.bookingUrl && !golf.website && !email && !phone;
 
   // Plusieurs façons de réserver (club, plateformes) : comparatif, chaque ligne ouvre la page déjà réglée
@@ -181,7 +184,7 @@ export function BookingButton({ golf, size = 'sm' }: { golf: GolfSummary; size?:
               <Option href={`https://wa.me/${wa}?text=${encodeURIComponent(body)}`} icon={<MessageCircle className="size-5" aria-hidden />} title={t('book.whatsapp')} hint={t('book.prefilled')} />
             )}
             {phone && <Option external={false} href={telHref(phone)} icon={<Phone className="size-5" aria-hidden />} title={t('book.call')} hint={phone} />}
-            {detail.isLoading && <div className="skeleton h-14 w-full rounded-[20px]" aria-hidden />}
+            {detail.isLoading && nothing && <div className="skeleton h-14 w-full rounded-[20px]" aria-hidden />}
             {nothing && !detail.isLoading && !email && (
               <>
                 <Notice>{t('book.none')}</Notice>
@@ -193,7 +196,14 @@ export function BookingButton({ golf, size = 'sm' }: { golf: GolfSummary; size?:
               </>
             )}
           </div>
-              <p className="text-xs text-muted">{t('book.notice')}</p>
+          <Link
+            to={`/inviter/${encodeURIComponent(golf.id)}`}
+            onClick={() => setOpen(false)}
+            className={cx(buttonClass('secondary', 'sm'), 'w-full')}
+          >
+            <Flag className="size-4" aria-hidden /> {t('book.inviteFriends')}
+          </Link>
+          <p className="text-xs text-muted">{t('book.notice')}</p>
         </div>
       </Dialog>
     </>

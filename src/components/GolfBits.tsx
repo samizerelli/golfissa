@@ -1,5 +1,5 @@
 import { CircleHelp, Globe, Heart, Navigation, Phone, Share2 } from 'lucide-react';
-import { useState, type CSSProperties, type MouseEvent } from 'react';
+import { useId, useState, type CSSProperties, type MouseEvent } from 'react';
 import type { GolfSummary } from '../../shared/types';
 import { useI18n } from '../i18n';
 import { useFavorites } from '../lib/favorites';
@@ -13,31 +13,48 @@ import { BookingButton } from './BookingButton';
 import { Badge, buttonClass, cx, haptic } from './ui';
 import { shareLink } from '../lib/share';
 
-/** Illustration de remplacement quand aucune photo libre n'est disponible */
-export function GolfPhoto({ src, alt, className, style }: { src: string | null; alt: string; className?: string; style?: CSSProperties }) {
+const PLACEHOLDER_PALETTES = [
+  { skyA: '#c6def2', skyB: '#eef5fb', back: '#8fc7b0', hillA: '#4f9a7f', hillB: '#1f5d4a', green: '#b0d5c6', flag: '#d9c7a0' },
+  { skyA: '#d4e6f1', skyB: '#f4f8fb', back: '#7cb8a2', hillA: '#3b846b', hillB: '#164a3a', green: '#9ecbb9', flag: '#e6d8b8' },
+  { skyA: '#dfeaf4', skyB: '#f7f3e9', back: '#9bc4a8', hillA: '#558e6d', hillB: '#23523c', green: '#bfd7c3', flag: '#c9a66b' },
+  { skyA: '#bfd8ec', skyB: '#e6f1f8', back: '#7eaec0', hillA: '#3f7f78', hillB: '#1a4b4a', green: '#a6cbc8', flag: '#d9c7a0' },
+] as const;
+
+function hashStr(s: string) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
+
+/** Illustration de remplacement quand aucune photo libre n'est disponible (4 déclinaisons harmonieuses) */
+export function GolfPhoto({ src, alt, seed, className, style }: { src: string | null; alt: string; seed?: string; className?: string; style?: CSSProperties }) {
   const [failed, setFailed] = useState(false);
+  const uid = useId();
   if (src && !failed) {
     return <img src={src} alt={alt} loading="lazy" decoding="async" onError={() => setFailed(true)} className={cx('object-cover', className)} style={style} />;
   }
+  const p = PLACEHOLDER_PALETTES[hashStr(seed || alt || uid) % PLACEHOLDER_PALETTES.length];
+  const skyId = `ph-sky-${uid}`;
+  const hillId = `ph-hill-${uid}`;
   return (
     <div className={cx('relative overflow-hidden', className)} style={style} role="img" aria-label={alt}>
       <svg viewBox="0 0 320 180" style={{ filter: 'var(--placeholder-filter, none)' }} preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full" aria-hidden="true">
         <defs>
-          <linearGradient id="ph-sky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#c6def2" />
-            <stop offset="1" stopColor="#eef5fb" />
+          <linearGradient id={skyId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={p.skyA} />
+            <stop offset="1" stopColor={p.skyB} />
           </linearGradient>
-          <linearGradient id="ph-hill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#4f9a7f" />
-            <stop offset="1" stopColor="#1f5d4a" />
+          <linearGradient id={hillId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={p.hillA} />
+            <stop offset="1" stopColor={p.hillB} />
           </linearGradient>
         </defs>
-        <rect width="320" height="180" fill="url(#ph-sky)" />
-        <path d="M0 122 Q70 92 150 112 T320 102 V180 H0Z" fill="#8fc7b0" opacity=".8" />
-        <path d="M0 146 Q90 118 190 138 T320 132 V180 H0Z" fill="url(#ph-hill)" />
-        <ellipse cx="196" cy="138" rx="34" ry="6" fill="#b0d5c6" />
+        <rect width="320" height="180" fill={`url(#${skyId})`} />
+        <path d="M0 122 Q70 92 150 112 T320 102 V180 H0Z" fill={p.back} opacity=".8" />
+        <path d="M0 146 Q90 118 190 138 T320 132 V180 H0Z" fill={`url(#${hillId})`} />
+        <ellipse cx="196" cy="138" rx="34" ry="6" fill={p.green} />
         <line x1="196" y1="138" x2="196" y2="76" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" />
-        <path d="M196 76 L222 85 L196 94Z" fill="#d9c7a0" />
+        <path d="M196 76 L222 85 L196 94Z" fill={p.flag} />
       </svg>
     </div>
   );
@@ -259,18 +276,20 @@ export function ShareButton({ golf, variant = 'secondary' }: { golf: GolfSummary
 }
 
 /** Boutons Itinéraire / Appeler / Site web / Réserver */
-export function GolfActions({ golf, size = 'sm' }: { golf: GolfSummary; size?: 'sm' | 'md' }) {
+export function GolfActions({ golf, size = 'sm', showDirections = true }: { golf: GolfSummary; size?: 'sm' | 'md'; showDirections?: boolean }) {
   const { t } = useI18n();
   const ext = { target: '_blank', rel: 'noopener noreferrer' } as const;
   const stop = (e: MouseEvent) => e.stopPropagation();
   return (
     <div className={cx('flex gap-2', size === 'sm' ? 'no-scrollbar -mx-4 overflow-x-auto px-4' : 'flex-wrap')}>
       <BookingButton golf={golf} size={size} />
-      <a href={directionsUrl(golf.lat, golf.lon, golf.name)} {...ext} onClick={stop} className={buttonClass('secondary', size)}>
-        <Navigation className="size-4" aria-hidden />
-        {t('action.directions')}
-        <span className="sr-only">{t('action.opensNewTab')}</span>
-      </a>
+      {showDirections && (
+        <a href={directionsUrl(golf.lat, golf.lon, golf.name)} {...ext} onClick={stop} className={buttonClass('secondary', size)}>
+          <Navigation className="size-4" aria-hidden />
+          {t('action.directions')}
+          <span className="sr-only">{t('action.opensNewTab')}</span>
+        </a>
+      )}
       {golf.phone ? (
         <a href={telHref(golf.phone)} onClick={stop} className={buttonClass('secondary', size)}>
           <Phone className="size-4" aria-hidden />

@@ -12,13 +12,23 @@ import { useSettings } from '../lib/settings';
 import { useResults } from '../lib/useResults';
 import { DEFAULT_CRITERIA, useSearch, type Criteria } from '../state/search';
 import { GolfPhoto } from './GolfBits';
+import { LocationSearch } from './SearchControls';
 import { vtName } from '../lib/golf';
-import { Badge, Button, cx, Notice, Stars } from './ui';
+import { Badge, Button, cx, haptic, Notice, Stars } from './ui';
 
-/** Note sur 5 avec sa source et le nombre d'avis, ou « Pas encore noté ». */
-export function RatingLine({ golf, size = 'sm' }: { golf: GolfSummary; size?: 'sm' | 'md' }) {
+const QUICK_DESTINATIONS = [
+  { label: 'Genève', lat: 46.2044, lon: 6.1432 },
+  { label: 'Lausanne', lat: 46.5197, lon: 6.6323 },
+  { label: 'Zurich', lat: 47.3769, lon: 8.5417 },
+  { label: 'Crans-Montana', lat: 46.3072, lon: 7.4816 },
+  { label: 'Évian', lat: 46.4006, lon: 6.59 },
+  { label: 'Marbella', lat: 36.5101, lon: -4.8824 },
+] as const;
+
+/** Note sur 5 avec sa source et le nombre d'avis, ou « Pas encore noté » (masquable sur les cartes de liste). */
+export function RatingLine({ golf, size = 'sm', hideEmpty = false }: { golf: GolfSummary; size?: 'sm' | 'md'; hideEmpty?: boolean }) {
   const { t, tp, locale } = useI18n();
-  if (!golf.rating) return <span className="text-xs text-muted">{t('s2.notRated')}</span>;
+  if (!golf.rating) return hideEmpty ? null : <span className="text-xs text-muted">{t('s2.notRated')}</span>;
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted">
       <Stars value={golf.rating.average} size={size} />
@@ -125,12 +135,12 @@ function ContactClub({ golf, compact = false }: { golf: GolfSummary; compact?: b
 }
 
 /** Horaires du jour choisi + statut sur le créneau. */
-export function SlotStatus({ golf, match, date }: { golf: GolfSummary; match?: GolfMatch; date: string }) {
+export function SlotStatus({ golf, match, date, hideUnknown = false }: { golf: GolfSummary; match?: GolfMatch; date: string; hideUnknown?: boolean }) {
   const { t, locale } = useI18n();
   const ready = useHoursLib();
   const oh = parseHours(golf.openingHours, golf.lat, golf.lon);
   if (!golf.openingHours || (ready && !oh))
-    return (
+    return hideUnknown ? null : (
       <span className="inline-flex items-center gap-1 text-xs text-muted">
         <CircleHelp className="size-3.5" aria-hidden /> {t('s2.hoursUnknown')}
       </span>
@@ -220,7 +230,7 @@ const ResultCard = forwardRef<
           aria-label={`${name} — ${t('s2.choose')}`}
           className={cx('frost glass-interactive flex cursor-pointer items-center gap-2.5 rounded-[18px] p-2', unconfirmed && 'opacity-70', selected && 'shadow-[0_0_0_2px_#7fb6e6]')}
         >
-          <GolfPhoto src={golf.photo} alt="" className={cx('h-[64px] w-[52px] shrink-0 rounded-[12px]', unconfirmed && 'grayscale')} style={{ viewTransitionName: vtName(golf.id) }} />
+          <GolfPhoto src={golf.photo} alt="" seed={golf.id} className={cx('h-[64px] w-[52px] shrink-0 rounded-[12px]', unconfirmed && 'grayscale')} style={{ viewTransitionName: vtName(golf.id) }} />
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -271,7 +281,7 @@ const ResultCard = forwardRef<
           selected && 'shadow-[0_0_0_2px_#7fb6e6,0_12px_32px_rgba(31,70,110,0.18)]',
         )}
       >
-        <GolfPhoto src={golf.photo} alt="" className={cx('h-[92px] w-[84px] shrink-0 rounded-[18px]', unconfirmed && 'grayscale')} style={{ viewTransitionName: vtName(golf.id) }} />
+        <GolfPhoto src={golf.photo} alt="" seed={golf.id} className={cx('h-[92px] w-[84px] shrink-0 rounded-[18px]', unconfirmed && 'grayscale')} style={{ viewTransitionName: vtName(golf.id) }} />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex items-start justify-between gap-2">
             <h3 className="text-[16px] leading-snug [overflow-wrap:anywhere]">{name}</h3>
@@ -290,17 +300,21 @@ const ResultCard = forwardRef<
                 {travel.estimated ? t('card.driveEst', { m: travel.durationMin }) : t('card.drive', { m: travel.durationMin })}
               </span>
             )}
-            <span>{golf.holes ? t('card.holes', { n: golf.holes }) : t('s2.holesUnknown')}</span>
+            {golf.holes && <span>{t('card.holes', { n: golf.holes })}</span>}
             {golf.isDemo && <Badge tone="demo">{t('demo.badge')}</Badge>}
           </p>
-          {/* Note et disponibilité : sur une ligne si la place le permet (grands écrans), espacées */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <RatingLine golf={golf} />
-            <AvailabilityLine avail={avail} />
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <SlotStatus golf={golf} match={match} date={criteria.date} />
-            <span className="flex shrink-0 items-center gap-1">
+          {/* Note et disponibilité : affichées uniquement quand une info existe (pas de bruit sur les cartes) */}
+          {(golf.rating || avail) && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <RatingLine golf={golf} hideEmpty />
+              <AvailabilityLine avail={avail} />
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+            <span className="min-w-0 flex-1">
+              <SlotStatus golf={golf} match={match} date={criteria.date} hideUnknown />
+            </span>
+            <span className="ml-auto flex shrink-0 items-center gap-1">
               {unconfirmed && <ContactClub golf={golf} />}
               {!unconfirmed && golf.phone && !pricePerPerson(golf, criteria) && (
                 <a
@@ -312,7 +326,7 @@ const ResultCard = forwardRef<
                   <Phone className="size-3.5" aria-hidden /> {t('action.call')}
                 </a>
               )}
-              <ChevronRight className="size-4 text-muted" aria-hidden />
+              <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
             </span>
           </div>
         </div>
@@ -325,7 +339,7 @@ const ResultCard = forwardRef<
 export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRefObject<Map<string, HTMLElement>>; compact?: boolean }) {
   const { t, tp, locale } = useI18n();
   const navigate = useNavigate();
-  const { criteria: c, setCriteria, origin, radius, setRadius, selectedId, setSelectedId, hoverId, setHoverId } = useSearch();
+  const { criteria: c, setCriteria, origin, setOrigin, radius, setRadius, selectedId, setSelectedId, hoverId, setHoverId } = useSearch();
   const { golfsQ, all, visible: listed, matches, travel, avail, availLoading, availKnown, confirmed, confirmedCount, hiddenFull, refreshing } = useResults();
   // Recherche d'un parcours par son nom (loupe) : parmi tous les golfs du rayon, sans les autres filtres
   const [searchOpen, setSearchOpen] = useState(false);
@@ -396,7 +410,31 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
           <span>{t('s2.noOnlineBody')}</span>
         </p>
       )}
-      {!origin && <p className="text-sm text-muted">{t('s2.pickPlaceBody')}</p>}
+      {!origin && (
+        <div className="space-y-3">
+          <p className="text-sm text-muted">{t('s2.welcomePitch')}</p>
+          {compact && <LocationSearch />}
+          <div className="space-y-2">
+            <p className="text-xs font-semibold tracking-wide text-muted uppercase">{t('s2.quickCities')}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_DESTINATIONS.map((d) => (
+                <button
+                  key={d.label}
+                  type="button"
+                  onClick={() => {
+                    haptic();
+                    setOrigin({ lat: d.lat, lon: d.lon, label: d.label, source: 'search' });
+                  }}
+                  className="frost glass-interactive inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-ink"
+                >
+                  <MapPin className="size-3.5 text-fairway-700 dark:text-fairway-300" aria-hidden />
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       {origin && golfsQ.data && !searching && (!compact || availLoading || hiddenFull.length > 0) && (
         <p className="text-xs text-muted" aria-live="polite">
           {availLoading
@@ -475,7 +513,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
             onHover={(on) => setHoverId(on ? g.id : null)}
             onOpen={() => {
               setSelectedId(g.id);
-              navigate(`/inviter/${encodeURIComponent(g.id)}`, { viewTransition: true });
+              navigate(`/golf/${encodeURIComponent(g.id)}`, { viewTransition: true });
             }}
           />
           </Fragment>

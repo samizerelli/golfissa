@@ -1,10 +1,9 @@
-import { Camera, Check, Download, KeyRound, Loader2, LogOut, MonitorSmartphone, Pencil, Trash2, UserRound } from 'lucide-react';
+import { Camera, Check, Download, Eye, EyeOff, KeyRound, Loader2, LogOut, MonitorSmartphone, Pencil, Trash2, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useI18n } from '../i18n';
 import { api, ApiError, auth } from '../lib/api';
 import { compressAvatar, useAuth } from '../lib/auth';
-import { GlassCard } from './glass';
 import { Button, buttonClass, Dialog, Notice } from './ui';
 import { isNative } from '../lib/platform';
 
@@ -24,7 +23,7 @@ export function Avatar({ src, name, size = 56 }: { src: string | null; name: str
 function GuestCard() {
   const { t } = useI18n();
   return (
-    <GlassCard className="space-y-3 p-5">
+    <div className="frost space-y-3 rounded-[24px] p-5">
       <div className="flex items-center gap-3">
         <Avatar src={null} name={null} />
         <div>
@@ -35,7 +34,7 @@ function GuestCard() {
       <Link to="/connexion" className={buttonClass('primary') + ' w-full'}>
         {t('auth.cta')}
       </Link>
-    </GlassCard>
+    </div>
   );
 }
 
@@ -89,7 +88,7 @@ export function AccountPanel() {
 
   return (
     <>
-      <GlassCard className="space-y-4 p-5">
+      <div className="frost space-y-4 rounded-[24px] p-5">
         <div className="flex items-center gap-4">
           <button type="button" onClick={() => fileRef.current?.click()} className="group relative shrink-0 rounded-full" aria-label={t('account.photo')}>
             <Avatar src={user.image} name={user.name} size={64} />
@@ -141,9 +140,9 @@ export function AccountPanel() {
           )}
         </form>
         {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
-      </GlassCard>
+      </div>
 
-      <GlassCard className="overflow-hidden">
+      <div className="frost overflow-hidden rounded-[24px]">
         <h2 className="px-5 pt-4 pb-1 text-sm font-semibold tracking-wide text-muted uppercase">{t('account.security')}</h2>
         {[
           { icon: KeyRound, label: user.hasPassword ? t('account.changePassword') : t('account.setPassword'), onClick: () => setPwOpen(true) },
@@ -182,7 +181,7 @@ export function AccountPanel() {
           <Trash2 className="size-5" aria-hidden />
           <span className="font-medium">{t('account.delete')}</span>
         </button>
-      </GlassCard>
+      </div>
 
       <PasswordDialog open={pwOpen} onClose={() => setPwOpen(false)} needsCurrent={user.hasPassword && !params.get('motdepasse')} />
       <DeleteDialog open={delOpen} onClose={() => setDelOpen(false)} email={user.email} busy={busy} setBusy={setBusy} />
@@ -195,6 +194,8 @@ function PasswordDialog({ open, onClose, needsCurrent }: { open: boolean; onClos
   const { refresh } = useAuth();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNext, setShowNext] = useState(false);
   const [state, setState] = useState<'idle' | 'busy' | 'done' | string>('idle');
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -217,12 +218,32 @@ function PasswordDialog({ open, onClose, needsCurrent }: { open: boolean; onClos
           {needsCurrent && (
             <label className="block text-sm font-medium">
               {t('account.currentPassword')}
-              <input className={input} type="password" required autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+              <span className="relative mt-1.5 block">
+                <input className={input + ' mt-0 pr-12'} type={showCurrent ? 'text' : 'password'} required autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrent((v) => !v)}
+                  aria-label={showCurrent ? t('auth.hidePassword') : t('auth.showPassword')}
+                  className="absolute top-1/2 right-1 grid size-10 -translate-y-1/2 place-items-center rounded-full text-muted hover:text-ink"
+                >
+                  {showCurrent ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+                </button>
+              </span>
             </label>
           )}
           <label className="block text-sm font-medium">
             {t('account.newPassword')}
-            <input className={input} type="password" required minLength={8} autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+            <span className="relative mt-1.5 block">
+              <input className={input + ' mt-0 pr-12'} type={showNext ? 'text' : 'password'} required minLength={8} autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+              <button
+                type="button"
+                onClick={() => setShowNext((v) => !v)}
+                aria-label={showNext ? t('auth.hidePassword') : t('auth.showPassword')}
+                className="absolute top-1/2 right-1 grid size-10 -translate-y-1/2 place-items-center rounded-full text-muted hover:text-ink"
+              >
+                {showNext ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+              </button>
+            </span>
             <span className="mt-1 block text-xs font-normal text-muted">{t('auth.passwordHint')}</span>
           </label>
           {!['idle', 'busy'].includes(state) && <Notice tone="error">{t(errKey[state as keyof typeof errKey] ?? 'auth.err.generic')}</Notice>}

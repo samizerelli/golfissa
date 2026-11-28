@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Bell, CalendarDays, Heart, Settings, Users, X } from 'lucide-react';
+import { Bell, CalendarDays, Check, Heart, Settings, Users, X } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
@@ -23,12 +23,18 @@ export const useRail = () => {
   return c;
 };
 
-const ITEMS: { key: PanelKey; Icon: typeof Bell; label: 'rail.account' | 'rail.favorites' | 'rail.outings' | 'rail.friends' | 'rail.notifications'; needsAuth: boolean }[] = [
-  { key: 'account', Icon: Settings, label: 'rail.account', needsAuth: false },
-  { key: 'favorites', Icon: Heart, label: 'rail.favorites', needsAuth: false },
-  { key: 'outings', Icon: CalendarDays, label: 'rail.outings', needsAuth: true },
-  { key: 'friends', Icon: Users, label: 'rail.friends', needsAuth: true },
-  { key: 'notifications', Icon: Bell, label: 'rail.notifications', needsAuth: true },
+const ITEMS: {
+  key: PanelKey;
+  Icon: typeof Bell;
+  label: 'rail.account' | 'rail.favorites' | 'rail.outings' | 'rail.friends' | 'rail.notifications';
+  shortLabel: 'rail.short.account' | 'rail.short.favorites' | 'rail.short.outings' | 'rail.short.friends' | 'rail.short.notifications';
+  needsAuth: boolean;
+}[] = [
+  { key: 'account', Icon: Settings, label: 'rail.account', shortLabel: 'rail.short.account', needsAuth: false },
+  { key: 'favorites', Icon: Heart, label: 'rail.favorites', shortLabel: 'rail.short.favorites', needsAuth: false },
+  { key: 'outings', Icon: CalendarDays, label: 'rail.outings', shortLabel: 'rail.short.outings', needsAuth: true },
+  { key: 'friends', Icon: Users, label: 'rail.friends', shortLabel: 'rail.short.friends', needsAuth: true },
+  { key: 'notifications', Icon: Bell, label: 'rail.notifications', shortLabel: 'rail.short.notifications', needsAuth: true },
 ];
 
 /** Panneau de verre ouvert depuis le menu (à gauche du menu sur ordinateur, tiroir plein écran sur mobile). */
@@ -46,13 +52,34 @@ function RailPanel({ k, onClose }: { k: PanelKey; onClose: () => void }) {
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose, k]);
 
+  const previewKey = k === 'outings' || k === 'friends' || k === 'notifications' ? k : null;
+  const PreviewIcon = item.Icon;
   const body =
-    item.needsAuth && !user ? (
-      <div className="space-y-3 p-1">
-        <p className="text-sm text-muted">{t('rail.loginNeeded')}</p>
-        <Link to="/connexion" onClick={onClose} className={buttonClass('primary') + ' w-full'}>
-          {t('auth.cta')}
+    item.needsAuth && !user && previewKey ? (
+      <div className="frost space-y-4 rounded-[24px] p-5">
+        <div className="flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-fairway-100 text-fairway-700 dark:bg-fairway-900/60 dark:text-fairway-300">
+            <PreviewIcon className="size-5" aria-hidden />
+          </span>
+          <h3 className="text-base font-semibold">{t(`rail.preview.${previewKey}.title`)}</h3>
+        </div>
+        <ul className="space-y-2.5 text-sm text-muted">
+          {(['p1', 'p2', 'p3'] as const).map((pt) => (
+            <li key={pt} className="flex items-start gap-2">
+              <Check className="mt-0.5 size-4 shrink-0 text-fairway-700 dark:text-fairway-300" aria-hidden />
+              <span>{t(`rail.preview.${previewKey}.${pt}`)}</span>
+            </li>
+          ))}
+        </ul>
+        <Link to="/connexion?mode=register" onClick={onClose} className={buttonClass('primary') + ' w-full'}>
+          {t('auth.tabRegister')}
         </Link>
+        <p className="text-center text-xs text-muted">
+          {t('rail.haveAccount')}{' '}
+          <Link to="/connexion" onClick={onClose} className="font-semibold text-link hover:underline">
+            {t('auth.tabLogin')}
+          </Link>
+        </p>
       </div>
     ) : k === 'account' ? (
       <AccountBody onNavigate={onClose} />
@@ -116,7 +143,7 @@ export function ActionRail() {
           desktop ? 'top-1/2 right-4 -translate-y-1/2 flex-col' : 'rail-mobile bottom-[max(0.75rem,env(safe-area-inset-bottom))] -translate-x-1/2 flex-row',
         )}
       >
-        {ITEMS.map(({ key, Icon, label }) => {
+        {ITEMS.map(({ key, Icon, label, shortLabel }) => {
           const active = open === key;
           return (
             <div key={key} className="group relative">
@@ -129,14 +156,23 @@ export function ActionRail() {
                 aria-pressed={active}
                 aria-label={t(label)}
                 className={cx(
-                  'relative grid place-items-center rounded-full transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95',
-                  desktop ? 'size-12' : 'size-11',
+                  'relative transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95',
+                  desktop
+                    ? 'grid size-12 place-items-center rounded-full'
+                    : 'flex min-h-12 min-w-[54px] flex-col items-center justify-center gap-0.5 rounded-full px-2 py-1',
                   active ? 'bg-white/85 shadow-[0_4px_14px_rgba(31,70,110,0.18)] dark:bg-white/15' : 'hover:bg-white/40 dark:hover:bg-white/10',
                 )}
               >
-                <Icon className="size-[21px]" aria-hidden />
+                <Icon className={desktop ? 'size-[21px]' : 'size-[19px]'} aria-hidden />
+                {!desktop && <span className="text-[10px] leading-none font-medium tracking-tight">{t(shortLabel)}</span>}
                 {key === 'notifications' && unread > 0 && (
-                  <span className="absolute top-1 right-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white" aria-label={`${unread}`}>
+                  <span
+                    className={cx(
+                      'absolute grid h-[18px] min-w-[18px] place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white',
+                      desktop ? 'top-1 right-1' : 'top-0.5 right-1.5',
+                    )}
+                    aria-label={`${unread}`}
+                  >
                     {unread > 9 ? '9+' : unread}
                   </span>
                 )}

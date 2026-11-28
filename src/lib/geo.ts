@@ -59,8 +59,8 @@ function once(opts: PositionOptions, watchdogMs: number): Promise<{ lat: number;
 }
 
 /**
- * Localisation automatique à l'ouverture : haute précision, 8 s une fois l'autorisation donnée.
- * Le chien de garde (30 s) laisse le temps de répondre à la demande d'autorisation du navigateur.
+ * Localisation automatique à l'ouverture : délai court (5–6 s) pour ne jamais rester bloqué sur « Localisation… ».
+ * Nouvel essai en précision normale (Wi-Fi / réseau) uniquement si le GPS haute précision est indisponible.
  */
 export async function getPositionAuto(): Promise<{ lat: number; lon: number }> {
   if (!isNative()) {
@@ -69,11 +69,11 @@ export async function getPositionAuto(): Promise<{ lat: number; lon: number }> {
     if ((await geoPermission()) === 'denied') throw 'denied' satisfies GeoErrorCode;
   }
   try {
-    return await once({ enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }, 30000);
+    return await once({ enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }, 6000);
   } catch (e) {
-    if (e === 'denied') throw e;
-    // Premier lancement ou intérieur : le GPS peut dépasser 8 s → nouvel essai en précision normale (Wi-Fi / réseau)
-    return once({ enableHighAccuracy: false, timeout: 10000, maximumAge: 5 * 60_000 }, 15000);
+    if (e === 'denied' || e === 'timeout') throw e;
+    // Premier lancement ou intérieur : nouvel essai rapide en précision normale (Wi-Fi / réseau)
+    return once({ enableHighAccuracy: false, timeout: 4000, maximumAge: 5 * 60_000 }, 5000);
   }
 }
 

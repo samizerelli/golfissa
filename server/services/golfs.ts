@@ -10,7 +10,7 @@ import type {
 import { config } from '../config.ts';
 import { db } from '../db/index.ts';
 import { haversineKm, round } from '../lib/geo.ts';
-import { golfById, golfsAround, parseOsmId, type OsmGolf } from './osm.ts';
+import { golfById, golfsAround, isNonGolfVenue, parseOsmId, type OsmGolf } from './osm.ts';
 
 interface GolfRow {
   id: string;
@@ -155,8 +155,8 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
   // → on garde l'objet le plus renseigné
   const richness = (g: OsmGolf) => [g.website, g.phone, g.openingHours, g.holes, g.par, g.address, g.photo].filter((v) => v != null).length;
   const norm = (n: string | null) => (n ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-  // Practices seuls et écoles (on ne peut pas y jouer un parcours)
-  osm = osm.filter((g) => !/driving range|range golf|golf lessons|golf academy|practice\b/i.test(g.name ?? ''));
+  // Footgolfs, minigolfs, practices seuls et écoles (on ne peut pas y jouer un vrai parcours de golf)
+  osm = osm.filter((g) => !isNonGolfVenue({}, g.name));
   // Même nom, ou un nom qui prolonge l'autre (« … Golf Club » / « … Golf Clubhouse »), à moins de 1,5 km
   // → on garde l'objet le plus renseigné
   const sameGolf = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 8 && (a.startsWith(b) || b.startsWith(a)));

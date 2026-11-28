@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, Check, ChevronRight, FileText, LifeBuoy, Lock, Search, Share2, ShieldCheck, UserPlus, Wrench, X } from 'lucide-react';
+import { Bell, CalendarPlus, Check, ChevronRight, FileText, LifeBuoy, Lock, Search, Share2, ShieldCheck, UserPlus, Wrench, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { downloadIcs } from '../lib/calendar';
 import { isNative, PUBLIC_ORIGIN } from '../lib/platform';
 import { shareLink } from '../lib/share';
 import { useAuth } from '../lib/auth';
@@ -108,9 +109,26 @@ function OutingCard({ o }: { o: Outing }) {
           ))}
         </div>
       )}
-      {o.isOrganizer && active && (
+      {active && (
         <div className="flex flex-wrap gap-2">
-          {o.shareToken && (
+          <Button
+            size="sm"
+            onClick={() =>
+              downloadIcs({
+                title: `Golf · ${o.golf.name}`,
+                date: o.date,
+                timeFrom: o.timeFrom,
+                timeTo: o.timeTo,
+                location: o.golf.name,
+                description: o.message,
+                lat: o.golf.lat,
+                lon: o.golf.lon,
+              })
+            }
+          >
+            <CalendarPlus className="size-4" aria-hidden /> {t('cal.add')}
+          </Button>
+          {o.isOrganizer && o.shareToken && (
             <Button
               size="sm"
               onClick={async () => {
@@ -121,9 +139,11 @@ function OutingCard({ o }: { o: Outing }) {
               <Share2 className="size-4" aria-hidden /> {t('out.share')}
             </Button>
           )}
-          <Button size="sm" variant="ghost" onClick={() => confirm(t('out.cancel') + ' ?') && cancel.mutate()}>
-            {t('out.cancel')}
-          </Button>
+          {o.isOrganizer && (
+            <Button size="sm" variant="ghost" onClick={() => confirm(t('out.cancel') + ' ?') && cancel.mutate()}>
+              {t('out.cancel')}
+            </Button>
+          )}
         </div>
       )}
     </li>
@@ -504,8 +524,8 @@ export function SettingsBody({ onNavigate }: { onNavigate: () => void }) {
           { to: '/conditions', label: t('nav.terms'), Icon: FileText },
           { to: '/confidentialite', label: t('nav.privacy'), Icon: ShieldCheck },
           { to: '/mentions-legales', label: t('nav.legal'), Icon: Lock },
-          // Administration : sur le site seulement, pas dans l'app
-          ...(isNative() ? [] : [{ to: '/admin', label: t('account.admin'), Icon: Wrench }]),
+          // Administration : réservée aux administrateurs connectés sur le site
+          ...(!isNative() && user?.role === 'admin' ? [{ to: '/admin', label: t('account.admin'), Icon: Wrench }] : []),
         ].map(({ to, label, Icon }) => (
           <Link key={to} to={to} onClick={onNavigate} className="flex min-h-12 items-center gap-3 px-4 hover:bg-white/30 dark:hover:bg-white/5">
             <Icon className="size-4 text-muted" aria-hidden />

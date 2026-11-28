@@ -113,7 +113,7 @@ export function Intro({ onClose }: { onClose: () => void }) {
       aria-labelledby="intro-title"
     >
       <h1 id="intro-title" className="text-center text-[34px] leading-none tracking-tight">
-        Golf<span className="text-gold-400">Us</span>
+        Gol<span className="text-gold-400">Fissa</span>
       </h1>
 
       <div className="flex flex-col items-center gap-8">

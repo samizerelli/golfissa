@@ -14,22 +14,22 @@ type Lang = 'fr' | 'en' | 'es';
 
 const T: Record<Lang, Record<EmailType, { subject: string; body: string }> & { button: string; footer: string }> = {
   fr: {
-    friend_request: { subject: '{name} vous demande en ami sur GolfUs', body: 'Acceptez sa demande dans GolfUs (menu Amis) pour organiser vos parties ensemble.' },
-    outing_invite: { subject: '{from} vous invite à jouer au golf', body: 'Répondez Partant, Peut-être ou Non dans GolfUs (menu Mes parties).' },
-    button: 'Ouvrir GolfUs',
-    footer: 'Vous recevez cet e-mail car un ami vous a contacté sur GolfUs.',
+    friend_request: { subject: '{name} vous demande en ami sur GolFissa', body: 'Acceptez sa demande dans GolFissa (menu Amis) pour organiser vos parties ensemble.' },
+    outing_invite: { subject: '{from} vous invite à jouer au golf', body: 'Répondez Partant, Peut-être ou Non dans GolFissa (menu Mes parties).' },
+    button: 'Ouvrir GolFissa',
+    footer: 'Vous recevez cet e-mail car un ami vous a contacté sur GolFissa.',
   },
   en: {
-    friend_request: { subject: '{name} wants to be your friend on GolfUs', body: 'Accept the request in GolfUs (Friends menu) to organise your rounds together.' },
-    outing_invite: { subject: '{from} invites you to play golf', body: 'Answer Yes, Maybe or No in GolfUs (My rounds menu).' },
-    button: 'Open GolfUs',
-    footer: 'You are receiving this email because a friend contacted you on GolfUs.',
+    friend_request: { subject: '{name} wants to be your friend on GolFissa', body: 'Accept the request in GolFissa (Friends menu) to organise your rounds together.' },
+    outing_invite: { subject: '{from} invites you to play golf', body: 'Answer Yes, Maybe or No in GolFissa (My rounds menu).' },
+    button: 'Open GolFissa',
+    footer: 'You are receiving this email because a friend contacted you on GolFissa.',
   },
   es: {
-    friend_request: { subject: '{name} quiere ser tu amigo en GolfUs', body: 'Acepta la solicitud en GolfUs (menú Amigos) para organizar vuestras partidas.' },
-    outing_invite: { subject: '{from} te invita a jugar al golf', body: 'Responde Me apunto, Quizás o No en GolfUs (menú Mis partidas).' },
-    button: 'Abrir GolfUs',
-    footer: 'Recibes este correo porque un amigo te ha contactado en GolfUs.',
+    friend_request: { subject: '{name} quiere ser tu amigo en GolFissa', body: 'Acepta la solicitud en GolFissa (menú Amigos) para organizar vuestras partidas.' },
+    outing_invite: { subject: '{from} te invita a jugar al golf', body: 'Responde Me apunto, Quizás o No en GolFissa (menú Mis partidas).' },
+    button: 'Abrir GolFissa',
+    footer: 'Recibes este correo porque un amigo te ha contactado en GolFissa.',
   },
 };
 
@@ -46,7 +46,7 @@ export function notificationEmail(type: EmailType, lang: string, p: Record<strin
     subject,
     text: `${line}\n\n${t[type].body}\n${url}\n\n${t.footer}`,
     html: `<div style="font-family:-apple-system,Segoe UI,sans-serif;max-width:480px;margin:auto;padding:24px;color:#0f1a24">
-<h1 style="font-size:20px">⛳ GolfUs</h1><p style="font-size:16px;font-weight:600">${esc(line)}</p><p>${esc(t[type].body)}</p>
+<h1 style="font-size:20px">⛳ GolFissa</h1><p style="font-size:16px;font-weight:600">${esc(line)}</p><p>${esc(t[type].body)}</p>
 <p><a href="${esc(url)}" style="display:inline-block;background:#1f5d4a;color:#fff;padding:12px 20px;border-radius:14px;text-decoration:none;font-weight:600">${esc(t.button)}</a></p>
 <p style="color:#5b6670;font-size:13px">${esc(t.footer)}</p></div>`,
   };

@@ -10,9 +10,11 @@
 	<array>
 		<string>Default</string>
 	</array>
-	<!-- Universal Links : https://golfus.ch/invitation/… et /golf/… ouvrent l'app -->
+	<!-- Universal Links : https://www.golfissa.com/invitation/… et /golf/… (et golfus.ch pendant la transition) ouvrent l'app -->
 	<key>com.apple.developer.associated-domains</key>
 	<array>
+		<string>applinks:www.golfissa.com</string>
+		<string>applinks:golfissa.com</string>
 		<string>applinks:golfus.ch</string>
 	</array>
 </dict>

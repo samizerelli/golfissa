@@ -4,10 +4,10 @@ import { notificationEmail } from '../services/notifyEmail.ts';
 
 test('e-mail de demande d’ami, dans la langue du joueur', () => {
   const fr = notificationEmail('friend_request', 'fr', { name: 'Sami' });
-  assert.equal(fr.subject, 'Sami vous demande en ami sur GolfUs');
+  assert.equal(fr.subject, 'Sami vous demande en ami sur GolFissa');
   assert.match(fr.text, /menu Amis/);
   const en = notificationEmail('friend_request', 'en', { name: 'Sami' });
-  assert.equal(en.subject, 'Sami wants to be your friend on GolfUs');
+  assert.equal(en.subject, 'Sami wants to be your friend on GolFissa');
 });
 
 test('e-mail d’invitation : golf et date, texte échappé dans le HTML', () => {

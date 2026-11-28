@@ -24,7 +24,7 @@ async function account(email: string, name: string) {
   return { ...json, Origin: APP, Authorization: `Bearer ${token}` };
 }
 
-test('invitation : un contact avec un compte GolfUs (même sans être ami) est invité et prévenu dans l’app', async () => {
+test('invitation : un contact avec un compte GolFissa (même sans être ami) est invité et prévenu dans l’app', async () => {
   const org = await account('org@example.com', 'Sami');
   await account('hayat@example.com', 'Hayat');
   const r = await fetch(`${base}/outings`, {

@@ -1,4 +1,4 @@
-# Fiche App Store — GolfUs
+# Fiche App Store — GolFissa
 
 Textes prêts à copier dans App Store Connect › votre app › version 1.0. Limites d'Apple vérifiées
 (nom et sous-titre 30 caractères, texte promotionnel 170, mots-clés 100, description 4000).
@@ -7,20 +7,20 @@ Textes prêts à copier dans App Store Connect › votre app › version 1.0. Li
 
 | Champ | Valeur |
 |---|---|
-| URL d'assistance (Support URL) | https://golfus.ch/aide |
-| URL marketing | https://golfus.ch |
-| URL de la politique de confidentialité | https://golfus.ch/confidentialite |
+| URL d'assistance (Support URL) | https://www.golfissa.com/aide |
+| URL marketing | https://www.golfissa.com |
+| URL de la politique de confidentialité | https://www.golfissa.com/confidentialite |
 | Catégorie principale / secondaire | Sports / Voyages |
 | Copyright | 2026 Sami Zerelli |
 | Prix | Gratuit |
 | Captures d'écran (iPhone 6,9 pouces, 1320 × 2868) | `docs/app-store/1-accueil.jpg` à `5-fiche-golf.jpg` |
 
-Les captures sont en français, prises dans le simulateur avec les vraies données de golfus.ch. Apple les réutilise
+Les captures sont en français, prises dans le simulateur avec les vraies données de www.golfissa.com. Apple les réutilise
 automatiquement pour les autres tailles d'iPhone.
 
 ## Français (langue principale)
 
-**Nom** (24/30) : `GolfUs – Golf entre amis`
+**Nom** (24/30) : `GolFissa – Golf entre amis`
 
 **Sous-titre** (26/30) : `Trouvez un départ, invitez`
 
@@ -37,7 +37,7 @@ green fee,départ,tee time,parcours,réservation,partie,amis,handicap,Marbella,C
 **Description** (1584/4000) :
 
 ```
-GolfUs trouve les golfs autour de vous qui ont encore de la place sur votre créneau, compare leurs tarifs et vous aide à organiser la partie avec vos amis.
+GolFissa trouve les golfs autour de vous qui ont encore de la place sur votre créneau, compare leurs tarifs et vous aide à organiser la partie avec vos amis.
 
 TROUVER UN PARCOURS
 • Localisation automatique et carte cadrée sur votre rayon de recherche
@@ -62,12 +62,12 @@ RESPECT DE VOTRE VIE PRIVÉE
 • Aucune publicité, aucun pistage
 • Compte facultatif ; export et suppression de vos données depuis l'app
 
-GolfUs ne vend rien : la réservation et le paiement se font sur le site du golf ou de la plateforme choisie. Tarifs et disponibilités à confirmer auprès du golf.
+GolFissa ne vend rien : la réservation et le paiement se font sur le site du golf ou de la plateforme choisie. Tarifs et disponibilités à confirmer auprès du golf.
 ```
 
 ## English (U.K. / U.S.)
 
-**Nom** (26/30) : `GolfUs – Golf with friends`
+**Nom** (26/30) : `GolFissa – Golf with friends`
 
 **Sous-titre** (23/30) : `Find a tee time, invite`
 
@@ -84,7 +84,7 @@ green fee,tee time,course,booking,round,friends,handicap,Marbella,Costa del Sol,
 **Description** (1420/4000) :
 
 ```
-GolfUs finds golf courses near you that still have room in your time slot, compares their green fees and helps you set up the round with your friends.
+GolFissa finds golf courses near you that still have room in your time slot, compares their green fees and helps you set up the round with your friends.
 
 FIND A COURSE
 • Automatic location and a map framed on your search radius
@@ -109,12 +109,12 @@ YOUR PRIVACY
 • No ads, no tracking
 • Optional account; export or delete your data from the app
 
-GolfUs sells nothing: booking and payment happen on the website of the course or platform you choose. Please confirm prices and availability with the course.
+GolFissa sells nothing: booking and payment happen on the website of the course or platform you choose. Please confirm prices and availability with the course.
 ```
 
 ## Español (España)
 
-**Nom** (24/30) : `GolfUs – Golf con amigos`
+**Nom** (24/30) : `GolFissa – Golf con amigos`
 
 **Sous-titre** (25/30) : `Encuentra salida e invita`
 
@@ -131,7 +131,7 @@ green fee,salida,tee time,campo,reserva,partida,amigos,hándicap,Marbella,Costa 
 **Description** (1485/4000) :
 
 ```
-GolfUs encuentra los campos de golf cercanos que aún tienen sitio en tu franja horaria, compara sus tarifas y te ayuda a organizar la partida con tus amigos.
+GolFissa encuentra los campos de golf cercanos que aún tienen sitio en tu franja horaria, compara sus tarifas y te ayuda a organizar la partida con tus amigos.
 
 ENCUENTRA UN CAMPO
 • Localización automática y mapa centrado en tu radio de búsqueda
@@ -156,7 +156,7 @@ TU PRIVACIDAD
 • Sin publicidad ni seguimiento
 • Cuenta opcional; exporta o elimina tus datos desde la app
 
-GolfUs no vende nada: la reserva y el pago se hacen en la web del campo o de la plataforma elegida. Confirma precios y disponibilidad con el campo.
+GolFissa no vende nada: la reserva y el pago se hacen en la web del campo o de la plataforma elegida. Confirma precios y disponibilidad con el campo.
 ```
 
 ## Notes pour l'examen (App Review Information)
@@ -164,7 +164,7 @@ GolfUs no vende nada: la reserva y el pago se hacen en la web del campo o de la 
 À compléter avec le compte de démonstration que vous créez vous-même. Version française :
 
 ```
-GolfUs fonctionne sans compte pour la recherche. Compte de démonstration : [e-mail] / [mot de passe] (un ami et une partie déjà créés).
+GolFissa fonctionne sans compte pour la recherche. Compte de démonstration : [e-mail] / [mot de passe] (un ami et une partie déjà créés).
 Parcours conseillé : autoriser la localisation (ou saisir « Marbella ») → « Filtres » pour choisir une date et un créneau → ouvrir un golf → « Réserver » pour comparer les prix → « Organiser une partie ici » pour inviter un ami.
 Notifications : Notifications › « Activer les notifications ». Signaler / bloquer : sous un avis, dans Amis, ou sur une invitation.
 La réservation se fait sur le site du golf : l'app ne vend rien et n'encaisse aucun paiement.
@@ -173,7 +173,7 @@ La réservation se fait sur le site du golf : l'app ne vend rien et n'encaisse a
 Version anglaise (les examinateurs lisent l'anglais) :
 
 ```
-GolfUs works without an account for searching. Demo account: [email] / [password] (one friend and one round already created).
+GolFissa works without an account for searching. Demo account: [email] / [password] (one friend and one round already created).
 Suggested path: allow location (or type "Marbella") → "Filtres" to pick a date and time slot → open a course → "Book" to compare prices → "Set up a game here" to invite a friend.
 Notifications: Notifications › "Turn on notifications". Report / block: under a review, in Friends, or on an invitation.
 Booking happens on the course's website: the app sells nothing and takes no payment.

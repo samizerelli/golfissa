@@ -1,6 +1,6 @@
 {
-  "name": "GolfUs",
-  "short_name": "GolfUs",
+  "name": "GolFissa",
+  "short_name": "GolFissa",
   "description": "Trouve un golf, invite tes amis à jouer.",
   "start_url": "/",
   "display": "standalone",

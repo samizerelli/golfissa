@@ -157,7 +157,7 @@ export function MapLayout() {
           <div className="flex items-center gap-2.5 px-5 pt-4 pb-2">
             <Logo className="size-9" />
             <span className="text-lg font-semibold tracking-tight">
-              Golf<span className="text-gold-ink">Us</span>
+              Gol<span className="text-gold-ink">Fissa</span>
             </span>
           </div>
           <div data-scroll className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-5">

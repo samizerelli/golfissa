@@ -2,8 +2,8 @@ import { fetchText } from './fetchText.ts';
 
 const cache = new Map<string, { rules: { allow: boolean; path: string }[]; at: number }>();
 
-/** Analyse simple de robots.txt : groupes « User-agent: * » ou « GolfUs », règle Allow/Disallow la plus longue. */
-export function parseRobots(txt: string, agent = 'golfus') {
+/** Analyse simple de robots.txt : groupes « User-agent: * » ou « GolFissa », règle Allow/Disallow la plus longue. */
+export function parseRobots(txt: string, agent = 'golfissa') {
   const groups: { agents: string[]; rules: { allow: boolean; path: string }[] }[] = [];
   let cur: (typeof groups)[number] | null = null;
   let lastWasAgent = false;

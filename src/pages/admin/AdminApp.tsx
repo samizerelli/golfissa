@@ -863,7 +863,7 @@ function AdminMessages() {
             <li key={m.id} className="space-y-2 py-3">
               <p className="text-sm">
                 <span className="mr-2 rounded-full bg-glacier-100 px-2 py-0.5 text-xs font-semibold">{topic[m.topic] ?? m.topic}</span>
-                <a href={`mailto:${m.email}?subject=${encodeURIComponent('GolfUs — votre message')}`} className="text-link underline">
+                <a href={`mailto:${m.email}?subject=${encodeURIComponent('GolFissa — votre message')}`} className="text-link underline">
                   {m.email}
                 </a>{' '}
                 <span className="text-xs text-muted">· {new Date(m.createdAt).toLocaleString('fr-FR')}</span>

@@ -1,5 +1,5 @@
 /* Textes système de l'app (autorisation de localisation) */
-"NSLocationWhenInUseUsageDescription" = "GolfUs uses your location to show golf courses around you and the travel time to each one. It is never saved or shared.";
-"NSLocationAlwaysAndWhenInUseUsageDescription" = "GolfUs only uses your location while you use the app, to show golf courses around you and the travel time to each one. It is never saved or shared.";
-"CFBundleDisplayName" = "GolfUs";
-"NSContactsUsageDescription" = "GolfUs opens your contacts so you can choose who to invite to a round. Nothing is copied or sent to GolfUs: only the person you pick is used, to send your invitation.";
+"NSLocationWhenInUseUsageDescription" = "GolFissa uses your location to show golf courses around you and the travel time to each one. It is never saved or shared.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "GolFissa only uses your location while you use the app, to show golf courses around you and the travel time to each one. It is never saved or shared.";
+"CFBundleDisplayName" = "GolFissa";
+"NSContactsUsageDescription" = "GolFissa opens your contacts so you can choose who to invite to a round. Nothing is copied or sent to GolFissa: only the person you pick is used, to send your invitation.";

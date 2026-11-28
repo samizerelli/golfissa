@@ -157,7 +157,7 @@ export async function pushToUser(userId: string, type: string, payload: Record<s
   try {
     const r = await sendToUser(userId, (lang) =>
       JSON.stringify({
-        aps: { alert: { title: 'GolfUs', body: pushText(type as PushType, lang, payload) }, sound: 'default' },
+        aps: { alert: { title: 'GolFissa', body: pushText(type as PushType, lang, payload) }, sound: 'default' },
         // Ouvre le bon panneau dans l'app
         panel: type.startsWith('friend_') ? 'friends' : 'outings',
       }),
@@ -176,7 +176,7 @@ export async function pushTest(userId: string): Promise<PushReport & { configure
   }
   try {
     const r = await sendToUser(userId, () =>
-      JSON.stringify({ aps: { alert: { title: 'GolfUs', body: 'Notification de test ✅ Tout fonctionne.' }, sound: 'default' } }),
+      JSON.stringify({ aps: { alert: { title: 'GolFissa', body: 'Notification de test ✅ Tout fonctionne.' }, sound: 'default' } }),
     );
     console.log('[push] test', userId.slice(0, 8), JSON.stringify(r), config.apns.production ? 'production' : 'sandbox');
     return { configured: true, ...r };

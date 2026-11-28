@@ -10,8 +10,8 @@ test('robots.txt : Disallow et Allow les plus précis l’emportent', () => {
   assert.equal(isAllowed(rules, '/wp-admin/admin-ajax.php'), true);
 });
 
-test('robots.txt : un groupe dédié à GolfUs prime sur *', () => {
-  const rules = parseRobots('User-agent: *\nDisallow:\n\nUser-agent: GolfUs\nDisallow: /');
+test('robots.txt : un groupe dédié à GolFissa prime sur *', () => {
+  const rules = parseRobots('User-agent: *\nDisallow:\n\nUser-agent: GolFissa\nDisallow: /');
   assert.equal(isAllowed(rules, '/tarifs'), false);
 });
 

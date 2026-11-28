@@ -25,11 +25,11 @@ function escIcs(text: string) {
 
 export function buildIcs(ev: CalendarEvent): string {
   const now = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-  const uid = `${ev.date}-${ev.timeFrom.replace(':', '')}-${Math.random().toString(36).slice(2, 8)}@golfus.ch`;
+  const uid = `${ev.date}-${ev.timeFrom.replace(':', '')}-${Math.random().toString(36).slice(2, 8)}@golfissa.com`;
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//GolfUs//golfus.ch//FR',
+    'PRODID:-//GolFissa//www.golfissa.com//FR',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',

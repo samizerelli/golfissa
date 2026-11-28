@@ -451,8 +451,8 @@ export function PushCard({ showOn = false }: { showOn?: boolean }) {
   );
 }
 
-/** Fiche App Store de GolfUs : le lien partagé ouvre l'App Store sur iPhone, la page web ailleurs. */
-export const APP_STORE_URL = 'https://apps.apple.com/app/golfus-golf-entre-amis/id6829306363';
+/** Fiche App Store de GolFissa : le lien partagé ouvre l'App Store sur iPhone, la page web ailleurs. */
+export const APP_STORE_URL = 'https://apps.apple.com/app/golfissa/id6829306363';
 
 /** Faire connaître l'app : feuille de partage (Messages, WhatsApp, Mail…), ou lien copié si le partage n'existe pas. */
 export function ShareAppCard() {
@@ -461,7 +461,7 @@ export function ShareAppCard() {
   const share = async () => {
     haptic();
     const text = t('shareApp.message', { web: PUBLIC_ORIGIN });
-    if ((await shareLink({ title: 'GolfUs', text, url: APP_STORE_URL })) !== 'unsupported') return;
+    if ((await shareLink({ title: 'GolFissa', text, url: APP_STORE_URL })) !== 'unsupported') return;
     await navigator.clipboard.writeText(`${text}\n${APP_STORE_URL}`).catch(() => undefined);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);

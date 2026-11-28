@@ -28,7 +28,7 @@ export const config = {
   // Golfs de démonstration (tarifs fictifs) : visibles en local, masqués en ligne sauf SHOW_DEMO_DATA=true
   showDemo: bool(process.env.SHOW_DEMO_DATA, process.env.NODE_ENV !== 'production'),
   cacheTtlMs: Number(process.env.CACHE_TTL_HOURS ?? 24) * 3600_000,
-  userAgent: `GolfUs/1.0 (+self-hosted${contact ? `; ${contact}` : ''})`,
+  userAgent: `GolFissa/1.0 (+self-hosted${contact ? `; ${contact}` : ''})`,
   contactEmail: contact || null,
   /**
    * Notifications push iOS (APNs). Sans clé, rien n'est envoyé : les notifications restent dans l'app.
@@ -64,10 +64,10 @@ export const config = {
 
   // Comptes (Auth.js)
   authSecret: process.env.AUTH_SECRET || '',
-  // Adresse du site dans les e-mails : golfus.ch en ligne si APP_URL n'est pas défini
-  appUrl: (process.env.APP_URL || (process.env.NODE_ENV === 'production' ? 'https://golfus.ch' : 'http://localhost:5173')).replace(/\/$/, ''),
+  // Adresse du site dans les e-mails : www.golfissa.com en ligne si APP_URL n'est pas défini
+  appUrl: (process.env.APP_URL || (process.env.NODE_ENV === 'production' ? 'https://www.golfissa.com' : 'http://localhost:5173')).replace(/\/$/, ''),
   emailServer: process.env.EMAIL_SERVER?.trim() || null,
-  emailFrom: process.env.EMAIL_FROM?.trim() || 'GolfUs <no-reply@golfus.local>',
+  emailFrom: process.env.EMAIL_FROM?.trim() || 'GolFissa <no-reply@golfissa.com>',
   google: process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET ? { id: process.env.AUTH_GOOGLE_ID, secret: process.env.AUTH_GOOGLE_SECRET } : null,
   apple: process.env.AUTH_APPLE_ID && process.env.AUTH_APPLE_SECRET ? { id: process.env.AUTH_APPLE_ID, secret: process.env.AUTH_APPLE_SECRET } : null,
 };

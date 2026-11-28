@@ -81,11 +81,11 @@ export function LegalPage() {
 export function TermsPage() {
   return (
     <Page title="Conditions d’utilisation">
-      <p className="text-sm text-muted">En vigueur au 21 octobre 2026. Elles s’appliquent au site golfus.ch et à l’app GolfUs pour iPhone.</p>
+      <p className="text-sm text-muted">En vigueur au 21 octobre 2026. Elles s’appliquent au site www.golfissa.com et à l’app GolFissa pour iPhone.</p>
       <h2>Le service</h2>
       <p>
-        GolfUs aide à trouver des golfs, à comparer leurs tarifs publics et à organiser des parties entre amis. La réservation se
-        fait toujours sur le site du golf ou d’une plateforme de réservation : GolfUs ne vend rien et n’encaisse aucun paiement.
+        GolFissa aide à trouver des golfs, à comparer leurs tarifs publics et à organiser des parties entre amis. La réservation se
+        fait toujours sur le site du golf ou d’une plateforme de réservation : GolFissa ne vend rien et n’encaisse aucun paiement.
         Les tarifs, horaires et disponibilités sont indicatifs ; confirmez-les auprès du golf.
       </p>
       <h2>Votre compte</h2>
@@ -110,7 +110,7 @@ export function TermsPage() {
       </ul>
       <h2>Responsabilité</h2>
       <p>
-        GolfUs s’efforce de fournir des informations exactes mais ne garantit ni les prix, ni les horaires, ni les disponibilités
+        GolFissa s’efforce de fournir des informations exactes mais ne garantit ni les prix, ni les horaires, ni les disponibilités
         publiés par les golfs et les plateformes. Les partenaires de réservation appliquent leurs propres conditions.
       </p>
       <h2>Contact</h2>
@@ -126,7 +126,7 @@ export function TermsPage() {
 export function PrivacyPage() {
   return (
     <Page title="Politique de confidentialité">
-      <p className="text-sm text-muted">Mise à jour le 21 octobre 2026. S’applique au site golfus.ch et à l’app GolfUs pour iPhone.</p>
+      <p className="text-sm text-muted">Mise à jour le 21 octobre 2026. S’applique au site www.golfissa.com et à l’app GolFissa pour iPhone.</p>
       <h2>En résumé</h2>
       <ul>
         <li>
@@ -178,7 +178,7 @@ export function PrivacyPage() {
         cela n’est associé à votre identité.
       </p>
 
-      <h2>Compte GolfUs (facultatif)</h2>
+      <h2>Compte GolFissa (facultatif)</h2>
       <p>Si vous créez un compte, nous enregistrons :</p>
       <ul>
         <li>votre e-mail, votre prénom, votre mot de passe sous forme hachée (jamais en clair), et si vous le souhaitez une photo et votre index ;</li>
@@ -192,7 +192,7 @@ export function PrivacyPage() {
       </p>
       <h2>Se connecter avec Apple</h2>
       <p>
-        Avec « Se connecter avec Apple », Apple nous transmet un identifiant propre à GolfUs, votre e-mail (éventuellement une
+        Avec « Se connecter avec Apple », Apple nous transmet un identifiant propre à GolFissa, votre e-mail (éventuellement une
         adresse relais Apple que vous pouvez désactiver) et, la première fois, votre prénom. Lorsque ce service est configuré, la
         suppression du compte révoque aussi l’accès auprès d’Apple.
       </p>

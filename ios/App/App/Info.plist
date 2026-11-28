@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>GolfUs</string>
+	<string>GolFissa</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -33,11 +33,11 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSContactsUsageDescription</key>
-	<string>GolfUs opens your contacts so you can choose who to invite to a round. Nothing is copied or sent to GolfUs: only the person you pick is used, to send your invitation.</string>
+	<string>GolFissa opens your contacts so you can choose who to invite to a round. Nothing is copied or sent to GolFissa: only the person you pick is used, to send your invitation.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>GolfUs only uses your location while you use the app, to show golf courses around you and the travel time to each one. It is never saved or shared.</string>
+	<string>GolFissa only uses your location while you use the app, to show golf courses around you and the travel time to each one. It is never saved or shared.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>GolfUs uses your location to show golf courses around you and the travel time to each one. It is never saved or shared.</string>
+	<string>GolFissa uses your location to show golf courses around you and the travel time to each one. It is never saved or shared.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

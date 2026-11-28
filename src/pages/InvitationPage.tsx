@@ -68,10 +68,10 @@ export function InvitationPage() {
     <div className="intro relative min-h-0 flex-1 overflow-y-auto text-white">
       <div className="mx-auto flex min-h-full w-full max-w-md flex-col gap-5 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-between gap-3">
-          <Link to="/" className="flex items-center gap-2 rounded-full" aria-label="GolfUs">
+          <Link to="/" className="flex items-center gap-2 rounded-full" aria-label="GolFissa">
             <Logo className="size-9" />
             <span className="text-lg font-semibold tracking-tight">
-              Golf<span className="text-gold-400">Us</span>
+              Gol<span className="text-gold-400">Fissa</span>
             </span>
           </Link>
           {/* Retour : indispensable dans l'app (ouverte depuis Mes parties, une notification ou un lien) */}
@@ -265,14 +265,14 @@ export function InvitationPage() {
             dans la langue du téléphone (langue de l'appareil au premier passage) */}
         {!isNative() && <AppDownloadCard />}
         <Link to="/" className={cx(buttonClass('ghost', 'sm'), 'mt-auto self-center !text-white/70')}>
-          GolfUs
+          GolFissa
         </Link>
       </div>
     </div>
   );
 }
 
-/** Carte « Téléchargez GolfUs » : fiche App Store (affichée par Apple dans la langue et le pays de l'iPhone). */
+/** Carte « Téléchargez GolFissa » : fiche App Store (affichée par Apple dans la langue et le pays de l'iPhone). */
 function AppDownloadCard() {
   const { t } = useI18n();
   return (

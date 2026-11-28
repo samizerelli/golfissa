@@ -10,7 +10,7 @@ export function isNative() {
   return !!(globalThis as { Capacitor?: CapacitorGlobal }).Capacitor?.isNativePlatform?.();
 }
 
-export const PUBLIC_ORIGIN = (import.meta.env.VITE_PUBLIC_URL as string | undefined)?.replace(/\/$/, '') || (isNative() ? 'https://golfus.ch' : location.origin);
+export const PUBLIC_ORIGIN = (import.meta.env.VITE_PUBLIC_URL as string | undefined)?.replace(/\/$/, '') || (isNative() ? 'https://www.golfissa.com' : location.origin);
 
 /**
  * Jeton de connexion de l'app (inutile sur le web, qui garde la session par cookie).

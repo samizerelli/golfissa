@@ -158,7 +158,7 @@ accountRouter.get('/me/export', userRateLimit('export', 5, 3600_000), async (req
     contact_messages: await db.all('SELECT topic, message, created_at FROM contact_messages WHERE user_id = ?', id),
     push_devices: await db.all('SELECT platform, lang, created_at FROM push_devices WHERE user_id = ?', id),
   };
-  res.setHeader('Content-Disposition', `attachment; filename="golfus-export-${new Date().toISOString().slice(0, 10)}.json"`);
+  res.setHeader('Content-Disposition', `attachment; filename="golfissa-export-${new Date().toISOString().slice(0, 10)}.json"`);
   res.json(data);
 });
 

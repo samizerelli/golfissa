@@ -1,4 +1,4 @@
-# GolfUs sur iPhone — guide pas à pas (étape 5)
+# GolFissa sur iPhone — guide pas à pas (étape 5)
 
 De votre Mac jusqu'à TestFlight. Toutes ces étapes se font **avec vos identifiants Apple, par vous** : je n'y touche pas.
 Durée totale : environ 2 heures, plus 24 à 48 h d'attente pour l'activation du compte développeur.
@@ -34,14 +34,14 @@ Durée totale : environ 2 heures, plus 24 à 48 h d'attente pour l'activation du
 4. Toujours dans cet onglet, bouton **+ Capability**, ajoutez :
    - **Push Notifications** ;
    - **Sign in with Apple** ;
-   - **Associated Domains** › **+** › `applinks:golfus.ch`.
+   - **Associated Domains** › **+** › `applinks:www.golfissa.com`.
 5. Netlify › Site configuration › Environment variables : ajoutez `APPLE_TEAM_ID` (votre Team ID), puis redéployez.
-   Vérification : https://golfus.ch/.well-known/apple-app-site-association affiche votre Team ID.
+   Vérification : https://www.golfissa.com/.well-known/apple-app-site-association affiche votre Team ID.
 
 ## 3. Notifications push (clé APNs)
 
 1. developer.apple.com › Certificates, Identifiers & Profiles › **Keys** › **+**.
-2. Nom : `GolfUs APNs`, cochez **Apple Push Notifications service (APNs)** (et **Sign in with Apple** si vous voulez
+2. Nom : `GolFissa APNs`, cochez **Apple Push Notifications service (APNs)** (et **Sign in with Apple** si vous voulez
    la révocation à la suppression de compte, voir `docs/APP_STORE.md`). **Continue › Register**.
 3. **Download** : le fichier `.p8` ne se télécharge qu'une fois. Rangez-le en lieu sûr, jamais dans le projet.
 4. Netlify : `APNS_KEY_ID` (le Key ID affiché), `APNS_PRIVATE_KEY` (ouvrez le `.p8` dans TextEdit, copiez tout le texte),
@@ -62,9 +62,9 @@ Durée totale : environ 2 heures, plus 24 à 48 h d'attente pour l'activation du
 ## 5. Créer l'app dans App Store Connect
 
 1. https://appstoreconnect.apple.com › **Apps** › **+** › **Nouvelle app** :
-   - Plateforme : iOS ; Nom : **GolfUs** (s'il est pris, par ex. « GolfUs – Golf entre amis ») ;
+   - Plateforme : iOS ; Nom : **GolFissa** (s'il est pris, par ex. « GolFissa – Golf entre amis ») ;
    - Langue principale : Français ; Bundle ID : `ch.golfus.app` ; SKU : `golfus-ios`.
-2. Onglet **Confidentialité de l'app** : URL `https://golfus.ch/confidentialite`, puis les réponses de
+2. Onglet **Confidentialité de l'app** : URL `https://www.golfissa.com/confidentialite`, puis les réponses de
    `docs/APP_STORE.md` (section 2).
 3. **Informations sur l'app** › Classification par âge : réponses de `docs/APP_STORE.md` (section 3).
    Catégorie : Sports (secondaire : Voyages).
@@ -90,8 +90,8 @@ Durée totale : environ 2 heures, plus 24 à 48 h d'attente pour l'activation du
 
 ## 8. Recueillir les bugs
 
-- **Dans TestFlight** (le plus simple) : le testeur fait une **capture d'écran** dans GolfUs, touche **Partager les
-  commentaires avec la bêta** et écrit ce qui ne va pas. Ou : app TestFlight › GolfUs › **Envoyer des commentaires bêta**.
+- **Dans TestFlight** (le plus simple) : le testeur fait une **capture d'écran** dans GolFissa, touche **Partager les
+  commentaires avec la bêta** et écrit ce qui ne va pas. Ou : app TestFlight › GolFissa › **Envoyer des commentaires bêta**.
   Tout arrive dans App Store Connect › TestFlight › **Feedback**, avec modèle d'iPhone et version d'iOS.
 - Les **plantages** remontent automatiquement : App Store Connect › TestFlight › **Crashes** (et Xcode › Organizer › Crashes).
 - Envoyez-moi le texte et les captures : je reproduis et corrige.
@@ -102,7 +102,7 @@ Durée totale : environ 2 heures, plus 24 à 48 h d'attente pour l'activation du
 
 **Démarrage et recherche**
 - [ ] L'intro s'affiche, barre d'état lisible ; « Continuer sans compte » ouvre la carte.
-- [ ] Une seule demande de localisation, au nom de GolfUs ; la carte se centre sur vous, cercle de 25 km.
+- [ ] Une seule demande de localisation, au nom de GolFissa ; la carte se centre sur vous, cercle de 25 km.
 - [ ] Localisation refusée : message discret, saisie d'une ville possible.
 - [ ] Changer date, horaire, trous, joueurs : la liste se met à jour seule, sans bouton.
 - [ ] Les golfs complets disparaissent ; les autres restent avec « Disponibilité à vérifier ».
@@ -111,7 +111,7 @@ Durée totale : environ 2 heures, plus 24 à 48 h d'attente pour l'activation du
 - [ ] Fiche d'un golf : tarifs, horaires, retour par la flèche.
 - [ ] « Réserver » et « Site web » ouvrent Safari intégré ; ✕ ramène dans l'app.
 - [ ] « Itinéraire » ouvre Plans ou Google Maps ; « Appeler » propose l’appel.
-- [ ] Partager une fiche : feuille de partage iOS, le lien ouvre https://golfus.ch/golf/….
+- [ ] Partager une fiche : feuille de partage iOS, le lien ouvre https://www.golfissa.com/golf/….
 
 **Compte**
 - [ ] Créer un compte e-mail ; se déconnecter ; se reconnecter ; l'app reste connectée après fermeture.

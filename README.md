@@ -1,4 +1,4 @@
-# ⛳ GolfUs
+# ⛳ GolFissa
 
 Trouvez et comparez les golfs autour de votre lieu de vacances : distance et temps de trajet, horaires d'ouverture,
 statut « ouvert / fermé », tarifs green fee (basse / haute saison, semaine / week-end), le tout sur une carte interactive.
@@ -250,17 +250,17 @@ docker run -p 8787:8787 -v golf-data:/data --env-file .env golfus
 
 ## App iOS (Capacitor)
 
-Le même code sert le site (https://golfus.ch) et l'app iPhone.
+Le même code sert le site (https://www.golfissa.com) et l'app iPhone.
 
 - **Construction** : `npm run build:ios` (valeurs publiques dans `.env.ios` : `VITE_API_BASE`, `VITE_PUBLIC_URL`) → dossier `dist-ios`.
-- **Connexion dans l'app** : iOS bloque les cookies intersites dans la WebView (`capacitor://localhost` → `golfus.ch`).
+- **Connexion dans l'app** : iOS bloque les cookies intersites dans la WebView (`capacitor://localhost` → `www.golfissa.com`).
   L'app se connecte par `POST /api/mobile/login` et reçoit un jeton signé (30 jours) qu'elle envoie dans
   `Authorization: Bearer …`. Le jeton est révoqué par « Se déconnecter partout » ou un changement de mot de passe.
   Le site garde sa session par cookie.
 - **CORS** : seule l'origine de l'app est autorisée (`APP_ORIGINS`, par défaut `capacitor://localhost,ionic://localhost`).
 - **Liens partagés** (invitations, fiches) : toujours sur l'adresse publique (`PUBLIC_ORIGIN`), jamais `capacitor://localhost`.
-- **Serveur** : l'app utilise le serveur de production existant (Netlify Functions + Netlify Database, HTTPS sur golfus.ch).
-- **Projet Xcode** : `ios/` (Capacitor 8, Swift Package Manager, sans CocoaPods). Identifiant `ch.golfus.app`, nom « GolfUs ».
+- **Serveur** : l'app utilise le serveur de production existant (Netlify Functions + Netlify Database, HTTPS sur www.golfissa.com).
+- **Projet Xcode** : `ios/` (Capacitor 8, Swift Package Manager, sans CocoaPods). Identifiant `ch.golfus.app`, nom « GolFissa ».
 
 ### Lancer l'app dans le simulateur (Mac + Xcode)
 
@@ -273,7 +273,7 @@ Avant, et après chaque modification du code web : `npm run ios:sync` (reconstru
 
 ### Comportements propres à l'app
 
-- **Localisation** : module natif `@capacitor/geolocation` (une seule demande, au nom de GolfUs, texte en FR/EN/ES
+- **Localisation** : module natif `@capacitor/geolocation` (une seule demande, au nom de GolFissa, texte en FR/EN/ES
   dans `ios/App/App/*.lproj/InfoPlist.strings`). Le site garde l'API du navigateur.
 - **Jeton** : conservé dans le trousseau iOS (Keychain), jamais dans le localStorage.
 - **Liens externes** (réservation, site du golf, plateformes) : Safari intégré à l'app, avec bouton de fermeture.
@@ -289,7 +289,7 @@ Avant, et après chaque modification du code web : `npm run ios:sync` (reconstru
   `netlify/functions/reminders.mts`, chaque jour à 16:00 UTC) et pour les amis (demande, acceptation).
   Texte dans la langue de l'appareil.
   Sans les variables `APNS_*`, rien ne part : les notifications restent visibles dans l'app.
-- **Universal Links** : `https://golfus.ch/invitation/…` et `/golf/…` ouvrent l'app si elle est installée
+- **Universal Links** : `https://www.golfissa.com/invitation/…` et `/golf/…` ouvrent l'app si elle est installée
   (fichier `/.well-known/apple-app-site-association`, publié dès que `APPLE_TEAM_ID` est défini).
 - **Connexion** : e-mail + mot de passe, et « Se connecter avec Apple » natif (module Swift interne
   `ios/App/App/AppleSignInPlugin.swift`, jeton vérifié par le serveur avec les clés publiques d'Apple). Google et le lien
@@ -307,11 +307,11 @@ Avant, et après chaque modification du code web : `npm run ios:sync` (reconstru
 
 1. Xcode › projet **App** › cible **App** › *Signing & Capabilities* : choisir votre équipe (*Team*).
 2. **+ Capability › Push Notifications**, **+ Capability › Sign in with Apple**, puis **+ Capability › Associated
-   Domains** avec `applinks:golfus.ch`.
+   Domains** avec `applinks:www.golfissa.com`.
 3. developer.apple.com › *Keys* › **+** › cocher *Apple Push Notifications service (APNs)* › télécharger le `.p8`
    (une seule fois possible) et noter son *Key ID*.
 4. Netlify › *Site configuration › Environment variables* : `APPLE_TEAM_ID`, `APNS_KEY_ID`, `APNS_PRIVATE_KEY`
-   (contenu du `.p8`), puis redéployer. Vérification : https://golfus.ch/.well-known/apple-app-site-association
+   (contenu du `.p8`), puis redéployer. Vérification : https://www.golfissa.com/.well-known/apple-app-site-association
    doit afficher votre identifiant d'équipe.
 
 ## Sources de données et limites

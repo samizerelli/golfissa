@@ -109,7 +109,7 @@ function RailPanel({ k, onClose }: { k: PanelKey; onClose: () => void }) {
           <X className="size-5" aria-hidden />
         </button>
       </div>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pb-5">{body}</div>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pb-8">{body}</div>
     </div>
   );
   if (desktop) return panel;

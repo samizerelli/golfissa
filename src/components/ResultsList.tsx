@@ -209,10 +209,11 @@ function CompactStatus({ golf, match, avail, date }: { golf: GolfSummary; match?
 
 const ResultCard = forwardRef<
   HTMLLIElement,
-  { golf: GolfSummary; match?: GolfMatch; travel?: TravelInfo; avail?: Availability; selected: boolean; compact?: boolean; onHover: (on: boolean) => void; onOpen: () => void; style?: CSSProperties }
->(function ResultCard({ golf, match, travel, avail, selected, compact = false, onHover, onOpen, style }, ref) {
-  // Départs non confirmés (moteur fermé ou non consulté) : carte estompée, à confirmer avec le club
+  { golf: GolfSummary; match?: GolfMatch; travel?: TravelInfo; avail?: Availability; dimUnconfirmed?: boolean; selected: boolean; compact?: boolean; onHover: (on: boolean) => void; onOpen: () => void; style?: CSSProperties }
+>(function ResultCard({ golf, match, travel, avail, dimUnconfirmed = true, selected, compact = false, onHover, onOpen, style }, ref) {
+  // Départs non confirmés : estompés seulement s'il y a des clubs en ligne au-dessus ; sinon pleine couleur et lisibilité
   const unconfirmed = !!avail && avail.status !== 'available';
+  const dimmed = unconfirmed && dimUnconfirmed;
   const { t, locale } = useI18n();
   const { money } = useSettings();
   const { criteria } = useSearch();
@@ -228,9 +229,9 @@ const ResultCard = forwardRef<
           onClick={onOpen}
           onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen())}
           aria-label={`${name} — ${t('s2.choose')}`}
-          className={cx('frost glass-interactive flex cursor-pointer items-center gap-2.5 rounded-[18px] p-2', unconfirmed && 'opacity-70', selected && 'shadow-[0_0_0_2px_#7fb6e6]')}
+          className={cx('frost glass-interactive flex cursor-pointer items-center gap-2.5 rounded-[18px] p-2', dimmed && 'opacity-70', selected && 'shadow-[0_0_0_2px_#7fb6e6]')}
         >
-          <GolfPhoto src={golf.photo} alt="" seed={golf.id} className={cx('h-[64px] w-[52px] shrink-0 rounded-[12px]', unconfirmed && 'grayscale')} style={{ viewTransitionName: vtName(golf.id) }} />
+          <GolfPhoto src={golf.photo} alt="" seed={golf.id} className={cx('h-[64px] w-[52px] shrink-0 rounded-[12px]', dimmed && 'grayscale')} style={{ viewTransitionName: vtName(golf.id) }} />
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -277,11 +278,11 @@ const ResultCard = forwardRef<
         aria-label={`${name} — ${t('s2.choose')}`}
         className={cx(
           'frost glass-interactive flex cursor-pointer gap-3 rounded-[24px] p-2.5 pr-3',
-          unconfirmed && 'opacity-70',
+          dimmed && 'opacity-70',
           selected && 'shadow-[0_0_0_2px_#7fb6e6,0_12px_32px_rgba(31,70,110,0.18)]',
         )}
       >
-        <GolfPhoto src={golf.photo} alt="" seed={golf.id} className={cx('h-[92px] w-[84px] shrink-0 rounded-[18px]', unconfirmed && 'grayscale')} style={{ viewTransitionName: vtName(golf.id) }} />
+        <GolfPhoto src={golf.photo} alt="" seed={golf.id} className={cx('h-[92px] w-[84px] shrink-0 rounded-[18px]', dimmed && 'grayscale')} style={{ viewTransitionName: vtName(golf.id) }} />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex items-start justify-between gap-2">
             <h3 className="text-[16px] leading-snug [overflow-wrap:anywhere]">{name}</h3>
@@ -311,9 +312,7 @@ const ResultCard = forwardRef<
             </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-            <span className="min-w-0 flex-1">
-              <SlotStatus golf={golf} match={match} date={criteria.date} hideUnknown />
-            </span>
+            <SlotStatus golf={golf} match={match} date={criteria.date} hideUnknown />
             <span className="ml-auto flex shrink-0 items-center gap-1">
               {unconfirmed && <ContactClub golf={golf} />}
               {!unconfirmed && golf.phone && !pricePerPerson(golf, criteria) && (
@@ -508,6 +507,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
             match={matches.get(g.id)}
             travel={travel.get(g.id)}
             avail={avail ? (avail[g.id] ?? { status: 'unknown', source: null }) : undefined}
+            dimUnconfirmed={!noneOnline}
             selected={g.id === selectedId || g.id === hoverId}
             compact={compact}
             onHover={(on) => setHoverId(on ? g.id : null)}

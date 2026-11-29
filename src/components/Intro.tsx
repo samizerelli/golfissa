@@ -127,7 +127,6 @@ export function Intro({ onClose }: { onClose: () => void }) {
         </button>
         {/* Ombre portée sur le « green » */}
         <span className="intro-shadow -mt-6 block h-4 w-[min(48vw,220px)] rounded-[50%] bg-black/35 blur-md" aria-hidden />
-        <p className="text-center text-[15px] font-medium text-white/85">{t('intro.hint', { action: action.toLowerCase() })}</p>
       </div>
 
       <button

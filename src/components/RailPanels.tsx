@@ -13,7 +13,6 @@ import { api, type Notification, type Outing } from '../lib/api';
 import { useFavorites } from '../lib/favorites';
 import { useSettings, type Theme } from '../lib/settings';
 import { AccountPanel, Avatar } from './AccountPanel';
-import { GolfPhoto } from './GolfBits';
 import { Badge, Button, buttonClass, cx, haptic, Notice, Segmented } from './ui';
 import { useRail } from './ActionRail';
 import { todayStr } from '../state/search';
@@ -40,8 +39,7 @@ export function FavoritesBody({ onNavigate }: { onNavigate: () => void }) {
   return (
     <ul className="space-y-2">
       {favorites.map((f) => (
-        <li key={f.id} className={row}>
-          <GolfPhoto src={f.photo} alt="" className="size-12 shrink-0 rounded-[14px]" />
+        <li key={f.id} className="frost flex items-center gap-3 rounded-[20px] px-3.5 py-2">
           <Link to={`/golf/${encodeURIComponent(f.id)}`} onClick={onNavigate} className="min-w-0 flex-1 truncate font-semibold hover:underline">
             {f.name || t('card.unnamed')}
           </Link>
@@ -273,7 +271,6 @@ export function FriendsBody() {
       {!!friends.data?.outgoing.length && (
         <section className="space-y-2">
           <h3 className="text-sm font-semibold text-muted">{t('fr.outgoing')}</h3>
-          <p className="text-xs text-muted">{t('fr.outgoingHint')}</p>
           <ul className="flex flex-wrap gap-1.5">
             {friends.data.outgoing.map((f) => (
               <li key={f.id}>
@@ -467,11 +464,8 @@ export function ShareAppCard() {
     setTimeout(() => setCopied(false), 2500);
   };
   return (
-    <div className="frost flex items-center gap-3 rounded-[20px] p-3.5">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold">{t('shareApp.title')}</p>
-        <p className="text-xs text-muted">{t('shareApp.body')}</p>
-      </div>
+    <div className="frost flex items-center justify-between gap-3 rounded-[20px] p-3.5">
+      <p className="min-w-0 flex-1 text-sm font-semibold">{t('shareApp.title')}</p>
       <Button size="sm" variant="primary" onClick={share} aria-live="polite">
         {copied ? <Check className="size-4" aria-hidden /> : <Share2 className="size-4" aria-hidden />} {copied ? t('shareApp.copied') : t('shareApp.cta')}
       </Button>
@@ -517,7 +511,6 @@ export function SettingsBody({ onNavigate }: { onNavigate: () => void }) {
         ))}
       </div>
       <ShareAppCard />
-      <Notice>{t('welcome.privacy')}</Notice>
       <div className="frost overflow-hidden rounded-[20px]">
         <a
           href={`mailto:${CONTACT_EMAIL}`}
@@ -571,13 +564,11 @@ export function ContactBody({ onNavigate }: { onNavigate: () => void }) {
             <Mail className="size-5" aria-hidden />
           </span>
           <div className="min-w-0">
-            <p className="text-xs font-medium text-muted">GolFissa</p>
             <a href={`mailto:${CONTACT_EMAIL}`} className="block truncate text-base font-semibold text-link hover:underline">
               {CONTACT_EMAIL}
             </a>
           </div>
         </div>
-        <p className="text-sm text-muted">{t('contact.intro')}</p>
         <div className="flex flex-col gap-2">
           <a href={`mailto:${CONTACT_EMAIL}`} className={buttonClass('primary') + ' w-full'}>
             <Mail className="size-4" aria-hidden /> {t('contact.write')}

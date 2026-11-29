@@ -10,7 +10,7 @@ import { cheaperLater } from '../lib/criteria';
 import { internationalDigits as whatsappNumber, telHref } from '../lib/links';
 import { useSearch } from '../state/search';
 import { useSettings } from '../lib/settings';
-import { Badge, buttonClass, cx, Dialog, haptic, Notice } from './ui';
+import { Badge, buttonClass, cx, Dialog, haptic } from './ui';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const toDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -74,10 +74,7 @@ export function AfterBookingPrompt({
       <span className="mx-auto grid size-12 place-items-center rounded-full bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950">
         <Check className="size-6" aria-hidden />
       </span>
-      <div className="space-y-1">
-        <p className="text-lg font-semibold">{t('book.afterTitle')}</p>
-        <p className="text-sm text-muted">{t('book.afterBody')}</p>
-      </div>
+      <p className="text-lg font-semibold">{t('book.afterTitle')}</p>
       <button
         type="button"
         onClick={() => {
@@ -311,7 +308,6 @@ export function BookingButton({
               )}
               {phone && <Option external={false} href={telHref(phone)} icon={<Phone className="size-5" aria-hidden />} title={t('action.call')} hint={phone} onSelect={() => setAfterBook(true)} />}
               {detail.isLoading && nothing && <div className="skeleton h-14 w-full rounded-[20px]" aria-hidden />}
-              {nothing && !detail.isLoading && !email && <Notice>{t('book.none')}</Notice>}
             </div>
           </div>
         )}
@@ -341,7 +337,7 @@ function CompareList({ choices, phone, onBooked }: { choices: BookingChoice[]; p
             <>
               {main.map((c) => {
                 const v = c.amount != null ? money(c.amount, c.currency) : null;
-                const sub = [c.note, c.basis === 'observed' ? t('s2.indicative') : null].filter(Boolean).join(' · ');
+                const sub = c.note ?? '';
                 return (
                   <li key={c.key}>
                     <a

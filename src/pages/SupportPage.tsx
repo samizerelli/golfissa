@@ -40,8 +40,7 @@ export function SupportPage() {
         </section>
 
         <section className="glass glass-rounded p-5" aria-labelledby="contact">
-          <h2 id="contact" className="text-lg font-semibold">{t('help.contact')}</h2>
-          <p className="mb-2 text-sm text-muted">{t('help.contactIntro')}</p>
+          <h2 id="contact" className="mb-1 text-lg font-semibold">{t('help.contact')}</h2>
           <p className="mb-3 text-sm">
             <a href="mailto:contact@golfissa.com" className="font-semibold text-link underline underline-offset-2">
               contact@golfissa.com

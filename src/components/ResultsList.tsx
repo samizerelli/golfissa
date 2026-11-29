@@ -1,4 +1,4 @@
-import { CalendarCheck, Car, ChevronRight, CircleHelp, Compass, Globe, MapPin, MessageCircle, Phone, Search, Star, X } from 'lucide-react';
+import { CalendarCheck, Car, ChevronRight, CircleHelp, Compass, MapPin, MessageCircle, Phone, Search, Star, X } from 'lucide-react';
 import { Fragment, forwardRef, useRef, useState, type CSSProperties, type MouseEvent, type MutableRefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RADII_KM, type Availability, type GolfSummary, type RadiusKm, type TravelInfo } from '../../shared/types';
@@ -415,44 +415,32 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
         </label>
       )}
       {searching && visible.length === 0 && <p className="text-sm text-muted">{t('s2.searchNone', { q: query.trim() })}</p>}
-      {/* Zone non encore connectée en temps réel : message d'info neutre (jamais d'erreur rouge trompeuse) */}
-      {noneOnline && (
-        <p className="flex items-start gap-2 rounded-[18px] border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs font-medium text-amber-900" role="status">
-          <Globe className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden />
-          <span>{t('s2.noOnlineBody')}</span>
-        </p>
-      )}
       {!origin && (
-        <div className="space-y-3">
-          {!compact && <p className="text-sm text-muted">{t('s2.welcomePitch')}</p>}
-          <div className="space-y-2">
-            <p className="text-xs font-semibold tracking-wide text-muted uppercase">{t('s2.quickCities')}</p>
-            <div className="flex flex-wrap gap-1.5">
-              {QUICK_DESTINATIONS.map((d) => (
-                <button
-                  key={d.label}
-                  type="button"
-                  onClick={() => {
-                    haptic();
-                    setOrigin({ lat: d.lat, lon: d.lon, label: d.label, source: 'search' });
-                  }}
-                  className="frost glass-interactive inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-ink"
-                >
-                  <MapPin className="size-3.5 text-fairway-700 dark:text-fairway-300" aria-hidden />
-                  {d.label}
-                </button>
-              ))}
-            </div>
+        <div className="space-y-2">
+          <p className="text-xs font-semibold tracking-wide text-muted uppercase">{t('s2.quickCities')}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {QUICK_DESTINATIONS.map((d) => (
+              <button
+                key={d.label}
+                type="button"
+                onClick={() => {
+                  haptic();
+                  setOrigin({ lat: d.lat, lon: d.lon, label: d.label, source: 'search' });
+                }}
+                className="frost glass-interactive inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-ink"
+              >
+                <MapPin className="size-3.5 text-fairway-700 dark:text-fairway-300" aria-hidden />
+                {d.label}
+              </button>
+            ))}
           </div>
         </div>
       )}
-      {origin && golfsQ.data && !searching && (!compact || availLoading || hiddenFull.length > 0) && (
+      {origin && golfsQ.data && !searching && (availLoading || hiddenFull.length > 0) && (
         <p className="text-xs text-muted" aria-live="polite">
           {availLoading
             ? t('s2.availChecking')
-            : hiddenFull.length > 0
-              ? tp('s2.hiddenFull', hiddenFull.length, { names: new Intl.ListFormat(locale, { type: 'conjunction' }).format(hiddenFull) })
-              : t('s2.availRule')}
+            : tp('s2.hiddenFull', hiddenFull.length, { names: new Intl.ListFormat(locale, { type: 'conjunction' }).format(hiddenFull) })}
         </p>
       )}
 
@@ -467,7 +455,6 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
               </div>
             </li>
           ))}
-          <p className="text-center text-xs text-muted">{t('results.loadingSlow')}</p>
         </ul>
       )}
       {err && !golfsQ.data && (
@@ -504,9 +491,8 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
         {visible.map((g, i) => (
           <Fragment key={g.id}>
           {i === firstUnconfirmed && !noneOnline && (
-            <li className={cx('space-y-0.5', i > 0 && 'pt-3')}>
+            <li className={cx(i > 0 && 'pt-3')}>
               <h3 className={cx('font-semibold text-gold-ink', compact ? 'text-sm' : 'text-[15px]')}>{tp('s2.toConfirmTitle', unconfirmedCount)}</h3>
-              <p className="text-xs text-muted">{tp('s2.toConfirmBody', c.players)}</p>
             </li>
           )}
           <ResultCard

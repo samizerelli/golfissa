@@ -1,7 +1,6 @@
 import { ChevronRight, Heart, HeartOff } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BackLink } from '../components/BackLink';
-import { GolfPhoto } from '../components/GolfBits';
 import { Badge } from '../components/ui';
 import { useI18n } from '../i18n';
 import { useFavorites } from '../lib/favorites';
@@ -18,7 +17,6 @@ export function FavoritesPage() {
       <div className="mx-auto w-full max-w-2xl space-y-4 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-32">
         <BackLink home />
         <h1 className="text-[28px] leading-tight">{t('fav.title')}</h1>
-        <p className="text-sm text-muted">{t('fav.local')}</p>
         {favorites.length === 0 && (
           <div className="glass glass-rounded animate-rise flex flex-col items-center px-6 py-10 text-center">
             <span className="frost mb-4 grid size-16 place-items-center rounded-full">
@@ -29,8 +27,7 @@ export function FavoritesPage() {
         )}
         <ul className="space-y-3">
           {favorites.map((f) => (
-            <li key={f.id} className="glass glass-rounded animate-rise flex items-center gap-3 p-2.5 pr-3">
-              <GolfPhoto src={f.photo} alt="" className="size-16 shrink-0 rounded-[20px]" />
+            <li key={f.id} className="glass glass-rounded animate-rise flex items-center gap-3 px-4 py-3">
               <Link to={`/golf/${encodeURIComponent(f.id)}`} className="group min-w-0 flex-1">
                 <span className="block truncate text-[17px] font-semibold tracking-tight group-hover:underline">{f.name || t('card.unnamed')}</span>
                 <span className="flex flex-wrap gap-1.5 text-sm text-muted">

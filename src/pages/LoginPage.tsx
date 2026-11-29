@@ -91,10 +91,7 @@ export function LoginPage() {
         </Link>
         <header className="flex items-center gap-3">
           <Logo className="size-11" />
-          <div>
-            <h1 className="text-[28px] leading-tight">{mode === 'register' ? t('auth.tabRegister') : mode === 'forgot' ? t('auth.forgot') : t('auth.title')}</h1>
-            <p className="text-sm text-muted">{t('auth.subtitle')}</p>
-          </div>
+          <h1 className="text-[28px] leading-tight">{mode === 'register' ? t('auth.tabRegister') : mode === 'forgot' ? t('auth.forgot') : t('auth.title')}</h1>
         </header>
 
         <GlassCard className="space-y-4 p-5">

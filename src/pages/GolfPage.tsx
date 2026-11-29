@@ -69,7 +69,7 @@ function BookPricesSection({ golf, onBooked }: { golf: GolfDetail; onBooked: () 
               <>
                 {main.map((c, idx) => {
                   const v = c.amount != null ? money(c.amount, c.currency) : null;
-                  const sub = [c.note, c.basis === 'observed' ? t('s2.indicative') : null].filter(Boolean).join(' · ');
+                  const sub = c.note ?? '';
                   const highlight = c.cheapest || (idx === 0 && (v != null || main.length === 1));
                   return (
                     <li key={c.key}>
@@ -403,15 +403,27 @@ export function GolfPage() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <article className="mx-auto w-full max-w-2xl space-y-3.5 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-12 sm:px-4" aria-labelledby="golf-title">
-        <div className="relative">
-          <GolfPhoto
-            src={g.photos[0] ?? null}
-            alt={t('detail.photoOf', { name })}
-            seed={g.id}
-            className={cx('w-full rounded-[26px]', hasPhoto ? 'aspect-[16/9] sm:aspect-[16/7]' : 'h-28 sm:h-36')}
-            style={{ viewTransitionName: vtName(g.id) }}
-          />
-          <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+        {hasPhoto ? (
+          <div className="relative">
+            <GolfPhoto
+              src={g.photos[0] ?? null}
+              alt={t('detail.photoOf', { name })}
+              seed={g.id}
+              className="aspect-[16/9] w-full rounded-[26px] sm:aspect-[16/7]"
+              style={{ viewTransitionName: vtName(g.id) }}
+            />
+            <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+              <GlassButton round onClick={goBack} aria-label={backLabel}>
+                <ArrowLeft className="size-5" aria-hidden />
+              </GlassButton>
+              <div className="flex gap-2">
+                <ShareButton golf={g} variant="icon" />
+                <FavoriteButton golf={g} />
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
             <GlassButton round onClick={goBack} aria-label={backLabel}>
               <ArrowLeft className="size-5" aria-hidden />
             </GlassButton>
@@ -420,9 +432,9 @@ export function GolfPage() {
               <FavoriteButton golf={g} />
             </div>
           </div>
-        </div>
+        )}
 
-        <GlassCard strong className={cx('relative mx-1.5 space-y-2 p-4 sm:mx-4 sm:p-5', hasPhoto ? '-mt-12' : '-mt-8')}>
+        <GlassCard strong className={cx('relative space-y-2 p-4 sm:p-5', hasPhoto && 'mx-1.5 -mt-12 sm:mx-4')}>
           {(g.isDemo || g.holes || g.par) && (
             <div className="flex flex-wrap gap-1.5">
               {g.isDemo && <Badge tone="demo">{t('demo.notice')}</Badge>}

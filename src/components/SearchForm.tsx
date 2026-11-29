@@ -134,10 +134,9 @@ export function SearchForm({ loc: externalLoc }: { loc?: ReturnType<typeof useLo
 
   return (
     <form
-      className="flex flex-col gap-5"
+      className="flex flex-col gap-4"
       onSubmit={(e) => e.preventDefault()}
     >
-      <h1 className="text-[24px] leading-tight">{t('s1.title')}</h1>
 
       <Field
         label={t('s1.location')}

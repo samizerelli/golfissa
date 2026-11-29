@@ -26,10 +26,7 @@ function GuestCard() {
     <div className="frost space-y-3 rounded-[24px] p-5">
       <div className="flex items-center gap-3">
         <Avatar src={null} name={null} />
-        <div>
-          <h2 className="text-lg">{t('auth.guestTitle')}</h2>
-          <p className="text-sm text-muted">{t('auth.guestBody')}</p>
-        </div>
+        <h2 className="text-lg">{t('auth.guestTitle')}</h2>
       </div>
       <Link to="/connexion" className={buttonClass('primary') + ' w-full'}>
         {t('auth.cta')}
@@ -39,7 +36,7 @@ function GuestCard() {
 }
 
 export function AccountPanel() {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const { user, loading, refresh, signOut } = useAuth();
   const [params] = useSearchParams();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -100,7 +97,6 @@ export function AccountPanel() {
           <div className="min-w-0">
             <h2 className="truncate text-xl">{user.name || t('account.title')}</h2>
             <p className="truncate text-sm text-muted">{user.email}</p>
-            <p className="text-xs text-muted">{t('account.memberSince', { date: new Date(user.createdAt).toLocaleDateString(locale, { month: 'long', year: 'numeric' }) })}</p>
           </div>
         </div>
         {user.image && (

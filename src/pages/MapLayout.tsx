@@ -79,7 +79,7 @@ export function MapLayout() {
   const invite = useMatch('/inviter/:id');
   const inviteId = invite?.params.id ? decodeURIComponent(invite.params.id) : null;
   const { origin, radius, fitTrigger, viewport, setViewport, selectedId, setSelectedId, hoverId, mapHint } = useSearch();
-  const { visible, all } = useResults();
+  const { visible, all, avail } = useResults();
   const { money, convert } = useSettings();
   const cardRefs = useRef(new Map<string, HTMLElement>());
   const [snap, setSnap] = useState<Snap>('half');
@@ -107,10 +107,14 @@ export function MapLayout() {
 
   const labelFor = useCallback(
     (g: GolfSummary) => {
+      const a = avail?.[g.id];
+      if (a?.status === 'available' && a.minPrice != null) return money(a.minPrice, 'EUR').text.replace('≈ ', '');
       const p = cheapestGreenFee(g, convert);
-      return p ? money(p.amount, p.currency).text.replace('≈ ', '') : null;
+      if (p) return money(p.amount, p.currency).text.replace('≈ ', '');
+      const offerMin = (g.offers ?? []).filter((o) => o.amount != null).sort((a, b) => a.amount! - b.amount!)[0];
+      return offerMin ? money(offerMin.amount!, offerMin.currency).text.replace('≈ ', '') : null;
     },
-    [money, convert],
+    [money, convert, avail],
   );
 
   // Clic sur un marqueur : la carte correspondante de la liste est mise en surbrillance et amenée à l'écran
@@ -162,9 +166,12 @@ export function MapLayout() {
               Gol<span className="text-gold-ink">Fissa</span>
             </span>
           </div>
-          <div data-scroll className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-5">
+          <div data-scroll className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-4">
             {content}
           </div>
+          <footer className="border-t border-fairway-700/15 px-5 py-2.5 text-center text-[11px] font-medium text-muted dark:border-fairway-300/15">
+            {t('footer.copyright')}
+          </footer>
         </aside>
       ) : (
         <BottomSheet

@@ -558,6 +558,7 @@ export const es: Dict = {
   'map.you': 'Punto de búsqueda',
 
   'footer.osm': 'Datos cartográficos © colaboradores de OpenStreetMap',
+  'footer.copyright': '© 2026 GolFissa · Owned by Sami Zerelli · Todos los derechos reservados.',
 
   'common.loading': 'Cargando…',
   'common.close': 'Cerrar',

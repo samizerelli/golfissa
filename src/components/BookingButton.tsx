@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Check, ExternalLink, Flag, Globe, Mail, MessageCircle, Minus, Phone, Plus, Search, Ticket } from 'lucide-react';
 import { useState, type MouseEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { GolfSummary } from '../../shared/types';
+import type { Availability, GolfSummary } from '../../shared/types';
 import { useI18n } from '../i18n';
 import { api } from '../lib/api';
 import { bookingChoices, prefilledBookingUrl, type BookingChoice } from '../lib/booking';
@@ -104,11 +104,13 @@ export function AfterBookingPrompt({
  */
 export function BookingButton({
   golf,
+  avail,
   size = 'sm',
   compact = false,
   fullWidth = false,
 }: {
   golf: GolfSummary;
+  avail?: Availability;
   size?: 'sm' | 'md';
   compact?: boolean;
   fullWidth?: boolean;
@@ -139,7 +141,7 @@ export function BookingButton({
     ? 'inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full bg-fairway-700 px-3 text-xs font-semibold text-white whitespace-nowrap shadow-[0_3px_10px_rgba(31,93,74,0.22)] transition-transform active:scale-95 hover:bg-fairway-600 dark:bg-fairway-300 dark:text-fairway-950'
     : cx(buttonClass('primary', size), fullWidth && 'h-13 w-full text-base');
 
-  const choices = bookingChoices(golf, criteria);
+  const choices = bookingChoices(golf, criteria, avail);
   if (choices.length > 1) {
     return (
       <>
@@ -332,49 +334,78 @@ function CompareList({ choices, phone, onBooked }: { choices: BookingChoice[]; p
         {day(criteria.date)} · {criteria.timeFrom}–{criteria.timeTo} · {tp('bar.players', criteria.players)}
       </p>
       <ul className="space-y-2">
-        {choices.map((c) => {
-          const v = c.amount != null ? money(c.amount, c.currency) : null;
-          const note = c.kind !== 'platform' ? c.note : null;
+        {(() => {
+          const priced = choices.filter((x) => x.amount != null);
+          const unpriced = choices.filter((x) => x.amount == null);
+          const main = priced.length > 0 ? priced : choices;
           return (
-            <li key={c.key}>
-              <a
-                href={c.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => {
-                  haptic();
-                  onBooked();
-                }}
-                className={cx(
-                  'flex min-h-15 items-center justify-between gap-3 rounded-[20px] px-4 py-3 transition-transform active:scale-[0.98]',
-                  c.cheapest
-                    ? 'bg-fairway-700 text-white shadow-[0_6px_20px_rgba(31,93,74,0.28)] dark:bg-fairway-300 dark:text-fairway-950'
-                    : 'frost glass-interactive',
-                )}
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">
-                    {c.kind === 'platform' ? c.name : t('cmp.clubShort')}
-                  </span>
-                  {(c.cheapest || note) && (
-                    <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                      {c.cheapest && <Badge tone="gold">{t('cmp.cheapest')}</Badge>}
-                      {note && <span className="text-xs opacity-80">{note}</span>}
-                    </span>
-                  )}
-                </span>
-                <span className="flex shrink-0 items-center gap-2">
-                  {v ? (
-                    <span className="text-lg font-semibold tabular-nums">{v.text}</span>
-                  ) : (
-                    <span className="text-sm font-medium">{t('cmp.seePrice')}</span>
-                  )}
-                  <ExternalLink className="size-4 opacity-70" aria-hidden />
-                </span>
-              </a>
-            </li>
+            <>
+              {main.map((c) => {
+                const v = c.amount != null ? money(c.amount, c.currency) : null;
+                const sub = [c.note, c.basis === 'observed' ? t('s2.indicative') : null].filter(Boolean).join(' · ');
+                return (
+                  <li key={c.key}>
+                    <a
+                      href={c.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        haptic();
+                        onBooked();
+                      }}
+                      className={cx(
+                        'flex min-h-15 items-center justify-between gap-3 rounded-[20px] px-4 py-3 transition-transform active:scale-[0.98]',
+                        c.cheapest
+                          ? 'bg-fairway-700 text-white shadow-[0_6px_20px_rgba(31,93,74,0.28)] dark:bg-fairway-300 dark:text-fairway-950'
+                          : 'frost glass-interactive',
+                      )}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold">
+                          {c.kind === 'platform' ? c.name : c.kind === 'club_online' ? t('s2.onlineClub') : t('cmp.clubShort')}
+                        </span>
+                        {(c.cheapest || sub) && (
+                          <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                            {c.cheapest && <Badge tone="gold">{t('cmp.cheapest')}</Badge>}
+                            {sub && <span className="text-xs opacity-80">{sub}</span>}
+                          </span>
+                        )}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        {v ? (
+                          <span className="text-lg font-semibold tabular-nums">{v.text}</span>
+                        ) : (
+                          <span className="text-sm font-medium">{t('cmp.seePrice')}</span>
+                        )}
+                        <ExternalLink className="size-4 opacity-70" aria-hidden />
+                      </span>
+                    </a>
+                  </li>
+                );
+              })}
+              {priced.length > 0 && unpriced.length > 0 && (
+                <li className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  {unpriced.map((c) => (
+                    <a
+                      key={c.key}
+                      href={c.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => {
+                        haptic();
+                        onBooked();
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full bg-card-2 px-3 py-1.5 text-xs font-medium text-muted hover:text-ink"
+                    >
+                      {c.kind === 'platform' ? c.name : t('cmp.clubShort')}
+                      <ExternalLink className="size-3 opacity-70" aria-hidden />
+                    </a>
+                  ))}
+                </li>
+              )}
+            </>
           );
-        })}
+        })()}
       </ul>
       {phone && (
         <a href={telHref(phone)} onClick={() => onBooked()} className="flex h-11 items-center justify-center gap-1.5 text-sm font-medium text-link">

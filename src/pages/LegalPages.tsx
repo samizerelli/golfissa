@@ -4,7 +4,7 @@ import { BackLink } from '../components/BackLink';
 import { useI18n } from '../i18n';
 
 function Page({ title, children }: { title: string; children: ReactNode }) {
-  const { lang } = useI18n();
+  const { t, lang } = useI18n();
   return (
     <div className="min-h-0 flex-1 overflow-y-auto pt-[env(safe-area-inset-top)]">
       <div className="mx-auto w-[calc(100%-1.5rem)] max-w-2xl pt-2">
@@ -20,6 +20,9 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
         )}
         {children}
       </article>
+      <footer className="mx-auto mb-10 w-[calc(100%-1.5rem)] max-w-2xl text-center text-xs font-medium text-muted">
+        {t('footer.copyright')}
+      </footer>
     </div>
   );
 }
@@ -33,7 +36,7 @@ export function LegalPage() {
         <br />
         3b avenue de Chamonix, 1207 Genève, Suisse
         <br />
-        E-mail : <a href="mailto:sami.zerelli@gmail.com">sami.zerelli@gmail.com</a> — ou le formulaire de la page{' '}
+        E-mail : <a href="mailto:contact@golfissa.com">contact@golfissa.com</a> — ou le formulaire de la page{' '}
         <Link to="/aide">Aide et contact</Link>.
         <br />
         Responsable de la publication : Sami Zerelli.

@@ -1,6 +1,7 @@
 import type { Availability, BookingOffer, Currency, GolfSummary } from '../../shared/types';
 import type { Criteria } from '../state/search';
 import { pricePerPerson } from './criteria';
+import { cheapestGreenFee } from './prices';
 
 /**
  * Lien de réservation pré-rempli : ouvre la page de disponibilités du golf directement sur la date,
@@ -89,18 +90,10 @@ function platformUrl(o: BookingOffer, date: string) {
   return null;
 }
 
-/** Un relevé manuel ancien (> 7 jours d'écart avec la date recherchée) n'est plus fiable : on affiche « Voir le prix ». */
-function isFreshObserved(observedFor: string | null | undefined, targetDate: string) {
-  if (!observedFor || !/^\d{4}-\d{2}-\d{2}$/.test(observedFor) || !/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) return false;
-  const a = new Date(`${observedFor}T12:00:00Z`).getTime();
-  const b = new Date(`${targetDate}T12:00:00Z`).getTime();
-  return Math.abs(b - a) <= 7 * 86_400_000;
-}
-
 /**
  * Tous les moyens de réserver ce golf, du moins cher au plus cher : tarif temps réel (si disponible),
- * tarif officiel du club pour la date choisie, et offres plateformes récentes. Les relevés obsolètes (> 7 j)
- * sont affichés « à consulter » pour ne jamais montrer un ancien tarif trompeur.
+ * tarif officiel du club pour la date choisie (ou dernier tarif publié indicatif), et offres plateformes vérifiées.
+ * Aucun tarif connu n'est masqué derrière « Voir le prix » : chaque montant relevé s'affiche d'emblée comme indicatif.
  */
 export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Availability): BookingChoice[] {
   const prefill = { date: c.date, timeFrom: c.timeFrom, timeTo: c.timeTo, players: c.players };
@@ -109,8 +102,10 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
   const liveMin = liveAvail?.status === 'available' && liveAvail.minPrice != null ? liveAvail.minPrice : null;
   if (club) {
     const p = pricePerPerson(golf, c);
-    const amount = liveMin ?? p?.amount ?? null;
-    const currency: Currency = liveMin != null ? 'EUR' : (p?.currency ?? 'EUR');
+    const fallback = !p && liveMin == null ? cheapestGreenFee(golf, (a) => a) : null;
+    const amount = liveMin ?? p?.amount ?? fallback?.amount ?? null;
+    const currency: Currency = liveMin != null ? 'EUR' : (p?.currency ?? fallback?.currency ?? 'EUR');
+    const basis: BookingChoice['basis'] = liveMin != null || p ? 'date' : fallback ? 'observed' : 'none';
     list.push({
       key: 'club',
       kind: 'club',
@@ -118,18 +113,30 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
       url: club.url,
       amount,
       currency,
-      basis: amount != null ? 'date' : 'none',
-      observedFor: null,
-      note: p?.note ?? null,
+      basis,
+      observedFor: fallback ? (golf.priceUpdatedAt ?? null) : null,
+      note: p?.note ?? fallback?.note ?? null,
       prefilled: club.filled.date,
       cheapest: false,
     });
   }
   for (const [i, o] of (golf.offers ?? []).entries()) {
-    const fresh = o.amount != null && isFreshObserved(o.observedFor, c.date);
+    const hasPrice = o.amount != null;
     if (o.platform === 'club_online') {
-      if (!club || !fresh || liveMin != null) continue;
-      list.push({ key: `club_online-${i}`, kind: 'club_online', name: golf.name, url: club.url, amount: o.amount, currency: o.currency, basis: 'observed', observedFor: o.observedFor, note: o.note ?? null, prefilled: club.filled.date, cheapest: false });
+      if (!club || !hasPrice || liveMin != null) continue;
+      list.push({
+        key: `club_online-${i}`,
+        kind: 'club_online',
+        name: golf.name,
+        url: club.url,
+        amount: o.amount,
+        currency: o.currency,
+        basis: 'observed',
+        observedFor: o.observedFor ?? null,
+        note: o.note ?? null,
+        prefilled: club.filled.date,
+        cheapest: false,
+      });
       continue;
     }
     const url = platformUrl(o, c.date);
@@ -139,11 +146,11 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
       kind: 'platform',
       name: PLATFORM_NAMES[o.platform] ?? o.platform,
       url,
-      amount: fresh ? o.amount : null,
+      amount: hasPrice ? o.amount : null,
       currency: o.currency,
-      basis: fresh ? 'observed' : 'none',
-      observedFor: fresh ? o.observedFor : null,
-      note: fresh ? (o.note ?? null) : null,
+      basis: hasPrice ? 'observed' : 'none',
+      observedFor: hasPrice ? (o.observedFor ?? null) : null,
+      note: hasPrice ? (o.note ?? null) : null,
       prefilled: true,
       cheapest: false,
     });
@@ -156,8 +163,8 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
 }
 
 /** Offre la moins chère d'une plateforme (ou du club en ligne) si elle bat le tarif officiel du jour. */
-export function cheaperElsewhere(golf: GolfSummary, c: Criteria) {
-  const choices = bookingChoices(golf, c);
+export function cheaperElsewhere(golf: GolfSummary, c: Criteria, liveAvail?: Availability) {
+  const choices = bookingChoices(golf, c, liveAvail);
   const official = choices.find((x) => x.kind === 'club')?.amount ?? null;
   const best = choices.find((x) => x.kind !== 'club' && x.amount != null);
   if (!best || best.amount == null) return null;

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { RADII_KM, type Availability, type GolfSummary, type RadiusKm, type TravelInfo } from '../../shared/types';
 import { useI18n } from '../i18n';
 import type { ApiError } from '../lib/api';
-import { cheaperElsewhere } from '../lib/booking';
+import { bookingChoices, cheaperElsewhere } from '../lib/booking';
 import { pricePerPerson, type GolfMatch } from '../lib/criteria';
 import { formatIntervals, intervalsOn, parseHours, useHoursLib } from '../lib/hours';
 import { telHref, whatsappMobile } from '../lib/links';
@@ -60,30 +60,33 @@ export function RatingLine({ golf, size = 'sm', hideEmpty = false }: { golf: Gol
   );
 }
 
-/** Prix par personne pour la date et le créneau choisis, ou « Tarif à confirmer » + Appeler. */
+/** Prix par personne pour la date et le créneau choisis (temps réel prioritaire, puis grille club / offres), ou « Tarif à confirmer ». */
 /** inCard : version courte pour les cartes de la liste (le bouton Appeler est alors en bas de la carte). */
-export function PricePerPerson({ golf, criteria, large = false, inCard = false }: { golf: GolfSummary; criteria: Criteria; large?: boolean; inCard?: boolean }) {
+export function PricePerPerson({ golf, criteria, avail, large = false, inCard = false }: { golf: GolfSummary; criteria: Criteria; avail?: Availability; large?: boolean; inCard?: boolean }) {
   const { t } = useI18n();
   const { money } = useSettings();
+  const liveMin = avail?.status === 'available' && avail.minPrice != null ? avail.minPrice : null;
   const p = pricePerPerson(golf, criteria);
+  const clubFallback = !liveMin && !p ? bookingChoices(golf, criteria, avail).find((x) => x.amount != null) ?? null : null;
+  const primary = liveMin != null ? { amount: liveMin, currency: 'EUR' as const, varies: false, fromTime: null, toTime: null, category: 'green_fee_18' as const } : p;
   // Moins cher ailleurs (plateforme ou réservation en ligne du club), ou seul prix connu
-  const alt = cheaperElsewhere(golf, criteria);
+  const alt = cheaperElsewhere(golf, criteria, avail);
   const altLine = alt && alt.amount != null && (
-    <span className="block text-[11px] font-semibold text-fairway-700 tabular-nums dark:text-fairway-300">
-      {t(p ? 's2.orElsewhere' : 's2.elsewhere', { p: money(alt.amount, alt.currency).text, where: alt.kind === 'platform' ? alt.name : t('s2.onlineClub') })}
+    <span className="block text-[11px] font-semibold text-fairway-700 tabular-nums">
+      {t(primary ? 's2.orElsewhere' : 's2.elsewhere', { p: money(alt.amount, alt.currency).text, where: alt.kind === 'platform' ? alt.name : t('s2.onlineClub') })}
     </span>
   );
-  if (!p && alt && alt.amount != null)
+  if (!primary && clubFallback && clubFallback.amount != null)
     return (
       <span className={cx('text-right', inCard && 'shrink-0')}>
         <span className="text-xs text-muted">{t('s2.from')} </span>
-        <span className={cx('font-semibold tracking-tight tabular-nums', large ? 'text-3xl' : 'text-xl')}>{money(alt.amount, alt.currency).text}</span>
-        <span className="block text-[11px] text-muted">{alt.kind === 'platform' ? alt.name : t('s2.onlineClub')}</span>
+        <span className={cx('font-semibold tracking-tight tabular-nums', large ? 'text-3xl' : 'text-xl')}>{money(clubFallback.amount, clubFallback.currency).text}</span>
+        {clubFallback.kind === 'platform' && <span className="block text-[11px] text-muted">{clubFallback.name}</span>}
         <span className="block text-[11px] font-medium text-gold-ink">{t('s2.indicative')}</span>
       </span>
     );
-  if (!p && inCard) return <span className="shrink-0 pt-0.5 text-xs font-medium whitespace-nowrap text-muted">{t('s2.priceToConfirm')}</span>;
-  if (!p)
+  if (!primary && inCard) return <span className="shrink-0 pt-0.5 text-xs font-medium whitespace-nowrap text-muted">{t('s2.priceToConfirm')}</span>;
+  if (!primary)
     return (
       <span className="flex flex-col items-end gap-1 text-right">
         <span className={cx('font-semibold', large ? 'text-lg' : 'text-sm')}>{t('s2.priceToConfirm')}</span>
@@ -94,12 +97,12 @@ export function PricePerPerson({ golf, criteria, large = false, inCard = false }
         )}
       </span>
     );
-  const v = money(p.amount, p.currency);
+  const v = money(primary.amount, primary.currency);
   // Tranche horaire du tarif retenu (twilight dès 14:00, départs 08:00–08:50…)
-  const window = p.category === 'twilight' && p.fromTime ? t('s2.twilightFrom', { t: p.fromTime }) : p.fromTime || p.toTime ? t('s2.window', { a: p.fromTime ?? '', b: p.toTime ?? '' }) : null;
+  const window = primary.category === 'twilight' && primary.fromTime ? t('s2.twilightFrom', { t: primary.fromTime }) : primary.fromTime || primary.toTime ? t('s2.window', { a: primary.fromTime ?? '', b: primary.toTime ?? '' }) : null;
   return (
     <span className="text-right">
-      {p.varies && <span className="text-xs text-muted">{t('s2.from')} </span>}
+      {primary.varies && <span className="text-xs text-muted">{t('s2.from')} </span>}
       <span className={cx('font-semibold tracking-tight tabular-nums', large ? 'text-3xl' : 'text-xl')} title={v.converted ? v.original : undefined}>
         {v.text}
       </span>
@@ -183,13 +186,17 @@ export function SlotStatus({ golf, match, date, hideUnknown = false }: { golf: G
   );
 }
 
-/** Prix de la version compacte : montant et mention « indicatif » sur deux lignes, rien d'inventé. */
-function CompactPrice({ golf, criteria, hideCall = false }: { golf: GolfSummary; criteria: Criteria; hideCall?: boolean }) {
+/** Prix de la version compacte : temps réel prioritaire, puis tarif club ou plateforme, rien d'inventé. */
+function CompactPrice({ golf, criteria, avail, hideCall = false }: { golf: GolfSummary; criteria: Criteria; avail?: Availability; hideCall?: boolean }) {
   const { t } = useI18n();
   const { money } = useSettings();
+  const liveMin = avail?.status === 'available' && avail.minPrice != null ? avail.minPrice : null;
   const p = pricePerPerson(golf, criteria);
-  const alt = cheaperElsewhere(golf, criteria);
-  const shown = p ?? (alt?.amount != null ? { amount: alt.amount, currency: alt.currency, varies: true } : null);
+  const firstChoice = liveMin == null && !p ? bookingChoices(golf, criteria, avail).find((x) => x.amount != null) ?? null : null;
+  const shown =
+    liveMin != null
+      ? { amount: liveMin, currency: 'EUR' as const, varies: false }
+      : p ?? (firstChoice?.amount != null ? { amount: firstChoice.amount, currency: firstChoice.currency, varies: true } : null);
   if (!shown) {
     return (
       <span className="shrink-0 text-right">
@@ -249,8 +256,8 @@ const ResultCard = forwardRef<
   const { criteria } = useSearch();
   const name = golf.name || t('card.unnamed');
   if (compact) {
-    const hasPrice = !!pricePerPerson(golf, criteria);
-    const alt = hasPrice ? cheaperElsewhere(golf, criteria) : null;
+    const hasPrice = Boolean((avail?.status === 'available' && avail.minPrice != null) || pricePerPerson(golf, criteria));
+    const alt = hasPrice ? cheaperElsewhere(golf, criteria, avail) : null;
     return (
       <li ref={ref} style={style} className="animate-rise">
         <div
@@ -279,7 +286,7 @@ const ResultCard = forwardRef<
                     .join(' · ')}
                 </p>
               </div>
-              <CompactPrice golf={golf} criteria={criteria} hideCall={unconfirmed} />
+              <CompactPrice golf={golf} criteria={criteria} avail={avail} hideCall={unconfirmed} />
             </div>
             <div className="flex items-center justify-between gap-2">
               <span className="flex min-w-0">
@@ -322,7 +329,7 @@ const ResultCard = forwardRef<
               <RatingBadge golf={golf} />
               <h3 className="text-[16px] leading-snug [overflow-wrap:anywhere]">{name}</h3>
             </div>
-            <PricePerPerson golf={golf} criteria={criteria} inCard />
+            <PricePerPerson golf={golf} criteria={criteria} avail={avail} inCard />
           </div>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted tabular-nums">
             {golf.distanceKm !== undefined && (
@@ -351,7 +358,7 @@ const ResultCard = forwardRef<
             <SlotStatus golf={golf} match={match} date={criteria.date} hideUnknown />
             <span className="ml-auto flex shrink-0 items-center gap-1">
               {liveAvailable || online ? (
-                <BookingButton golf={golf} compact />
+                <BookingButton golf={golf} avail={avail} compact />
               ) : (
                 unconfirmed && <ContactClub golf={golf} />
               )}
@@ -559,7 +566,10 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
           </Fragment>
         ))}
       </ul>
-      {all.length > 0 && <p className="pt-2 text-center text-xs text-muted">{t('footer.osm')}</p>}
+      <footer className="space-y-1 pt-3 pb-2 text-center text-[11px] leading-snug text-muted">
+        {all.length > 0 && <p>{t('footer.osm')}</p>}
+        <p className="font-medium">{t('footer.copyright')}</p>
+      </footer>
     </div>
   );
 }

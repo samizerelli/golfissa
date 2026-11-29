@@ -61,50 +61,79 @@ function BookPricesSection({ golf, onBooked }: { golf: GolfDetail; onBooked: () 
 
       {choices.length > 0 ? (
         <ul className="space-y-2">
-          {choices.map((c, idx) => {
-            const v = c.amount != null ? money(c.amount, c.currency) : null;
-            const note = c.kind !== 'platform' ? c.note : null;
-            const highlight = c.cheapest || (idx === 0 && (v != null || choices.length === 1));
+          {(() => {
+            const priced = choices.filter((x) => x.amount != null);
+            const unpriced = choices.filter((x) => x.amount == null);
+            const main = priced.length > 0 ? priced : choices;
             return (
-              <li key={c.key}>
-                <a
-                  href={c.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => {
-                    haptic();
-                    onBooked();
-                  }}
-                  className={cx(
-                    'flex min-h-14 items-center justify-between gap-3 rounded-[20px] px-4 py-3 transition-transform active:scale-[0.98]',
-                    highlight
-                      ? 'bg-fairway-700 text-white shadow-[0_6px_20px_rgba(31,93,74,0.28)] dark:bg-fairway-300 dark:text-fairway-950'
-                      : 'frost glass-interactive',
-                  )}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold">
-                      {c.kind === 'platform' ? c.name : t('cmp.clubShort')}
-                    </span>
-                    {(c.cheapest || note) && (
-                      <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                        {c.cheapest && <Badge tone="gold">{t('cmp.cheapest')}</Badge>}
-                        {note && <span className="text-xs opacity-80">{note}</span>}
-                      </span>
-                    )}
-                  </span>
-                  <span className="flex shrink-0 items-center gap-2">
-                    {v ? (
-                      <span className="text-lg font-semibold tabular-nums">{v.text}</span>
-                    ) : (
-                      <span className="text-sm font-medium">{t('cmp.seePrice')}</span>
-                    )}
-                    <ExternalLink className="size-4 opacity-70" aria-hidden />
-                  </span>
-                </a>
-              </li>
+              <>
+                {main.map((c, idx) => {
+                  const v = c.amount != null ? money(c.amount, c.currency) : null;
+                  const sub = [c.note, c.basis === 'observed' ? t('s2.indicative') : null].filter(Boolean).join(' · ');
+                  const highlight = c.cheapest || (idx === 0 && (v != null || main.length === 1));
+                  return (
+                    <li key={c.key}>
+                      <a
+                        href={c.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => {
+                          haptic();
+                          onBooked();
+                        }}
+                        className={cx(
+                          'flex min-h-14 items-center justify-between gap-3 rounded-[20px] px-4 py-3 transition-transform active:scale-[0.98]',
+                          highlight
+                            ? 'bg-fairway-700 text-white shadow-[0_6px_20px_rgba(31,93,74,0.28)] dark:bg-fairway-300 dark:text-fairway-950'
+                            : 'frost glass-interactive',
+                        )}
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-semibold">
+                            {c.kind === 'platform' ? c.name : c.kind === 'club_online' ? t('s2.onlineClub') : t('cmp.clubShort')}
+                          </span>
+                          {(c.cheapest || sub) && (
+                            <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                              {c.cheapest && <Badge tone="gold">{t('cmp.cheapest')}</Badge>}
+                              {sub && <span className="text-xs opacity-80">{sub}</span>}
+                            </span>
+                          )}
+                        </span>
+                        <span className="flex shrink-0 items-center gap-2">
+                          {v ? (
+                            <span className="text-lg font-semibold tabular-nums">{v.text}</span>
+                          ) : (
+                            <span className="text-sm font-medium">{t('cmp.seePrice')}</span>
+                          )}
+                          <ExternalLink className="size-4 opacity-70" aria-hidden />
+                        </span>
+                      </a>
+                    </li>
+                  );
+                })}
+                {priced.length > 0 && unpriced.length > 0 && (
+                  <li className="flex flex-wrap items-center gap-2 pt-1">
+                    {unpriced.map((c) => (
+                      <a
+                        key={c.key}
+                        href={c.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => {
+                          haptic();
+                          onBooked();
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full bg-card-2 px-3 py-1.5 text-xs font-medium text-muted hover:text-ink"
+                      >
+                        {c.kind === 'platform' ? c.name : t('cmp.clubShort')}
+                        <ExternalLink className="size-3 opacity-70" aria-hidden />
+                      </a>
+                    ))}
+                  </li>
+                )}
+              </>
             );
-          })}
+          })()}
         </ul>
       ) : (
         <div className="space-y-2">

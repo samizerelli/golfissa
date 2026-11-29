@@ -556,6 +556,7 @@ export const fr = {
   'map.you': 'Point de recherche',
 
   'footer.osm': 'Données cartographiques © contributeurs OpenStreetMap',
+  'footer.copyright': '© 2026 GolFissa · Owned by Sami Zerelli · Tous droits réservés.',
 
   'common.loading': 'Chargement…',
   'common.close': 'Fermer',

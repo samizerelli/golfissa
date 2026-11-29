@@ -82,6 +82,7 @@ export function SupportPage() {
           <Link to="/confidentialite" className="text-link underline underline-offset-2">{t('nav.privacy')}</Link>
           <Link to="/mentions-legales" className="text-link underline underline-offset-2">{t('nav.legal')}</Link>
         </p>
+        <footer className="pt-2 text-center text-xs font-medium text-muted">{t('footer.copyright')}</footer>
       </div>
     </div>
   );

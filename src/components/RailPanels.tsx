@@ -542,6 +542,7 @@ export function SettingsBody({ onNavigate }: { onNavigate: () => void }) {
           </Link>
         ))}
       </div>
+      <p className="pt-1 text-center text-[11px] font-medium text-muted">{t('footer.copyright')}</p>
     </>
   );
 }

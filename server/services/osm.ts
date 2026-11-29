@@ -72,7 +72,7 @@ function photoFromTags(t: Record<string, string>) {
 
 const NON_GOLF_SPORT = /\b(footgolf|foot_golf|disc_golf|discgolf|swingolf|miniature_golf|minigolf)\b/i;
 const NON_GOLF_NAME =
-  /\b(foot[- ]?golf|mini[- ]?golf|disc[- ]?golf|swin[- ]?golf|indoor\s+golf|golf\s+simulator|simulateur|driving\s+range|range\s+golf|golf\s+lessons|golf\s+academy|practice)\b/i;
+  /\b(foot[- ]?golf|mini[- ]?golf|disc[- ]?golf|swin[- ]?golf|indoor\s+golf|golf\s+simulator|simulateur|driving\s+range|range\s+golf|golf\s+lessons|golf\s+academy|pitch\s*&\s*putt|pitch\s+and\s+putt|practice)\b/i;
 
 /** Écarte les lieux qui ne sont pas de vrais parcours de golf (footgolf, minigolf, disc-golf, practice seul…). */
 export function isNonGolfVenue(tags: Record<string, string>, name?: string | null): boolean {

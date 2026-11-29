@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CalendarCheck, ExternalLink, Globe, Mail, MapPin, MessageCircle, Navigation, Pencil, Phone, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { GolfDetail, PriceCategory, PriceRow } from '../../shared/types';
+import type { GolfDetail } from '../../shared/types';
 import { hasAppHistory } from '../components/BackLink';
 import { AfterBookingPrompt } from '../components/BookingButton';
 import { GlassButton, GlassCard } from '../components/glass';
@@ -15,7 +15,6 @@ import { bookingChoices } from '../lib/booking';
 import { haversineKm } from '../lib/geo';
 import { golfName, vtName } from '../lib/golf';
 import { directionsUrl, internationalDigits as whatsappNumber, telHref } from '../lib/links';
-import { inDateRange, priceMatrix } from '../lib/prices';
 import { useSettings } from '../lib/settings';
 import { useSearch } from '../state/search';
 
@@ -206,155 +205,6 @@ function BookPricesSection({ golf, onBooked }: { golf: GolfDetail; onBooked: () 
   );
 }
 
-/** Grille des tarifs du club (affichée uniquement si le club publie plusieurs tarifs : 18 trous, 9 trous, twilight…). */
-function ClubRatesCard({ golf }: { golf: GolfDetail }) {
-  const { t, locale } = useI18n();
-  const { money } = useSettings();
-  if (!golf.prices.length) return null;
-
-  const timed = golf.prices.some((p) => p.fromTime || p.toTime || p.fromDate || p.toDate);
-  const grid: PriceCategory[] = timed ? ['green_fee_18', 'green_fee_9', 'twilight'] : ['green_fee_18', 'green_fee_9'];
-  const present = grid.filter((c) => golf.prices.some((p) => p.category === c));
-  const extras = golf.prices.filter((p) => !grid.includes(p.category));
-
-  const catLabel = (c: PriceCategory) =>
-    c === 'green_fee_18' ? t('filters.holes18') : c === 'green_fee_9' ? t('filters.holes9') : t(`price.cat.${c}`);
-  const seasonLabel = (s: string) => (s === 'low' ? t('price.low') : s === 'high' ? t('price.high') : t('price.allYear'));
-  const dayLabel = (d: string) => (d === 'weekday' ? t('price.weekday') : d === 'weekend' ? t('price.weekend') : t('price.all'));
-  const windowLabel = (p: { fromTime?: string | null; toTime?: string | null }) =>
-    p.fromTime && p.toTime ? `${p.fromTime}–${p.toTime}` : p.fromTime ? t('price.fromTime', { t: p.fromTime }) : p.toTime ? t('price.untilTime', { t: p.toTime }) : null;
-
-  const md = (s: string) => new Date(2000, Number(s.slice(0, 2)) - 1, Number(s.slice(3))).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
-  const groupOf = (p: PriceRow) => (p.fromDate || p.toDate ? `${p.fromDate ?? '01-01'}|${p.toDate ?? '12-31'}` : p.season);
-  const groups = [...new Set(golf.prices.filter((p) => grid.includes(p.category)).map(groupOf))].sort();
-  const today = new Date();
-  const groupTitle = (k: string) => {
-    if (!k.includes('|')) return k === 'all' ? null : seasonLabel(k);
-    const [a, b] = k.split('|');
-    return `${md(a)} – ${md(b)}`;
-  };
-  const isNow = (k: string) => k.includes('|') && inDateRange({ fromDate: k.split('|')[0], toDate: k.split('|')[1] }, today);
-
-  const currentGroups = timed ? groups.filter(isNow) : [];
-  const otherGroups = timed ? groups.filter((g) => !isNow(g)) : [];
-  const primaryGroups = timed ? (currentGroups.length ? currentGroups : groups) : [];
-  const headerPeriod = primaryGroups.length === 1 ? groupTitle(primaryGroups[0]) : null;
-
-  const renderGroupRows = (s: string, showHeader: boolean) => {
-    const title = groupTitle(s);
-    const rows = golf.prices
-      .filter((p) => grid.includes(p.category) && groupOf(p) === s)
-      .sort((a, b) => (a.fromTime ?? '').localeCompare(b.fromTime ?? ''));
-    return (
-      <div key={s}>
-        {showHeader && title && <p className="mb-1 text-xs font-medium text-muted">{title}</p>}
-        <ul className="divide-y divide-line/50">
-          {rows.map((p, i) => {
-            const v = money(p.amount, p.currency);
-            const sub = [windowLabel(p), p.dayType !== 'all' && dayLabel(p.dayType), p.note].filter(Boolean).join(' · ');
-            return (
-              <li key={i} className="flex items-baseline justify-between gap-3 py-2 first:pt-0.5 last:pb-0.5">
-                <div className="min-w-0">
-                  <span className="text-[15px] font-medium">{catLabel(p.category)}</span>
-                  {sub && <span className="block text-xs text-muted">{sub}</span>}
-                </div>
-                <span className="shrink-0 text-base font-semibold tabular-nums" title={v.converted ? v.original : undefined}>
-                  {v.text}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    );
-  };
-
-  return (
-    <GlassCard role="region" aria-labelledby="s-prices" className="space-y-3 p-4 sm:p-5">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 id="s-prices" className="text-lg font-semibold">
-          {t('detail.prices')}
-        </h2>
-        {headerPeriod && <span className="text-xs font-medium text-muted tabular-nums">{headerPeriod}</span>}
-      </div>
-
-      {timed ? (
-        <>
-          <div className="space-y-3">
-            {primaryGroups.map((g) => renderGroupRows(g, primaryGroups.length > 1))}
-          </div>
-          {currentGroups.length > 0 && otherGroups.length > 0 && (
-            <details className="pt-1">
-              <summary className="cursor-pointer text-sm font-medium text-link">
-                {t('price.otherPeriods', { n: otherGroups.length })}
-              </summary>
-              <div className="mt-3 space-y-3 border-t border-line/50 pt-3">
-                {otherGroups.map((g) => renderGroupRows(g, true))}
-              </div>
-            </details>
-          )}
-        </>
-      ) : (
-        <div className="space-y-3">
-          {present.map((cat) => {
-            const m = priceMatrix(golf.prices, cat);
-            return (
-              <table key={cat} className="w-full text-sm">
-                <caption className="mb-1 text-left text-xs font-medium text-muted">{catLabel(cat)}</caption>
-                {m.daily && (
-                  <thead>
-                    <tr className="border-b border-line/50 text-xs text-muted">
-                      <th scope="col" className="py-1 text-left font-normal" />
-                      <th scope="col" className="py-1 text-right font-normal">{t('price.weekday')}</th>
-                      <th scope="col" className="py-1 text-right font-normal">{t('price.weekend')}</th>
-                    </tr>
-                  </thead>
-                )}
-                <tbody className="divide-y divide-line/50">
-                  {m.rows.map((r) => (
-                    <tr key={r.season}>
-                      <th scope="row" className="py-2 text-left text-[15px] font-normal">
-                        {seasonLabel(r.season)}
-                      </th>
-                      {[r.weekday, ...(m.daily ? [r.weekend] : [])].map((p, i) => {
-                        const v = p && money(p.amount, p.currency);
-                        return (
-                          <td key={i} className="py-2 text-right text-base font-semibold tabular-nums" title={v && v.converted ? v.original : undefined}>
-                            {v ? v.text : '—'}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            );
-          })}
-        </div>
-      )}
-
-      {extras.length > 0 && (
-        <ul className="divide-y divide-line/50 border-t border-line/50 pt-2">
-          {extras.map((p, i) => {
-            const v = money(p.amount, p.currency);
-            return (
-              <li key={i} className="flex items-baseline justify-between gap-3 py-2 text-sm">
-                <span className="text-muted">
-                  {t(`price.cat.${p.category}`)}
-                  {p.note && <span className="block text-xs">{p.note}</span>}
-                </span>
-                <span className="shrink-0 font-semibold tabular-nums" title={v.converted ? v.original : undefined}>
-                  {v.text}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </GlassCard>
-  );
-}
-
 export function GolfPage() {
   const { id = '' } = useParams();
   const { t, locale } = useI18n();
@@ -481,8 +331,6 @@ export function GolfPage() {
         </div>
 
         <BookPricesSection golf={g} onBooked={() => setAfterBookOpen(true)} />
-
-        <ClubRatesCard golf={g} />
 
         {session.data?.admin && (
           <div className="pt-1">

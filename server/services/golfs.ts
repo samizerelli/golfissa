@@ -24,6 +24,14 @@ interface AutoSiteCache {
   scannedAt: string;
 }
 
+/** Doublons OSM (anciens noms) ou clubs strictement membres uniquement (aucun accès visiteur). */
+const EXCLUDED_OSM_IDS = new Set([
+  'osm-w291682603', // Alcadeisa Links (doublon OSM de La Hacienda Links Golf Resort)
+  'osm-r3873410', // Alcaidesa Links Golf Resort (doublon OSM de La Hacienda Links Golf Resort)
+  'osm-w244158078', // La Zagaleta Country Club — Old Course (membres uniquement)
+  'osm-w1562550930', // La Zagaleta — New Course (membres uniquement)
+]);
+
 const AUTO_EXTRACT_TTL_MS = 14 * 24 * 3600_000;
 const AUTO_EXTRACT_ERROR_TTL_MS = 3 * 24 * 3600_000;
 const autoKey = (id: string) => `site_auto:${id}`;
@@ -265,8 +273,8 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
   // → on garde l'objet le plus renseigné
   const richness = (g: OsmGolf) => [g.website, g.phone, g.openingHours, g.holes, g.par, g.address, g.photo].filter((v) => v != null).length;
   const norm = (n: string | null) => (n ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-  // Footgolfs, minigolfs, practices seuls et écoles (on ne peut pas y jouer un vrai parcours de golf)
-  osm = osm.filter((g) => !isNonGolfVenue({}, g.name));
+  // Footgolfs, minigolfs, pitch & putt, doublons et clubs 100 % membres uniquement
+  osm = osm.filter((g) => !EXCLUDED_OSM_IDS.has(g.id) && !isNonGolfVenue({}, g.name));
   // Même nom, ou un nom qui prolonge l'autre (« … Golf Club » / « … Golf Clubhouse »), à moins de 1,5 km
   // → on garde l'objet le plus renseigné
   const sameGolf = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 8 && (a.startsWith(b) || b.startsWith(a)));

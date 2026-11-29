@@ -107,12 +107,25 @@ export function MapLayout() {
 
   const labelFor = useCallback(
     (g: GolfSummary) => {
+      const list: { amount: number; currency: 'EUR' | 'CHF' | 'USD' | 'GBP' }[] = [];
       const a = avail?.[g.id];
-      if (a?.status === 'available' && a.minPrice != null) return money(a.minPrice, 'EUR').text.replace('≈ ', '');
+      if (a?.status === 'available' && a.minPrice != null) list.push({ amount: a.minPrice, currency: 'EUR' });
       const p = cheapestGreenFee(g, convert);
-      if (p) return money(p.amount, p.currency).text.replace('≈ ', '');
-      const offerMin = (g.offers ?? []).filter((o) => o.amount != null).sort((a, b) => a.amount! - b.amount!)[0];
-      return offerMin ? money(offerMin.amount!, offerMin.currency).text.replace('≈ ', '') : null;
+      if (p) list.push({ amount: p.amount, currency: p.currency });
+      for (const o of g.offers ?? []) {
+        if (o.amount != null) list.push({ amount: o.amount, currency: o.currency });
+      }
+      if (!list.length) return null;
+      let best = list[0];
+      let bestVal = convert(best.amount, best.currency) ?? best.amount;
+      for (let i = 1; i < list.length; i++) {
+        const val = convert(list[i].amount, list[i].currency) ?? list[i].amount;
+        if (val < bestVal) {
+          best = list[i];
+          bestVal = val;
+        }
+      }
+      return money(best.amount, best.currency).text;
     },
     [money, convert, avail],
   );

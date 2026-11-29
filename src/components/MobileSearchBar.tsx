@@ -2,7 +2,7 @@ import { ChevronDown, ChevronUp, Loader2, Minus, Plus, SlidersHorizontal, Users 
 import { useEffect, useRef, useState } from 'react';
 import { RADII_KM, type RadiusKm } from '../../shared/types';
 import { useI18n } from '../i18n';
-import { nextHalfHourMin, todayStr, useSearch, type HolesFilter } from '../state/search';
+import { minSlotForDate, todayStr, useSearch, type HolesFilter } from '../state/search';
 import { LocateError, LocateInline, LocationSearch, useLocate } from './SearchControls';
 import { TimeRange, useAutoLocate } from './SearchForm';
 import { cx, haptic } from './ui';
@@ -178,7 +178,7 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
           compact
           from={c.timeFrom}
           to={c.timeTo}
-          min={c.date === todayStr() ? nextHalfHourMin() : 6 * 60}
+          min={minSlotForDate(c.date, origin)}
           onChange={(timeFrom, timeTo) => setCriteria({ timeFrom, timeTo })}
         />
       </div>

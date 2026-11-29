@@ -53,6 +53,12 @@ const SLOT_LEN = 3 * 60;
 /** Prochaine demi-heure >= heure actuelle (ne propose jamais un horaire passé : 07:09 → 07:30, 13:00 → 13:00). */
 export const nextHalfHourMin = (now = new Date()) => Math.ceil((now.getHours() * 60 + now.getMinutes()) / 30) * 30;
 
+/** Borne minimale du curseur : aujourd'hui = max(après lever du soleil, heure actuelle) ; jours futurs = 06:00 (parcours éclairés). */
+export function minSlotForDate(date: string, coords?: { lat: number; lon: number } | null, now = new Date()): number {
+  if (date !== todayStr(now)) return SLOT_MIN;
+  return Math.min(SLOT_MAX - 30, Math.max(firstMorningSlotMin(date, coords, undefined, SLOT_MIN), nextHalfHourMin(now)));
+}
+
 /**
  * Créneau par défaut = prochaine demi-heure >= heure actuelle (jamais dans le passé) ET >= premier horaire
  * après le lever du soleil, sur 3 heures. À partir de 16:00 : propose directement le lendemain après le lever du jour.
@@ -175,11 +181,11 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(id);
   }, []);
 
-  // Si l'onglet reste ouvert et l'heure actuelle dépasse le début du créneau d'aujourd'hui, avancer automatiquement
+  // Si l'onglet reste ouvert et l'heure actuelle ou le lever du soleil dépasse le début du créneau d'aujourd'hui, avancer automatiquement
   useEffect(() => {
     const cur = draftRef.current;
     if (cur.date !== todayStr(now)) return;
-    const minNow = Math.min(SLOT_MAX - 30, nextHalfHourMin(now));
+    const minNow = minSlotForDate(cur.date, origin, now);
     if (toMin(cur.timeFrom) < minNow) {
       const next: Criteria = {
         ...cur,
@@ -190,7 +196,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       setDraft(next);
       setApplied(next);
     }
-  }, [now]);
+  }, [now, origin]);
 
   const value = useMemo<Ctx>(() => {
     // Instant de référence (statut ouvert/fermé, saison, semaine/week-end) : début de la plage choisie,
@@ -213,9 +219,9 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           setSlotTouched(true);
         }
         const next = { ...draftRef.current, ...c };
-        // Pour aujourd'hui, ne jamais proposer une heure de début antérieure à l'heure actuelle
+        // Pour aujourd'hui, ne jamais proposer une heure de début avant le lever du soleil ou l'heure actuelle
         if (next.date === todayStr()) {
-          const minNow = Math.min(SLOT_MAX - 30, nextHalfHourMin());
+          const minNow = minSlotForDate(next.date, origin);
           if (toMin(next.timeFrom) < minNow) {
             next.timeFrom = hhmm(minNow);
             if (toMin(next.timeTo) <= minNow) next.timeTo = hhmm(Math.min(SLOT_MAX, minNow + SLOT_LEN));

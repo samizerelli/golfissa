@@ -162,7 +162,7 @@ export const es: Dict = {
   's2.emptyBody': 'Amplía el radio o flexibiliza los criterios.',
   's2.widen': 'Ampliar el radio',
   's2.relax': 'Flexibilizar criterios',
-  's2.perPerson': '/ pers.',
+  's2.perPerson': '/ jugador',
   's2.priceToConfirm': 'Precio por confirmar',
   's2.indicative': 'precio orientativo',
   's2.hoursUnknown': 'Horario no disponible',

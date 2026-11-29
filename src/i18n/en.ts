@@ -162,7 +162,7 @@ export const en: Dict = {
   's2.emptyBody': 'Widen the radius or relax the criteria.',
   's2.widen': 'Widen the radius',
   's2.relax': 'Relax criteria',
-  's2.perPerson': '/ person',
+  's2.perPerson': '/ player',
   's2.priceToConfirm': 'Price to be confirmed',
   's2.indicative': 'indicative price',
   's2.hoursUnknown': 'Opening hours not provided',

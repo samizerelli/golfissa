@@ -160,7 +160,7 @@ export const fr = {
   's2.emptyBody': 'Élargissez le rayon ou assouplissez les critères.',
   's2.widen': 'Élargir le rayon',
   's2.relax': 'Assouplir les critères',
-  's2.perPerson': '/ pers.',
+  's2.perPerson': '/ joueur',
   's2.priceToConfirm': 'Tarif à confirmer',
   's2.indicative': 'tarif indicatif',
   's2.hoursUnknown': 'Horaires non communiqués',

@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarClock, Car, ChevronRight, CircleHelp, Compass, Globe, MapPin, MessageCircle, Phone, Search, Star, X } from 'lucide-react';
+import { CalendarCheck, Car, ChevronRight, CircleHelp, Compass, Globe, MapPin, MessageCircle, Phone, Search, Star, X } from 'lucide-react';
 import { Fragment, forwardRef, useRef, useState, type CSSProperties, type MouseEvent, type MutableRefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RADII_KM, type Availability, type GolfSummary, type RadiusKm, type TravelInfo } from '../../shared/types';
@@ -76,14 +76,14 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
   );
   if (!primary && clubFallback && clubFallback.amount != null)
     return (
-      <span className={cx('text-right', inCard && 'shrink-0')}>
+      <span className={cx('ml-auto text-right', inCard && 'shrink-0')}>
         <span className="text-xs text-muted">{t('s2.from')} </span>
         <span className={cx('font-semibold tracking-tight tabular-nums', large ? 'text-3xl' : 'text-xl')}>{money(clubFallback.amount, clubFallback.currency).text}</span>
-        {clubFallback.kind === 'platform' && <span className="block text-[11px] text-muted">{clubFallback.name}</span>}
-        <span className="block text-[11px] font-medium text-gold-ink">{t('s2.indicative')}</span>
+        <span className="text-xs text-muted"> {t('s2.perPerson')}</span>
+        {clubFallback.kind === 'platform' && !inCard && <span className="block text-[11px] text-muted">{clubFallback.name}</span>}
       </span>
     );
-  if (!primary && inCard) return <span className="shrink-0 pt-0.5 text-xs font-medium whitespace-nowrap text-muted">{t('s2.priceToConfirm')}</span>;
+  if (!primary && inCard) return null;
   if (!primary)
     return (
       <span className="flex flex-col items-end gap-1 text-right">
@@ -99,40 +99,28 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
   // Tranche horaire du tarif retenu (twilight dès 14:00, départs 08:00–08:50…)
   const window = primary.category === 'twilight' && primary.fromTime ? t('s2.twilightFrom', { t: primary.fromTime }) : primary.fromTime || primary.toTime ? t('s2.window', { a: primary.fromTime ?? '', b: primary.toTime ?? '' }) : null;
   return (
-    <span className="text-right">
-      {primary.varies && <span className="text-xs text-muted">{t('s2.from')} </span>}
+    <span className="ml-auto text-right">
+      {(inCard || primary.varies) && <span className="text-xs text-muted">{t('s2.from')} </span>}
       <span className={cx('font-semibold tracking-tight tabular-nums', large ? 'text-3xl' : 'text-xl')} title={v.converted ? v.original : undefined}>
         {v.text}
       </span>
       <span className="text-xs text-muted"> {t('s2.perPerson')}</span>
-      {window && <span className="block text-[11px] text-muted tabular-nums">{window}</span>}
+      {window && !inCard && <span className="block text-[11px] text-muted tabular-nums">{window}</span>}
       {altLine}
-      <span className="block text-[11px] font-medium text-gold-ink">{t('s2.indicative')}</span>
     </span>
   );
 }
 
-/** Départs libres en direct, réservation en ligne disponible, ou « à vérifier » quand le club ne publie rien. */
-function AvailabilityLine({ avail, online = false }: { avail?: Availability; online?: boolean }) {
-  const { t, tp } = useI18n();
+/** Départs libres en direct (sans mention « Online booking » redondante avec le bouton Book). */
+function AvailabilityLine({ avail }: { avail?: Availability }) {
+  const { tp } = useI18n();
   if (avail?.status === 'available')
     return (
       <span className="inline-flex items-center gap-1 text-xs font-semibold text-fairway-700">
         <CalendarCheck className="size-3.5" aria-hidden /> {tp('s2.teeTimesFree', avail.count, { t: avail.first })}
       </span>
     );
-  if (online)
-    return (
-      <span className="inline-flex items-center gap-1 text-xs font-semibold text-link">
-        <Globe className="size-3.5" aria-hidden /> {t('s2.onlineBooking')}
-      </span>
-    );
-  if (!avail) return null;
-  return (
-    <span className="inline-flex items-center gap-1 text-xs font-medium text-gold-ink">
-      <CalendarClock className="size-3.5" aria-hidden /> {t('s2.availUnknown')}
-    </span>
-  );
+  return null;
 }
 
 /**
@@ -185,7 +173,7 @@ export function SlotStatus({ golf, match, date, hideUnknown = false }: { golf: G
 }
 
 /** Prix de la version compacte : temps réel prioritaire, puis tarif club ou plateforme, rien d'inventé. */
-function CompactPrice({ golf, criteria, avail, hideCall = false }: { golf: GolfSummary; criteria: Criteria; avail?: Availability; hideCall?: boolean }) {
+function CompactPrice({ golf, criteria, avail }: { golf: GolfSummary; criteria: Criteria; avail?: Availability }) {
   const { t } = useI18n();
   const { money } = useSettings();
   const liveMin = avail?.status === 'available' && avail.minPrice != null ? avail.minPrice : null;
@@ -193,45 +181,30 @@ function CompactPrice({ golf, criteria, avail, hideCall = false }: { golf: GolfS
   const firstChoice = liveMin == null && !p ? bookingChoices(golf, criteria, avail).find((x) => x.amount != null) ?? null : null;
   const shown =
     liveMin != null
-      ? { amount: liveMin, currency: 'EUR' as const, varies: false }
-      : p ?? (firstChoice?.amount != null ? { amount: firstChoice.amount, currency: firstChoice.currency, varies: true } : null);
-  if (!shown) {
-    return (
-      <span className="shrink-0 text-right">
-        <span className="block text-xs font-medium whitespace-nowrap text-muted">{t('s2.priceToConfirm')}</span>
-        {golf.phone && !hideCall && (
-          <a href={telHref(golf.phone)} onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-xs font-semibold text-link">
-            <Phone className="size-3" aria-hidden /> {t('action.call')}
-          </a>
-        )}
-      </span>
-    );
-  }
+      ? { amount: liveMin, currency: 'EUR' as const }
+      : p ?? (firstChoice?.amount != null ? { amount: firstChoice.amount, currency: firstChoice.currency } : null);
+  if (!shown) return null;
   return (
-    <span className="shrink-0 text-right leading-tight">
-      <span className="block whitespace-nowrap">
-        {shown.varies && <span className="text-[11px] text-muted">{t('s2.from')} </span>}
-        <span className="text-[17px] font-semibold tracking-tight tabular-nums">{money(shown.amount, shown.currency).text}</span>
-        <span className="text-[11px] text-muted"> {t('s2.perPerson')}</span>
-      </span>
-      <span className="block text-[11px] font-medium whitespace-nowrap text-gold-ink">{t('s2.indicative')}</span>
+    <span className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap">
+      <span className="text-[11px] text-muted">{t('s2.from')} </span>
+      <span className="text-[17px] font-semibold tracking-tight tabular-nums">{money(shown.amount, shown.currency).text}</span>
+      <span className="text-[11px] text-muted"> {t('s2.perPerson')}</span>
     </span>
   );
 }
 
-/** Disponibilité ou horaires du jour, sur une seule ligne (version compacte). */
+/** Disponibilité temps réel ou statut fermé, sur une seule ligne (sans « Online booking » redondant). */
 function CompactStatus({ golf, match, avail, online = false, date }: { golf: GolfSummary; match?: GolfMatch; avail?: Availability; online?: boolean; date: string }) {
   const { t, locale } = useI18n();
   const ready = useHoursLib();
   if (avail?.status === 'available') return <AvailabilityLine avail={avail} />;
-  if (online && match?.openInSlot !== false) return <span className="truncate text-xs font-semibold text-link">{t('s2.onlineBooking')}</span>;
-  if (avail && match?.openInSlot !== false) return <span className="truncate text-xs font-medium text-gold-ink">{t('s2.contactClub')}</span>;
+  if (match?.openInSlot === false) return <span className="truncate text-xs font-semibold text-red-700 dark:text-red-300">{t('s2.closedSlot')}</span>;
+  if (online || avail || !golf.openingHours) return null;
   const oh = parseHours(golf.openingHours, golf.lat, golf.lon);
-  if (!golf.openingHours || (ready && !oh)) return <span className="truncate text-xs text-muted">{t('s2.hoursUnknown')}</span>;
-  if (!ready) return <span className="skeleton inline-block h-4 w-28" aria-hidden />;
+  if (ready && !oh) return null;
+  if (!ready) return null;
   const day = intervalsOn(oh, new Date(`${date}T00:00:00`)) ?? [];
   const hours = day.length ? formatIntervals(day, locale) : t('hours.closedAllDay');
-  if (match?.openInSlot === false) return <span className="truncate text-xs font-semibold text-red-700 dark:text-red-300">{t('s2.closedSlot')}</span>;
   return (
     <span className="truncate text-xs text-muted tabular-nums">
       {match?.openInSlot === true && <span className="font-semibold text-fairway-700 dark:text-fairway-300">{t('s2.openShort')} · </span>}
@@ -253,9 +226,11 @@ const ResultCard = forwardRef<
   const { money } = useSettings();
   const { criteria } = useSearch();
   const name = golf.name || t('card.unnamed');
+  const hasAnyPrice = Boolean((avail?.status === 'available' && avail.minPrice != null) || pricePerPerson(golf, criteria) || bookingChoices(golf, criteria, avail).some((x) => x.amount != null));
   if (compact) {
     const hasPrice = Boolean((avail?.status === 'available' && avail.minPrice != null) || pricePerPerson(golf, criteria));
     const alt = hasPrice ? cheaperElsewhere(golf, criteria, avail) : null;
+    const hasBottomRow = hasAnyPrice || avail?.status === 'available' || match?.openInSlot === false || (!online && !avail && Boolean(golf.openingHours)) || Boolean(alt?.amount != null);
     return (
       <li ref={ref} style={style} className="animate-rise">
         <div
@@ -287,19 +262,21 @@ const ResultCard = forwardRef<
                 <ContactClub golf={golf} compact />
               ) : null}
             </div>
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0 space-y-0.5">
-                <span className="flex min-w-0">
-                  <CompactStatus golf={golf} match={match} avail={avail} online={online} date={criteria.date} />
-                </span>
-                {alt?.amount != null && (
-                  <span className="block truncate text-[11px] font-semibold text-fairway-700 tabular-nums">
-                    {t('s2.orElsewhere', { p: money(alt.amount, alt.currency).text, where: alt.kind === 'platform' ? alt.name : t('s2.onlineClub') })}
+            {hasBottomRow && (
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 space-y-0.5">
+                  <span className="flex min-w-0">
+                    <CompactStatus golf={golf} match={match} avail={avail} online={online} date={criteria.date} />
                   </span>
-                )}
+                  {alt?.amount != null && (
+                    <span className="block truncate text-[11px] font-semibold text-fairway-700 tabular-nums">
+                      {t('s2.orElsewhere', { p: money(alt.amount, alt.currency).text, where: alt.kind === 'platform' ? alt.name : t('s2.onlineClub') })}
+                    </span>
+                  )}
+                </div>
+                <CompactPrice golf={golf} criteria={criteria} avail={avail} />
               </div>
-              <CompactPrice golf={golf} criteria={criteria} avail={avail} hideCall={Boolean(liveAvailable || online || golf.website || golf.name || unconfirmed)} />
-            </div>
+            )}
           </div>
         </div>
       </li>
@@ -355,13 +332,15 @@ const ResultCard = forwardRef<
               <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
             </span>
           </div>
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-              <AvailabilityLine avail={avail} online={online} />
-              <SlotStatus golf={golf} match={match} date={criteria.date} hideUnknown />
+          {(hasAnyPrice || avail?.status === 'available' || Boolean(golf.openingHours)) && (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <AvailabilityLine avail={avail} />
+                <SlotStatus golf={golf} match={match} date={criteria.date} hideUnknown />
+              </div>
+              <PricePerPerson golf={golf} criteria={criteria} avail={avail} inCard />
             </div>
-            <PricePerPerson golf={golf} criteria={criteria} avail={avail} inCard />
-          </div>
+          )}
         </div>
       </div>
     </li>

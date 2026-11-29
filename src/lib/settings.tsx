@@ -22,11 +22,6 @@ interface Ctx {
 const SettingsContext = createContext<Ctx | null>(null);
 
 function defaultCurrency(): Currency {
-  if (typeof window !== 'undefined' && window.location.hostname.endsWith('.ch')) return 'CHF';
-  const lang = (typeof navigator !== 'undefined' ? navigator.language : '').toUpperCase();
-  if (lang.endsWith('-CH')) return 'CHF';
-  if (lang.endsWith('-GB')) return 'GBP';
-  if (lang.endsWith('-US')) return 'USD';
   return 'EUR';
 }
 
@@ -69,7 +64,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       const original = fmt(amount, from);
       const c = convert(amount, from);
       if (c === null || from === currency) return { text: original, converted: false, original };
-      return { text: `≈ ${fmt(Math.round(c), currency)}`, converted: true, original };
+      return { text: fmt(Math.round(c), currency), converted: true, original };
     };
     return { theme, setTheme, currency, setCurrency, rates, convert, money };
   }, [theme, setTheme, currency, setCurrency, rates, locale]);

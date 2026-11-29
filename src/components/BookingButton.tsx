@@ -290,6 +290,7 @@ export function BookingButton({
               )}
               {!golf.bookingUrl && golf.name && (
                 <Option
+                  primary={!golf.website}
                   href={`https://www.google.com/search?q=${encodeURIComponent(`${golf.name} tee times ${date}`)}`}
                   icon={<Search className="size-5" aria-hidden />}
                   title={t('book.search')}
@@ -310,17 +311,7 @@ export function BookingButton({
               )}
               {phone && <Option external={false} href={telHref(phone)} icon={<Phone className="size-5" aria-hidden />} title={t('action.call')} hint={phone} onSelect={() => setAfterBook(true)} />}
               {detail.isLoading && nothing && <div className="skeleton h-14 w-full rounded-[20px]" aria-hidden />}
-              {nothing && !detail.isLoading && !email && (
-                <>
-                  <Notice>{t('book.none')}</Notice>
-                  <Option
-                    href={`https://www.google.com/search?q=${encodeURIComponent(`${golf.name} ${t('book.searchTerms')}`)}`}
-                    icon={<Search className="size-5" aria-hidden />}
-                    title={t('book.search')}
-                    onSelect={() => setAfterBook(true)}
-                  />
-                </>
-              )}
+              {nothing && !detail.isLoading && !email && <Notice>{t('book.none')}</Notice>}
             </div>
           </div>
         )}

@@ -9,8 +9,116 @@ import type {
 } from '../../shared/types.ts';
 import { config } from '../config.ts';
 import { db } from '../db/index.ts';
+import { cacheSet } from '../lib/cache.ts';
 import { haversineKm, round } from '../lib/geo.ts';
 import { golfById, golfsAround, isNonGolfVenue, parseOsmId, type OsmGolf } from './osm.ts';
+import { extractFromSite, type PriceFinding } from './siteExtract.ts';
+
+interface AutoSiteCache {
+  prices: PriceRow[];
+  openingHours: string | null;
+  phone: string | null;
+  email: string | null;
+  pricingUrl: string | null;
+  bookingUrl: string | null;
+  scannedAt: string;
+}
+
+const AUTO_EXTRACT_TTL_MS = 14 * 24 * 3600_000;
+const AUTO_EXTRACT_ERROR_TTL_MS = 3 * 24 * 3600_000;
+const autoKey = (id: string) => `site_auto:${id}`;
+
+function selectAutoPrices(findings: PriceFinding[]): PriceRow[] {
+  const buckets = new Map<string, PriceRow>();
+  for (const f of findings) {
+    if (!f.suggested) continue;
+    if (f.category !== 'green_fee_18' && f.category !== 'green_fee_9' && f.category !== 'twilight') continue;
+    const min = f.category === 'green_fee_9' ? 10 : 15;
+    const max = f.category === 'green_fee_9' ? 300 : 600;
+    if (f.amount < min || f.amount > max) continue;
+    const key = `${f.category}|${f.dayType}|${f.season}`;
+    const existing = buckets.get(key);
+    if (!existing || f.amount < existing.amount) {
+      buckets.set(key, {
+        category: f.category,
+        season: f.season,
+        dayType: f.dayType,
+        amount: Math.round(f.amount),
+        currency: f.currency,
+        note: 'Extrait automatiquement du site officiel',
+        fromTime: null,
+        toTime: null,
+        fromDate: null,
+        toDate: null,
+      });
+    }
+  }
+  return [...buckets.values()].slice(0, 4);
+}
+
+async function cachedAutoByIds(ids: string[]): Promise<Map<string, AutoSiteCache>> {
+  const map = new Map<string, AutoSiteCache>();
+  if (!ids.length) return map;
+  const keys = ids.map(autoKey);
+  const rows = await db.all<{ key: string; value: string }>(
+    `SELECT key, value FROM api_cache WHERE key IN (${inList(keys)}) AND expires_at > ?`,
+    ...keys,
+    Date.now(),
+  );
+  for (const r of rows) {
+    try {
+      map.set(r.key.slice('site_auto:'.length), JSON.parse(r.value) as AutoSiteCache);
+    } catch {
+      /* ignore corrupt cache */
+    }
+  }
+  return map;
+}
+
+const autoInflight = new Map<string, Promise<AutoSiteCache>>();
+
+async function autoExtractOne(id: string, website: string, budgetMs: number): Promise<AutoSiteCache> {
+  const existing = autoInflight.get(id);
+  if (existing) return existing;
+  const p = (async (): Promise<AutoSiteCache> => {
+    try {
+      const ex = await extractFromSite(website, budgetMs);
+      const entry: AutoSiteCache = {
+        prices: selectAutoPrices(ex.prices),
+        openingHours: ex.openingHours,
+        phone: ex.phones[0] ?? null,
+        email: ex.emails[0] ?? null,
+        pricingUrl: ex.pricingUrl,
+        bookingUrl: ex.bookingUrl,
+        scannedAt: ex.scannedAt,
+      };
+      await cacheSet(autoKey(id), entry, AUTO_EXTRACT_TTL_MS);
+      return entry;
+    } catch {
+      const empty: AutoSiteCache = { prices: [], openingHours: null, phone: null, email: null, pricingUrl: null, bookingUrl: null, scannedAt: new Date().toISOString() };
+      await cacheSet(autoKey(id), empty, AUTO_EXTRACT_ERROR_TTL_MS).catch(() => {});
+      return empty;
+    }
+  })().finally(() => autoInflight.delete(id));
+  autoInflight.set(id, p);
+  return p;
+}
+
+function applyAutoExtract<T extends GolfSummary>(g: T, auto: AutoSiteCache | undefined): T {
+  if (!auto) return g;
+  const hasPrices = g.prices.length > 0;
+  const prices = hasPrices ? g.prices : auto.prices;
+  return {
+    ...g,
+    prices,
+    priceReliability: hasPrices ? g.priceReliability : auto.prices.length ? 'indicative' : g.priceReliability,
+    priceUpdatedAt: g.priceUpdatedAt ?? (auto.prices.length ? auto.scannedAt.slice(0, 10) : null),
+    bookingUrl: g.bookingUrl ?? auto.bookingUrl,
+    pricingUrl: g.pricingUrl ?? auto.pricingUrl,
+    openingHours: g.openingHours ?? auto.openingHours,
+    phone: g.phone ?? auto.phone,
+  };
+}
 
 interface GolfRow {
   id: string;
@@ -191,15 +299,32 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
     .filter((r) => haversineKm(lat, lon, r.lat!, r.lon!) <= radiusKm);
 
   const ids = [...osm.map((g) => g.id), ...manual.map((r) => r.id)];
-  const [rows, prices, ratings] = await Promise.all([rowsByIds(osm.map((g) => g.id)), pricesByIds(ids), ratingsByIds(ids)]);
+  const [rows, prices, ratings, autoMap] = await Promise.all([rowsByIds(osm.map((g) => g.id)), pricesByIds(ids), ratingsByIds(ids), cachedAutoByIds(ids)]);
   for (const m of manual) rows.set(m.id, m);
 
-  const golfs = [
+  let golfs = [
     ...osm.map((g) => merge(g, rows.get(g.id), prices.get(g.id) ?? [], ratings.get(g.id) ?? null)),
     ...manual.map((r) => merge(null, r, prices.get(r.id) ?? [], ratings.get(r.id) ?? null)),
   ]
     .map((g) => ({ ...g, distanceKm: round(haversineKm(lat, lon, g.lat, g.lon), 1) }))
     .sort((a, b) => a.distanceKm - b.distanceKm);
+
+  // Enrichissement automatique en cache (14 j) sur les sites officiels des parcours sans tarif (budget strict 2,5 s)
+  if (config.databasePath !== ':memory:') {
+    const candidates = golfs.filter((g) => g.website && g.prices.length === 0 && !autoMap.has(g.id)).slice(0, 3);
+    if (candidates.length) {
+      await Promise.race([
+        Promise.all(
+          candidates.map(async (g) => {
+            const entry = await autoExtractOne(g.id, g.website!, 2200);
+            autoMap.set(g.id, entry);
+          }),
+        ),
+        new Promise((r) => setTimeout(r, 2500)),
+      ]);
+    }
+  }
+  golfs = golfs.map((g) => applyAutoExtract(g, autoMap.get(g.id)));
 
   return { golfs, stale, osmUnavailable };
 }
@@ -225,8 +350,16 @@ export async function getGolf(id: string): Promise<GolfDetail | null> {
     }
   }
   if (!osm && (!row || row.lat == null)) return null;
-  const [prices, ratings, reviews] = await Promise.all([pricesByIds([id]), ratingsByIds([id]), getReviews(id)]);
-  const base = merge(osm, row, prices.get(id) ?? [], ratings.get(id) ?? null);
+  const [prices, ratings, reviews, autoMap] = await Promise.all([pricesByIds([id]), ratingsByIds([id]), getReviews(id), cachedAutoByIds([id])]);
+  let base = merge(osm, row, prices.get(id) ?? [], ratings.get(id) ?? null);
+  let auto = autoMap.get(id);
+  if (!auto && config.databasePath !== ':memory:' && base.website && base.prices.length === 0) {
+    auto = await Promise.race([
+      autoExtractOne(id, base.website, 3200),
+      new Promise<undefined>((r) => setTimeout(() => r(undefined), 3500)),
+    ]);
+  }
+  base = applyAutoExtract(base, auto);
   const photos = json<string[]>(row?.photos, []);
   const description = json<GolfDetail['description']>(row?.description, {});
   if (!description.fr && !description.en && !description.es && osm?.description) description.fr = osm.description;
@@ -235,7 +368,7 @@ export async function getGolf(id: string): Promise<GolfDetail | null> {
     description,
     photos: photos.length ? photos : osm?.photo ? [osm.photo] : [],
     courses: json(row?.courses, []),
-    email: row?.email ?? osm?.email ?? null,
+    email: row?.email ?? osm?.email ?? auto?.email ?? null,
     reviews,
     osmUrl: osm?.osmUrl ?? null,
   };

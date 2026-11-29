@@ -33,10 +33,20 @@ export interface Extraction {
   emails: string[];
   openingHours: string | null;
   pricingUrl: string | null;
+  bookingUrl: string | null;
 }
 
 const PRICE_LINK = /(tarif|precio|rate|price|green[-_ ]?fee|fees|preise|prijzen|tarieven)/i;
 const HOURS_LINK = /(horaire|horario|opening|hours|contact|contacto|öffnungs)/i;
+const BOOKING_HOST =
+  /(^|\.)(golfmanager\.com|chronogolf\.com|foreupsoftware\.com|teesnap\.net|teeitup\.(com|golf)|golfback\.com|imaster\.golf|teeone\.golf|cps\.golf|membersports\.com|tenfore\.golf|golf18network\.com|quick18\.com|ezlinks\.com)$/i;
+
+function isBookingEngineUrl(u: URL): boolean {
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+  if (BOOKING_HOST.test(u.hostname)) return true;
+  if (/(^|\.)golfnow\.com$/i.test(u.hostname) && /\/tee-times\/facility\//i.test(u.pathname)) return true;
+  return false;
+}
 
 function htmlToText(html: string) {
   return html
@@ -163,7 +173,7 @@ function jsonLdNodes(html: string): Record<string, unknown>[] {
 export async function extractFromSite(siteUrl: string, budgetMs = 9000): Promise<Extraction> {
   const started = Date.now();
   const left = () => budgetMs - (Date.now() - started);
-  const result: Extraction = { site: siteUrl, scannedAt: new Date().toISOString(), pages: [], prices: [], phones: [], emails: [], openingHours: null, pricingUrl: null };
+  const result: Extraction = { site: siteUrl, scannedAt: new Date().toISOString(), pages: [], prices: [], phones: [], emails: [], openingHours: null, pricingUrl: null, bookingUrl: null };
   const phones = new Set<string>();
   const emails = new Set<string>();
 
@@ -197,7 +207,7 @@ export async function extractFromSite(siteUrl: string, budgetMs = 9000): Promise
   const home = await scan(siteUrl);
   if (home) {
     const base = new URL(home.finalUrl);
-    const links = [...home.body.matchAll(/href="([^"#]+)"/gi)]
+    const allLinks = [...home.body.matchAll(/href="([^"#]+)"/gi)]
       .map((m) => {
         try {
           return new URL(m[1], base);
@@ -205,7 +215,10 @@ export async function extractFromSite(siteUrl: string, budgetMs = 9000): Promise
           return null;
         }
       })
-      .filter((u): u is URL => !!u && u.hostname.replace(/^www\./, '') === base.hostname.replace(/^www\./, '') && !/\.(pdf|jpe?g|png|webp|zip)$/i.test(u.pathname));
+      .filter((u): u is URL => !!u);
+    const bookingLink = allLinks.find(isBookingEngineUrl);
+    if (bookingLink) result.bookingUrl = bookingLink.href;
+    const links = allLinks.filter((u) => u.hostname.replace(/^www\./, '') === base.hostname.replace(/^www\./, '') && !/\.(pdf|jpe?g|png|webp|zip)$/i.test(u.pathname));
     const unique = [...new Map(links.map((u) => [u.origin + u.pathname, u])).values()];
     const priceLinks = unique.filter((u) => PRICE_LINK.test(u.pathname)).slice(0, 2);
     const hourLinks = unique.filter((u) => HOURS_LINK.test(u.pathname) && !priceLinks.includes(u)).slice(0, 1);

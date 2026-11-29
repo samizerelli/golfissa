@@ -266,13 +266,11 @@ const ResultCard = forwardRef<
           aria-label={`${name} — ${t('s2.choose')}`}
           className={cx('frost glass-interactive flex cursor-pointer items-center gap-2.5 rounded-[18px] px-3 py-2.5', dimmed && 'opacity-70', selected && 'shadow-[0_0_0_2px_#7fb6e6]')}
         >
-          <div className="min-w-0 flex-1 space-y-0.5">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <RatingBadge golf={golf} />
-                  <h3 className="truncate text-[15px] leading-snug">{name}</h3>
-                </div>
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <h3 className="truncate text-[15px] leading-snug">{name}</h3>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <RatingBadge golf={golf} />
                 <p className="truncate text-xs text-muted tabular-nums">
                   {[
                     golf.distanceKm !== undefined ? t('card.km', { d: golf.distanceKm.toLocaleString(locale) }) : null,
@@ -283,24 +281,24 @@ const ResultCard = forwardRef<
                     .join(' · ')}
                 </p>
               </div>
-              <CompactPrice golf={golf} criteria={criteria} avail={avail} hideCall={Boolean(liveAvailable || online || golf.website || unconfirmed)} />
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex min-w-0">
-                <CompactStatus golf={golf} match={match} avail={avail} online={online} date={criteria.date} />
-              </span>
-              {liveAvailable || online || golf.website ? (
-                <span className="flex shrink-0 items-center gap-1.5">
-                  {alt?.amount != null && (
-                    <span className="text-[11px] font-semibold text-fairway-700 tabular-nums">
-                      {t('s2.orElsewhere', { p: money(alt.amount, alt.currency).text, where: alt.kind === 'platform' ? alt.name : t('s2.onlineClub') })}
-                    </span>
-                  )}
-                  <BookingButton golf={golf} avail={avail} compact />
-                </span>
+              {liveAvailable || online || golf.website || golf.name ? (
+                <BookingButton golf={golf} avail={avail} compact />
               ) : golf.phone ? (
                 <ContactClub golf={golf} compact />
               ) : null}
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 space-y-0.5">
+                <span className="flex min-w-0">
+                  <CompactStatus golf={golf} match={match} avail={avail} online={online} date={criteria.date} />
+                </span>
+                {alt?.amount != null && (
+                  <span className="block truncate text-[11px] font-semibold text-fairway-700 tabular-nums">
+                    {t('s2.orElsewhere', { p: money(alt.amount, alt.currency).text, where: alt.kind === 'platform' ? alt.name : t('s2.onlineClub') })}
+                  </span>
+                )}
+              </div>
+              <CompactPrice golf={golf} criteria={criteria} avail={avail} hideCall={Boolean(liveAvailable || online || golf.website || golf.name || unconfirmed)} />
             </div>
           </div>
         </div>
@@ -324,57 +322,45 @@ const ResultCard = forwardRef<
           selected && 'shadow-[0_0_0_2px_#7fb6e6,0_12px_32px_rgba(31,70,110,0.18)]',
         )}
       >
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <RatingBadge golf={golf} />
-              <h3 className="text-[16px] leading-snug [overflow-wrap:anywhere]">{name}</h3>
-            </div>
-            <PricePerPerson golf={golf} criteria={criteria} avail={avail} inCard />
-          </div>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted tabular-nums">
-            {golf.distanceKm !== undefined && (
-              <span className="inline-flex items-center gap-1">
-                <MapPin className="size-3.5" aria-hidden />
-                {t('card.km', { d: golf.distanceKm.toLocaleString(locale) })}
-              </span>
-            )}
-            {travel?.durationMin != null && (
-              <span className="inline-flex items-center gap-1">
-                <Car className="size-3.5" aria-hidden />
-                {travel.estimated ? t('card.driveEst', { m: travel.durationMin }) : t('card.drive', { m: travel.durationMin })}
-              </span>
-            )}
-            {golf.holes && <span>{t('card.holes', { n: golf.holes })}</span>}
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex items-center gap-2">
+            <h3 className="min-w-0 flex-1 text-[16px] leading-snug [overflow-wrap:anywhere]">{name}</h3>
             {golf.isDemo && <Badge tone="demo">{t('demo.badge')}</Badge>}
-          </p>
-          {/* Note et disponibilité : affichées uniquement quand une info existe (pas de bruit sur les cartes) */}
-          {(golf.rating || avail || online) && (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <RatingLine golf={golf} hideEmpty />
-              <AvailabilityLine avail={avail} online={online} />
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <RatingBadge golf={golf} />
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted tabular-nums">
+                {golf.distanceKm !== undefined && (
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="size-3.5" aria-hidden />
+                    {t('card.km', { d: golf.distanceKm.toLocaleString(locale) })}
+                  </span>
+                )}
+                {travel?.durationMin != null && (
+                  <span className="inline-flex items-center gap-1">
+                    <Car className="size-3.5" aria-hidden />
+                    {travel.estimated ? t('card.driveEst', { m: travel.durationMin }) : t('card.drive', { m: travel.durationMin })}
+                  </span>
+                )}
+                {golf.holes && <span>{t('card.holes', { n: golf.holes })}</span>}
+              </p>
             </div>
-          )}
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-            <SlotStatus golf={golf} match={match} date={criteria.date} hideUnknown />
-            <span className="ml-auto flex shrink-0 items-center gap-1">
-              {liveAvailable || online || golf.website ? (
+            <span className="flex shrink-0 items-center gap-1">
+              {liveAvailable || online || golf.website || golf.name ? (
                 <BookingButton golf={golf} avail={avail} compact />
               ) : (
                 unconfirmed && <ContactClub golf={golf} />
               )}
-              {!liveAvailable && !online && !unconfirmed && golf.phone && !pricePerPerson(golf, criteria) && (
-                <a
-                  href={telHref(golf.phone)}
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex h-8 items-center gap-1 rounded-full bg-card-2 px-2.5 text-xs font-semibold text-link"
-                  aria-label={`${t('action.call')} ${name}`}
-                >
-                  <Phone className="size-3.5" aria-hidden /> {t('action.call')}
-                </a>
-              )}
               <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
             </span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              <AvailabilityLine avail={avail} online={online} />
+              <SlotStatus golf={golf} match={match} date={criteria.date} hideUnknown />
+            </div>
+            <PricePerPerson golf={golf} criteria={criteria} avail={avail} inCard />
           </div>
         </div>
       </div>

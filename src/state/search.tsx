@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
+import { firstMorningSlotMin } from '../../shared/sun';
 import type { RadiusKm } from '../../shared/types';
 
 export interface Origin {
@@ -50,39 +51,55 @@ const SLOT_LEN = 3 * 60;
 
 /**
  * Créneau par défaut = heure actuelle de l'appareil (fuseau local), arrondie à la demi-heure la plus proche
- * (13:02 → 13:00, 13:20 → 13:30), sur 3 heures. À partir de 16:00 : propose directement le lendemain dès 08:00.
+ * (13:02 → 13:00, 13:20 → 13:30), sur 3 heures, mais jamais avant le lever du soleil arrondi à la demi-heure d'avant.
+ * À partir de 16:00 : propose directement le lendemain dès le lever du soleil (arrondi d'avant).
  */
 const NEXT_DAY_CUTOFF = 16 * 60;
-export function defaultSlot(now = new Date()): Pick<Criteria, 'date' | 'timeFrom' | 'timeTo'> {
+export function defaultSlot(
+  now = new Date(),
+  coords?: { lat: number; lon: number } | null,
+  tzOffsetMin?: number,
+): Pick<Criteria, 'date' | 'timeFrom' | 'timeTo'> {
   const rounded = Math.round((now.getHours() * 60 + now.getMinutes()) / 30) * 30;
   if (now.getHours() >= 16 || rounded >= NEXT_DAY_CUTOFF) {
     const d = new Date(now);
     d.setDate(d.getDate() + 1);
-    return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, timeFrom: '08:00', timeTo: hhmm(8 * 60 + SLOT_LEN) };
+    const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const morning = firstMorningSlotMin(date, coords, tzOffsetMin, SLOT_MIN);
+    return { date, timeFrom: hhmm(morning), timeTo: hhmm(Math.min(SLOT_MAX, morning + SLOT_LEN)) };
   }
-  const from = Math.max(SLOT_MIN, rounded);
-  return { date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`, timeFrom: hhmm(from), timeTo: hhmm(Math.min(SLOT_MAX, from + SLOT_LEN)) };
+  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const morning = firstMorningSlotMin(date, coords, tzOffsetMin, SLOT_MIN);
+  const from = Math.max(morning, rounded);
+  return { date, timeFrom: hhmm(from), timeTo: hhmm(Math.min(SLOT_MAX, from + SLOT_LEN)) };
 }
 
 // Parcours 18 trous par défaut (modifiable dans les filtres)
 export const DEFAULT_CRITERIA = (): Criteria => ({ ...defaultSlot(), holes: '18', players: 2, hideUnknown: false });
 
 /** Filtres repris de l'adresse (?date=&from=&to=&holes=&players=&radius=) ; valeurs invalides ignorées. La position n'y figure jamais. */
-export function criteriaFromUrl(search: string): { criteria: Criteria; radius: RadiusKm | null } {
+export function criteriaFromUrl(search: string): { criteria: Criteria; radius: RadiusKm | null; hasExplicitSlot: boolean } {
   const q = new URLSearchParams(search);
   const c = DEFAULT_CRITERIA();
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;
+  let hasExplicitSlot = false;
   const date = q.get('date');
-  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= todayStr()) c.date = date;
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= todayStr()) {
+    c.date = date;
+    hasExplicitSlot = true;
+  }
   const from = q.get('from');
   const to = q.get('to');
-  if (from && to && time.test(from) && time.test(to) && from < to) Object.assign(c, { timeFrom: from, timeTo: to });
+  if (from && to && time.test(from) && time.test(to) && from < to) {
+    Object.assign(c, { timeFrom: from, timeTo: to });
+    hasExplicitSlot = true;
+  }
   const holes = q.get('holes');
   if (holes === '9' || holes === '18' || holes === 'any') c.holes = holes;
   const players = Number(q.get('players'));
   if (Number.isInteger(players) && players >= 1 && players <= 8) c.players = players;
   const r = Number(q.get('radius'));
-  return { criteria: c, radius: [10, 25, 50, 100].includes(r) ? (r as RadiusKm) : null };
+  return { criteria: c, radius: [10, 25, 50, 100].includes(r) ? (r as RadiusKm) : null, hasExplicitSlot };
 }
 
 interface Ctx {
@@ -134,6 +151,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   const [criteria, setApplied] = useState<Criteria>(initial.criteria);
   const [mapHint, setMapHint] = useState<{ lat: number; lon: number } | null>(null);
   const resolvePendingPlaceRef = useRef<(() => Promise<void>) | null>(null);
+  const userTouchedSlotRef = useRef(initial.hasExplicitSlot);
   const draftRef = useRef(draft);
   draftRef.current = draft;
 
@@ -165,6 +183,9 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       criteria,
       draft,
       setCriteria: (c) => {
+        if (c.date !== undefined || c.timeFrom !== undefined || c.timeTo !== undefined) {
+          userTouchedSlotRef.current = true;
+        }
         const next = { ...draftRef.current, ...c };
         draftRef.current = next;
         setDraft(next);
@@ -182,6 +203,17 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         setViewportState(null);
         setFitTrigger((n) => n + 1);
         setSelectedId(null);
+        // Tant que l'utilisateur n'a pas réglé l'horaire à la main, recalibrer le matin sur le lever du soleil du lieu choisi
+        if (o && !userTouchedSlotRef.current) {
+          const slot = defaultSlot(new Date(), o);
+          const cur = draftRef.current;
+          if (slot.date !== cur.date || slot.timeFrom !== cur.timeFrom || slot.timeTo !== cur.timeTo) {
+            const next = { ...cur, ...slot };
+            draftRef.current = next;
+            setDraft(next);
+            setApplied(next);
+          }
+        }
       },
       radius,
       setRadius: (r) => {

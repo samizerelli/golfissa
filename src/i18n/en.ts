@@ -148,7 +148,7 @@ export const en: Dict = {
   's2.availChecking': 'Checking free tee times…',
   's2.hiddenFull_one': '{names}: fully booked for this slot, removed from the list.',
   's2.hiddenFull_other': '{names}: fully booked for this slot, removed from the list.',
-  's2.availRule': 'Live free tee times appear first, followed by clubs with online booking (pre-filled for your date). Clubs without online booking are listed below.',
+  's2.availRule': 'Sorted from closest to farthest. Clubs without online booking are listed below.',
   's2.searchOpen': 'Search for a course',
   's2.searchPlaceholder': 'Course name…',
   's2.searchCount_one': '{n} course for “{q}”',

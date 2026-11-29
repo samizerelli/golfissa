@@ -146,7 +146,7 @@ export const fr = {
   's2.availChecking': 'Vérification des départs libres…',
   's2.hiddenFull_one': '{names} : complet sur ce créneau, retiré de la liste.',
   's2.hiddenFull_other': '{names} : complets sur ce créneau, retirés de la liste.',
-  's2.availRule': 'En premier : les départs vérifiés en direct, puis les clubs réservables en ligne (date pré-remplie). Les clubs sans réservation en ligne sont listés à part.',
+  's2.availRule': 'Classés du plus proche au plus éloigné. Les clubs sans réservation en ligne sont listés à part.',
   's2.searchOpen': 'Rechercher un parcours',
   's2.searchPlaceholder': 'Nom du golf…',
   's2.searchCount_one': '{n} parcours pour « {q} »',

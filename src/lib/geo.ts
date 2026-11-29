@@ -87,11 +87,11 @@ export async function getPosition(): Promise<{ lat: number; lon: number }> {
     if ((await geoPermission()) === 'denied') throw 'denied' satisfies GeoErrorCode;
   }
   try {
-    return await once({ enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }, 30000);
+    return await once({ enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }, 30000);
   } catch (e) {
     if (e === 'denied') throw e;
     // Le GPS haute précision peut échouer en intérieur : nouvel essai en précision normale (Wi-Fi / réseau)
-    return once({ enableHighAccuracy: false, timeout: 10000, maximumAge: 5 * 60_000 }, 15000);
+    return once({ enableHighAccuracy: false, timeout: 10000, maximumAge: 30_000 }, 15000);
   }
 }
 

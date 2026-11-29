@@ -148,7 +148,7 @@ export const es: Dict = {
   's2.availChecking': 'Comprobando salidas libres…',
   's2.hiddenFull_one': '{names}: completo en esta franja, quitado de la lista.',
   's2.hiddenFull_other': '{names}: completos en esta franja, quitados de la lista.',
-  's2.availRule': 'Primero aparecen las salidas verificadas en directo y después los campos con reserva en línea (fecha preconfigurada). Los clubes sin reserva en línea figuran abajo.',
+  's2.availRule': 'Ordenados del más cercano al más lejano. Los clubes sin reserva en línea figuran abajo.',
   's2.searchOpen': 'Buscar un campo',
   's2.searchPlaceholder': 'Nombre del campo…',
   's2.searchCount_one': '{n} campo para «{q}»',

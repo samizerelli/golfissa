@@ -40,15 +40,16 @@ export function useResults() {
   });
 
   // Filtrage en temps réel : soit sur la zone visible à l'écran (zoom/pan carte), soit dans le cercle du rayon choisi
+  // Distance toujours recalculée exactement depuis la position choisie / GPS (origin)
   const all = useMemo(() => {
-    const raw = golfsQ.data?.golfs ?? [];
+    const raw = (golfsQ.data?.golfs ?? []).map((g) =>
+      origin ? { ...g, distanceKm: Math.round(haversineKm(origin.lat, origin.lon, g.lat, g.lon) * 10) / 10 } : g,
+    );
     if (viewport) {
       const { south, west, north, east } = viewport.bounds;
       const padLat = (north - south) * 0.04;
       const padLon = (east - west) * 0.04;
-      return raw
-        .filter((g) => g.lat >= south - padLat && g.lat <= north + padLat && g.lon >= west - padLon && g.lon <= east + padLon)
-        .map((g) => (origin ? { ...g, distanceKm: Math.round(haversineKm(origin.lat, origin.lon, g.lat, g.lon) * 10) / 10 } : g));
+      return raw.filter((g) => g.lat >= south - padLat && g.lat <= north + padLat && g.lon >= west - padLon && g.lon <= east + padLon);
     }
     return raw.filter((g) => g.distanceKm == null || g.distanceKm <= radius);
   }, [golfsQ.data, radius, viewport, origin]);
@@ -90,16 +91,13 @@ export function useResults() {
     // le téléphone ou le site web n'a pas encore été renseigné (ex. Torrequebrada, Estepona, Sotogrande…).
     const reachable = (g: (typeof all)[number]) => !!(g.name?.trim() || g.phone || g.website || g.bookingUrl || g.offers?.length);
     const full = (id: string) => avail?.[id]?.status === 'full';
-    // 3 niveaux clairs :
-    // 0 = départs libres vérifiés en direct (Golfmanager…)
-    // 1 = réservation en ligne disponible (TeeOne, greenfee365, Leading Courses…)
-    // 2 = à confirmer directement avec le club (téléphone / WhatsApp)
-    const tier = (g: GolfSummary) => (avail?.[g.id]?.status === 'available' ? 0 : hasOnlineBooking(g) ? 1 : 2);
-    const openRank = (id: string) => (matches.get(id)!.openInSlot === true ? 0 : 1);
-    const holesRank = (id: string) => (criteria.holes === 'any' ? 0 : matches.get(id)!.holesOk === true ? 0 : 1);
+    // 2 sections claires, chacune triée strictement du plus proche au plus éloigné :
+    // 0 = réservables en ligne (départs vérifiés en direct Golfmanager, TeeOne, greenfee365…)
+    // 1 = à confirmer directement avec le club (téléphone / WhatsApp)
+    const section = (g: GolfSummary) => (avail?.[g.id]?.status === 'available' || hasOnlineBooking(g) ? 0 : 1);
     const visible = all
       .filter((g) => reachable(g) && !full(g.id) && passes(matches.get(g.id)!, criteria))
-      .sort((a, b) => tier(a) - tier(b) || openRank(a.id) - openRank(b.id) || holesRank(a.id) - holesRank(b.id) || (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
+      .sort((a, b) => section(a) - section(b) || (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
     return { visible, matches };
     // hoursReady : on recalcule quand la bibliothèque d'horaires est chargée
     // eslint-disable-next-line react-hooks/exhaustive-deps

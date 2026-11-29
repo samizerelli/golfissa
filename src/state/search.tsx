@@ -61,7 +61,8 @@ export function minSlotForDate(date: string, coords?: { lat: number; lon: number
 
 /**
  * Créneau par défaut = prochaine demi-heure >= heure actuelle (jamais dans le passé) ET >= premier horaire
- * après le lever du soleil, sur 3 heures. À partir de 16:00 : propose directement le lendemain après le lever du jour.
+ * après le lever du soleil, sur 3 heures, plafonné à 16:00 par défaut (le curseur reste glissable jusqu'à 21:00).
+ * À partir de 16:00 : propose directement le lendemain après le lever du jour.
  */
 const NEXT_DAY_CUTOFF = 16 * 60;
 export function defaultSlot(
@@ -75,12 +76,19 @@ export function defaultSlot(
     d.setDate(d.getDate() + 1);
     const date = todayStr(d);
     const morning = firstMorningSlotMin(date, coords, tzOffsetMin, SLOT_MIN);
-    return { date, timeFrom: hhmm(morning), timeTo: hhmm(Math.min(SLOT_MAX, morning + SLOT_LEN)) };
+    return { date, timeFrom: hhmm(morning), timeTo: hhmm(Math.min(NEXT_DAY_CUTOFF, morning + SLOT_LEN)) };
   }
   const date = todayStr(now);
   const morning = firstMorningSlotMin(date, coords, tzOffsetMin, SLOT_MIN);
   const from = Math.max(morning, nextMin);
-  return { date, timeFrom: hhmm(from), timeTo: hhmm(Math.min(SLOT_MAX, from + SLOT_LEN)) };
+  if (from >= NEXT_DAY_CUTOFF) {
+    const d = new Date(now);
+    d.setDate(d.getDate() + 1);
+    const nextDate = todayStr(d);
+    const nextMorning = firstMorningSlotMin(nextDate, coords, tzOffsetMin, SLOT_MIN);
+    return { date: nextDate, timeFrom: hhmm(nextMorning), timeTo: hhmm(Math.min(NEXT_DAY_CUTOFF, nextMorning + SLOT_LEN)) };
+  }
+  return { date, timeFrom: hhmm(from), timeTo: hhmm(Math.min(NEXT_DAY_CUTOFF, from + SLOT_LEN)) };
 }
 
 // Parcours 18 trous par défaut (modifiable dans les filtres)

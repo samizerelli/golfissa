@@ -94,9 +94,10 @@ test('créneau par défaut = après le lever du soleil et jamais avant l’heure
   assert.equal(firstMorningSlotMin('2026-06-21', geneva, 120), 6 * 60); // 06:00
 
   const at = (h: number, m: number) => new Date(2026, 9, 21, h, m);
-  // Jamais antérieur à l'heure actuelle : 13:02 → 13:30, 13:00 → 13:00
+  // Jamais antérieur à l'heure actuelle, et fin par défaut plafonnée à 16:00 (curseur libre jusqu'à 21:00)
   assert.deepEqual(defaultSlot(at(13, 0)), { date: '2026-10-21', timeFrom: '13:00', timeTo: '16:00' });
-  assert.deepEqual(defaultSlot(at(13, 2)), { date: '2026-10-21', timeFrom: '13:30', timeTo: '16:30' });
+  assert.deepEqual(defaultSlot(at(13, 2)), { date: '2026-10-21', timeFrom: '13:30', timeTo: '16:00' });
+  assert.deepEqual(defaultSlot(at(14, 30)), { date: '2026-10-21', timeFrom: '14:30', timeTo: '16:00' });
   assert.equal(defaultSlot(at(13, 20)).timeFrom, '13:30');
   assert.equal(defaultSlot(new Date(2026, 10, 29, 8, 40), marbella, 60).timeFrom, '09:00');
   // Trop tôt avant le lever du jour : démarre au premier créneau après le lever du soleil

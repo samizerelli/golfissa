@@ -86,12 +86,10 @@ export function TimeRange({
           className={thumb}
         />
       </div>
-      {!compact && (
-        <div className="flex justify-between text-xs text-muted tabular-nums" aria-hidden>
-          <span>{toHHMM(lo)}</span>
-          <span>21:00</span>
-        </div>
-      )}
+      <div className={compact ? 'flex justify-between text-[11px] text-muted tabular-nums' : 'flex justify-between text-xs text-muted tabular-nums'} aria-hidden>
+        <span>{toHHMM(lo)}</span>
+        <span>21:00</span>
+      </div>
     </div>
   );
 }

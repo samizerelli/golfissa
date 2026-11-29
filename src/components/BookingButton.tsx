@@ -288,6 +288,14 @@ export function BookingButton({
                   onSelect={() => setAfterBook(true)}
                 />
               )}
+              {!golf.bookingUrl && golf.name && (
+                <Option
+                  href={`https://www.google.com/search?q=${encodeURIComponent(`${golf.name} tee times ${date}`)}`}
+                  icon={<Search className="size-5" aria-hidden />}
+                  title={t('book.search')}
+                  onSelect={() => setAfterBook(true)}
+                />
+              )}
               {email && (
                 <Option
                   external={false}

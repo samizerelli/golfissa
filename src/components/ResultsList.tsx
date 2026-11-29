@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarClock, Car, ChevronRight, CircleHelp, Compass, Globe, MapPin, MessageCircle, Phone, PhoneCall, Search, Star, X } from 'lucide-react';
+import { CalendarCheck, CalendarClock, Car, ChevronRight, CircleHelp, Compass, Globe, MapPin, MessageCircle, Phone, Search, Star, X } from 'lucide-react';
 import { Fragment, forwardRef, useRef, useState, type CSSProperties, type MouseEvent, type MutableRefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RADII_KM, type Availability, type GolfSummary, type RadiusKm, type TravelInfo } from '../../shared/types';
@@ -286,19 +286,24 @@ const ResultCard = forwardRef<
                     .join(' · ')}
                 </p>
               </div>
-              <CompactPrice golf={golf} criteria={criteria} avail={avail} hideCall={unconfirmed} />
+              <CompactPrice golf={golf} criteria={criteria} avail={avail} hideCall={Boolean(liveAvailable || online || golf.website || unconfirmed)} />
             </div>
             <div className="flex items-center justify-between gap-2">
               <span className="flex min-w-0">
                 <CompactStatus golf={golf} match={match} avail={avail} online={online} date={criteria.date} />
               </span>
-              {unconfirmed && golf.phone ? (
-                <ContactClub golf={golf} compact />
-              ) : alt?.amount != null && (
-                <span className="shrink-0 text-[11px] font-semibold text-fairway-700 tabular-nums">
-                  {t('s2.orElsewhere', { p: money(alt.amount, alt.currency).text, where: alt.kind === 'platform' ? alt.name : t('s2.onlineClub') })}
+              {liveAvailable || online || golf.website ? (
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {alt?.amount != null && (
+                    <span className="text-[11px] font-semibold text-fairway-700 tabular-nums">
+                      {t('s2.orElsewhere', { p: money(alt.amount, alt.currency).text, where: alt.kind === 'platform' ? alt.name : t('s2.onlineClub') })}
+                    </span>
+                  )}
+                  <BookingButton golf={golf} avail={avail} compact />
                 </span>
-              )}
+              ) : golf.phone ? (
+                <ContactClub golf={golf} compact />
+              ) : null}
             </div>
           </div>
         </div>
@@ -357,7 +362,7 @@ const ResultCard = forwardRef<
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
             <SlotStatus golf={golf} match={match} date={criteria.date} hideUnknown />
             <span className="ml-auto flex shrink-0 items-center gap-1">
-              {liveAvailable || online ? (
+              {liveAvailable || online || golf.website ? (
                 <BookingButton golf={golf} avail={avail} compact />
               ) : (
                 unconfirmed && <ContactClub golf={golf} />
@@ -416,7 +421,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
                 : !availKnown
                   ? t('s2.availChecking')
                   : noneOnline
-                    ? t('s2.noOnlineTitle')
+                    ? tp('s2.count', visible.length)
                     : tp('s2.count', confirmedCount)}
         </h2>
         {origin && golfsQ.data && all.length > 0 && (
@@ -449,10 +454,10 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
         </label>
       )}
       {searching && visible.length === 0 && <p className="text-sm text-muted">{t('s2.searchNone', { q: query.trim() })}</p>}
-      {/* Golfs qui ne publient pas leurs départs : à contacter, pas complets */}
+      {/* Zone non encore connectée en temps réel : message d'info neutre (jamais d'erreur rouge trompeuse) */}
       {noneOnline && (
-        <p className="flex items-start gap-2 rounded-[18px] border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700 dark:border-red-400/30 dark:bg-red-500/10 dark:text-red-300" role="status">
-          <PhoneCall className="mt-0.5 size-4 shrink-0" aria-hidden />
+        <p className="flex items-start gap-2 rounded-[18px] border border-amber-200 bg-amber-50/90 px-3.5 py-2.5 text-xs font-medium text-amber-900" role="status">
+          <Globe className="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden />
           <span>{t('s2.noOnlineBody')}</span>
         </p>
       )}

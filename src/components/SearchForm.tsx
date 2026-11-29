@@ -2,7 +2,7 @@ import { Minus, Plus } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { RADII_KM, type RadiusKm } from '../../shared/types';
 import { useI18n } from '../i18n';
-import { todayStr, useSearch, type HolesFilter } from '../state/search';
+import { nextHalfHourMin, todayStr, useSearch, type HolesFilter } from '../state/search';
 import { LocateError, LocateInline, LocationSearch, useLocate } from './SearchControls';
 import { Segmented } from './ui';
 
@@ -37,21 +37,26 @@ function Field({ label, htmlFor, children, aside }: { label: string; htmlFor?: s
 export function TimeRange({
   from,
   to,
+  min = MIN,
   onChange,
   compact = false,
 }: {
   from: string;
   to: string;
+  /** Borne inférieure en minutes (pour aujourd'hui : jamais avant l'heure actuelle ; jours futurs : 06:00). */
+  min?: number;
   onChange: (from: string, to: string) => void;
   compact?: boolean;
 }) {
   const { t } = useI18n();
-  const a = toMin(from);
-  const b = toMin(to);
-  const pct = (m: number) => ((m - MIN) / (MAX - MIN)) * 100;
+  const lo = Math.max(MIN, Math.min(MAX - STEP, min));
+  const a = Math.max(lo, toMin(from));
+  const b = Math.max(a + STEP, toMin(to));
+  const span = Math.max(STEP, MAX - lo);
+  const pct = (m: number) => Math.max(0, Math.min(100, ((m - lo) / span) * 100));
   const thumb = compact
-    ? 'pointer-events-none absolute inset-x-0 top-1/2 h-8 w-full -translate-y-1/2 appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-6 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-fairway-700 [&::-webkit-slider-thumb]:shadow-[0_2px_6px_rgba(0,0,0,0.25)] [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-6 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-fairway-700'
-    : 'pointer-events-none absolute inset-x-0 top-1/2 h-11 w-full -translate-y-1/2 appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-7 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-fairway-700 [&::-webkit-slider-thumb]:shadow-[0_2px_8px_rgba(0,0,0,0.25)] [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-7 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-fairway-700';
+    ? 'pointer-events-none absolute inset-x-0 top-1/2 h-8 w-full -translate-y-1/2 appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-6 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-fairway-700 [&::-webkit-slider-thumb]:shadow-[0_2px_6px_rgba(0,0,0,0.25)] [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-6 [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-fairway-700'
+    : 'pointer-events-none absolute inset-x-0 top-1/2 h-11 w-full -translate-y-1/2 appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:size-7 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-fairway-700 [&::-webkit-slider-thumb]:shadow-[0_2px_8px_rgba(0,0,0,0.25)] [&::-moz-range-thumb]:pointer-events-auto [&::-moz-range-thumb]:size-7 [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-fairway-700';
   return (
     <div>
       <div className={compact ? 'relative h-8' : 'relative h-11'}>
@@ -60,7 +65,7 @@ export function TimeRange({
         </div>
         <input
           type="range"
-          min={MIN}
+          min={lo}
           max={MAX}
           step={STEP}
           value={a}
@@ -71,7 +76,7 @@ export function TimeRange({
         />
         <input
           type="range"
-          min={MIN}
+          min={lo}
           max={MAX}
           step={STEP}
           value={b}
@@ -83,7 +88,7 @@ export function TimeRange({
       </div>
       {!compact && (
         <div className="flex justify-between text-xs text-muted tabular-nums" aria-hidden>
-          <span>06:00</span>
+          <span>{toHHMM(lo)}</span>
           <span>21:00</span>
         </div>
       )}
@@ -176,7 +181,12 @@ export function SearchForm({ loc: externalLoc }: { loc?: ReturnType<typeof useLo
       </Field>
 
       <Field label={t('s1.timeRange')} aside={<span className="text-sm font-semibold tabular-nums">{`${c.timeFrom} – ${c.timeTo}`}</span>}>
-        <TimeRange from={c.timeFrom} to={c.timeTo} onChange={(timeFrom, timeTo) => setCriteria({ timeFrom, timeTo })} />
+        <TimeRange
+          from={c.timeFrom}
+          to={c.timeTo}
+          min={c.date === todayStr() ? nextHalfHourMin() : MIN}
+          onChange={(timeFrom, timeTo) => setCriteria({ timeFrom, timeTo })}
+        />
       </Field>
 
       <Field label={t('s1.holes')}>

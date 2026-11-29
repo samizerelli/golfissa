@@ -85,25 +85,17 @@ export function criteriaFromUrl(search: string, now = new Date()): { criteria: C
   const q = new URLSearchParams(search);
   const c = DEFAULT_CRITERIA(now);
   const today = todayStr(now);
-  const minToday = nextHalfHourMin(now);
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;
   let hasExplicitSlot = false;
   const date = q.get('date');
-  // Si la date dans l'URL est aujourd'hui mais après 16h, on garde le défaut (lendemain)
-  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && (date > today || (date === today && now.getHours() < 16 && minToday < NEXT_DAY_CUTOFF))) {
+  // Pour aujourd'hui, on recalcule toujours en direct (heure actuelle + lever du soleil) ; on ne reprend la date/heure de l'URL que pour un jour futur
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date > today) {
     c.date = date;
     hasExplicitSlot = true;
-  }
-  const from = q.get('from');
-  const to = q.get('to');
-  if (from && to && time.test(from) && time.test(to) && from < to) {
-    // Pour aujourd'hui, refuser toute heure de début antérieure à l'heure actuelle (ex. ancienne URL ?from=06:00)
-    const isPastToday = c.date === today && toMin(from) < minToday;
-    if (!isPastToday) {
+    const from = q.get('from');
+    const to = q.get('to');
+    if (from && to && time.test(from) && time.test(to) && from < to) {
       Object.assign(c, { timeFrom: from, timeTo: to });
-      hasExplicitSlot = true;
-    } else {
-      hasExplicitSlot = false;
     }
   }
   const holes = q.get('holes');
@@ -182,6 +174,23 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     const id = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(id);
   }, []);
+
+  // Si l'onglet reste ouvert et l'heure actuelle dépasse le début du créneau d'aujourd'hui, avancer automatiquement
+  useEffect(() => {
+    const cur = draftRef.current;
+    if (cur.date !== todayStr(now)) return;
+    const minNow = Math.min(SLOT_MAX - 30, nextHalfHourMin(now));
+    if (toMin(cur.timeFrom) < minNow) {
+      const next: Criteria = {
+        ...cur,
+        timeFrom: hhmm(minNow),
+        timeTo: toMin(cur.timeTo) <= minNow ? hhmm(Math.min(SLOT_MAX, minNow + SLOT_LEN)) : cur.timeTo,
+      };
+      draftRef.current = next;
+      setDraft(next);
+      setApplied(next);
+    }
+  }, [now]);
 
   const value = useMemo<Ctx>(() => {
     // Instant de référence (statut ouvert/fermé, saison, semaine/week-end) : début de la plage choisie,

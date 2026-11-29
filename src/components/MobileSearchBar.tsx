@@ -2,7 +2,7 @@ import { ChevronDown, ChevronUp, Loader2, Minus, Plus, SlidersHorizontal, Users 
 import { useEffect, useRef, useState } from 'react';
 import { RADII_KM, type RadiusKm } from '../../shared/types';
 import { useI18n } from '../i18n';
-import { todayStr, useSearch, type HolesFilter } from '../state/search';
+import { nextHalfHourMin, todayStr, useSearch, type HolesFilter } from '../state/search';
 import { LocateError, LocateInline, LocationSearch, useLocate } from './SearchControls';
 import { TimeRange, useAutoLocate } from './SearchForm';
 import { cx, haptic } from './ui';
@@ -174,7 +174,13 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
           <span className="text-[11px] font-semibold tracking-wide text-muted uppercase">{t('s1.timeRange')}</span>
           <span className="text-xs font-semibold tabular-nums">{`${c.timeFrom} – ${c.timeTo}`}</span>
         </div>
-        <TimeRange compact from={c.timeFrom} to={c.timeTo} onChange={(timeFrom, timeTo) => setCriteria({ timeFrom, timeTo })} />
+        <TimeRange
+          compact
+          from={c.timeFrom}
+          to={c.timeTo}
+          min={c.date === todayStr() ? nextHalfHourMin() : 6 * 60}
+          onChange={(timeFrom, timeTo) => setCriteria({ timeFrom, timeTo })}
+        />
       </div>
 
       {/* Ligne 4 : Trous (Any / 9 / 18) */}

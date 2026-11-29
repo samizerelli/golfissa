@@ -12,8 +12,6 @@ import { useSettings } from '../lib/settings';
 import { hasOnlineBooking, useResults } from '../lib/useResults';
 import { DEFAULT_CRITERIA, useSearch, type Criteria } from '../state/search';
 import { BookingButton } from './BookingButton';
-import { GolfPhoto } from './GolfBits';
-import { vtName } from '../lib/golf';
 import { Badge, Button, cx, haptic, Notice, Stars } from './ui';
 
 const QUICK_DESTINATIONS = [
@@ -266,9 +264,8 @@ const ResultCard = forwardRef<
           onClick={onOpen}
           onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen())}
           aria-label={`${name} — ${t('s2.choose')}`}
-          className={cx('frost glass-interactive flex cursor-pointer items-center gap-2.5 rounded-[18px] p-2', dimmed && 'opacity-70', selected && 'shadow-[0_0_0_2px_#7fb6e6]')}
+          className={cx('frost glass-interactive flex cursor-pointer items-center gap-2.5 rounded-[18px] px-3 py-2.5', dimmed && 'opacity-70', selected && 'shadow-[0_0_0_2px_#7fb6e6]')}
         >
-          <GolfPhoto src={golf.photo} alt="" seed={golf.id} className={cx('h-[64px] w-[52px] shrink-0 rounded-[12px]', dimmed && 'grayscale')} style={{ viewTransitionName: vtName(golf.id) }} />
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -322,12 +319,11 @@ const ResultCard = forwardRef<
         onFocus={() => onHover(true)}
         aria-label={`${name} — ${t('s2.choose')}`}
         className={cx(
-          'frost glass-interactive flex cursor-pointer gap-3 rounded-[24px] p-2.5 pr-3',
+          'frost glass-interactive flex cursor-pointer gap-3 rounded-[24px] px-3.5 py-3',
           dimmed && 'opacity-70',
           selected && 'shadow-[0_0_0_2px_#7fb6e6,0_12px_32px_rgba(31,70,110,0.18)]',
         )}
       >
-        <GolfPhoto src={golf.photo} alt="" seed={golf.id} className={cx('h-[92px] w-[84px] shrink-0 rounded-[18px]', dimmed && 'grayscale')} style={{ viewTransitionName: vtName(golf.id) }} />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex items-start justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
@@ -498,9 +494,8 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
       {golfsQ.isFetching && !golfsQ.data && (
         <ul className="space-y-2" aria-busy="true">
           {[0, 1, 2].map((i) => (
-            <li key={i} className="frost flex gap-3 rounded-[24px] p-2.5">
-              <div className="skeleton h-[92px] w-[84px] rounded-[18px]" />
-              <div className="flex-1 space-y-2 pt-1">
+            <li key={i} className="frost flex gap-3 rounded-[24px] px-3.5 py-3">
+              <div className="flex-1 space-y-2">
                 <div className="skeleton h-4 w-3/4" />
                 <div className="skeleton h-3 w-1/2" />
                 <div className="skeleton h-3 w-2/3" />

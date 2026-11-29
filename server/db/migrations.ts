@@ -267,6 +267,18 @@ CREATE TABLE IF NOT EXISTS contact_messages (
 CREATE INDEX IF NOT EXISTS contact_messages_open ON contact_messages(handled_at, created_at);
 `,
   },
+  {
+    id: 11,
+    name: 'notes web des parcours et e-mail de notation post-partie (+5h)',
+    sql: `
+ALTER TABLE golfs ADD COLUMN IF NOT EXISTS web_rating DOUBLE PRECISION;
+ALTER TABLE golfs ADD COLUMN IF NOT EXISTS web_rating_source TEXT;
+ALTER TABLE outings ADD COLUMN IF NOT EXISTS rated_email_at TIMESTAMPTZ;
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS outing_id TEXT;
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS user_id TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS reviews_outing_user ON reviews (outing_id, user_id) WHERE outing_id IS NOT NULL AND user_id IS NOT NULL;
+`,
+  },
 ];
 
 interface MigDriver {

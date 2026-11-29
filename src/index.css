@@ -104,6 +104,30 @@
   --color-link: var(--link);
 }
 
+/* Zone liste des parcours : surface claire / blanche pour la distinguer nettement de l'espace Filtres */
+.courses-surface {
+  --ink: #0f1a24;
+  --muted: rgba(15, 26, 36, 0.64);
+  --line: rgba(15, 26, 36, 0.1);
+  --card: #ffffff;
+  --card-solid: #ffffff;
+  --card-2: rgba(15, 26, 36, 0.06);
+  --gold-ink: #7a6436;
+  --link: #1f5d4a;
+  background: rgba(250, 252, 251, 0.97);
+  color: #0f1a24;
+  color-scheme: light;
+}
+.courses-surface .frost {
+  background: #ffffff;
+  border: 1px solid rgba(15, 26, 36, 0.09);
+  box-shadow: 0 2px 10px rgba(15, 26, 36, 0.06);
+}
+.courses-surface .frost:hover {
+  border-color: rgba(31, 93, 74, 0.28);
+  box-shadow: 0 6px 18px rgba(15, 26, 36, 0.09);
+}
+
 /* ───────────── Base ───────────── */
 html,
 body,

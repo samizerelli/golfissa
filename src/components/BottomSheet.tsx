@@ -34,12 +34,14 @@ export function BottomSheet({
   snap,
   onSnap,
   header,
+  lightBody = false,
   onBodyScroll,
   children,
 }: {
   snap: Snap;
   onSnap: (s: Snap) => void;
   header?: ReactNode;
+  lightBody?: boolean;
   onBodyScroll?: (scrollTop: number) => void;
   children: ReactNode;
 }) {
@@ -123,7 +125,10 @@ export function BottomSheet({
       <div
         data-scroll
         onScroll={(e) => onBodyScroll?.(e.currentTarget.scrollTop)}
-        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pt-2.5 pb-[calc(5.5rem+env(safe-area-inset-bottom))]"
+        className={cx(
+          'min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pt-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))]',
+          lightBody && 'courses-surface rounded-t-[22px] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]',
+        )}
       >
         {children}
       </div>

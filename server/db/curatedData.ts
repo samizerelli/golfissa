@@ -9,6 +9,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   {
     // Ancien « Marbella Golf & Country Club », renommé (le site officiel l'indique)
     id: 'osm-r3299714',
+    webRating: 3.8,
+    webRatingSource: 'Leading Courses',
     name: 'Higuerón Marbella Golf Resort',
     lat: 36.510939,
     lon: -4.812857,
@@ -50,6 +52,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   },
   {
     id: 'osm-w172443763',
+    webRating: 3.8,
+    webRatingSource: 'Leading Courses',
     name: 'Santa María Golf & Country Club',
     lat: 36.50999,
     lon: -4.768027,
@@ -86,6 +90,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   },
   {
     id: 'osm-r3299800',
+    webRating: 4.1,
+    webRatingSource: 'Leading Courses',
     name: 'Los Naranjos Golf Club',
     lat: 36.512068,
     lon: -4.97822,
@@ -129,6 +135,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   },
   {
     id: 'osm-r3299716',
+    webRating: 3.8,
+    webRatingSource: 'Leading Courses',
     name: 'Santa Clara Golf Club Marbella',
     lat: 36.510953,
     lon: -4.831001,
@@ -152,6 +160,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   },
   {
     id: 'osm-r3300476',
+    webRating: 3.8,
+    webRatingSource: 'Leading Courses',
     name: 'Atalaya Golf & Country Club',
     lat: 36.489569,
     lon: -5.022727,
@@ -189,6 +199,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   },
   {
     id: 'osm-r3300481',
+    webRating: 3.9,
+    webRatingSource: 'Leading Courses',
     name: 'Real Club de Golf Guadalmina',
     lat: 36.486961,
     lon: -5.006341,
@@ -221,6 +233,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   },
   {
     id: 'osm-r3308721',
+    webRating: 4,
+    webRatingSource: 'Leading Courses',
     name: 'La Cala Resort',
     lat: 36.533152,
     lon: -4.720886,
@@ -249,6 +263,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   },
   {
     id: 'osm-r16378288',
+    webRating: 4.1,
+    webRatingSource: 'Leading Courses',
     name: 'Calanova Golf Club',
     lat: 36.513768,
     lon: -4.707132,
@@ -285,6 +301,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   },
   {
     id: 'osm-w172432255',
+    webRating: 4,
+    webRatingSource: 'Leading Courses',
     name: 'El Chaparral Golf Club',
     lat: 36.513593,
     lon: -4.661745,
@@ -325,6 +343,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   },
   {
     id: 'osm-r5450006',
+    webRating: 3.2,
+    webRatingSource: 'Leading Courses',
     name: 'La Noria Golf & Resort',
     lat: 36.504883,
     lon: -4.685605,
@@ -355,6 +375,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   },
   {
     id: 'osm-w172433462',
+    webRating: 4,
+    webRatingSource: 'Leading Courses',
     name: 'Cerrado del Águila Golf',
     lat: 36.525675,
     lon: -4.664997,
@@ -377,6 +399,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   },
   {
     id: 'osm-w171834521',
+    webRating: 4.1,
+    webRatingSource: 'Leading Courses',
     name: 'Santana Golf & Country Club',
     lat: 36.543402,
     lon: -4.693359,
@@ -398,6 +422,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   },
   {
     id: 'osm-w139728265',
+    webRating: 4.1,
+    webRatingSource: 'Leading Courses',
     name: 'Flamingos Golf (Villa Padierna)',
     lat: 36.474638,
     lon: -5.05389,
@@ -420,6 +446,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   },
   {
     id: 'osm-r3300452',
+    webRating: 4.2,
+    webRatingSource: 'Leading Courses',
     name: 'Alferini Golf (Villa Padierna)',
     lat: 36.481665,
     lon: -5.049807,
@@ -434,6 +462,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   },
   {
     id: 'osm-w244108926',
+    webRating: 4.1,
+    webRatingSource: 'Leading Courses',
     name: 'Tramores Golf (Villa Padierna)',
     lat: 36.47844,
     lon: -5.044095,
@@ -448,6 +478,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   },
   {
     id: 'osm-r2297099',
+    webRating: 3.6,
+    webRatingSource: 'Leading Courses',
     name: 'Miraflores Golf',
     lat: 36.501855,
     lon: -4.703132,
@@ -471,6 +503,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   },
   {
     id: 'osm-r3299743',
+    webRating: 4,
+    webRatingSource: 'Leading Courses',
     name: 'Río Real Golf',
     lat: 36.510288,
     lon: -4.844044,
@@ -491,6 +525,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   },
   {
     id: 'osm-w186098955',
+    webRating: 3.7,
+    webRatingSource: 'Leading Courses',
     name: 'El Higueral Golf',
     lat: 36.501607,
     lon: -5.023107,
@@ -522,6 +558,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   },
   {
     id: 'osm-w147409088',
+    webRating: 4.1,
+    webRatingSource: 'Leading Courses',
     name: 'El Paraíso Golf Club',
     lat: 36.475398,
     lon: -5.034044,
@@ -544,6 +582,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   },
   {
     id: 'osm-r3308783',
+    webRating: 3.9,
+    webRatingSource: 'Leading Courses',
     name: 'Alhaurín Golf',
     lat: 36.605566,
     lon: -4.704678,
@@ -568,6 +608,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   {
     // Club privé : aucun départ ouvert au public dans la réservation en ligne (relevé le 20/10/2026)
     id: 'osm-w97671239',
+    webRating: 4.4,
+    webRatingSource: 'Leading Courses',
     name: 'Real Club de Golf Las Brisas',
     lat: 36.505417,
     lon: -4.967988,
@@ -582,6 +624,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   {
     // Pas de tarif publié par le club (site indisponible) : seulement l'offre de la plateforme
     id: 'osm-w172434912',
+    webRating: 3.8,
+    webRatingSource: 'Leading Courses',
     name: 'Cabopino Golf',
     lat: 36.494656,
     lon: -4.739034,
@@ -593,6 +637,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   {
     // Pas de tarif publié par le club (site indisponible) : seulement l'offre de la plateforme
     id: 'osm-r3301126',
+    webRating: 4,
+    webRatingSource: 'Leading Courses',
     name: 'La Quinta Golf & Country Club',
     lat: 36.517091,
     lon: -5.001428,
@@ -615,6 +661,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   {
     // Pas de tarif publié par le club (site indisponible) : seulement l'offre de la plateforme
     id: 'osm-w172444896',
+    webRating: 2.8,
+    webRatingSource: 'Leading Courses',
     name: 'Greenlife Golf Marbella',
     lat: 36.505391,
     lon: -4.779539,
@@ -623,6 +671,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
   {
     // Pas de tarif publié par le club (site indisponible) : seulement l'offre de la plateforme
     id: 'osm-w139728266',
+    webRating: 4.2,
+    webRatingSource: 'Leading Courses',
     name: 'Marbella Club Golf Resort',
     lat: 36.498919,
     lon: -5.060034,

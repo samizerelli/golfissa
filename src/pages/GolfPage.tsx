@@ -7,6 +7,7 @@ import { hasAppHistory } from '../components/BackLink';
 import { AfterBookingPrompt } from '../components/BookingButton';
 import { GlassButton, GlassCard } from '../components/glass';
 import { FavoriteButton, GolfPhoto, OpenPill, ShareButton } from '../components/GolfBits';
+import { RatingLine } from '../components/ResultsList';
 import { Badge, Button, buttonClass, cx, Dialog, haptic, Notice } from '../components/ui';
 import { useI18n } from '../i18n';
 import { api, ApiError } from '../lib/api';
@@ -403,6 +404,7 @@ export function GolfPage() {
           <h1 id="golf-title" className="text-[26px] leading-[1.12] [overflow-wrap:anywhere] sm:text-3xl">
             {name}
           </h1>
+          <RatingLine golf={g} hideEmpty />
           {(g.address || dist !== null) && (
             <p className="flex items-start gap-1.5 text-sm text-muted">
               <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden />

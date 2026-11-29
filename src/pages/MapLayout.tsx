@@ -153,7 +153,7 @@ export function MapLayout() {
       </SectionBoundary>
 
       {desktop ? (
-        <aside className="glass glass-rounded absolute top-4 bottom-4 left-4 z-[1000] flex w-[420px] flex-col">
+        <aside className="glass glass-rounded absolute top-4 bottom-4 left-4 z-[1000] flex w-[420px] flex-col border-fairway-600/20 !bg-fairway-50/90 dark:border-fairway-300/25 dark:!bg-fairway-950/90">
           <div className="flex items-center gap-2.5 px-5 pt-4 pb-2">
             <Logo className="size-9" />
             <span className="text-lg font-semibold tracking-tight">
@@ -168,6 +168,7 @@ export function MapLayout() {
         <BottomSheet
           snap={snap}
           onSnap={setSnap}
+          lightBody={!inviteId}
           onBodyScroll={setSheetScroll}
           header={inviteId ? null : <MobileSearchBar scrollTop={sheetScroll} />}
         >
@@ -175,9 +176,12 @@ export function MapLayout() {
         </BottomSheet>
       )}
 
-      {/* Golfs disponibles selon les filtres, mis à jour en direct (ordinateur) */}
+      {/* Golfs disponibles selon les filtres, mis à jour en direct (ordinateur) — surface blanche distincte des filtres */}
       {desktop && !inviteId && (
-        <aside aria-label={t('results.list')} className="glass glass-rounded animate-rise absolute top-4 bottom-4 left-[452px] z-[1000] flex w-[404px] flex-col">
+        <aside
+          aria-label={t('results.list')}
+          className="courses-surface animate-rise absolute top-4 bottom-4 left-[452px] z-[1000] flex w-[404px] flex-col rounded-[28px] border border-white/85 shadow-[0_12px_36px_rgba(15,26,36,0.14)] backdrop-blur-xl"
+        >
           <div data-scroll className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-5">
             <ResultsList cardRefs={cardRefs} />
           </div>

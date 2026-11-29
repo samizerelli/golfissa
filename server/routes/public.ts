@@ -8,6 +8,7 @@ import { addReview, getGolf, getReviews, searchGolfs } from '../services/golfs.t
 import { getRates } from '../services/rates.ts';
 import { travelTimes } from '../services/travel.ts';
 import { availability } from '../services/availability.ts';
+import { recordOneTapRating, renderRatingConfirmationHtml } from '../services/postRoundRating.ts';
 import { hasLink, isObjectionable } from '../lib/moderation.ts';
 
 export const publicRouter = Router();
@@ -115,4 +116,16 @@ publicRouter.post('/golfs/:id/reviews', rateLimit(5, 3600_000), async (req, res)
   if (!/^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+)$/.test(golfId)) return res.status(400).json({ error: 'invalid_id' });
   const id = await addReview(golfId, author, rating, comment);
   res.status(201).json({ id });
+});
+
+// Notation en 1 clic depuis l'e-mail post-partie (+5 h après le tee time) : aucune connexion requise
+publicRouter.get('/rate', rateLimit(30, 3600_000), async (req, res) => {
+  const token = String(req.query.t ?? '');
+  const stars = Number(req.query.s);
+  const result = await recordOneTapRating(token, stars);
+  res
+    .status(result.ok ? 200 : 400)
+    .set('Content-Type', 'text/html; charset=utf-8')
+    .set('Cache-Control', 'no-store')
+    .send(renderRatingConfirmationHtml(result));
 });

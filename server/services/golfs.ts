@@ -35,6 +35,8 @@ interface GolfRow {
   price_updated_at: string | null;
   high_season_months: string;
   offers?: string;
+  web_rating?: number | null;
+  web_rating_source?: string | null;
 }
 
 interface PriceDbRow {
@@ -121,7 +123,7 @@ function merge(osm: OsmGolf | null, row: GolfRow | undefined, prices: PriceRow[]
     pricingUrl: row?.pricing_url ?? null,
     address: pick(row?.address, osm?.address),
     openingHours: pick(row?.opening_hours, osm?.openingHours),
-    rating,
+    rating: rating ?? (row?.web_rating != null ? { average: round(row.web_rating, 1), count: 0, source: row.web_rating_source ?? 'Web' } : null),
     prices,
     priceReliability: prices.length ? ((row?.price_reliability as GolfSummary['priceReliability']) ?? 'indicative') : 'unknown',
     priceUpdatedAt: row?.price_updated_at ?? null,
@@ -273,6 +275,8 @@ const EMPTY_EDITABLE = (id: string): GolfEditable => ({
   highSeasonMonths: [],
   offers: [],
   prices: [],
+  webRating: null,
+  webRatingSource: null,
 });
 
 /** Fiche enregistrée en base uniquement (sans appel à OpenStreetMap), ou null. */
@@ -304,6 +308,8 @@ export async function getStoredEditable(id: string): Promise<GolfEditable | null
     highSeasonMonths: json(row.high_season_months, []),
     offers: json(row.offers, []),
     prices,
+    webRating: row.web_rating ?? null,
+    webRatingSource: row.web_rating_source ?? null,
   };
 }
 
@@ -339,6 +345,8 @@ export async function getEditable(id: string): Promise<{ golf: GolfEditable; osm
         highSeasonMonths: json(row.high_season_months, []),
         offers: json(row.offers, []),
         prices,
+        webRating: row.web_rating ?? null,
+        webRatingSource: row.web_rating_source ?? null,
       }
     : EMPTY_EDITABLE(id);
   return { golf, osm };
@@ -349,14 +357,15 @@ export async function saveGolf(g: GolfEditable) {
   await db.tx(async () => {
     await db.run(
       `INSERT INTO golfs (id, name, lat, lon, is_demo, holes, par, phone, email, website, booking_url, pricing_url, address,
-         opening_hours, description, photos, courses, services, price_reliability, price_updated_at, high_season_months, offers, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, now())
+         opening_hours, description, photos, courses, services, price_reliability, price_updated_at, high_season_months, offers, web_rating, web_rating_source, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, now())
        ON CONFLICT (id) DO UPDATE SET name=excluded.name, lat=excluded.lat, lon=excluded.lon, is_demo=excluded.is_demo,
          holes=excluded.holes, par=excluded.par, phone=excluded.phone, email=excluded.email, website=excluded.website,
          booking_url=excluded.booking_url, pricing_url=excluded.pricing_url, address=excluded.address,
          opening_hours=excluded.opening_hours, description=excluded.description, photos=excluded.photos,
          courses=excluded.courses, services=excluded.services, price_reliability=excluded.price_reliability,
-         price_updated_at=excluded.price_updated_at, high_season_months=excluded.high_season_months, offers=excluded.offers, updated_at=now()`,
+         price_updated_at=excluded.price_updated_at, high_season_months=excluded.high_season_months, offers=excluded.offers,
+         web_rating=excluded.web_rating, web_rating_source=excluded.web_rating_source, updated_at=now()`,
       g.id,
       nul(g.name),
       nul(g.lat),
@@ -379,6 +388,8 @@ export async function saveGolf(g: GolfEditable) {
       nul(g.priceUpdatedAt),
       JSON.stringify(g.highSeasonMonths ?? []),
       JSON.stringify(g.offers ?? []),
+      nul(g.webRating),
+      nul(g.webRatingSource),
     );
     await db.run('DELETE FROM prices WHERE golf_id = ?', g.id);
     for (const p of g.prices ?? [])

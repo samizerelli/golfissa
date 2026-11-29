@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarClock, Car, ChevronRight, CircleHelp, Compass, Globe, MapPin, MessageCircle, Phone, PhoneCall, Search, X } from 'lucide-react';
+import { CalendarCheck, CalendarClock, Car, ChevronRight, CircleHelp, Compass, Globe, MapPin, MessageCircle, Phone, PhoneCall, Search, Star, X } from 'lucide-react';
 import { Fragment, forwardRef, useRef, useState, type CSSProperties, type MouseEvent, type MutableRefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RADII_KM, type Availability, type GolfSummary, type RadiusKm, type TravelInfo } from '../../shared/types';
@@ -25,6 +25,25 @@ const QUICK_DESTINATIONS = [
   { label: 'Marbella', lat: 36.5101, lon: -4.8824 },
 ] as const;
 
+/** Pastille compacte « ★ 4,1 » affichée devant le nom du parcours (avis GolFissa ou note web vérifiée). */
+export function RatingBadge({ golf }: { golf: GolfSummary }) {
+  const { locale } = useI18n();
+  if (!golf.rating) return null;
+  const label = golf.rating.source
+    ? `${golf.rating.average.toLocaleString(locale)} / 5 (${golf.rating.source})`
+    : `${golf.rating.average.toLocaleString(locale)} / 5`;
+  return (
+    <span
+      title={label}
+      aria-label={label}
+      className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-50 px-1.5 py-0.5 text-[11px] font-bold text-amber-800 ring-1 ring-amber-500/25 tabular-nums"
+    >
+      <Star className="size-3 fill-amber-400 text-amber-500" aria-hidden />
+      {golf.rating.average.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+    </span>
+  );
+}
+
 /** Note sur 5 avec sa source et le nombre d'avis, ou « Pas encore noté » (masquable sur les cartes de liste). */
 export function RatingLine({ golf, size = 'sm', hideEmpty = false }: { golf: GolfSummary; size?: 'sm' | 'md'; hideEmpty?: boolean }) {
   const { t, tp, locale } = useI18n();
@@ -32,9 +51,11 @@ export function RatingLine({ golf, size = 'sm', hideEmpty = false }: { golf: Gol
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted">
       <Stars value={golf.rating.average} size={size} />
-      <span className={cx('font-semibold text-ink tabular-nums', size === 'md' && 'text-lg')}>{golf.rating.average.toLocaleString(locale)}</span>
-      <span className="sr-only">/ 5</span>
-      <span>· {tp('s2.reviews', golf.rating.count)}</span>
+      <span className={cx('font-semibold text-ink tabular-nums', size === 'md' && 'text-lg')}>
+        {golf.rating.average.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+      </span>
+      <span className="text-[11px] text-muted">/ 5</span>
+      <span>· {golf.rating.count > 0 ? tp('s2.reviews', golf.rating.count) : (golf.rating.source ?? 'Web')}</span>
     </span>
   );
 }
@@ -95,7 +116,7 @@ function AvailabilityLine({ avail, online = false }: { avail?: Availability; onl
   const { t, tp } = useI18n();
   if (avail?.status === 'available')
     return (
-      <span className="inline-flex items-center gap-1 text-xs font-semibold text-fairway-700 dark:text-fairway-300">
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-fairway-700">
         <CalendarCheck className="size-3.5" aria-hidden /> {tp('s2.teeTimesFree', avail.count, { t: avail.first })}
       </span>
     );
@@ -244,7 +265,10 @@ const ResultCard = forwardRef<
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <h3 className="truncate text-[15px] leading-snug">{name}</h3>
+                <div className="flex items-center gap-1.5">
+                  <RatingBadge golf={golf} />
+                  <h3 className="truncate text-[15px] leading-snug">{name}</h3>
+                </div>
                 <p className="truncate text-xs text-muted tabular-nums">
                   {[
                     golf.distanceKm !== undefined ? t('card.km', { d: golf.distanceKm.toLocaleString(locale) }) : null,
@@ -264,7 +288,7 @@ const ResultCard = forwardRef<
               {unconfirmed && golf.phone ? (
                 <ContactClub golf={golf} compact />
               ) : alt?.amount != null && (
-                <span className="shrink-0 text-[11px] font-semibold text-fairway-700 tabular-nums dark:text-fairway-300">
+                <span className="shrink-0 text-[11px] font-semibold text-fairway-700 tabular-nums">
                   {t('s2.orElsewhere', { p: money(alt.amount, alt.currency).text, where: alt.kind === 'platform' ? alt.name : t('s2.onlineClub') })}
                 </span>
               )}
@@ -294,7 +318,10 @@ const ResultCard = forwardRef<
         <GolfPhoto src={golf.photo} alt="" seed={golf.id} className={cx('h-[92px] w-[84px] shrink-0 rounded-[18px]', dimmed && 'grayscale')} style={{ viewTransitionName: vtName(golf.id) }} />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="text-[16px] leading-snug [overflow-wrap:anywhere]">{name}</h3>
+            <div className="flex min-w-0 items-center gap-1.5">
+              <RatingBadge golf={golf} />
+              <h3 className="text-[16px] leading-snug [overflow-wrap:anywhere]">{name}</h3>
+            </div>
             <PricePerPerson golf={golf} criteria={criteria} inCard />
           </div>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted tabular-nums">
@@ -392,7 +419,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
               setSearchOpen((o) => !o);
               setQuery('');
             }}
-            className={cx('glass glass-interactive grid size-10 shrink-0 place-items-center rounded-full', searchOpen && 'bg-white/85 dark:bg-white/15')}
+            className={cx('grid size-10 shrink-0 place-items-center rounded-full border border-line bg-white text-ink shadow-xs transition-transform active:scale-95', searchOpen && 'bg-fairway-50 border-fairway-600/30')}
             aria-label={t('s2.searchOpen')}
             aria-expanded={searchOpen}
           >

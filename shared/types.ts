@@ -94,6 +94,8 @@ export interface Localized {
 export interface Rating {
   average: number;
   count: number;
+  /** Source publique si aucun avis GolFissa (ex. "Leading Courses") */
+  source?: string | null;
 }
 
 export interface GolfSummary {
@@ -198,4 +200,7 @@ export interface GolfEditable {
   highSeasonMonths: number[];
   offers: BookingOffer[];
   prices: PriceRow[];
+  /** Note publique relevée sur le web (sur 5, ex. Leading Courses) utilisée tant qu'aucun avis GolFissa n'existe */
+  webRating?: number | null;
+  webRatingSource?: string | null;
 }

@@ -41,7 +41,12 @@ export function SupportPage() {
 
         <section className="glass glass-rounded p-5" aria-labelledby="contact">
           <h2 id="contact" className="text-lg font-semibold">{t('help.contact')}</h2>
-          <p className="mb-3 text-sm text-muted">{t('help.contactIntro')}</p>
+          <p className="mb-2 text-sm text-muted">{t('help.contactIntro')}</p>
+          <p className="mb-3 text-sm">
+            <a href="mailto:contact@golfissa.com" className="font-semibold text-link underline underline-offset-2">
+              contact@golfissa.com
+            </a>
+          </p>
           {send.isSuccess ? (
             <Notice>{t('help.sent')}</Notice>
           ) : (

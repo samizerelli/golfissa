@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CalendarPlus, Check, ChevronRight, FileText, LifeBuoy, Lock, Search, Share2, ShieldCheck, UserPlus, Wrench, X } from 'lucide-react';
+import { Bell, CalendarPlus, Check, ChevronRight, Copy, FileText, LifeBuoy, Lock, Mail, Search, Share2, ShieldCheck, UserPlus, Wrench, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { downloadIcs } from '../lib/calendar';
@@ -14,7 +14,7 @@ import { useFavorites } from '../lib/favorites';
 import { useSettings, type Theme } from '../lib/settings';
 import { AccountPanel, Avatar } from './AccountPanel';
 import { GolfPhoto } from './GolfBits';
-import { Badge, Button, cx, haptic, Notice, Segmented } from './ui';
+import { Badge, Button, buttonClass, cx, haptic, Notice, Segmented } from './ui';
 import { useRail } from './ActionRail';
 import { todayStr } from '../state/search';
 import { ReportButton } from './Moderation';
@@ -535,5 +535,58 @@ export function SettingsBody({ onNavigate }: { onNavigate: () => void }) {
         ))}
       </div>
     </>
+  );
+}
+
+const CONTACT_EMAIL = 'contact@golfissa.com';
+
+/** Panneau Contact accessible directement depuis le menu vertical (sous Notifications). */
+export function ContactBody({ onNavigate }: { onNavigate: () => void }) {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    haptic();
+    try {
+      await navigator.clipboard.writeText(CONTACT_EMAIL);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      /* presse-papiers indisponible */
+    }
+  };
+  return (
+    <div className="space-y-4">
+      <div className="frost space-y-4 rounded-[24px] p-5">
+        <div className="flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-fairway-100 text-fairway-700 dark:bg-fairway-900/60 dark:text-fairway-300">
+            <Mail className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-muted">GolFissa</p>
+            <a href={`mailto:${CONTACT_EMAIL}`} className="block truncate text-base font-semibold text-link hover:underline">
+              {CONTACT_EMAIL}
+            </a>
+          </div>
+        </div>
+        <p className="text-sm text-muted">{t('contact.intro')}</p>
+        <div className="flex flex-col gap-2">
+          <a href={`mailto:${CONTACT_EMAIL}`} className={buttonClass('primary') + ' w-full'}>
+            <Mail className="size-4" aria-hidden /> {t('contact.write')}
+          </a>
+          <Button variant="secondary" onClick={copy} className="w-full" aria-live="polite">
+            {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}{' '}
+            {copied ? t('contact.copied') : t('contact.copy')}
+          </Button>
+        </div>
+      </div>
+
+      <div className="frost overflow-hidden rounded-[20px]">
+        <Link to="/aide" onClick={onNavigate} className="flex min-h-12 items-center gap-3 px-4 hover:bg-white/30 dark:hover:bg-white/5">
+          <LifeBuoy className="size-4 text-muted" aria-hidden />
+          <span className="flex-1 text-sm font-medium">{t('contact.formLink')}</span>
+          <ChevronRight className="size-4 text-muted" aria-hidden />
+        </Link>
+      </div>
+    </div>
   );
 }

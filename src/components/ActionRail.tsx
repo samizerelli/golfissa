@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Bell, CalendarDays, Check, Heart, Settings, Users, X } from 'lucide-react';
+import { Bell, CalendarDays, Check, Heart, Mail, Settings, Users, X } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
@@ -7,10 +7,10 @@ import { useI18n } from '../i18n';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useMediaQuery } from '../lib/useMediaQuery';
-import { FavoritesBody, FriendsBody, NotificationsBody, OutingsBody, AccountBody } from './RailPanels';
+import { ContactBody, FavoritesBody, FriendsBody, NotificationsBody, OutingsBody, AccountBody } from './RailPanels';
 import { buttonClass, cx, haptic } from './ui';
 
-export type PanelKey = 'account' | 'favorites' | 'outings' | 'friends' | 'notifications';
+export type PanelKey = 'account' | 'favorites' | 'outings' | 'friends' | 'notifications' | 'contact';
 
 const RailContext = createContext<{ open: PanelKey | null; setOpen: (k: PanelKey | null) => void } | null>(null);
 export function RailProvider({ children }: { children: ReactNode }) {
@@ -26,8 +26,8 @@ export const useRail = () => {
 const ITEMS: {
   key: PanelKey;
   Icon: typeof Bell;
-  label: 'rail.account' | 'rail.favorites' | 'rail.outings' | 'rail.friends' | 'rail.notifications';
-  shortLabel: 'rail.short.account' | 'rail.short.favorites' | 'rail.short.outings' | 'rail.short.friends' | 'rail.short.notifications';
+  label: 'rail.account' | 'rail.favorites' | 'rail.outings' | 'rail.friends' | 'rail.notifications' | 'rail.contact';
+  shortLabel: 'rail.short.account' | 'rail.short.favorites' | 'rail.short.outings' | 'rail.short.friends' | 'rail.short.notifications' | 'rail.short.contact';
   needsAuth: boolean;
 }[] = [
   { key: 'account', Icon: Settings, label: 'rail.account', shortLabel: 'rail.short.account', needsAuth: false },
@@ -35,6 +35,7 @@ const ITEMS: {
   { key: 'outings', Icon: CalendarDays, label: 'rail.outings', shortLabel: 'rail.short.outings', needsAuth: true },
   { key: 'friends', Icon: Users, label: 'rail.friends', shortLabel: 'rail.short.friends', needsAuth: true },
   { key: 'notifications', Icon: Bell, label: 'rail.notifications', shortLabel: 'rail.short.notifications', needsAuth: true },
+  { key: 'contact', Icon: Mail, label: 'rail.contact', shortLabel: 'rail.short.contact', needsAuth: false },
 ];
 
 /** Panneau de verre ouvert depuis le menu (à gauche du menu sur ordinateur, tiroir plein écran sur mobile). */
@@ -89,8 +90,10 @@ function RailPanel({ k, onClose }: { k: PanelKey; onClose: () => void }) {
       <OutingsBody />
     ) : k === 'friends' ? (
       <FriendsBody />
-    ) : (
+    ) : k === 'notifications' ? (
       <NotificationsBody />
+    ) : (
+      <ContactBody onNavigate={onClose} />
     );
 
   const panel = (
@@ -159,7 +162,7 @@ export function ActionRail() {
                   'relative transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95',
                   desktop
                     ? 'grid size-12 place-items-center rounded-full'
-                    : 'flex min-h-12 min-w-[54px] flex-col items-center justify-center gap-0.5 rounded-full px-2 py-1',
+                    : 'flex min-h-12 min-w-[48px] flex-col items-center justify-center gap-0.5 rounded-full px-1.5 py-1',
                   active ? 'bg-white/85 shadow-[0_4px_14px_rgba(31,70,110,0.18)] dark:bg-white/15' : 'hover:bg-white/40 dark:hover:bg-white/10',
                 )}
               >

@@ -40,19 +40,22 @@ export interface Criteria {
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
-export const todayStr = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
+export const todayStr = (now = new Date()) => `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 const hhmm = (min: number) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
+const toMin = (t: string) => {
+  const [h, m] = t.split(':').map(Number);
+  return h * 60 + m;
+};
 const SLOT_MIN = 6 * 60;
 const SLOT_MAX = 21 * 60;
 const SLOT_LEN = 3 * 60;
 
+/** Prochaine demi-heure >= heure actuelle (ne propose jamais un horaire passé : 07:09 → 07:30, 13:00 → 13:00). */
+export const nextHalfHourMin = (now = new Date()) => Math.ceil((now.getHours() * 60 + now.getMinutes()) / 30) * 30;
+
 /**
- * Créneau par défaut = heure actuelle de l'appareil (fuseau local), arrondie à la demi-heure la plus proche
- * (13:02 → 13:00, 13:20 → 13:30), sur 3 heures, mais jamais avant le lever du soleil arrondi à la demi-heure d'avant.
- * À partir de 16:00 : propose directement le lendemain dès le lever du soleil (arrondi d'avant).
+ * Créneau par défaut = prochaine demi-heure >= heure actuelle (jamais dans le passé) ET >= premier horaire
+ * après le lever du soleil, sur 3 heures. À partir de 16:00 : propose directement le lendemain après le lever du jour.
  */
 const NEXT_DAY_CUTOFF = 16 * 60;
 export function defaultSlot(
@@ -60,39 +63,48 @@ export function defaultSlot(
   coords?: { lat: number; lon: number } | null,
   tzOffsetMin?: number,
 ): Pick<Criteria, 'date' | 'timeFrom' | 'timeTo'> {
-  const rounded = Math.round((now.getHours() * 60 + now.getMinutes()) / 30) * 30;
-  if (now.getHours() >= 16 || rounded >= NEXT_DAY_CUTOFF) {
+  const nextMin = nextHalfHourMin(now);
+  if (now.getHours() >= 16 || nextMin >= NEXT_DAY_CUTOFF) {
     const d = new Date(now);
     d.setDate(d.getDate() + 1);
-    const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const date = todayStr(d);
     const morning = firstMorningSlotMin(date, coords, tzOffsetMin, SLOT_MIN);
     return { date, timeFrom: hhmm(morning), timeTo: hhmm(Math.min(SLOT_MAX, morning + SLOT_LEN)) };
   }
-  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const date = todayStr(now);
   const morning = firstMorningSlotMin(date, coords, tzOffsetMin, SLOT_MIN);
-  const from = Math.max(morning, rounded);
+  const from = Math.max(morning, nextMin);
   return { date, timeFrom: hhmm(from), timeTo: hhmm(Math.min(SLOT_MAX, from + SLOT_LEN)) };
 }
 
 // Parcours 18 trous par défaut (modifiable dans les filtres)
-export const DEFAULT_CRITERIA = (): Criteria => ({ ...defaultSlot(), holes: '18', players: 2, hideUnknown: false });
+export const DEFAULT_CRITERIA = (now = new Date()): Criteria => ({ ...defaultSlot(now), holes: '18', players: 2, hideUnknown: false });
 
-/** Filtres repris de l'adresse (?date=&from=&to=&holes=&players=&radius=) ; valeurs invalides ignorées. La position n'y figure jamais. */
-export function criteriaFromUrl(search: string): { criteria: Criteria; radius: RadiusKm | null; hasExplicitSlot: boolean } {
+/** Filtres repris de l'adresse (?date=&from=&to=&holes=&players=&radius=) ; valeurs invalides ou passées ignorées. */
+export function criteriaFromUrl(search: string, now = new Date()): { criteria: Criteria; radius: RadiusKm | null; hasExplicitSlot: boolean } {
   const q = new URLSearchParams(search);
-  const c = DEFAULT_CRITERIA();
+  const c = DEFAULT_CRITERIA(now);
+  const today = todayStr(now);
+  const minToday = nextHalfHourMin(now);
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;
   let hasExplicitSlot = false;
   const date = q.get('date');
-  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= todayStr()) {
+  // Si la date dans l'URL est aujourd'hui mais après 16h, on garde le défaut (lendemain)
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && (date > today || (date === today && now.getHours() < 16 && minToday < NEXT_DAY_CUTOFF))) {
     c.date = date;
     hasExplicitSlot = true;
   }
   const from = q.get('from');
   const to = q.get('to');
   if (from && to && time.test(from) && time.test(to) && from < to) {
-    Object.assign(c, { timeFrom: from, timeTo: to });
-    hasExplicitSlot = true;
+    // Pour aujourd'hui, refuser toute heure de début antérieure à l'heure actuelle (ex. ancienne URL ?from=06:00)
+    const isPastToday = c.date === today && toMin(from) < minToday;
+    if (!isPastToday) {
+      Object.assign(c, { timeFrom: from, timeTo: to });
+      hasExplicitSlot = true;
+    } else {
+      hasExplicitSlot = false;
+    }
   }
   const holes = q.get('holes');
   if (holes === '9' || holes === '18' || holes === 'any') c.holes = holes;
@@ -107,6 +119,8 @@ interface Ctx {
   criteria: Criteria;
   /** Valeurs affichées dans les filtres (mises à jour immédiatement) */
   draft: Criteria;
+  /** Vrai dès que l'utilisateur a modifié manuellement date ou plage horaire */
+  slotTouched: boolean;
   setCriteria: (c: Partial<Criteria>) => void;
   /** Applique immédiatement les critères en attente (ex. clic sur Appliquer) */
   flushCriteria: () => void;
@@ -151,6 +165,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   const [criteria, setApplied] = useState<Criteria>(initial.criteria);
   const [mapHint, setMapHint] = useState<{ lat: number; lon: number } | null>(null);
   const resolvePendingPlaceRef = useRef<(() => Promise<void>) | null>(null);
+  const [slotTouched, setSlotTouched] = useState(initial.hasExplicitSlot);
   const userTouchedSlotRef = useRef(initial.hasExplicitSlot);
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -182,11 +197,21 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     return {
       criteria,
       draft,
+      slotTouched,
       setCriteria: (c) => {
         if (c.date !== undefined || c.timeFrom !== undefined || c.timeTo !== undefined) {
           userTouchedSlotRef.current = true;
+          setSlotTouched(true);
         }
         const next = { ...draftRef.current, ...c };
+        // Pour aujourd'hui, ne jamais proposer une heure de début antérieure à l'heure actuelle
+        if (next.date === todayStr()) {
+          const minNow = Math.min(SLOT_MAX - 30, nextHalfHourMin());
+          if (toMin(next.timeFrom) < minNow) {
+            next.timeFrom = hhmm(minNow);
+            if (toMin(next.timeTo) <= minNow) next.timeTo = hhmm(Math.min(SLOT_MAX, minNow + SLOT_LEN));
+          }
+        }
         draftRef.current = next;
         setDraft(next);
         // Changement discret (date, trous, joueurs) : appliqué immédiatement en live
@@ -234,7 +259,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       hoverId,
       setHoverId,
     };
-  }, [hoverId, origin, radius, fitTrigger, viewport, selectedId, now, criteria, draft, mapHint]);
+  }, [hoverId, origin, radius, fitTrigger, viewport, selectedId, now, criteria, draft, slotTouched, mapHint]);
 
   return <SearchContext.Provider value={value}>{children}</SearchContext.Provider>;
 }

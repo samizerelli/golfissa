@@ -39,11 +39,18 @@ function scrollListTo(el: HTMLElement | undefined) {
  * La position n'y est jamais écrite (vie privée) : elle est redemandée à l'ouverture.
  */
 function useFiltersInUrl() {
-  const { criteria: c, radius } = useSearch();
+  const { criteria: c, radius, slotTouched } = useSearch();
   const [, setParams] = useSearchParams();
   useEffect(() => {
-    setParams({ date: c.date, from: c.timeFrom, to: c.timeTo, holes: c.holes, players: String(c.players), radius: String(radius) }, { replace: true });
-  }, [c.date, c.timeFrom, c.timeTo, c.holes, c.players, radius, setParams]);
+    const next: Record<string, string> = { holes: c.holes, players: String(c.players), radius: String(radius) };
+    // Ne figer date/heure dans l'URL que si l'utilisateur les a choisies manuellement (sinon un rechargement garde un ancien créneau)
+    if (slotTouched) {
+      next.date = c.date;
+      next.from = c.timeFrom;
+      next.to = c.timeTo;
+    }
+    setParams(next, { replace: true });
+  }, [c.date, c.timeFrom, c.timeTo, c.holes, c.players, radius, slotTouched, setParams]);
 }
 
 /** Écran d'arrivée (route « / ») : filtres et golfs disponibles. Sur ordinateur, la liste est dans un panneau à droite. */

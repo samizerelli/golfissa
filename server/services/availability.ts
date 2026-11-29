@@ -83,7 +83,11 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
       }
       try {
         const day = await golfmanagerDay(host, q.date);
+        const nowMs = Date.now();
         const fits = day.filter((s) => {
+          // Ne jamais proposer un départ déjà passé
+          const ts = Date.parse(s.date);
+          if (Number.isFinite(ts) && ts < nowMs) return false;
           // Heure locale du golf : « 2026-10-23T08:00:00+02:00 » → 08:00
           const local = s.date.slice(11, 16);
           const m = /^\d\d:\d\d$/.test(local) ? minutes(local) : -1;

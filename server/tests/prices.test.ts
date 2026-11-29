@@ -70,43 +70,50 @@ test('comparatif : du moins cher au plus cher, liens datés, aucun prix inventé
   assert.equal(live.find((x) => x.kind === 'club')?.amount, 92);
 });
 
-test('créneau par défaut = heure de l’appareil arrondie dès le lever du soleil, filtres repris de l’adresse', async () => {
+test('créneau par défaut = après le lever du soleil et jamais avant l’heure actuelle, filtres repris de l’adresse', async () => {
   const { defaultSlot, criteriaFromUrl } = await import('../../src/state/search.tsx');
   const { sunriseMinutes, firstMorningSlotMin } = await import('../../shared/sun.ts');
   const marbella = { lat: 36.5101, lon: -4.8824 };
   const geneva = { lat: 46.2044, lon: 6.1432 };
 
-  // Lever du soleil NOAA (à ±2 min près) + arrondi à la demi-heure d'avant
+  // Lever du soleil NOAA (à ±2 min près) + premier créneau APRÈS le lever (arrondi demi-heure suivante)
   const srMarbellaNov = sunriseMinutes('2026-11-29', marbella.lat, marbella.lon, 60)!; // ~08:11 CET
   assert.ok(srMarbellaNov >= 8 * 60 + 9 && srMarbellaNov <= 8 * 60 + 14, `Marbella nov: ${srMarbellaNov}`);
-  assert.equal(firstMorningSlotMin('2026-11-29', marbella, 60), 8 * 60); // 08:00
+  assert.equal(firstMorningSlotMin('2026-11-29', marbella, 60), 8 * 60 + 30); // 08:30
 
   const srGenevaNov = sunriseMinutes('2026-11-29', geneva.lat, geneva.lon, 60)!; // ~07:55 CET
   assert.ok(srGenevaNov >= 7 * 60 + 53 && srGenevaNov <= 7 * 60 + 58, `Genève nov: ${srGenevaNov}`);
-  assert.equal(firstMorningSlotMin('2026-11-29', geneva, 60), 7 * 60 + 30); // 07:30
+  assert.equal(firstMorningSlotMin('2026-11-29', geneva, 60), 8 * 60); // 08:00
 
   const srMarbellaJun = sunriseMinutes('2026-06-21', marbella.lat, marbella.lon, 120)!; // ~07:03 CEST
   assert.ok(srMarbellaJun >= 7 * 60 + 1 && srMarbellaJun <= 7 * 60 + 6, `Marbella juin: ${srMarbellaJun}`);
-  assert.equal(firstMorningSlotMin('2026-06-21', marbella, 120), 7 * 60); // 07:00
+  assert.equal(firstMorningSlotMin('2026-06-21', marbella, 120), 7 * 60 + 30); // 07:30
 
   const srGenevaJun = sunriseMinutes('2026-06-21', geneva.lat, geneva.lon, 120)!; // ~05:44 CEST
   assert.ok(srGenevaJun >= 5 * 60 + 42 && srGenevaJun <= 5 * 60 + 47, `Genève juin: ${srGenevaJun}`);
-  assert.equal(firstMorningSlotMin('2026-06-21', geneva, 120), 6 * 60); // borné au min curseur 06:00
+  assert.equal(firstMorningSlotMin('2026-06-21', geneva, 120), 6 * 60); // 06:00
 
   const at = (h: number, m: number) => new Date(2026, 9, 21, h, m);
-  assert.deepEqual(defaultSlot(at(13, 2)), { date: '2026-10-21', timeFrom: '13:00', timeTo: '16:00' });
+  // Jamais antérieur à l'heure actuelle : 13:02 → 13:30, 13:00 → 13:00
+  assert.deepEqual(defaultSlot(at(13, 0)), { date: '2026-10-21', timeFrom: '13:00', timeTo: '16:00' });
+  assert.deepEqual(defaultSlot(at(13, 2)), { date: '2026-10-21', timeFrom: '13:30', timeTo: '16:30' });
   assert.equal(defaultSlot(at(13, 20)).timeFrom, '13:30');
-  // Trop tôt avant le lever du jour : démarre au lever du soleil arrondi d'avant (repli 08:00 sans GPS)
+  assert.equal(defaultSlot(new Date(2026, 10, 29, 8, 40), marbella, 60).timeFrom, '09:00');
+  // Trop tôt avant le lever du jour : démarre au premier créneau après le lever du soleil
   assert.equal(defaultSlot(at(5, 0)).timeFrom, '08:00');
-  assert.deepEqual(defaultSlot(new Date(2026, 10, 29, 6, 42), marbella, 60), { date: '2026-11-29', timeFrom: '08:00', timeTo: '11:00' });
-  assert.deepEqual(defaultSlot(new Date(2026, 10, 29, 6, 42), geneva, 60), { date: '2026-11-29', timeFrom: '07:30', timeTo: '10:30' });
-  assert.deepEqual(defaultSlot(new Date(2026, 5, 21, 6, 42), marbella, 120), { date: '2026-06-21', timeFrom: '07:00', timeTo: '10:00' });
-  assert.deepEqual(defaultSlot(new Date(2026, 5, 21, 6, 42), geneva, 120), { date: '2026-06-21', timeFrom: '06:30', timeTo: '09:30' });
-  // À partir de 16:00 : lendemain matin au lever du soleil arrondi d'avant
+  assert.deepEqual(defaultSlot(new Date(2026, 10, 29, 7, 9), marbella, 60), { date: '2026-11-29', timeFrom: '08:30', timeTo: '11:30' });
+  assert.deepEqual(defaultSlot(new Date(2026, 10, 29, 7, 9), geneva, 60), { date: '2026-11-29', timeFrom: '08:00', timeTo: '11:00' });
+  assert.deepEqual(defaultSlot(new Date(2026, 5, 21, 6, 42), marbella, 120), { date: '2026-06-21', timeFrom: '07:30', timeTo: '10:30' });
+  assert.deepEqual(defaultSlot(new Date(2026, 5, 21, 6, 42), geneva, 120), { date: '2026-06-21', timeFrom: '07:00', timeTo: '10:00' });
+  // À partir de 16:00 : lendemain matin après le lever du soleil
   assert.deepEqual(defaultSlot(at(16, 0)), { date: '2026-10-22', timeFrom: '08:00', timeTo: '11:00' });
   assert.deepEqual(defaultSlot(at(19, 40)), { date: '2026-10-22', timeFrom: '08:00', timeTo: '11:00' });
-  assert.deepEqual(defaultSlot(new Date(2026, 5, 20, 18, 0), marbella, 120), { date: '2026-06-21', timeFrom: '07:00', timeTo: '10:00' });
+  assert.deepEqual(defaultSlot(new Date(2026, 5, 20, 18, 0), marbella, 120), { date: '2026-06-21', timeFrom: '07:30', timeTo: '10:30' });
   assert.deepEqual(defaultSlot(new Date(2026, 5, 20, 18, 0), geneva, 120), { date: '2026-06-21', timeFrom: '06:00', timeTo: '09:00' });
+  // URL avec heure passée aujourd'hui (?from=06:00 à 07:09) : ignorée, on repart sur le défaut valide
+  const staleUrl = criteriaFromUrl('?date=2026-11-29&from=06:00&to=09:00', new Date(2026, 10, 29, 7, 9));
+  assert.equal(staleUrl.criteria.timeFrom, '08:00');
+  assert.equal(staleUrl.hasExplicitSlot, false);
   const u = criteriaFromUrl('?date=2099-01-02&from=09:00&to=12:00&holes=18&players=3&radius=50&lat=1');
   assert.deepEqual([u.criteria.date, u.criteria.timeFrom, u.criteria.timeTo, u.criteria.holes, u.criteria.players, u.radius], ['2099-01-02', '09:00', '12:00', '18', 3, 50]);
   // Valeurs invalides ignorées

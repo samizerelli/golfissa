@@ -1,7 +1,7 @@
 /**
  * Calcul astronomique du lever du soleil (algorithme NOAA, précision ±1 min, sans appel réseau).
- * Sert à positionner le premier créneau du matin au lever du jour (arrondi à la demi-heure d'avant)
- * tout en laissant le curseur libre dès 06:00 (pour les parcours éclairés).
+ * Sert à positionner le premier créneau du matin après le lever du jour (arrondi à la demi-heure suivante)
+ * tout en laissant le curseur libre dès 06:00 pour les jours futurs (parcours éclairés).
  */
 
 const RAD = Math.PI / 180;
@@ -75,8 +75,8 @@ export function sunriseMinutes(dateStr: string, lat: number, lon: number, tzOffs
 }
 
 /**
- * Premier créneau du matin au lever du soleil, arrondi à la demi-heure d'avant
- * (ex. lever à 08:11 → 08:00, lever à 07:55 → 07:30), borné dans [minSlot, 12:00].
+ * Premier créneau du matin après le lever du soleil, arrondi à la demi-heure suivante
+ * (ex. lever à 08:11 → 08:30, lever à 07:55 → 08:00, lever à 05:44 → 06:00), borné dans [minSlot, 12:00].
  * Sans coordonnées connues, repli prudent à 08:00 (recalculé dès que le lieu est connu).
  */
 export function firstMorningSlotMin(
@@ -88,6 +88,6 @@ export function firstMorningSlotMin(
   if (!coords) return 8 * 60;
   const sr = sunriseMinutes(dateStr, coords.lat, coords.lon, tzOffsetMin);
   if (sr == null) return 8 * 60;
-  const floored = Math.floor(sr / 30) * 30;
-  return Math.max(minSlot, Math.min(12 * 60, floored));
+  const ceiled = Math.ceil(sr / 30) * 30;
+  return Math.max(minSlot, Math.min(12 * 60, ceiled));
 }

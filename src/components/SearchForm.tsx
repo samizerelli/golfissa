@@ -2,7 +2,7 @@ import { Minus, Plus } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { RADII_KM, type RadiusKm } from '../../shared/types';
 import { useI18n } from '../i18n';
-import { minSlotForDate, todayStr, useSearch, type HolesFilter } from '../state/search';
+import { minSlotForDate, todayStr, useSearch, type HolesFilter, type RatingFilter } from '../state/search';
 import { LocateError, LocateInline, LocationSearch, useLocate } from './SearchControls';
 import { Segmented } from './ui';
 
@@ -200,6 +200,19 @@ export function SearchForm({ loc: externalLoc }: { loc?: ReturnType<typeof useLo
         />
       </Field>
 
+      <Field label={t('s1.minRating')}>
+        <Segmented<RatingFilter>
+          label={t('s1.minRating')}
+          value={c.minRating}
+          onChange={(minRating) => setCriteria({ minRating })}
+          options={[
+            { value: 0, label: t('s1.ratingAny') },
+            { value: 3.5, label: '★ 3.5+' },
+            { value: 4, label: '★ 4+' },
+            { value: 4.5, label: '★ 4.5+' },
+          ]}
+        />
+      </Field>
 
       <Field label={t('s1.players')}>
         <Stepper label={t('s1.players')} value={c.players} onChange={(players) => setCriteria({ players })} />

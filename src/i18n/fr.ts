@@ -120,6 +120,8 @@ export const fr = {
   's1.timeEnd': 'Heure de fin',
   's1.holes': 'Parcours',
   's1.holesAny': 'Peu importe',
+  's1.minRating': 'Note minimale',
+  's1.ratingAny': 'Toutes',
   's1.players': 'Joueurs',
   's1.radius': 'Rayon',
   's2.pickPlace': 'Choisis un lieu',

@@ -42,8 +42,10 @@ function useFiltersInUrl() {
   const { criteria: c, radius } = useSearch();
   const [, setParams] = useSearchParams();
   useEffect(() => {
-    setParams({ holes: c.holes, players: String(c.players), radius: String(radius) }, { replace: true });
-  }, [c.holes, c.players, radius, setParams]);
+    const next: Record<string, string> = { holes: c.holes, players: String(c.players), radius: String(radius) };
+    if (c.minRating > 0) next.minRating = String(c.minRating);
+    setParams(next, { replace: true });
+  }, [c.holes, c.minRating, c.players, radius, setParams]);
 }
 
 /** Écran d'arrivée (route « / ») : filtres et golfs disponibles. Sur ordinateur, la liste est dans un panneau à droite. */
@@ -153,7 +155,7 @@ export function MapLayout() {
       </SectionBoundary>
 
       {desktop ? (
-        <aside className="glass glass-rounded absolute top-4 bottom-4 left-4 z-[1000] flex w-[420px] flex-col border-fairway-600/20 !bg-fairway-50/90 dark:border-fairway-300/25 dark:!bg-fairway-950/90">
+        <aside className="filters-surface glass glass-rounded absolute top-4 bottom-4 left-4 z-[1000] flex w-[420px] flex-col">
           <div className="flex items-center gap-2.5 px-5 pt-4 pb-2">
             <Logo className="size-9" />
             <span className="text-lg font-semibold tracking-tight">

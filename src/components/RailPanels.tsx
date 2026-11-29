@@ -519,6 +519,14 @@ export function SettingsBody({ onNavigate }: { onNavigate: () => void }) {
       <ShareAppCard />
       <Notice>{t('welcome.privacy')}</Notice>
       <div className="frost overflow-hidden rounded-[20px]">
+        <a
+          href={`mailto:${CONTACT_EMAIL}`}
+          className="flex min-h-12 items-center gap-3 px-4 hover:bg-white/30 dark:hover:bg-white/5"
+        >
+          <Mail className="size-4 text-muted" aria-hidden />
+          <span className="flex-1 text-sm font-medium">{CONTACT_EMAIL}</span>
+          <ChevronRight className="size-4 text-muted" aria-hidden />
+        </a>
         {[
           { to: '/aide', label: t('nav.help'), Icon: LifeBuoy },
           { to: '/conditions', label: t('nav.terms'), Icon: FileText },

@@ -518,7 +518,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
               onClick={() => {
                 const d = DEFAULT_CRITERIA();
                 const date = c.date ?? d.date;
-                setCriteria({ holes: 'any', hideUnknown: false, timeFrom: date === d.date ? d.timeFrom : '06:00', timeTo: '21:00', players: c.players, date });
+                setCriteria({ holes: 'any', minRating: 0, hideUnknown: false, timeFrom: date === d.date ? d.timeFrom : '06:00', timeTo: '21:00', players: c.players, date });
               }}
             >
               {t('s2.relax')}

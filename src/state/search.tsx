@@ -25,6 +25,7 @@ export interface MapViewport {
 
 export type SortKey = 'distance' | 'price' | 'rating';
 export type HolesFilter = 'any' | '9' | '18';
+export type RatingFilter = 0 | 3.5 | 4 | 4.5;
 
 /** Critères de l'écran 1 (filtrent réellement les résultats de l'écran 2) */
 export interface Criteria {
@@ -34,6 +35,8 @@ export interface Criteria {
   timeFrom: string;
   timeTo: string;
   holes: HolesFilter;
+  /** Note minimale sur 5 (0 = toutes les notes) */
+  minRating: RatingFilter;
   players: number;
   /** Masquer les golfs dont une information filtrée (horaires, trous) est inconnue */
   hideUnknown: boolean;
@@ -92,9 +95,9 @@ export function defaultSlot(
 }
 
 // Parcours 18 trous par défaut (modifiable dans les filtres)
-export const DEFAULT_CRITERIA = (now = new Date()): Criteria => ({ ...defaultSlot(now), holes: '18', players: 2, hideUnknown: false });
+export const DEFAULT_CRITERIA = (now = new Date()): Criteria => ({ ...defaultSlot(now), holes: '18', minRating: 0, players: 2, hideUnknown: false });
 
-/** Filtres repris de l'adresse (?date=&from=&to=&holes=&players=&radius=) ; valeurs invalides ou passées ignorées. */
+/** Filtres repris de l'adresse (?date=&from=&to=&holes=&players=&radius=&minRating=) ; valeurs invalides ou passées ignorées. */
 export function criteriaFromUrl(search: string, now = new Date()): { criteria: Criteria; radius: RadiusKm | null; hasExplicitSlot: boolean } {
   const q = new URLSearchParams(search);
   const c = DEFAULT_CRITERIA(now);
@@ -114,6 +117,8 @@ export function criteriaFromUrl(search: string, now = new Date()): { criteria: C
   }
   const holes = q.get('holes');
   if (holes === '9' || holes === '18' || holes === 'any') c.holes = holes;
+  const minRating = Number(q.get('minRating'));
+  if (minRating === 3.5 || minRating === 4 || minRating === 4.5) c.minRating = minRating;
   const players = Number(q.get('players'));
   if (Number.isInteger(players) && players >= 1 && players <= 8) c.players = players;
   const r = Number(q.get('radius'));

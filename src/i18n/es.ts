@@ -122,6 +122,8 @@ export const es: Dict = {
   's1.timeEnd': 'Hora de fin',
   's1.holes': 'Recorrido',
   's1.holesAny': 'Da igual',
+  's1.minRating': 'Nota mínima',
+  's1.ratingAny': 'Todas',
   's1.players': 'Jugadores',
   's1.radius': 'Radio',
   's2.pickPlace': 'Elige un lugar',

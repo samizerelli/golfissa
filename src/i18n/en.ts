@@ -122,6 +122,8 @@ export const en: Dict = {
   's1.timeEnd': 'End time',
   's1.holes': 'Course',
   's1.holesAny': 'Any',
+  's1.minRating': 'Minimum rating',
+  's1.ratingAny': 'Any',
   's1.players': 'Players',
   's1.radius': 'Radius',
   's2.pickPlace': 'Pick a place',

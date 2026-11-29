@@ -142,8 +142,10 @@ export function ActionRail() {
       <nav
         aria-label={t('rail.menu')}
         className={cx(
-          'glass glass-refract fixed z-[1250] flex gap-1 rounded-full p-1.5',
-          desktop ? 'top-1/2 right-4 -translate-y-1/2 flex-col' : 'rail-mobile bottom-[max(0.75rem,env(safe-area-inset-bottom))] -translate-x-1/2 flex-row',
+          'glass glass-refract fixed z-[1250] flex rounded-full p-1.5',
+          desktop
+            ? 'top-1/2 right-4 -translate-y-1/2 flex-col gap-1'
+            : 'rail-mobile bottom-[max(0.75rem,env(safe-area-inset-bottom))] max-w-[calc(100vw-16px)] -translate-x-1/2 flex-row gap-0.5',
         )}
       >
         {ITEMS.map(({ key, Icon, label, shortLabel }) => {
@@ -162,7 +164,7 @@ export function ActionRail() {
                   'relative transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95',
                   desktop
                     ? 'grid size-12 place-items-center rounded-full'
-                    : 'flex min-h-12 min-w-[48px] flex-col items-center justify-center gap-0.5 rounded-full px-1.5 py-1',
+                    : 'flex min-h-12 min-w-[46px] flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1',
                   active ? 'bg-white/85 shadow-[0_4px_14px_rgba(31,70,110,0.18)] dark:bg-white/15' : 'hover:bg-white/40 dark:hover:bg-white/10',
                 )}
               >

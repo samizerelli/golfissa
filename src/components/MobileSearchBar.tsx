@@ -2,7 +2,7 @@ import { ChevronDown, ChevronUp, Loader2, Minus, Plus, SlidersHorizontal, Users 
 import { useEffect, useRef, useState } from 'react';
 import { RADII_KM, type RadiusKm } from '../../shared/types';
 import { useI18n } from '../i18n';
-import { minSlotForDate, todayStr, useSearch, type HolesFilter } from '../state/search';
+import { minSlotForDate, todayStr, useSearch, type HolesFilter, type RatingFilter } from '../state/search';
 import { LocateError, LocateInline, LocationSearch, useLocate } from './SearchControls';
 import { TimeRange, useAutoLocate } from './SearchForm';
 import { cx, haptic } from './ui';
@@ -35,6 +35,7 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
     dateLabel,
     `${c.timeFrom}–${c.timeTo}`,
     c.holes === '9' ? t('filters.holes9') : c.holes === '18' ? t('filters.holes18') : null,
+    c.minRating > 0 ? `★ ${c.minRating}+` : null,
     tp('bar.players', c.players),
   ].filter(Boolean);
 
@@ -52,7 +53,7 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
         onClick={() => toggleExpanded(true)}
         aria-expanded={false}
         aria-label={`${t('bar.edit')} : ${place}, ${details.join(', ')}`}
-        className="flex w-full items-center justify-between gap-2 rounded-[18px] border border-fairway-600/20 bg-fairway-50/90 px-3 py-2 text-left transition-transform active:scale-[0.99] dark:border-fairway-300/25 dark:bg-fairway-950/75"
+        className="filters-surface flex w-full items-center justify-between gap-2 rounded-[18px] border px-3 py-2 text-left transition-transform active:scale-[0.99]"
       >
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold">{place}</span>
@@ -73,10 +74,17 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
     { value: '18', label: t('filters.holes18') },
   ];
 
+  const ratingOptions: { value: RatingFilter; label: string }[] = [
+    { value: 0, label: t('s1.ratingAny') },
+    { value: 3.5, label: '★ 3.5+' },
+    { value: 4, label: '★ 4+' },
+    { value: 4.5, label: '★ 4.5+' },
+  ];
+
   return (
     <section
       aria-label={t('bar.filters')}
-      className="space-y-2 rounded-[22px] border border-fairway-600/20 bg-fairway-50/90 p-2.5 shadow-[0_6px_18px_rgba(31,93,74,0.08)] dark:border-fairway-300/25 dark:bg-fairway-950/75 dark:shadow-[0_6px_20px_rgba(0,0,0,0.3)]"
+      className="filters-surface space-y-2 rounded-[22px] border p-2.5"
     >
       {/* En-tête distinct de la zone Filtres + bouton replier */}
       <div className="flex items-center justify-between gap-2 px-0.5">
@@ -203,6 +211,37 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
               }}
               className={cx(
                 'h-8 rounded-full text-xs font-semibold transition-all',
+                active
+                  ? 'bg-fairway-700 text-white shadow-xs dark:bg-fairway-300 dark:text-fairway-950'
+                  : 'text-muted hover:text-ink',
+              )}
+            >
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Ligne 5 : Note minimale (Toutes / ★ 3.5+ / ★ 4+ / ★ 4.5+) */}
+      <div
+        role="radiogroup"
+        aria-label={t('s1.minRating')}
+        className="grid grid-cols-4 gap-1 rounded-full border border-line bg-white/60 p-0.5 dark:bg-white/8"
+      >
+        {ratingOptions.map((o) => {
+          const active = o.value === c.minRating;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => {
+                haptic();
+                setCriteria({ minRating: o.value });
+              }}
+              className={cx(
+                'h-8 rounded-full text-xs font-semibold tabular-nums transition-all',
                 active
                   ? 'bg-fairway-700 text-white shadow-xs dark:bg-fairway-300 dark:text-fairway-950'
                   : 'text-muted hover:text-ink',

@@ -307,6 +307,55 @@ CREATE INDEX IF NOT EXISTS booking_events_user ON booking_events(user_id, create
 CREATE INDEX IF NOT EXISTS booking_events_golf ON booking_events(golf_id, created_at DESC);
 `,
   },
+  {
+    id: 13,
+    name: 'analytique propriétaire (installations, sessions, clics, régions du monde)',
+    sql: `
+CREATE TABLE IF NOT EXISTS analytics_installs (
+  install_id TEXT PRIMARY KEY,
+  platform TEXT NOT NULL DEFAULT 'web' CHECK (platform IN ('web','ios')),
+  user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  lang TEXT,
+  country TEXT,
+  region TEXT,
+  city TEXT,
+  app_version TEXT,
+  first_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  session_count INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS analytics_installs_platform ON analytics_installs(platform, first_seen_at DESC);
+CREATE INDEX IF NOT EXISTS analytics_installs_last ON analytics_installs(last_seen_at DESC);
+CREATE INDEX IF NOT EXISTS analytics_installs_country ON analytics_installs(country) WHERE country IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS analytics_events (
+  id BIGSERIAL PRIMARY KEY,
+  event_type TEXT NOT NULL,
+  install_id TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  platform TEXT NOT NULL DEFAULT 'web' CHECK (platform IN ('web','ios')),
+  path TEXT,
+  golf_id TEXT,
+  golf_name TEXT,
+  country TEXT,
+  region TEXT,
+  city TEXT,
+  search_label TEXT,
+  search_lat DOUBLE PRECISION,
+  search_lon DOUBLE PRECISION,
+  radius_km INTEGER,
+  meta JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS analytics_events_created ON analytics_events(created_at DESC);
+CREATE INDEX IF NOT EXISTS analytics_events_type ON analytics_events(event_type, created_at DESC);
+CREATE INDEX IF NOT EXISTS analytics_events_golf ON analytics_events(golf_id, created_at DESC) WHERE golf_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS analytics_events_country ON analytics_events(country, created_at DESC) WHERE country IS NOT NULL;
+CREATE INDEX IF NOT EXISTS analytics_events_install ON analytics_events(install_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS analytics_events_platform ON analytics_events(platform, created_at DESC);
+`,
+  },
 ];
 
 interface MigDriver {

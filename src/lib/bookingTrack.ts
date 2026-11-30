@@ -1,4 +1,5 @@
 import type { Currency } from '../../shared/types';
+import { trackEvent } from './analytics';
 import { api, type BookingChannel } from './api';
 import { isNative } from './platform';
 
@@ -93,6 +94,12 @@ export function startBookingAttempt(input: {
     startedAt,
   };
   writePending(pending);
+  trackEvent({
+    type: 'golf_book_click',
+    golfId: input.golfId,
+    golfName: input.golfName,
+    meta: { channel: input.channel },
+  });
 
   const sessionId = getBookingSessionId();
   inflightAttempt = api

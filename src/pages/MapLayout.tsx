@@ -14,6 +14,7 @@ import { SearchForm } from '../components/SearchForm';
 import { haptic } from '../components/ui';
 import { useI18n } from '../i18n';
 import { api } from '../lib/api';
+import { trackEvent } from '../lib/analytics';
 import { cheapestGreenFee } from '../lib/prices';
 import { useSettings } from '../lib/settings';
 import { useMediaQuery } from '../lib/useMediaQuery';
@@ -136,11 +137,13 @@ export function MapLayout() {
     (id: string) => {
       if (inviteId) return;
       haptic();
+      const clicked = golfsOnMap.find((g) => g.id === id);
+      trackEvent({ type: 'golf_map_click', golfId: id, golfName: clicked?.name ?? null });
       setSelectedId(id);
       if (!desktop) setSnap((s) => (s === 'peek' ? 'half' : s));
       setTimeout(() => scrollListTo(cardRefs.current.get(id)), 350);
     },
-    [desktop, inviteId, setSelectedId],
+    [desktop, golfsOnMap, inviteId, setSelectedId],
   );
 
   const ctx: Ctx = { cardRefs, desktop, inviteGolf };

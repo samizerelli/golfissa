@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+import type { AddressInfo } from 'node:net';
+import { after, before, test } from 'node:test';
+
+process.env.AUTH_SECRET ??= 'secret-de-test-uniquement-0123456789';
+process.env.ADMIN_PASSWORD ??= 'AdminPass2026!';
+process.env.ADMIN_SESSION_SECRET ??= 'admin-session-secret-0123456789';
+
+const { createApp } = await import('../app.ts');
+
+let base = '';
+let server: ReturnType<ReturnType<typeof createApp>['listen']>;
+before(async () => {
+  server = createApp().listen(0);
+  await new Promise((r) => server.once('listening', r));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
+});
+after(() => server.close());
+
+const json = { 'Content-Type': 'application/json', 'X-GF-CSRF': '1' };
+const nfGeo = (obj: Record<string, unknown>) => Buffer.from(JSON.stringify(obj)).toString('base64');
+
+test('analytique propriétaire : ingestion Web + iOS, géoloc Netlify, stats admin & CSV', async () => {
+  // 1. Session Web depuis Genève (CH)
+  const w1 = await fetch(`${base}/t`, {
+    method: 'POST',
+    headers: {
+      ...json,
+      'x-nf-geo': nfGeo({ country: { code: 'CH', name: 'Switzerland' }, subdivision: { name: 'Geneva' }, city: 'Geneva' }),
+    },
+    body: JSON.stringify({
+      installId: 'web_install_0001',
+      sessionId: 'web_sess_0001',
+      platform: 'web',
+      lang: 'fr-CH',
+      events: [
+        { type: 'session_start', path: '/' },
+        { type: 'page_view', path: '/' },
+        { type: 'search', searchLabel: 'Genève, Suisse', searchLat: 46.2, searchLon: 6.14, radiusKm: 50, meta: { results: 24 } },
+        { type: 'golf_view', golfId: 'curated-golf-club-geneve', golfName: 'Golf Club de Genève' },
+        { type: 'golf_website_click', golfId: 'curated-golf-club-geneve', golfName: 'Golf Club de Genève' },
+      ],
+    }),
+  });
+  assert.equal(w1.status, 204);
+
+  // 2. Session App iOS depuis Marbella (ES)
+  const i1 = await fetch(`${base}/t`, {
+    method: 'POST',
+    headers: {
+      ...json,
+      'x-nf-geo': nfGeo({ country: { code: 'ES', name: 'Spain' }, subdivision: { name: 'Andalusia' }, city: 'Marbella' }),
+    },
+    body: JSON.stringify({
+      installId: 'ios_install_0001',
+      sessionId: 'ios_sess_0001',
+      platform: 'ios',
+      lang: 'fr-FR',
+      appVersion: '1.0.3',
+      events: [
+        { type: 'session_start', path: '/' },
+        { type: 'search', searchLabel: 'Marbella, Spain', searchLat: 36.51, searchLon: -4.88, radiusKm: 50, meta: { results: 31 } },
+        { type: 'golf_map_click', golfId: 'osm-r3299800', golfName: 'Los Naranjos Golf Club' },
+        { type: 'golf_favorite', golfId: 'osm-r3299800', golfName: 'Los Naranjos Golf Club', meta: { added: true } },
+        { type: 'golf_book_click', golfId: 'osm-r3299800', golfName: 'Los Naranjos Golf Club', meta: { channel: 'club_online' } },
+      ],
+    }),
+  });
+  assert.equal(i1.status, 204);
+
+  // 3. Connexion admin et lecture /admin/stats/overview
+  const login = await fetch(`${base}/admin/login`, {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({ password: process.env.ADMIN_PASSWORD }),
+  });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get('set-cookie')?.split(';')[0] ?? '';
+
+  const ovRes = await fetch(`${base}/admin/stats/overview?days=30`, { headers: { Cookie: cookie } });
+  assert.equal(ovRes.status, 200);
+  const ov = (await ovRes.json()) as {
+    kpis: { iosInstalls: number; webVisitors: number; sessions: number; searches: number; golfViews: number; golfClicks: number; totalEvents: number };
+    byCountry: { country: string; sessions: number }[];
+    byRegion: { country: string; city: string; sessions: number }[];
+    topDestinations: { searchLabel: string; searches: number }[];
+    topGolfs: { golfId: string; views: number; mapClicks: number; favorites: number; bookClicks: number; websiteClicks: number }[];
+    recentEvents: { eventType: string; country: string | null }[];
+  };
+
+  assert.ok(ov.kpis.iosInstalls >= 1);
+  assert.ok(ov.kpis.webVisitors >= 1);
+  assert.ok(ov.kpis.sessions >= 2);
+  assert.ok(ov.kpis.searches >= 2);
+  assert.ok(ov.kpis.golfViews >= 1);
+  assert.ok(ov.kpis.golfClicks >= 5);
+  assert.ok(ov.byCountry.some((c) => c.country === 'CH'));
+  assert.ok(ov.byCountry.some((c) => c.country === 'ES'));
+  assert.ok(ov.byRegion.some((r) => r.city === 'Marbella'));
+  assert.ok(ov.topDestinations.some((d) => d.searchLabel === 'Marbella, Spain'));
+  const naranjos = ov.topGolfs.find((g) => g.golfId === 'osm-r3299800');
+  assert.ok(naranjos);
+  assert.equal(naranjos.mapClicks, 1);
+  assert.equal(naranjos.favorites, 1);
+  assert.equal(naranjos.bookClicks, 1);
+
+  // Filtre plateforme iOS uniquement
+  const iosRes = await fetch(`${base}/admin/stats/overview?days=30&platform=ios`, { headers: { Cookie: cookie } });
+  assert.equal(iosRes.status, 200);
+  const iosOv = (await iosRes.json()) as { kpis: { webVisitors: number; iosInstalls: number } };
+  assert.equal(iosOv.kpis.webVisitors, 0);
+  assert.ok(iosOv.kpis.iosInstalls >= 1);
+
+  // Export CSV complet
+  const csvRes = await fetch(`${base}/admin/stats/events.csv?days=30`, { headers: { Cookie: cookie } });
+  assert.equal(csvRes.status, 200);
+  const csv = await csvRes.text();
+  assert.match(csv, /Marbella, Spain/);
+  assert.match(csv, /Los Naranjos Golf Club/);
+});

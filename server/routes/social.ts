@@ -3,6 +3,7 @@ import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { requireUser } from '../auth/session.ts';
 import { db } from '../db/index.ts';
+import { cacheGet, cacheSet } from '../lib/cache.ts';
 import { parse, userRateLimit } from '../lib/http-helpers.ts';
 import { pushToUser } from '../services/push.ts';
 import { emailToUser } from '../services/notifyEmail.ts';
@@ -101,6 +102,30 @@ socialRouter.post('/friends/:id/accept', requireUser, async (req, res) => {
   const r = await db.run("UPDATE friendships SET status = 'accepted' WHERE user_a = ? AND user_b = ? AND status = 'pending' AND requested_by != ?", a, c, me);
   if (!r.changes) return res.status(404).json({ error: 'not_found' });
   await notify(String(req.params.id), 'friend_accepted', { userId: me, name: req.user!.name });
+  res.json({ ok: true });
+});
+
+/** Relancer un ami dont la demande d'amitié est encore en attente (1 rappel max toutes les 12 h par personne). */
+socialRouter.post('/friends/:id/remind', requireUser, userRateLimit('friend-remind', 20, 3600_000), async (req, res) => {
+  const me = req.user!.id;
+  const targetId = String(req.params.id);
+  const [a, c] = pair(me, targetId);
+  const row = await db.get<{ status: string; requested_by: string }>(
+    'SELECT status, requested_by FROM friendships WHERE user_a = ? AND user_b = ?',
+    a,
+    c,
+  );
+  if (!row || row.status !== 'pending' || row.requested_by !== me) {
+    return res.status(404).json({ error: 'not_found' });
+  }
+  if (await isBlocked(me, targetId)) return res.json({ ok: true });
+  const key = `friend_remind:${me}:${targetId}`;
+  const recent = await cacheGet<number>(key);
+  if (recent?.fresh) {
+    return res.status(429).json({ error: 'already_reminded' });
+  }
+  await notify(targetId, 'friend_request', { userId: me, name: req.user!.name, reminder: true });
+  await cacheSet(key, Date.now(), 12 * 3600_000);
   res.json({ ok: true });
 });
 

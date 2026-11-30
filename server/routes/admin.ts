@@ -197,18 +197,408 @@ adminRouter.post('/validate-hours', (req, res) => {
   res.json({ valid: isValidOpeningHours(String(req.body?.value ?? '')) });
 });
 
-// ───── Statistiques de réservations (traçabilité Web & iOS) ─────
+// ───── Statistiques & Traçabilité complète (Web & iOS) ─────
 
 function statsSince(daysParam: unknown): string | null {
   const n = Number(daysParam);
-  if (n === 7 || n === 30 || n === 90) return new Date(Date.now() - n * 86_400_000).toISOString();
+  if (n === 1 || n === 7 || n === 30 || n === 90) return new Date(Date.now() - n * 86_400_000).toISOString();
   return null;
 }
 
+function statsPlatform(p: unknown): 'web' | 'ios' | null {
+  return p === 'web' || p === 'ios' ? p : null;
+}
+
+function buildFilter(alias: string, since: string | null, platform: 'web' | 'ios' | null, dateCol = 'created_at') {
+  const conds: string[] = [];
+  const args: unknown[] = [];
+  if (since) {
+    conds.push(`${alias}.${dateCol} >= ?`);
+    args.push(since);
+  }
+  if (platform) {
+    conds.push(`${alias}.platform = ?`);
+    args.push(platform);
+  }
+  return { where: conds.length ? `WHERE ${conds.join(' AND ')}` : '', args };
+}
+
+adminRouter.get('/stats/overview', async (req, res) => {
+  const since = statsSince(req.query.days);
+  const platform = statsPlatform(req.query.platform);
+
+  const evF = buildFilter('e', since, platform);
+  const bkF = buildFilter('b', since, platform);
+  const instNewF = buildFilter('i', since, platform, 'first_seen_at');
+  const instAllF = buildFilter('i', null, platform, 'first_seen_at');
+  const userNewWhere = since ? 'WHERE created_at >= ?' : '';
+  const userNewArgs = since ? [since] : [];
+
+  const [
+    installAll,
+    installNew,
+    eventSummary,
+    bookingSummary,
+    usersSummary,
+    socialSummary,
+    byPlatform,
+    byDayEvents,
+    byDayInstalls,
+    byDayBookings,
+    byCountry,
+    byRegion,
+    topDestinations,
+    topGolfsEvents,
+    topGolfsBookings,
+    eventBreakdown,
+    recentEvents,
+  ] = await Promise.all([
+    db.get<{ total: number; ios: number; web: number }>(
+      `SELECT COUNT(*)::int AS total,
+              COALESCE(SUM(CASE WHEN i.platform = 'ios' THEN 1 ELSE 0 END), 0)::int AS ios,
+              COALESCE(SUM(CASE WHEN i.platform = 'web' THEN 1 ELSE 0 END), 0)::int AS web
+       FROM analytics_installs i ${instAllF.where}`,
+      ...instAllF.args,
+    ),
+    db.get<{ total: number; ios: number; web: number }>(
+      `SELECT COUNT(*)::int AS total,
+              COALESCE(SUM(CASE WHEN i.platform = 'ios' THEN 1 ELSE 0 END), 0)::int AS ios,
+              COALESCE(SUM(CASE WHEN i.platform = 'web' THEN 1 ELSE 0 END), 0)::int AS web
+       FROM analytics_installs i ${instNewF.where}`,
+      ...instNewF.args,
+    ),
+    db.get<{
+      totalEvents: number;
+      activeInstalls: number;
+      sessions: number;
+      pageViews: number;
+      searches: number;
+      golfViews: number;
+      golfClicks: number;
+    }>(
+      `SELECT COUNT(*)::int AS "totalEvents",
+              COUNT(DISTINCT e.install_id)::int AS "activeInstalls",
+              COUNT(DISTINCT e.session_id)::int AS sessions,
+              COALESCE(SUM(CASE WHEN e.event_type = 'page_view' THEN 1 ELSE 0 END), 0)::int AS "pageViews",
+              COALESCE(SUM(CASE WHEN e.event_type = 'search' THEN 1 ELSE 0 END), 0)::int AS searches,
+              COALESCE(SUM(CASE WHEN e.event_type = 'golf_view' THEN 1 ELSE 0 END), 0)::int AS "golfViews",
+              COALESCE(SUM(CASE WHEN e.event_type IN ('golf_view','golf_map_click','golf_book_click','golf_website_click','golf_call_click','golf_directions_click','golf_share','golf_favorite') THEN 1 ELSE 0 END), 0)::int AS "golfClicks"
+       FROM analytics_events e ${evF.where}`,
+      ...evF.args,
+    ),
+    db.get<{ attempts: number; confirmed: number }>(
+      `SELECT COUNT(*)::int AS attempts,
+              COALESCE(SUM(CASE WHEN b.status = 'confirmed' THEN 1 ELSE 0 END), 0)::int AS confirmed
+       FROM booking_events b ${bkF.where}`,
+      ...bkF.args,
+    ),
+    Promise.all([
+      db.get<{ total: number }>('SELECT COUNT(*)::int AS total FROM users'),
+      db.get<{ count: number }>(`SELECT COUNT(*)::int AS count FROM users ${userNewWhere}`, ...userNewArgs),
+      db.get<{ count: number }>('SELECT COUNT(*)::int AS count FROM push_devices'),
+    ]),
+    Promise.all([
+      db.get<{ count: number }>(`SELECT COUNT(*)::int AS count FROM friendships WHERE status = 'accepted'`),
+      db.get<{ count: number }>(`SELECT COUNT(*)::int AS count FROM outings ${userNewWhere}`, ...userNewArgs),
+      db.get<{ count: number }>(`SELECT COUNT(*)::int AS count FROM reviews ${userNewWhere}`, ...userNewArgs),
+    ]),
+    db.all<{ platform: string; activeInstalls: number; sessions: number; events: number; searches: number; golfViews: number }>(
+      `SELECT e.platform,
+              COUNT(DISTINCT e.install_id)::int AS "activeInstalls",
+              COUNT(DISTINCT e.session_id)::int AS sessions,
+              COUNT(*)::int AS events,
+              COALESCE(SUM(CASE WHEN e.event_type = 'search' THEN 1 ELSE 0 END), 0)::int AS searches,
+              COALESCE(SUM(CASE WHEN e.event_type = 'golf_view' THEN 1 ELSE 0 END), 0)::int AS "golfViews"
+       FROM analytics_events e ${evF.where}
+       GROUP BY e.platform
+       ORDER BY sessions DESC`,
+      ...evF.args,
+    ),
+    db.all<{ day: string; sessions: number; activeInstalls: number; events: number; searches: number; golfClicks: number }>(
+      `SELECT to_char(e.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+              COUNT(DISTINCT e.session_id)::int AS sessions,
+              COUNT(DISTINCT e.install_id)::int AS "activeInstalls",
+              COUNT(*)::int AS events,
+              COALESCE(SUM(CASE WHEN e.event_type = 'search' THEN 1 ELSE 0 END), 0)::int AS searches,
+              COALESCE(SUM(CASE WHEN e.event_type IN ('golf_view','golf_map_click','golf_book_click','golf_website_click','golf_call_click','golf_directions_click','golf_share','golf_favorite') THEN 1 ELSE 0 END), 0)::int AS "golfClicks"
+       FROM analytics_events e ${evF.where}
+       GROUP BY day
+       ORDER BY day ASC`,
+      ...evF.args,
+    ),
+    db.all<{ day: string; newInstalls: number }>(
+      `SELECT to_char(i.first_seen_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+              COUNT(*)::int AS "newInstalls"
+       FROM analytics_installs i ${instNewF.where}
+       GROUP BY day
+       ORDER BY day ASC`,
+      ...instNewF.args,
+    ),
+    db.all<{ day: string; attempts: number; confirmed: number }>(
+      `SELECT to_char(b.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+              COUNT(*)::int AS attempts,
+              COALESCE(SUM(CASE WHEN b.status = 'confirmed' THEN 1 ELSE 0 END), 0)::int AS confirmed
+       FROM booking_events b ${bkF.where}
+       GROUP BY day
+       ORDER BY day ASC`,
+      ...bkF.args,
+    ),
+    db.all<{ country: string; installs: number; sessions: number; events: number; searches: number }>(
+      `SELECT COALESCE(e.country, 'Inconnu') AS country,
+              COUNT(DISTINCT e.install_id)::int AS installs,
+              COUNT(DISTINCT e.session_id)::int AS sessions,
+              COUNT(*)::int AS events,
+              COALESCE(SUM(CASE WHEN e.event_type = 'search' THEN 1 ELSE 0 END), 0)::int AS searches
+       FROM analytics_events e ${evF.where}
+       GROUP BY COALESCE(e.country, 'Inconnu')
+       ORDER BY sessions DESC, events DESC
+       LIMIT 30`,
+      ...evF.args,
+    ),
+    db.all<{ country: string; region: string; city: string; installs: number; sessions: number; events: number }>(
+      `SELECT COALESCE(e.country, 'Inconnu') AS country,
+              COALESCE(e.region, '') AS region,
+              COALESCE(e.city, '') AS city,
+              COUNT(DISTINCT e.install_id)::int AS installs,
+              COUNT(DISTINCT e.session_id)::int AS sessions,
+              COUNT(*)::int AS events
+       FROM analytics_events e
+       ${evF.where ? `${evF.where} AND (e.city IS NOT NULL OR e.region IS NOT NULL)` : 'WHERE (e.city IS NOT NULL OR e.region IS NOT NULL)'}
+       GROUP BY COALESCE(e.country, 'Inconnu'), COALESCE(e.region, ''), COALESCE(e.city, '')
+       ORDER BY sessions DESC, events DESC
+       LIMIT 30`,
+      ...evF.args,
+    ),
+    db.all<{ searchLabel: string; searches: number; uniqueInstalls: number; avgRadius: number }>(
+      `SELECT e.search_label AS "searchLabel",
+              COUNT(*)::int AS searches,
+              COUNT(DISTINCT e.install_id)::int AS "uniqueInstalls",
+              COALESCE(ROUND(AVG(e.radius_km))::int, 50) AS "avgRadius"
+       FROM analytics_events e
+       ${evF.where ? `${evF.where} AND e.event_type = 'search' AND e.search_label IS NOT NULL AND e.search_label <> ''` : `WHERE e.event_type = 'search' AND e.search_label IS NOT NULL AND e.search_label <> ''`}
+       GROUP BY e.search_label
+       ORDER BY searches DESC
+       LIMIT 25`,
+      ...evF.args,
+    ),
+    db.all<{
+      golfId: string;
+      golfName: string;
+      views: number;
+      mapClicks: number;
+      favorites: number;
+      websiteClicks: number;
+      callClicks: number;
+      directionsClicks: number;
+      shares: number;
+      bookClicks: number;
+    }>(
+      `SELECT e.golf_id AS "golfId",
+              MAX(COALESCE(e.golf_name, e.golf_id)) AS "golfName",
+              COALESCE(SUM(CASE WHEN e.event_type = 'golf_view' THEN 1 ELSE 0 END), 0)::int AS views,
+              COALESCE(SUM(CASE WHEN e.event_type = 'golf_map_click' THEN 1 ELSE 0 END), 0)::int AS "mapClicks",
+              COALESCE(SUM(CASE WHEN e.event_type = 'golf_favorite' THEN 1 ELSE 0 END), 0)::int AS favorites,
+              COALESCE(SUM(CASE WHEN e.event_type = 'golf_website_click' THEN 1 ELSE 0 END), 0)::int AS "websiteClicks",
+              COALESCE(SUM(CASE WHEN e.event_type = 'golf_call_click' THEN 1 ELSE 0 END), 0)::int AS "callClicks",
+              COALESCE(SUM(CASE WHEN e.event_type = 'golf_directions_click' THEN 1 ELSE 0 END), 0)::int AS "directionsClicks",
+              COALESCE(SUM(CASE WHEN e.event_type = 'golf_share' THEN 1 ELSE 0 END), 0)::int AS shares,
+              COALESCE(SUM(CASE WHEN e.event_type = 'golf_book_click' THEN 1 ELSE 0 END), 0)::int AS "bookClicks"
+       FROM analytics_events e
+       ${evF.where ? `${evF.where} AND e.golf_id IS NOT NULL` : 'WHERE e.golf_id IS NOT NULL'}
+       GROUP BY e.golf_id
+       ORDER BY COUNT(*) DESC
+       LIMIT 40`,
+      ...evF.args,
+    ),
+    db.all<{ golfId: string; golfName: string; attempts: number; confirmed: number }>(
+      `SELECT b.golf_id AS "golfId",
+              MAX(b.golf_name) AS "golfName",
+              COUNT(*)::int AS attempts,
+              COALESCE(SUM(CASE WHEN b.status = 'confirmed' THEN 1 ELSE 0 END), 0)::int AS confirmed
+       FROM booking_events b ${bkF.where}
+       GROUP BY b.golf_id`,
+      ...bkF.args,
+    ),
+    db.all<{ eventType: string; count: number; uniqueInstalls: number }>(
+      `SELECT e.event_type AS "eventType",
+              COUNT(*)::int AS count,
+              COUNT(DISTINCT e.install_id)::int AS "uniqueInstalls"
+       FROM analytics_events e ${evF.where}
+       GROUP BY e.event_type
+       ORDER BY count DESC`,
+      ...evF.args,
+    ),
+    db.all(
+      `SELECT e.id, e.created_at AS "createdAt", e.event_type AS "eventType", e.platform,
+              e.path, e.golf_id AS "golfId", e.golf_name AS "golfName",
+              e.country, e.region, e.city, e.search_label AS "searchLabel", e.radius_km AS "radiusKm",
+              e.meta, u.name AS "userName", u.email AS "userEmail"
+       FROM analytics_events e
+       LEFT JOIN users u ON u.id = e.user_id
+       ${evF.where}
+       ORDER BY e.created_at DESC
+       LIMIT 60`,
+      ...evF.args,
+    ),
+  ]);
+
+  // Fusionne la série quotidienne (événements + nouvelles installations + réservations)
+  const dayMap = new Map<
+    string,
+    { day: string; sessions: number; activeInstalls: number; newInstalls: number; events: number; searches: number; golfClicks: number; bookingAttempts: number; bookingConfirmed: number }
+  >();
+  const ensureDay = (day: string) => {
+    let row = dayMap.get(day);
+    if (!row) {
+      row = { day, sessions: 0, activeInstalls: 0, newInstalls: 0, events: 0, searches: 0, golfClicks: 0, bookingAttempts: 0, bookingConfirmed: 0 };
+      dayMap.set(day, row);
+    }
+    return row;
+  };
+  for (const r of byDayEvents) {
+    const d = ensureDay(r.day);
+    d.sessions = r.sessions;
+    d.activeInstalls = r.activeInstalls;
+    d.events = r.events;
+    d.searches = r.searches;
+    d.golfClicks = r.golfClicks;
+  }
+  for (const r of byDayInstalls) ensureDay(r.day).newInstalls = r.newInstalls;
+  for (const r of byDayBookings) {
+    const d = ensureDay(r.day);
+    d.bookingAttempts = r.attempts;
+    d.bookingConfirmed = r.confirmed;
+  }
+  const byDay = [...dayMap.values()].sort((a, b) => a.day.localeCompare(b.day));
+
+  // Fusionne les stats par club (clics analytics + réservations confirmées)
+  const golfMap = new Map<
+    string,
+    {
+      golfId: string;
+      golfName: string;
+      views: number;
+      mapClicks: number;
+      favorites: number;
+      websiteClicks: number;
+      callClicks: number;
+      directionsClicks: number;
+      shares: number;
+      bookClicks: number;
+      bookConfirmed: number;
+      totalInteractions: number;
+    }
+  >();
+  for (const g of topGolfsEvents) {
+    golfMap.set(g.golfId, {
+      ...g,
+      bookConfirmed: 0,
+      totalInteractions: g.views + g.mapClicks + g.favorites + g.websiteClicks + g.callClicks + g.directionsClicks + g.shares + g.bookClicks,
+    });
+  }
+  for (const b of topGolfsBookings) {
+    const existing = golfMap.get(b.golfId);
+    if (existing) {
+      existing.bookClicks = Math.max(existing.bookClicks, b.attempts);
+      existing.bookConfirmed = b.confirmed;
+      existing.totalInteractions =
+        existing.views +
+        existing.mapClicks +
+        existing.favorites +
+        existing.websiteClicks +
+        existing.callClicks +
+        existing.directionsClicks +
+        existing.shares +
+        existing.bookClicks;
+    } else {
+      golfMap.set(b.golfId, {
+        golfId: b.golfId,
+        golfName: b.golfName,
+        views: 0,
+        mapClicks: 0,
+        favorites: 0,
+        websiteClicks: 0,
+        callClicks: 0,
+        directionsClicks: 0,
+        shares: 0,
+        bookClicks: b.attempts,
+        bookConfirmed: b.confirmed,
+        totalInteractions: b.attempts,
+      });
+    }
+  }
+  const topGolfs = [...golfMap.values()].sort((a, b) => b.totalInteractions - a.totalInteractions).slice(0, 40);
+
+  const bkAttempts = bookingSummary?.attempts ?? 0;
+  const bkConfirmed = bookingSummary?.confirmed ?? 0;
+
+  res.set('Cache-Control', 'no-store').json({
+    kpis: {
+      totalInstalls: installAll?.total ?? 0,
+      iosInstalls: installAll?.ios ?? 0,
+      webVisitors: installAll?.web ?? 0,
+      newInstalls: installNew?.total ?? 0,
+      newIosInstalls: installNew?.ios ?? 0,
+      newWebVisitors: installNew?.web ?? 0,
+      activeInstalls: eventSummary?.activeInstalls ?? 0,
+      sessions: eventSummary?.sessions ?? 0,
+      pageViews: eventSummary?.pageViews ?? 0,
+      totalEvents: eventSummary?.totalEvents ?? 0,
+      totalUsers: usersSummary[0]?.total ?? 0,
+      newUsers: usersSummary[1]?.count ?? 0,
+      pushDevices: usersSummary[2]?.count ?? 0,
+      searches: eventSummary?.searches ?? 0,
+      golfViews: eventSummary?.golfViews ?? 0,
+      golfClicks: eventSummary?.golfClicks ?? 0,
+      bookingAttempts: bkAttempts,
+      bookingConfirmed: bkConfirmed,
+      conversionRate: bkAttempts ? Math.round((bkConfirmed / bkAttempts) * 1000) / 10 : 0,
+      friendshipsCount: socialSummary[0]?.count ?? 0,
+      outingsCount: socialSummary[1]?.count ?? 0,
+      reviewsCount: socialSummary[2]?.count ?? 0,
+    },
+    byPlatform,
+    byDay,
+    byCountry,
+    byRegion,
+    topDestinations,
+    topGolfs,
+    eventBreakdown,
+    recentEvents,
+  });
+});
+
+adminRouter.get('/stats/events.csv', async (req, res) => {
+  const since = statsSince(req.query.days);
+  const platform = statsPlatform(req.query.platform);
+  const f = buildFilter('e', since, platform);
+  const rows = await db.all<Record<string, unknown>>(
+    `SELECT e.created_at AS "createdAt", e.event_type AS "eventType", e.platform,
+            e.install_id AS "installId", e.session_id AS "sessionId",
+            e.country, e.region, e.city, e.path,
+            e.golf_id AS "golfId", e.golf_name AS "golfName",
+            e.search_label AS "searchLabel", e.radius_km AS "radiusKm",
+            u.name AS "userName", u.email AS "userEmail", e.meta
+     FROM analytics_events e
+     LEFT JOIN users u ON u.id = e.user_id
+     ${f.where}
+     ORDER BY e.created_at DESC
+     LIMIT 5000`,
+    ...f.args,
+  );
+  const cols = ['createdAt', 'eventType', 'platform', 'installId', 'sessionId', 'country', 'region', 'city', 'path', 'golfId', 'golfName', 'searchLabel', 'radiusKm', 'userName', 'userEmail', 'meta'];
+  const esc = (v: unknown) => {
+    const s = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const csv = '\uFEFF' + [cols.join(','), ...rows.map((r) => cols.map((c) => esc(r[c])).join(','))].join('\n');
+  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="golfissa-activity.csv"' }).send(csv);
+});
+
 adminRouter.get('/stats/bookings', async (req, res) => {
   const since = statsSince(req.query.days);
-  const where = since ? 'WHERE b.created_at >= ?' : '';
-  const args = since ? [since] : [];
+  const platform = statsPlatform(req.query.platform);
+  const { where, args } = buildFilter('b', since, platform);
 
   const [summaryRow, byChannel, byDay, topGolfs, recent] = await Promise.all([
     db.get<{
@@ -296,6 +686,8 @@ adminRouter.get('/stats/bookings', async (req, res) => {
 
 adminRouter.get('/stats/bookings.csv', async (req, res) => {
   const since = statsSince(req.query.days);
+  const platform = statsPlatform(req.query.platform);
+  const { where, args } = buildFilter('b', since, platform);
   const rows = await db.all<Record<string, unknown>>(
     `SELECT b.created_at AS "createdAt", b.status, b.platform, b.channel, b.golf_name AS "golfName",
             b.golf_id AS "golfId", b.play_date AS "playDate", b.time_from AS "timeFrom", b.players,
@@ -303,10 +695,10 @@ adminRouter.get('/stats/bookings.csv', async (req, res) => {
             u.name AS "userName", u.email AS "userEmail"
      FROM booking_events b
      LEFT JOIN users u ON u.id = b.user_id
-     ${since ? 'WHERE b.created_at >= ?' : ''}
+     ${where}
      ORDER BY b.created_at DESC
      LIMIT 2000`,
-    ...(since ? [since] : []),
+    ...args,
   );
   const cols = ['createdAt', 'status', 'platform', 'channel', 'golfName', 'golfId', 'playDate', 'timeFrom', 'players', 'estimatedPrice', 'currency', 'outingId', 'userName', 'userEmail'];
   const esc = (v: unknown) => {

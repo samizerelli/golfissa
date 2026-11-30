@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { GolfSummary, TravelInfo } from '../../shared/types';
 import { useSearch } from '../state/search';
+import { trackSearch } from './analytics';
 import { matchGolf, passes, type GolfMatch } from './criteria';
 import { api } from './api';
 import { useFavorites } from './favorites';
@@ -55,6 +56,20 @@ export function useResults() {
     }
     return raw.filter((g) => g.distanceKm == null || g.distanceKm <= radius);
   }, [golfsQ.data, radius, viewport, origin]);
+
+  useEffect(() => {
+    if (!origin || !golfsQ.data || viewport) return;
+    trackSearch({
+      searchLabel: origin.label || null,
+      searchLat: origin.lat,
+      searchLon: origin.lon,
+      radiusKm: radius,
+      resultCount: all.length,
+      holes: criteria.holes,
+      players: criteria.players,
+      onlyFavorites: criteria.onlyFavorites,
+    });
+  }, [origin, golfsQ.data, viewport, radius, all.length, criteria.holes, criteria.players, criteria.onlyFavorites]);
 
   const nearest = useMemo(() => all.slice(0, 40).map((g) => ({ id: g.id, lat: g.lat, lon: g.lon })), [all]);
   const travelQ = useQuery({

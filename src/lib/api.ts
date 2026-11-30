@@ -12,6 +12,7 @@ import type {
 } from '../../shared/types';
 
 import { isNative, pushDeviceStore, tokenStore } from './platform';
+import { trackEvent } from './analytics';
 
 /** Adresse du serveur : vide sur le web (même origine), https://golfus.ch dans l'app iOS (VITE_API_BASE) */
 const BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '') + '/api';
@@ -266,6 +267,83 @@ export interface AdminBookingStats {
   recent: BookingEvent[];
 }
 
+export type StatsPeriod = '1' | '7' | '30' | '90' | 'all';
+export type StatsPlatform = 'all' | 'web' | 'ios';
+
+export interface AdminAnalyticsOverview {
+  kpis: {
+    totalInstalls: number;
+    iosInstalls: number;
+    webVisitors: number;
+    newInstalls: number;
+    newIosInstalls: number;
+    newWebVisitors: number;
+    activeInstalls: number;
+    sessions: number;
+    pageViews: number;
+    totalEvents: number;
+    totalUsers: number;
+    newUsers: number;
+    pushDevices: number;
+    searches: number;
+    golfViews: number;
+    golfClicks: number;
+    bookingAttempts: number;
+    bookingConfirmed: number;
+    conversionRate: number;
+    friendshipsCount: number;
+    outingsCount: number;
+    reviewsCount: number;
+  };
+  byPlatform: { platform: string; activeInstalls: number; sessions: number; events: number; searches: number; golfViews: number }[];
+  byDay: {
+    day: string;
+    sessions: number;
+    activeInstalls: number;
+    newInstalls: number;
+    events: number;
+    searches: number;
+    golfClicks: number;
+    bookingAttempts: number;
+    bookingConfirmed: number;
+  }[];
+  byCountry: { country: string; installs: number; sessions: number; events: number; searches: number }[];
+  byRegion: { country: string; region: string; city: string; installs: number; sessions: number; events: number }[];
+  topDestinations: { searchLabel: string; searches: number; uniqueInstalls: number; avgRadius: number }[];
+  topGolfs: {
+    golfId: string;
+    golfName: string;
+    views: number;
+    mapClicks: number;
+    favorites: number;
+    websiteClicks: number;
+    callClicks: number;
+    directionsClicks: number;
+    shares: number;
+    bookClicks: number;
+    bookConfirmed: number;
+    totalInteractions: number;
+  }[];
+  eventBreakdown: { eventType: string; count: number; uniqueInstalls: number }[];
+  recentEvents: {
+    id: number;
+    createdAt: string;
+    eventType: string;
+    platform: 'web' | 'ios';
+    path: string | null;
+    golfId: string | null;
+    golfName: string | null;
+    country: string | null;
+    region: string | null;
+    city: string | null;
+    searchLabel: string | null;
+    radiusKm: number | null;
+    meta: Record<string, unknown> | null;
+    userName: string | null;
+    userEmail: string | null;
+  }[];
+}
+
 /** Signalement vu par l'administration (regroupé par contenu signalé) */
 export interface AdminReport {
   id: number;
@@ -327,8 +405,11 @@ export const api = {
     const p = await request<{ credentials: boolean; email: boolean; google: boolean; apple: boolean }>('/auth-providers');
     return isNative() ? { ...p, email: false, google: false, apple: false } : p;
   },
-  register: (body: { email: string; password: string; name: string; lang: string; terms: true }) =>
-    request<{ ok: true }>('/account/register', { method: 'POST', body: JSON.stringify(body) }),
+  register: async (body: { email: string; password: string; name: string; lang: string; terms: true }) => {
+    const res = await request<{ ok: true }>('/account/register', { method: 'POST', body: JSON.stringify(body) });
+    trackEvent({ type: 'signup', meta: { lang: body.lang } });
+    return res;
+  },
   updateMe: (body: Partial<{ name: string; handicapIndex: number | null; lang: string }>) =>
     request<{ user: Me }>('/me', { method: 'PATCH', body: JSON.stringify(body) }),
   setAvatar: (dataUrl: string | null) => request<{ user: Me }>('/me/avatar', { method: 'POST', body: JSON.stringify({ dataUrl }) }),
@@ -358,8 +439,13 @@ export const api = {
   searchUsers: (q: string) => request<Friend[]>(`/users/search?${new URLSearchParams({ q })}`),
   requestFriend: (userId: string) => request<{ status: string }>('/friends/request', { method: 'POST', body: JSON.stringify({ userId }) }),
   acceptFriend: (id: string) => request<{ ok: true }>(`/friends/${id}/accept`, { method: 'POST' }),
+  remindFriend: (id: string) => request<{ ok: true }>(`/friends/${encodeURIComponent(id)}/remind`, { method: 'POST' }),
   removeFriend: (id: string) => request<{ ok: true }>(`/friends/${id}`, { method: 'DELETE' }),
-  createOuting: (body: OutingInput) => request<Outing & { matchedEmails?: string[] }>('/outings', { method: 'POST', body: JSON.stringify(body) }),
+  createOuting: async (body: OutingInput) => {
+    const res = await request<Outing & { matchedEmails?: string[] }>('/outings', { method: 'POST', body: JSON.stringify(body) });
+    trackEvent({ type: 'outing_create', golfId: body.golfId, golfName: body.golfName, meta: { players: body.players, friends: body.friendIds.length } });
+    return res;
+  },
   outings: () => request<Outing[]>('/outings'),
   respondOuting: (id: string, response: 'yes' | 'maybe' | 'no') =>
     request<Outing>(`/outings/${id}/respond`, { method: 'POST', body: JSON.stringify({ response }) }),
@@ -413,8 +499,13 @@ export const api = {
       request<{ ok: true }>(`/admin/extractions/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) }),
     validateHours: (value: string) =>
       request<{ valid: boolean }>('/admin/validate-hours', { method: 'POST', body: JSON.stringify({ value }) }),
-    bookingStats: (days: '7' | '30' | '90' | 'all' = '30') =>
-      request<AdminBookingStats>(`/admin/stats/bookings?${q({ days })}`),
-    bookingStatsCsvUrl: (days: '7' | '30' | '90' | 'all' = '30') => `${BASE}/admin/stats/bookings.csv?${q({ days })}`,
+    analyticsOverview: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
+      request<AdminAnalyticsOverview>(`/admin/stats/overview?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`),
+    activityCsvUrl: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
+      `${BASE}/admin/stats/events.csv?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`,
+    bookingStats: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
+      request<AdminBookingStats>(`/admin/stats/bookings?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`),
+    bookingStatsCsvUrl: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
+      `${BASE}/admin/stats/bookings.csv?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`,
   },
 };

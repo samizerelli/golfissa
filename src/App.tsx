@@ -11,6 +11,7 @@ import { OfflineBanner } from './components/OfflineBanner';
 import { PageSkeleton } from './components/PageSkeleton';
 import { isNative, onOpenInApp } from './lib/platform';
 import { refreshPush } from './lib/push';
+import { initAnalytics, trackPageView } from './lib/analytics';
 
 // Pages secondaires chargées à la demande : l'accueil (carte + recherche) s'affiche plus vite
 const named = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) => lazy(() => load().then((m) => ({ default: m[name] })));
@@ -53,6 +54,12 @@ export default function App() {
   const { pathname } = useLocation();
   const { user, loading } = useAuth();
   const { lang } = useI18n();
+  useEffect(() => {
+    initAnalytics();
+  }, []);
+  useEffect(() => {
+    trackPageView(pathname);
+  }, [pathname]);
   // Langue de l'app enregistrée sur le compte : e-mails de notification dans la bonne langue
   useEffect(() => {
     if (user && user.lang !== lang) api.updateMe({ lang }).catch(() => undefined);

@@ -1,0 +1,188 @@
+import { isNative, tokenStore } from './platform';
+
+const BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '') + '/api';
+const INSTALL_KEY = 'gf.iid';
+const SESSION_KEY = 'gf.asid';
+const SESSION_STARTED_KEY = 'gf.asstarted';
+const FLUSH_MS = 15_000;
+const MAX_QUEUE = 15;
+
+export type TrackEventType =
+  | 'session_start'
+  | 'page_view'
+  | 'search'
+  | 'golf_view'
+  | 'golf_map_click'
+  | 'golf_book_click'
+  | 'golf_website_click'
+  | 'golf_call_click'
+  | 'golf_directions_click'
+  | 'golf_share'
+  | 'golf_favorite'
+  | 'filter_change'
+  | 'friend_request'
+  | 'friend_remind'
+  | 'contact_invite'
+  | 'outing_create'
+  | 'signup';
+
+export interface TrackEventInput {
+  type: TrackEventType;
+  path?: string | null;
+  golfId?: string | null;
+  golfName?: string | null;
+  searchLabel?: string | null;
+  searchLat?: number | null;
+  searchLon?: number | null;
+  radiusKm?: number | null;
+  meta?: Record<string, string | number | boolean | null> | null;
+}
+
+function randomId(bytesLen = 12): string {
+  try {
+    const bytes = new Uint8Array(bytesLen);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+  }
+}
+
+export function getInstallId(): string {
+  try {
+    const cur = localStorage.getItem(INSTALL_KEY);
+    if (cur && cur.length >= 8) return cur;
+    const id = randomId(12);
+    localStorage.setItem(INSTALL_KEY, id);
+    return id;
+  } catch {
+    return randomId(12);
+  }
+}
+
+export function getAnalyticsSessionId(): string {
+  try {
+    const cur = sessionStorage.getItem(SESSION_KEY);
+    if (cur && cur.length >= 8) return cur;
+    const id = randomId(10);
+    sessionStorage.setItem(SESSION_KEY, id);
+    return id;
+  } catch {
+    return randomId(10);
+  }
+}
+
+function isAdminRoute(path?: string | null) {
+  const p = path ?? (typeof location !== 'undefined' ? location.pathname : '');
+  return p.startsWith('/admin');
+}
+
+const queue: TrackEventInput[] = [];
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let initialized = false;
+let lastPagePath = '';
+let lastSearchSig = '';
+
+export function flushAnalytics(keepalive = false) {
+  if (!queue.length) return;
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+  const batch = queue.splice(0, 30);
+  const token = isNative() ? tokenStore.get() : null;
+  const payload = {
+    installId: getInstallId(),
+    sessionId: getAnalyticsSessionId(),
+    platform: isNative() ? ('ios' as const) : ('web' as const),
+    lang: typeof navigator !== 'undefined' ? (navigator.language || '').slice(0, 16) : null,
+    appVersion: isNative() ? '1.0.3' : 'web',
+    events: batch,
+  };
+  try {
+    void fetch(`${BASE}/t`, {
+      method: 'POST',
+      credentials: isNative() ? 'omit' : 'include',
+      keepalive,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-GF-CSRF': '1',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    }).catch(() => undefined);
+  } catch {
+    /* ignore network / unload errors */
+  }
+}
+
+export function trackEvent(ev: TrackEventInput) {
+  if (typeof window === 'undefined') return;
+  const path = ev.path ?? location.pathname;
+  if (isAdminRoute(path)) return;
+  queue.push({ ...ev, path: path.slice(0, 200) });
+  if (queue.length >= MAX_QUEUE) {
+    flushAnalytics(false);
+    return;
+  }
+  if (!flushTimer) {
+    flushTimer = setTimeout(() => flushAnalytics(false), FLUSH_MS);
+  }
+}
+
+export function initAnalytics() {
+  if (initialized || typeof window === 'undefined') return;
+  initialized = true;
+  if (!isAdminRoute(location.pathname)) {
+    try {
+      if (!sessionStorage.getItem(SESSION_STARTED_KEY)) {
+        sessionStorage.setItem(SESSION_STARTED_KEY, '1');
+        trackEvent({ type: 'session_start', path: location.pathname });
+        flushAnalytics(false);
+      }
+    } catch {
+      trackEvent({ type: 'session_start', path: location.pathname });
+    }
+  }
+  const onHide = () => {
+    if (document.visibilityState === 'hidden') flushAnalytics(true);
+  };
+  document.addEventListener('visibilitychange', onHide);
+  window.addEventListener('pagehide', () => flushAnalytics(true));
+}
+
+export function trackPageView(path: string) {
+  if (isAdminRoute(path) || path === lastPagePath) return;
+  lastPagePath = path;
+  trackEvent({ type: 'page_view', path });
+}
+
+export function trackSearch(input: {
+  searchLabel: string | null;
+  searchLat: number;
+  searchLon: number;
+  radiusKm: number;
+  resultCount: number;
+  holes?: string;
+  players?: number;
+  onlyFavorites?: boolean;
+}) {
+  const lat = Math.round(input.searchLat * 100) / 100;
+  const lon = Math.round(input.searchLon * 100) / 100;
+  const sig = `${lat},${lon},${input.radiusKm},${input.searchLabel ?? ''}`;
+  if (sig === lastSearchSig) return;
+  lastSearchSig = sig;
+  trackEvent({
+    type: 'search',
+    searchLabel: input.searchLabel?.slice(0, 160) ?? null,
+    searchLat: lat,
+    searchLon: lon,
+    radiusKm: input.radiusKm,
+    meta: {
+      results: input.resultCount,
+      holes: input.holes ?? 'all',
+      players: input.players ?? 2,
+      onlyFavorites: Boolean(input.onlyFavorites),
+    },
+  });
+}

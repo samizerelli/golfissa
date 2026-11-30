@@ -48,16 +48,71 @@ export function guestFromInput(raw: string): ExternalGuest | null {
 
 export const canPickContact = () => isNative();
 
+let cachedDeviceContacts: ExternalGuest[] | null = null;
+
+function mapContact(c: {
+  contactId: string;
+  name?: { display?: string | null; given?: string | null; family?: string | null } | null;
+  phones?: { type?: string; number?: string | null }[] | null;
+  emails?: { address?: string | null }[] | null;
+}): ExternalGuest | null {
+  const phones = c.phones ?? [];
+  const phone = (phones.find((p) => p.type === 'mobile') ?? phones[0])?.number?.trim() || null;
+  const email = c.emails?.find((e) => e.address?.trim())?.address?.trim().toLowerCase() || null;
+  const name = c.name?.display?.trim() || [c.name?.given, c.name?.family].filter(Boolean).join(' ').trim() || phone || email || '';
+  if (!name) return null;
+  return { key: `contact-${c.contactId}`, name, phone, email };
+}
+
+/**
+ * Lit les contacts de l'iPhone localement (en mémoire uniquement, jamais envoyés au serveur).
+ * Si `requestIfNeeded` est faux, ne déclenche pas la pop-up iOS si la permission n'est pas encore accordée.
+ */
+export async function loadDeviceContacts(requestIfNeeded = false): Promise<{ status: 'ok' | 'prompt' | 'denied'; contacts: ExternalGuest[] }> {
+  if (!isNative()) return { status: 'denied', contacts: [] };
+  if (cachedDeviceContacts) return { status: 'ok', contacts: cachedDeviceContacts };
+  const { Contacts } = await import('@capacitor-community/contacts');
+  try {
+    let perm = (await Contacts.checkPermissions()).contacts;
+    if (perm !== 'granted' && perm !== 'limited') {
+      if (!requestIfNeeded) return { status: perm === 'denied' ? 'denied' : 'prompt', contacts: [] };
+      perm = (await Contacts.requestPermissions()).contacts;
+      if (perm !== 'granted' && perm !== 'limited') return { status: 'denied', contacts: [] };
+    }
+    const { contacts } = await Contacts.getContacts({ projection: { name: true, phones: true, emails: true } });
+    const list = contacts
+      .map(mapContact)
+      .filter((x): x is ExternalGuest => !!x && Boolean(x.phone || x.email || x.name))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    cachedDeviceContacts = list;
+    return { status: 'ok', contacts: list };
+  } catch {
+    return { status: 'denied', contacts: [] };
+  }
+}
+
+const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+export function searchDeviceContacts(contacts: ExternalGuest[], query: string, limit = 10): ExternalGuest[] {
+  const q = fold(query.trim());
+  if (q.length < 2) return [];
+  const digits = query.replace(/\D/g, '');
+  return contacts
+    .filter((c) => {
+      if (fold(c.name).includes(q)) return true;
+      if (c.email && fold(c.email).includes(q)) return true;
+      if (digits.length >= 3 && c.phone && c.phone.replace(/\D/g, '').includes(digits)) return true;
+      return false;
+    })
+    .slice(0, limit);
+}
+
 /** Ouvre le carnet d'adresses de l'iPhone et renvoie le contact choisi (mobile de préférence), ou null si annulé. */
 export async function pickContact(): Promise<ExternalGuest | null> {
   const { Contacts } = await import('@capacitor-community/contacts');
   try {
     const { contact: c } = await Contacts.pickContact({ projection: { name: true, phones: true, emails: true } });
-    const phones = c.phones ?? [];
-    const phone = (phones.find((p) => p.type === 'mobile') ?? phones[0])?.number ?? null;
-    const email = c.emails?.[0]?.address?.toLowerCase() ?? null;
-    const name = c.name?.display || [c.name?.given, c.name?.family].filter(Boolean).join(' ') || phone || email || '—';
-    return { key: `contact-${c.contactId}`, name, phone, email };
+    return mapContact(c);
   } catch {
     // Annulé, ou accès aux contacts refusé
     return null;

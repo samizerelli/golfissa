@@ -1,15 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CalendarPlus, Check, ChevronRight, Copy, FileText, Flag, LifeBuoy, Lock, Mail, Search, Share2, ShieldCheck, UserPlus, Wrench, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Bell, BookUser, CalendarPlus, Check, ChevronRight, Copy, FileText, Flag, LifeBuoy, Lock, Mail, MessageCircle, Search, Share2, ShieldCheck, Smartphone, UserPlus, Wrench, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { downloadIcs } from '../lib/calendar';
+import { canPickContact, loadDeviceContacts, mailLink, pickContact, searchDeviceContacts, smsLink, whatsappLink, type ExternalGuest } from '../lib/contacts';
 import { isNative, PUBLIC_ORIGIN } from '../lib/platform';
 import { shareLink } from '../lib/share';
 import { useAuth } from '../lib/auth';
 import { enablePush, lastPushError, pushState, retryPush, type PushState } from '../lib/push';
 import { CURRENCIES, type Currency } from '../../shared/types';
 import { LANGS, useI18n } from '../i18n';
-import { api, type Notification, type Outing } from '../lib/api';
+import { api, ApiError, type Notification, type Outing } from '../lib/api';
+import { trackEvent } from '../lib/analytics';
 import { useFavorites } from '../lib/favorites';
 import { useSettings, type Theme } from '../lib/settings';
 import { AccountPanel, Avatar } from './AccountPanel';
@@ -227,22 +229,142 @@ export function FriendsBody() {
   }, [q]);
   const results = useQuery({ queryKey: ['user-search', debounced], queryFn: () => api.searchUsers(debounced), enabled: debounced.length >= 3 });
   const refresh = () => qc.invalidateQueries({ queryKey: ['friends'] });
-  const ask = useMutation({ mutationFn: api.requestFriend, onSuccess: refresh });
+  const ask = useMutation({
+    mutationFn: api.requestFriend,
+    onSuccess: () => {
+      trackEvent({ type: 'friend_request' });
+      refresh();
+    },
+  });
   const accept = useMutation({ mutationFn: api.acceptFriend, onSuccess: refresh });
   const remove = useMutation({ mutationFn: api.removeFriend, onSuccess: refresh });
+  const [reminded, setReminded] = useState<Record<string, 'sent' | 'recent'>>({});
+  const remind = useMutation({
+    mutationFn: api.remindFriend,
+    onSuccess: (_, id) => {
+      haptic(16);
+      trackEvent({ type: 'friend_remind' });
+      setReminded((prev) => ({ ...prev, [id]: 'sent' }));
+    },
+    onError: (err, id) => {
+      if ((err as ApiError)?.code === 'already_reminded') {
+        setReminded((prev) => ({ ...prev, [id]: 'recent' }));
+      }
+    },
+  });
   const known = new Set([...(friends.data?.friends ?? []), ...(friends.data?.outgoing ?? []), ...(friends.data?.incoming ?? [])].map((f) => f.id));
   const hcp = (h: number | null) => (h != null ? t('fr.hcp', { h }) : '');
+
+  // Contacts de l'iPhone : recherche locale directe dès la saisie (aucun envoi du carnet au serveur)
+  const [contactsState, setContactsState] = useState<'idle' | 'ok' | 'prompt' | 'denied'>('idle');
+  const [deviceContacts, setDeviceContacts] = useState<ExternalGuest[]>([]);
+  const [pickedContact, setPickedContact] = useState<ExternalGuest | null>(null);
+  const [contactAction, setContactAction] = useState<{ key: string; state: 'checking' | 'sent' | 'invite' } | null>(null);
+
+  useEffect(() => {
+    if (!canPickContact()) return;
+    void loadDeviceContacts(false).then((res) => {
+      setContactsState(res.status);
+      if (res.status === 'ok') setDeviceContacts(res.contacts);
+    });
+  }, []);
+
+  // Dès que l'utilisateur saisit un prénom (≥ 2 lettres) sur iOS, demander l'accès aux contacts si pas encore demandé
+  useEffect(() => {
+    if (!canPickContact() || contactsState !== 'prompt' || debounced.length < 2) return;
+    void loadDeviceContacts(true).then((res) => {
+      setContactsState(res.status);
+      if (res.status === 'ok') setDeviceContacts(res.contacts);
+    });
+  }, [debounced, contactsState]);
+
+  const contactMatches = useMemo(() => {
+    const matched = searchDeviceContacts(deviceContacts, q);
+    if (pickedContact && !matched.some((m) => m.key === pickedContact.key)) {
+      return [pickedContact, ...matched];
+    }
+    return matched;
+  }, [deviceContacts, q, pickedContact]);
+
+  const appInviteText = t('fr.inviteText', { url: PUBLIC_ORIGIN });
+  const appInviteSubject = t('fr.inviteSubject');
+
+  const handleAddContact = async (c: ExternalGuest) => {
+    haptic();
+    if (c.email) {
+      setContactAction({ key: c.key, state: 'checking' });
+      try {
+        const users = await api.searchUsers(c.email);
+        const existing = users[0];
+        if (existing) {
+          if (!known.has(existing.id)) await ask.mutateAsync(existing.id);
+          setContactAction({ key: c.key, state: 'sent' });
+          return;
+        }
+      } catch {
+        /* fallback to external invite */
+      }
+    }
+    setContactAction({ key: c.key, state: 'invite' });
+  };
+
+  const openContactPicker = async () => {
+    haptic();
+    const c = await pickContact();
+    if (c) {
+      setPickedContact(c);
+      void handleAddContact(c);
+    }
+  };
 
   return (
     <>
       <section className="space-y-2">
-        <h3 className="text-sm font-semibold">{t('fr.add')}</h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold">{t('fr.add')}</h3>
+          {canPickContact() && (
+            <button
+              type="button"
+              onClick={() => void openContactPicker()}
+              className="inline-flex items-center gap-1 rounded-full bg-card-2 px-2.5 py-1 text-xs font-semibold text-fairway-700 hover:opacity-80 dark:text-fairway-300"
+            >
+              <BookUser className="size-3.5" aria-hidden /> {t('fr.fromContacts')}
+            </button>
+          )}
+        </div>
         <label className="frost flex h-12 items-center gap-2 rounded-full px-4">
           <Search className="size-4 text-muted" aria-hidden />
           <span className="sr-only">{t('fr.add')}</span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('fr.searchHint')} className="min-w-0 flex-1 bg-transparent text-base focus:outline-none" />
+          <input
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              if (pickedContact) setPickedContact(null);
+            }}
+            placeholder={t('fr.searchHint')}
+            className="min-w-0 flex-1 bg-transparent text-base focus:outline-none"
+          />
+          {q && (
+            <button type="button" onClick={() => { setQ(''); setPickedContact(null); }} className="text-muted hover:text-ink" aria-label={t('common.close')}>
+              <X className="size-4" aria-hidden />
+            </button>
+          )}
         </label>
-        {debounced.length >= 3 && results.data?.length === 0 && <p className="text-sm text-muted">{t('fr.noResult')}</p>}
+        {canPickContact() && contactsState === 'prompt' && q.trim().length > 0 && (
+          <button
+            type="button"
+            onClick={() =>
+              void loadDeviceContacts(true).then((res) => {
+                setContactsState(res.status);
+                if (res.status === 'ok') setDeviceContacts(res.contacts);
+              })
+            }
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-link hover:underline"
+          >
+            <BookUser className="size-3.5" aria-hidden /> {t('fr.enableContacts')}
+          </button>
+        )}
+        {debounced.length >= 3 && results.data?.length === 0 && contactMatches.length === 0 && <p className="text-sm text-muted">{t('fr.noResult')}</p>}
         <ul className="space-y-2">
           {results.data?.map((u) => (
             <li key={u.id} className={row}>
@@ -257,6 +379,72 @@ export function FriendsBody() {
               )}
             </li>
           ))}
+          {contactMatches.map((c) => {
+            const act = contactAction?.key === c.key ? contactAction.state : null;
+            return (
+              <li key={c.key} className="frost space-y-2 rounded-[20px] p-2.5 pr-3">
+                <div className="flex items-center gap-3">
+                  <Avatar src={null} name={c.name} size={40} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{c.name}</span>
+                    <span className="block truncate text-xs text-muted">{c.email ?? c.phone ?? t('fr.fromContacts')}</span>
+                  </span>
+                  {act === 'sent' ? (
+                    <Badge tone="green">{t('fr.sent')}</Badge>
+                  ) : act === 'invite' ? null : (
+                    <Button size="sm" onClick={() => void handleAddContact(c)} disabled={act === 'checking'}>
+                      <UserPlus className="size-4" aria-hidden /> {t('fr.ask')}
+                    </Button>
+                  )}
+                </div>
+                {act === 'invite' && (
+                  <div className="flex flex-wrap gap-1.5 pl-1">
+                    {c.phone && (
+                      <a
+                        href={whatsappLink(c.phone, appInviteText)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => trackEvent({ type: 'contact_invite', meta: { channel: 'whatsapp' } })}
+                        className={buttonClass('primary', 'sm')}
+                      >
+                        <MessageCircle className="size-3.5" aria-hidden /> WhatsApp
+                      </a>
+                    )}
+                    {c.phone && (
+                      <a
+                        href={smsLink(c.phone, appInviteText)}
+                        onClick={() => trackEvent({ type: 'contact_invite', meta: { channel: 'sms' } })}
+                        className={buttonClass('secondary', 'sm')}
+                      >
+                        <Smartphone className="size-3.5" aria-hidden /> SMS
+                      </a>
+                    )}
+                    {c.email && (
+                      <a
+                        href={mailLink(c.email, appInviteSubject, appInviteText)}
+                        onClick={() => trackEvent({ type: 'contact_invite', meta: { channel: 'email' } })}
+                        className={buttonClass('secondary', 'sm')}
+                      >
+                        <Mail className="size-3.5" aria-hidden /> E-mail
+                      </a>
+                    )}
+                    {!c.phone && !c.email && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          trackEvent({ type: 'contact_invite', meta: { channel: 'share' } });
+                          void shareLink({ title: 'GolFissa', text: appInviteText, url: PUBLIC_ORIGIN });
+                        }}
+                        className={buttonClass('primary', 'sm')}
+                      >
+                        <Share2 className="size-3.5" aria-hidden /> {t('fr.inviteApp')}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </section>
 
@@ -306,12 +494,35 @@ export function FriendsBody() {
       {!!friends.data?.outgoing.length && (
         <section className="space-y-2">
           <h3 className="text-sm font-semibold text-muted">{t('fr.outgoing')}</h3>
-          <ul className="flex flex-wrap gap-1.5">
-            {friends.data.outgoing.map((f) => (
-              <li key={f.id}>
-                <Badge>{f.name}</Badge>
-              </li>
-            ))}
+          <ul className="space-y-2">
+            {friends.data.outgoing.map((f) => {
+              const st = reminded[f.id];
+              const busy = remind.isPending && remind.variables === f.id;
+              return (
+                <li key={f.id} className={row}>
+                  <Avatar src={f.image} name={f.name} size={36} />
+                  <span className="min-w-0 flex-1 truncate font-medium">{f.name}</span>
+                  {st ? (
+                    <Badge tone={st === 'sent' ? 'green' : 'neutral'}>
+                      {st === 'sent' ? t('fr.reminded') : t('fr.alreadyReminded')}
+                    </Badge>
+                  ) : (
+                    <Button size="sm" onClick={() => remind.mutate(f.id)} disabled={busy}>
+                      <Bell className="size-3.5" aria-hidden /> {t('fr.remind')}
+                    </Button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => remove.mutate(f.id)}
+                    className="grid size-9 place-items-center rounded-full text-muted hover:bg-card-2 hover:text-ink"
+                    aria-label={t('fr.cancelRequest')}
+                    title={t('fr.cancelRequest')}
+                  >
+                    <X className="size-4" aria-hidden />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

@@ -112,9 +112,36 @@ export function Intro({ onClose }: { onClose: () => void }) {
       aria-modal="true"
       aria-labelledby="intro-title"
     >
-      <h1 id="intro-title" className="text-center text-[34px] leading-none tracking-tight">
-        Gol<span className="text-gold-400">Fissa</span>
-      </h1>
+      <div className="flex flex-col items-center gap-2">
+        <h1 id="intro-title" className="text-center text-[34px] leading-none tracking-tight">
+          Gol<span className="text-gold-400">Fissa</span>
+        </h1>
+        <p className="inline-flex items-center gap-2 text-[17px] font-light italic tracking-wide">
+          <svg viewBox="0 0 56 18" className="h-3.5 w-11 shrink-0" aria-hidden="true">
+            <defs>
+              <linearGradient id="speed-w" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="0" />
+                <stop offset="100%" stopColor="#f5f8f6" stopOpacity="0.92" />
+              </linearGradient>
+              <linearGradient id="speed-m" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="0" />
+                <stop offset="100%" stopColor="#ece8d8" stopOpacity="0.85" />
+              </linearGradient>
+              <linearGradient id="speed-g" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#daaf58" stopOpacity="0" />
+                <stop offset="100%" stopColor="#daaf58" stopOpacity="0.92" />
+              </linearGradient>
+            </defs>
+            <polygon points="0,3 54,1.8 54,4.2" fill="url(#speed-w)" />
+            <polygon points="10,9 54,7.9 54,10.1" fill="url(#speed-m)" />
+            <polygon points="20,15 54,14 54,16" fill="url(#speed-g)" />
+          </svg>
+          <span>
+            <span className="text-white/95">Fissa...</span>{' '}
+            <span className="text-gold-400">Fissa...</span>
+          </span>
+        </p>
+      </div>
 
       <div className="flex flex-col items-center gap-8">
         <button

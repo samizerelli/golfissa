@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { ArrowLeft, CalendarCheck, ExternalLink, Globe, Mail, MapPin, MessageCircle, Navigation, Pencil, Phone, Search } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Currency, GolfDetail } from '../../shared/types';
@@ -10,6 +11,7 @@ import { RatingLine } from '../components/ResultsList';
 import { Badge, Button, buttonClass, cx, haptic, Notice } from '../components/ui';
 import { useI18n } from '../i18n';
 import { api, ApiError, type BookingChannel } from '../lib/api';
+import { trackEvent } from '../lib/analytics';
 import { bookingChoices } from '../lib/booking';
 import { startBookingAttempt } from '../lib/bookingTrack';
 import { haversineKm } from '../lib/geo';
@@ -226,6 +228,11 @@ export function GolfPage() {
   const q = useQuery({ queryKey: ['golf', id], queryFn: () => api.golf(id), retry: (n, e) => n < 1 && (e as ApiError).status !== 404 });
   const session = useQuery({ queryKey: ['admin-session'], queryFn: api.admin.session, staleTime: 60_000, retry: false });
 
+  useEffect(() => {
+    if (!q.data) return;
+    trackEvent({ type: 'golf_view', golfId: q.data.id, golfName: q.data.name || null });
+  }, [q.data?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const fromApp = hasAppHistory();
   const backLabel = fromApp ? t('nav.back') : t('detail.back');
   const goBack = () => (fromApp ? navigate(-1) : navigate('/'));
@@ -323,12 +330,22 @@ export function GolfPage() {
 
         <div className="flex gap-2">
           {g.phone && (
-            <a href={telHref(g.phone)} className={cx(buttonClass('secondary', 'sm'), 'h-11 flex-1')}>
+            <a
+              href={telHref(g.phone)}
+              onClick={() => trackEvent({ type: 'golf_call_click', golfId: g.id, golfName: name })}
+              className={cx(buttonClass('secondary', 'sm'), 'h-11 flex-1')}
+            >
               <Phone className="size-4" aria-hidden /> {t('action.call')}
             </a>
           )}
           {g.website && (
-            <a href={g.website} target="_blank" rel="noopener noreferrer" className={cx(buttonClass('secondary', 'sm'), 'h-11 flex-1')}>
+            <a
+              href={g.website}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => trackEvent({ type: 'golf_website_click', golfId: g.id, golfName: name })}
+              className={cx(buttonClass('secondary', 'sm'), 'h-11 flex-1')}
+            >
               <Globe className="size-4" aria-hidden /> {t('action.website')}
             </a>
           )}
@@ -336,6 +353,7 @@ export function GolfPage() {
             href={directionsUrl(g.lat, g.lon, g.name)}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => trackEvent({ type: 'golf_directions_click', golfId: g.id, golfName: name })}
             className={cx(buttonClass('secondary', 'sm'), 'h-11 flex-1')}
           >
             <Navigation className="size-4" aria-hidden /> {t('action.directions')}

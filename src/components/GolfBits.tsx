@@ -12,6 +12,7 @@ import { useSearch } from '../state/search';
 import { BookingButton } from './BookingButton';
 import { Badge, buttonClass, cx, haptic } from './ui';
 import { shareLink } from '../lib/share';
+import { trackEvent } from '../lib/analytics';
 
 const PLACEHOLDER_PALETTES = [
   { skyA: '#c6def2', skyB: '#eef5fb', back: '#8fc7b0', hillA: '#4f9a7f', hillB: '#1f5d4a', green: '#b0d5c6', flag: '#d9c7a0' },
@@ -231,6 +232,7 @@ export function FavoriteButton({ golf, compact = false, className }: { golf: Gol
         e.stopPropagation();
         toggle(golf);
         haptic(fav ? 6 : 14);
+        trackEvent({ type: 'golf_favorite', golfId: golf.id, golfName: golf.name || null, meta: { added: !fav } });
       }}
       aria-pressed={fav}
       aria-label={fav ? t('action.unfavorite') : t('action.favorite')}
@@ -258,6 +260,7 @@ export function ShareButton({ golf, variant = 'secondary' }: { golf: GolfSummary
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const share = async () => {
+    trackEvent({ type: 'golf_share', golfId: golf.id, golfName: golf.name || null });
     const url = `${PUBLIC_ORIGIN}/golf/${encodeURIComponent(golf.id)}`;
     const text = t('share.text', { name: golf.name });
     if ((await shareLink({ title: golf.name, text, url })) !== 'unsupported') return;
@@ -296,14 +299,29 @@ export function GolfActions({ golf, size = 'sm', showDirections = true }: { golf
     <div className={cx('flex gap-2', size === 'sm' ? 'no-scrollbar -mx-4 overflow-x-auto px-4' : 'flex-wrap')}>
       <BookingButton golf={golf} size={size} />
       {showDirections && (
-        <a href={directionsUrl(golf.lat, golf.lon, golf.name)} {...ext} onClick={stop} className={buttonClass('secondary', size)}>
+        <a
+          href={directionsUrl(golf.lat, golf.lon, golf.name)}
+          {...ext}
+          onClick={(e) => {
+            stop(e);
+            trackEvent({ type: 'golf_directions_click', golfId: golf.id, golfName: golf.name || null });
+          }}
+          className={buttonClass('secondary', size)}
+        >
           <Navigation className="size-4" aria-hidden />
           {t('action.directions')}
           <span className="sr-only">{t('action.opensNewTab')}</span>
         </a>
       )}
       {golf.phone ? (
-        <a href={telHref(golf.phone)} onClick={stop} className={buttonClass('secondary', size)}>
+        <a
+          href={telHref(golf.phone)}
+          onClick={(e) => {
+            stop(e);
+            trackEvent({ type: 'golf_call_click', golfId: golf.id, golfName: golf.name || null });
+          }}
+          className={buttonClass('secondary', size)}
+        >
           <Phone className="size-4" aria-hidden />
           {t('action.call')}
         </a>
@@ -315,7 +333,15 @@ export function GolfActions({ golf, size = 'sm', showDirections = true }: { golf
         </span>
       )}
       {golf.website && (
-        <a href={golf.website} {...ext} onClick={stop} className={buttonClass('secondary', size)}>
+        <a
+          href={golf.website}
+          {...ext}
+          onClick={(e) => {
+            stop(e);
+            trackEvent({ type: 'golf_website_click', golfId: golf.id, golfName: golf.name || null });
+          }}
+          className={buttonClass('secondary', size)}
+        >
           <Globe className="size-4" aria-hidden />
           {t('action.website')}
           <span className="sr-only">{t('action.opensNewTab')}</span>

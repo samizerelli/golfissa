@@ -213,17 +213,17 @@ function CompactPrice({ golf, criteria, avail }: { golf: GolfSummary; criteria: 
   const shown = lowestCardPrice(golf, criteria, avail, convert);
   if (!shown) {
     return (
-      <span className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap text-muted">
-        <span className="text-[15px] font-semibold tracking-tight tabular-nums">{`${CURRENCY_SYM[currency]}--.--`}</span>
-        <span className="text-[11px]"> {t('s2.perPerson')}</span>
+      <span className="ml-auto shrink-0 text-right leading-none whitespace-nowrap text-muted">
+        <span className="text-[13px] font-semibold tracking-tight tabular-nums">{`${CURRENCY_SYM[currency]}--.--`}</span>
+        <span className="text-[10px]"> {t('s2.perPerson')}</span>
       </span>
     );
   }
   return (
-    <span className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap">
-      <span className="text-[11px] text-muted">{t('s2.from')} </span>
-      <span className="text-[17px] font-semibold tracking-tight tabular-nums">{money(shown.amount, shown.currency).text}</span>
-      <span className="text-[11px] text-muted"> {t('s2.perPerson')}</span>
+    <span className="ml-auto shrink-0 text-right leading-none whitespace-nowrap">
+      <span className="text-[10px] text-muted">{t('s2.from')} </span>
+      <span className="text-[15px] font-semibold tracking-tight tabular-nums">{money(shown.amount, shown.currency).text}</span>
+      <span className="text-[10px] text-muted"> {t('s2.perPerson')}</span>
     </span>
   );
 }
@@ -249,14 +249,21 @@ const ResultCard = forwardRef<
           onClick={onOpen}
           onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen())}
           aria-label={`${name} — ${t('s2.choose')}`}
-          className={cx('frost glass-interactive flex cursor-pointer items-center gap-2.5 rounded-[18px] px-3 py-2.5', dimmed && 'opacity-70', selected && 'shadow-[0_0_0_2px_#7fb6e6]')}
+          className={cx('frost glass-interactive flex cursor-pointer items-center rounded-[18px] px-3 py-2', dimmed && 'opacity-70', selected && 'shadow-[0_0_0_2px_#7fb6e6]')}
         >
           <div className="min-w-0 flex-1 space-y-1.5">
-            <h3 className="truncate text-[15px] leading-snug">{name}</h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="min-w-0 flex-1 truncate text-[15px] leading-snug">{name}</h3>
+              {liveAvailable || online || golf.website || golf.name ? (
+                <BookingButton golf={golf} avail={avail} compact />
+              ) : golf.phone ? (
+                <ContactClub golf={golf} compact />
+              ) : null}
+            </div>
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1.5">
                 <RatingBadge golf={golf} />
-                <p className="truncate text-xs text-muted tabular-nums">
+                <p className="truncate text-[11px] text-muted tabular-nums">
                   {[
                     golf.distanceKm !== undefined ? t('card.km', { d: golf.distanceKm.toLocaleString(locale) }) : null,
                     travel?.durationMin != null ? (travel.estimated ? t('card.driveEst', { m: travel.durationMin }) : t('card.drive', { m: travel.durationMin })) : null,
@@ -266,13 +273,6 @@ const ResultCard = forwardRef<
                     .join(' · ')}
                 </p>
               </div>
-              {liveAvailable || online || golf.website || golf.name ? (
-                <BookingButton golf={golf} avail={avail} compact />
-              ) : golf.phone ? (
-                <ContactClub golf={golf} compact />
-              ) : null}
-            </div>
-            <div className="flex items-center justify-end">
               <CompactPrice golf={golf} criteria={criteria} avail={avail} />
             </div>
           </div>
@@ -292,34 +292,16 @@ const ResultCard = forwardRef<
         onFocus={() => onHover(true)}
         aria-label={`${name} — ${t('s2.choose')}`}
         className={cx(
-          'frost glass-interactive flex cursor-pointer gap-3 rounded-[24px] px-3.5 py-3',
+          'frost glass-interactive flex cursor-pointer gap-3 rounded-[22px] px-3.5 py-2.5',
           dimmed && 'opacity-70',
           selected && 'shadow-[0_0_0_2px_#7fb6e6,0_12px_32px_rgba(31,70,110,0.18)]',
         )}
       >
         <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="flex items-center gap-2">
-            <h3 className="min-w-0 flex-1 text-[16px] leading-snug [overflow-wrap:anywhere]">{name}</h3>
-            {golf.isDemo && <Badge tone="demo">{t('demo.badge')}</Badge>}
-          </div>
           <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <RatingBadge golf={golf} />
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted tabular-nums">
-                {golf.distanceKm !== undefined && (
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin className="size-3.5" aria-hidden />
-                    {t('card.km', { d: golf.distanceKm.toLocaleString(locale) })}
-                  </span>
-                )}
-                {travel?.durationMin != null && (
-                  <span className="inline-flex items-center gap-1">
-                    <Car className="size-3.5" aria-hidden />
-                    {travel.estimated ? t('card.driveEst', { m: travel.durationMin }) : t('card.drive', { m: travel.durationMin })}
-                  </span>
-                )}
-                {golf.holes && <span>{t('card.holes', { n: golf.holes })}</span>}
-              </p>
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <h3 className="min-w-0 truncate text-[16px] leading-snug">{name}</h3>
+              {golf.isDemo && <Badge tone="demo">{t('demo.badge')}</Badge>}
             </div>
             <span className="flex shrink-0 items-center gap-1">
               {liveAvailable || online || golf.website || golf.name ? (
@@ -330,7 +312,25 @@ const ResultCard = forwardRef<
               <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
             </span>
           </div>
-          <div className="flex items-center justify-end">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <RatingBadge golf={golf} />
+              <p className="flex min-w-0 items-center gap-x-2 truncate text-xs text-muted tabular-nums">
+                {golf.distanceKm !== undefined && (
+                  <span className="inline-flex shrink-0 items-center gap-1">
+                    <MapPin className="size-3.5" aria-hidden />
+                    {t('card.km', { d: golf.distanceKm.toLocaleString(locale) })}
+                  </span>
+                )}
+                {travel?.durationMin != null && (
+                  <span className="inline-flex shrink-0 items-center gap-1">
+                    <Car className="size-3.5" aria-hidden />
+                    {travel.estimated ? t('card.driveEst', { m: travel.durationMin }) : t('card.drive', { m: travel.durationMin })}
+                  </span>
+                )}
+                {golf.holes && <span className="shrink-0">{t('card.holes', { n: golf.holes })}</span>}
+              </p>
+            </div>
             <PricePerPerson golf={golf} criteria={criteria} avail={avail} inCard />
           </div>
         </div>

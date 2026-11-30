@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { GlassFx } from './components/glass';
 import { RailProvider, useRail } from './components/ActionRail';
+import { BookingReturnPrompt } from './components/BookingReturnPrompt';
 import { hadAccount, Intro, introSeen, markSeen } from './components/Intro';
 import { api } from './lib/api';
 import { useAuth } from './lib/auth';
@@ -71,6 +72,7 @@ export default function App() {
   return (
     <RailProvider>
     {isNative() && <NativeBridge />}
+    <BookingReturnPrompt />
     <div className="flex h-dvh flex-col">
       <GlassFx />
       <OfflineBanner />

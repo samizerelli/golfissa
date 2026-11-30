@@ -1,5 +1,6 @@
 import type {
   Availability,
+  Currency,
   GolfDetail,
   GolfEditable,
   GolfsResponse,
@@ -217,6 +218,54 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 const q = (o: Record<string, string | number>) => new URLSearchParams(Object.entries(o).map(([k, v]) => [k, String(v)]));
 
+export type BookingChannel =
+  | 'club_online'
+  | 'greenfee365'
+  | 'leadingcourses'
+  | 'golfscape'
+  | 'golfnow'
+  | 'website'
+  | 'search'
+  | 'email'
+  | 'whatsapp'
+  | 'phone';
+
+export interface BookingEvent {
+  id: string;
+  golfId: string;
+  golfName: string;
+  channel: BookingChannel;
+  platform: 'web' | 'ios';
+  playDate: string | null;
+  timeFrom: string | null;
+  players: number | null;
+  estimatedPrice: number | null;
+  currency: Currency | null;
+  status: 'attempted' | 'confirmed' | 'not_booked';
+  outingId: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+  userName?: string | null;
+  userEmail?: string | null;
+}
+
+export interface AdminBookingStats {
+  summary: {
+    totalAttempts: number;
+    confirmed: number;
+    notBooked: number;
+    pending: number;
+    conversionRate: number;
+    withInvites: number;
+    webCount: number;
+    iosCount: number;
+  };
+  byChannel: { channel: string; attempts: number; confirmed: number }[];
+  byDay: { day: string; attempts: number; confirmed: number }[];
+  topGolfs: { golfId: string; golfName: string; attempts: number; confirmed: number }[];
+  recent: BookingEvent[];
+}
+
 /** Signalement vu par l'administration (regroupé par contenu signalé) */
 export interface AdminReport {
   id: number;
@@ -246,6 +295,30 @@ export const api = {
   geoip: () => request<{ lat: number; lon: number; city: string | null; country: string | null }>('/geoip'),
   addReview: (id: string, body: { author: string; rating: number; comment: string }) =>
     request<{ id: number }>(`/golfs/${encodeURIComponent(id)}/reviews`, { method: 'POST', body: JSON.stringify(body) }),
+  bookingAttempt: (body: {
+    golfId: string;
+    golfName: string;
+    channel: BookingChannel;
+    platform: 'web' | 'ios';
+    sessionId: string;
+    playDate?: string | null;
+    timeFrom?: string | null;
+    players?: number | null;
+    estimatedPrice?: number | null;
+    currency?: Currency | null;
+  }) => request<{ id: string }>('/bookings/attempt', { method: 'POST', body: JSON.stringify(body) }),
+  bookingResolve: (
+    id: string,
+    body: {
+      status: 'confirmed' | 'not_booked';
+      sessionId: string;
+      playDate?: string | null;
+      timeFrom?: string | null;
+      players?: number | null;
+      outingId?: string | null;
+    },
+  ) => request<{ ok: true }>(`/bookings/${encodeURIComponent(id)}/resolve`, { method: 'POST', body: JSON.stringify(body) }),
+  myBookings: () => request<BookingEvent[]>('/me/bookings'),
 
   me: () => request<{ user: Me | null }>('/me'),
   // App iOS : e-mail + mot de passe seulement pour l'instant (lien magique et Google/Apple reposent sur des cookies
@@ -340,5 +413,8 @@ export const api = {
       request<{ ok: true }>(`/admin/extractions/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) }),
     validateHours: (value: string) =>
       request<{ valid: boolean }>('/admin/validate-hours', { method: 'POST', body: JSON.stringify({ value }) }),
+    bookingStats: (days: '7' | '30' | '90' | 'all' = '30') =>
+      request<AdminBookingStats>(`/admin/stats/bookings?${q({ days })}`),
+    bookingStatsCsvUrl: (days: '7' | '30' | '90' | 'all' = '30') => `${BASE}/admin/stats/bookings.csv?${q({ days })}`,
   },
 };

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, CalendarPlus, Check, ChevronRight, Copy, FileText, LifeBuoy, Lock, Mail, Search, Share2, ShieldCheck, UserPlus, Wrench, X } from 'lucide-react';
+import { Bell, CalendarPlus, Check, ChevronRight, Copy, FileText, Flag, LifeBuoy, Lock, Mail, Search, Share2, ShieldCheck, UserPlus, Wrench, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { downloadIcs } from '../lib/calendar';
@@ -149,16 +149,51 @@ function OutingCard({ o }: { o: Outing }) {
 }
 
 export function OutingsBody() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const { setOpen } = useRail();
   const q = useQuery({ queryKey: ['outings'], queryFn: api.outings });
-  if (q.isLoading) return <div className="skeleton h-28 w-full rounded-[22px]" aria-hidden />;
-  if (!q.data?.length) return <p className="text-sm text-muted">{t('out.empty')}</p>;
+  const bookingsQ = useQuery({ queryKey: ['my-bookings'], queryFn: api.myBookings });
+  if (q.isLoading && bookingsQ.isLoading) return <div className="skeleton h-28 w-full rounded-[22px]" aria-hidden />;
   const today = todayStr();
+  const unlinkedBookings = (bookingsQ.data ?? []).filter((b) => !b.outingId && (!b.playDate || b.playDate >= today));
+  const outings = q.data ?? [];
+  if (!outings.length && !unlinkedBookings.length) return <p className="text-sm text-muted">{t('out.empty')}</p>;
   const key = (o: Outing) => o.date + o.timeFrom;
-  const upcoming = q.data.filter((o) => o.date >= today).sort((a, b) => key(a).localeCompare(key(b)));
-  const past = q.data.filter((o) => o.date < today).sort((a, b) => key(b).localeCompare(key(a)));
+  const upcoming = outings.filter((o) => o.date >= today).sort((a, b) => key(a).localeCompare(key(b)));
+  const past = outings.filter((o) => o.date < today).sort((a, b) => key(b).localeCompare(key(a)));
   return (
     <>
+      {unlinkedBookings.length > 0 && (
+        <section className="space-y-2.5">
+          <h3 className="text-[13px] font-semibold tracking-wide text-muted uppercase">{t('book.confirmedSection')}</h3>
+          <ul className="space-y-2.5">
+            {unlinkedBookings.map((b) => {
+              const d = b.playDate ? new Date(`${b.playDate}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' }) : null;
+              const params = new URLSearchParams({ booking: b.id });
+              if (b.playDate) params.set('date', b.playDate);
+              if (b.timeFrom) params.set('time', b.timeFrom);
+              if (b.players) params.set('players', String(b.players));
+              return (
+                <li key={b.id} className="frost flex items-center justify-between gap-3 rounded-[20px] p-3.5">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{b.golfName}</p>
+                    <p className="text-xs text-muted tabular-nums">
+                      {[d, b.timeFrom, b.players ? `${b.players} ${t('s1.players').toLowerCase()}` : null].filter(Boolean).join(' · ')}
+                    </p>
+                  </div>
+                  <Link
+                    to={`/inviter/${encodeURIComponent(b.golfId)}?${params.toString()}`}
+                    onClick={() => setOpen(null)}
+                    className={cx(buttonClass('primary', 'sm'), 'shrink-0')}
+                  >
+                    <Flag className="size-3.5" aria-hidden /> {t('detail.invite')}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       {upcoming.length > 0 && (
         <ul className="space-y-3">
           {upcoming.map((o) => (

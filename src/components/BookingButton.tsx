@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { Check, ExternalLink, Flag, Globe, Mail, MessageCircle, Minus, Phone, Plus, Search, Ticket } from 'lucide-react';
+import { ExternalLink, Globe, Mail, MessageCircle, Minus, Phone, Plus, Search, Ticket } from 'lucide-react';
 import { useState, type MouseEvent, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
-import type { Availability, GolfSummary } from '../../shared/types';
+import type { Availability, Currency, GolfSummary } from '../../shared/types';
 import { useI18n } from '../i18n';
-import { api } from '../lib/api';
+import { api, type BookingChannel } from '../lib/api';
 import { bookingChoices, prefilledBookingUrl, type BookingChoice } from '../lib/booking';
+import { startBookingAttempt } from '../lib/bookingTrack';
 import { cheaperLater } from '../lib/criteria';
 import { internationalDigits as whatsappNumber, telHref } from '../lib/links';
 import { useSearch } from '../state/search';
@@ -15,6 +15,15 @@ import { Badge, buttonClass, cx, Dialog, haptic } from './ui';
 const pad = (n: number) => String(n).padStart(2, '0');
 const toDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const toTime = (d: Date) => `${pad(d.getHours())}:${pad(Math.floor(d.getMinutes() / 15) * 15)}`;
+
+export function choiceChannel(c: BookingChoice): BookingChannel {
+  if (c.kind === 'platform') {
+    const p = c.key.split('-')[0];
+    if (p === 'greenfee365' || p === 'leadingcourses' || p === 'golfscape' || p === 'golfnow') return p;
+  }
+  if (c.kind === 'club_online') return 'club_online';
+  return 'website';
+}
 
 function Option({
   href,
@@ -57,47 +66,10 @@ function Option({
   );
 }
 
-/** Proposé uniquement APRÈS que l'utilisateur a cliqué sur une option de réservation. */
-export function AfterBookingPrompt({
-  golf,
-  onClose,
-  onBack,
-}: {
-  golf: GolfSummary;
-  onClose: () => void;
-  onBack?: () => void;
-}) {
-  const { t } = useI18n();
-  const navigate = useNavigate();
-  return (
-    <div className="space-y-4 py-2 text-center">
-      <span className="mx-auto grid size-12 place-items-center rounded-full bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950">
-        <Check className="size-6" aria-hidden />
-      </span>
-      <p className="text-lg font-semibold">{t('book.afterTitle')}</p>
-      <button
-        type="button"
-        onClick={() => {
-          haptic();
-          onClose();
-          navigate(`/inviter/${encodeURIComponent(golf.id)}`, { viewTransition: true });
-        }}
-        className={cx(buttonClass('primary'), 'h-13 w-full text-base')}
-      >
-        <Flag className="size-4" aria-hidden /> {t('detail.invite')}
-      </button>
-      {onBack && (
-        <button type="button" onClick={onBack} className="text-sm font-medium text-link hover:underline">
-          {t('book.backOptions')}
-        </button>
-      )}
-    </div>
-  );
-}
-
 /**
  * Bouton « Réserver » présent sur chaque golf.
- * L'invitation des amis est proposée juste après la réservation (et non avant).
+ * Chaque clic enregistre une tentative (traçabilité) et l'invitation des amis n'est proposée
+ * qu'au retour sur GolFissa si le joueur confirme avoir réellement réservé (BookingReturnPrompt).
  */
 export function BookingButton({
   golf,
@@ -119,8 +91,6 @@ export function BookingButton({
   const [time, setTime] = useState(() => toTime(playAt));
   const [players, setPlayers] = useState(criteria.players);
   const [compareOpen, setCompareOpen] = useState(false);
-  const [afterBook, setAfterBook] = useState(false);
-  const [directAfterOpen, setDirectAfterOpen] = useState(false);
 
   const detail = useQuery({ queryKey: ['golf', golf.id], queryFn: () => api.golf(golf.id), enabled: open, staleTime: 10 * 60_000 });
   const email = detail.data?.email ?? null;
@@ -133,6 +103,22 @@ export function BookingButton({
   const subject = t('book.subject', { date: niceDate, time });
   const body = t('book.body', { players, date: niceDate, time, golf: golfLabel });
   const nothing = !golf.bookingUrl && !golf.website && !email && !phone;
+
+  const track = (
+    channel: BookingChannel,
+    opts?: { playDate?: string; timeFrom?: string; players?: number; estimatedPrice?: number | null; currency?: Currency | null },
+  ) => {
+    startBookingAttempt({
+      golfId: golf.id,
+      golfName: golf.name || t('card.unnamed'),
+      channel,
+      playDate: opts?.playDate ?? criteria.date,
+      timeFrom: opts?.timeFrom ?? criteria.timeFrom,
+      players: opts?.players ?? criteria.players,
+      estimatedPrice: opts?.estimatedPrice ?? null,
+      currency: opts?.currency ?? null,
+    });
+  };
 
   const btnCls = compact
     ? 'inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full bg-fairway-700 px-3 text-xs font-semibold text-white whitespace-nowrap shadow-[0_3px_10px_rgba(31,93,74,0.22)] transition-transform active:scale-95 hover:bg-fairway-600 dark:bg-fairway-300 dark:text-fairway-950'
@@ -147,7 +133,6 @@ export function BookingButton({
           onClick={(e: MouseEvent) => {
             e.stopPropagation();
             haptic();
-            setAfterBook(false);
             setCompareOpen(true);
           }}
           className={btnCls}
@@ -156,26 +141,19 @@ export function BookingButton({
           <Ticket className={compact ? 'size-3.5' : 'size-4'} aria-hidden />
           {t('action.book')}
         </button>
-        <Dialog
-          open={compareOpen}
-          onClose={() => {
-            setCompareOpen(false);
-            setAfterBook(false);
-          }}
-          title={golf.name || t('card.unnamed')}
-        >
-          {afterBook ? (
-            <AfterBookingPrompt
-              golf={golf}
-              onClose={() => {
-                setCompareOpen(false);
-                setAfterBook(false);
-              }}
-              onBack={() => setAfterBook(false)}
-            />
-          ) : (
-            <CompareList choices={choices} phone={golf.phone} onBooked={() => setAfterBook(true)} />
-          )}
+        <Dialog open={compareOpen} onClose={() => setCompareOpen(false)} title={golf.name || t('card.unnamed')}>
+          <CompareList
+            choices={choices}
+            phone={golf.phone}
+            onSelectChoice={(c) => {
+              track(choiceChannel(c), { estimatedPrice: c.amount, currency: c.currency });
+              setCompareOpen(false);
+            }}
+            onCall={() => {
+              track('phone');
+              setCompareOpen(false);
+            }}
+          />
         </Dialog>
       </>
     );
@@ -184,28 +162,24 @@ export function BookingButton({
   if (golf.bookingUrl) {
     const link = prefilledBookingUrl(golf.bookingUrl, { date: criteria.date, timeFrom: criteria.timeFrom, timeTo: criteria.timeTo, players: criteria.players });
     const when = new Date(`${criteria.date}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
+    const primaryChoice = choices[0];
     return (
-      <>
-        <a
-          href={link.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={(e: MouseEvent) => {
-            e.stopPropagation();
-            haptic();
-            setDirectAfterOpen(true);
-          }}
-          className={btnCls}
-          title={link.filled.date ? t('book.prefilledFor', { date: when, n: criteria.players }) : t('book.onlineHint')}
-        >
-          <Ticket className={compact ? 'size-3.5' : 'size-4'} aria-hidden />
-          {t('action.book')}
-          <ExternalLink className={compact ? 'size-3 opacity-70' : 'size-3.5 opacity-60'} aria-hidden />
-        </a>
-        <Dialog open={directAfterOpen} onClose={() => setDirectAfterOpen(false)} title={golf.name || t('card.unnamed')}>
-          <AfterBookingPrompt golf={golf} onClose={() => setDirectAfterOpen(false)} />
-        </Dialog>
-      </>
+      <a
+        href={link.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={(e: MouseEvent) => {
+          e.stopPropagation();
+          haptic();
+          track('club_online', { estimatedPrice: primaryChoice?.amount ?? null, currency: primaryChoice?.currency ?? null });
+        }}
+        className={btnCls}
+        title={link.filled.date ? t('book.prefilledFor', { date: when, n: criteria.players }) : t('book.onlineHint')}
+      >
+        <Ticket className={compact ? 'size-3.5' : 'size-4'} aria-hidden />
+        {t('action.book')}
+        <ExternalLink className={compact ? 'size-3 opacity-70' : 'size-3.5 opacity-60'} aria-hidden />
+      </a>
     );
   }
 
@@ -219,7 +193,6 @@ export function BookingButton({
           setDate(toDate(playAt));
           setTime(toTime(playAt));
           setPlayers(criteria.players);
-          setAfterBook(false);
           setOpen(true);
         }}
         className={btnCls}
@@ -228,96 +201,128 @@ export function BookingButton({
         <Ticket className={compact ? 'size-3.5' : 'size-4'} aria-hidden />
         {t('action.book')}
       </button>
-      <Dialog
-        open={open}
-        onClose={() => {
-          setOpen(false);
-          setAfterBook(false);
-        }}
-        title={golf.name || t('card.unnamed')}
-      >
-        {afterBook ? (
-          <AfterBookingPrompt
-            golf={golf}
-            onClose={() => {
-              setOpen(false);
-              setAfterBook(false);
-            }}
-            onBack={() => setAfterBook(false)}
-          />
-        ) : (
-          <div className="space-y-4 pb-1">
-            <div className="grid grid-cols-2 gap-3">
-              <label className="flex flex-col text-sm font-medium">
-                {t('search.date')}
-                <input type="date" min={toDate(new Date())} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="frost mt-1.5 h-12 rounded-[16px] px-3 text-base text-ink" />
-              </label>
-              <label className="flex flex-col text-sm font-medium">
-                {t('search.time')}
-                <input type="time" step={600} value={time} onChange={(e) => e.target.value && setTime(e.target.value)} className="frost mt-1.5 h-12 rounded-[16px] px-3 text-base text-ink" />
-              </label>
-            </div>
-            <div className="flex items-center justify-between">
-              <span id="players-label" className="text-sm font-medium">
-                {t('book.players')}
-              </span>
-              <div className="frost flex items-center gap-1 rounded-full p-1" role="group" aria-labelledby="players-label">
-                <button type="button" className="grid size-11 place-items-center rounded-full disabled:opacity-40" onClick={() => setPlayers((p) => Math.max(1, p - 1))} disabled={players <= 1} aria-label="−1">
-                  <Minus className="size-4" aria-hidden />
-                </button>
-                <output className="w-8 text-center text-lg font-semibold tabular-nums" aria-live="polite">
-                  {players}
-                </output>
-                <button type="button" className="grid size-11 place-items-center rounded-full disabled:opacity-40" onClick={() => setPlayers((p) => Math.min(8, p + 1))} disabled={players >= 8} aria-label="+1">
-                  <Plus className="size-4" aria-hidden />
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              {golf.bookingUrl && <Option primary href={golf.bookingUrl} icon={<Ticket className="size-5" aria-hidden />} title={t('book.online')} onSelect={() => setAfterBook(true)} />}
-              {golf.website && (
-                <Option
-                  primary={!golf.bookingUrl}
-                  href={golf.pricingUrl ?? golf.website}
-                  icon={<Globe className="size-5" aria-hidden />}
-                  title={t('cmp.clubShort')}
-                  onSelect={() => setAfterBook(true)}
-                />
-              )}
-              {!golf.bookingUrl && golf.name && (
-                <Option
-                  primary={!golf.website}
-                  href={`https://www.google.com/search?q=${encodeURIComponent(`${golf.name} tee times ${date}`)}`}
-                  icon={<Search className="size-5" aria-hidden />}
-                  title={t('book.search')}
-                  onSelect={() => setAfterBook(true)}
-                />
-              )}
-              {email && (
-                <Option
-                  external={false}
-                  href={`mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}
-                  icon={<Mail className="size-5" aria-hidden />}
-                  title={t('book.email')}
-                  onSelect={() => setAfterBook(true)}
-                />
-              )}
-              {wa && (
-                <Option href={`https://wa.me/${wa}?text=${encodeURIComponent(body)}`} icon={<MessageCircle className="size-5" aria-hidden />} title="WhatsApp" onSelect={() => setAfterBook(true)} />
-              )}
-              {phone && <Option external={false} href={telHref(phone)} icon={<Phone className="size-5" aria-hidden />} title={t('action.call')} hint={phone} onSelect={() => setAfterBook(true)} />}
-              {detail.isLoading && nothing && <div className="skeleton h-14 w-full rounded-[20px]" aria-hidden />}
+      <Dialog open={open} onClose={() => setOpen(false)} title={golf.name || t('card.unnamed')}>
+        <div className="space-y-4 pb-1">
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col text-sm font-medium">
+              {t('search.date')}
+              <input type="date" min={toDate(new Date())} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="frost mt-1.5 h-12 rounded-[16px] px-3 text-base text-ink" />
+            </label>
+            <label className="flex flex-col text-sm font-medium">
+              {t('search.time')}
+              <input type="time" step={600} value={time} onChange={(e) => e.target.value && setTime(e.target.value)} className="frost mt-1.5 h-12 rounded-[16px] px-3 text-base text-ink" />
+            </label>
+          </div>
+          <div className="flex items-center justify-between">
+            <span id="players-label" className="text-sm font-medium">
+              {t('book.players')}
+            </span>
+            <div className="frost flex items-center gap-1 rounded-full p-1" role="group" aria-labelledby="players-label">
+              <button type="button" className="grid size-11 place-items-center rounded-full disabled:opacity-40" onClick={() => setPlayers((p) => Math.max(1, p - 1))} disabled={players <= 1} aria-label="−1">
+                <Minus className="size-4" aria-hidden />
+              </button>
+              <output className="w-8 text-center text-lg font-semibold tabular-nums" aria-live="polite">
+                {players}
+              </output>
+              <button type="button" className="grid size-11 place-items-center rounded-full disabled:opacity-40" onClick={() => setPlayers((p) => Math.min(8, p + 1))} disabled={players >= 8} aria-label="+1">
+                <Plus className="size-4" aria-hidden />
+              </button>
             </div>
           </div>
-        )}
+
+          <div className="space-y-2">
+            {golf.bookingUrl && (
+              <Option
+                primary
+                href={golf.bookingUrl}
+                icon={<Ticket className="size-5" aria-hidden />}
+                title={t('book.online')}
+                onSelect={() => {
+                  track('club_online', { playDate: date, timeFrom: time, players });
+                  setOpen(false);
+                }}
+              />
+            )}
+            {golf.website && (
+              <Option
+                primary={!golf.bookingUrl}
+                href={golf.pricingUrl ?? golf.website}
+                icon={<Globe className="size-5" aria-hidden />}
+                title={t('cmp.clubShort')}
+                onSelect={() => {
+                  track('website', { playDate: date, timeFrom: time, players });
+                  setOpen(false);
+                }}
+              />
+            )}
+            {!golf.bookingUrl && golf.name && (
+              <Option
+                primary={!golf.website}
+                href={`https://www.google.com/search?q=${encodeURIComponent(`${golf.name} tee times ${date}`)}`}
+                icon={<Search className="size-5" aria-hidden />}
+                title={t('book.search')}
+                onSelect={() => {
+                  track('search', { playDate: date, timeFrom: time, players });
+                  setOpen(false);
+                }}
+              />
+            )}
+            {email && (
+              <Option
+                external={false}
+                href={`mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}
+                icon={<Mail className="size-5" aria-hidden />}
+                title={t('book.email')}
+                onSelect={() => {
+                  track('email', { playDate: date, timeFrom: time, players });
+                  setOpen(false);
+                }}
+              />
+            )}
+            {wa && (
+              <Option
+                href={`https://wa.me/${wa}?text=${encodeURIComponent(body)}`}
+                icon={<MessageCircle className="size-5" aria-hidden />}
+                title="WhatsApp"
+                onSelect={() => {
+                  track('whatsapp', { playDate: date, timeFrom: time, players });
+                  setOpen(false);
+                }}
+              />
+            )}
+            {phone && (
+              <Option
+                external={false}
+                href={telHref(phone)}
+                icon={<Phone className="size-5" aria-hidden />}
+                title={t('action.call')}
+                hint={phone}
+                onSelect={() => {
+                  track('phone', { playDate: date, timeFrom: time, players });
+                  setOpen(false);
+                }}
+              />
+            )}
+            {detail.isLoading && nothing && <div className="skeleton h-14 w-full rounded-[20px]" aria-hidden />}
+          </div>
+        </div>
       </Dialog>
     </>
   );
 }
 
 /** Comparatif ultra-épuré : date/créneau/joueurs + liste directe des options de réservation. */
-function CompareList({ choices, phone, onBooked }: { choices: BookingChoice[]; phone: string | null; onBooked: () => void }) {
+function CompareList({
+  choices,
+  phone,
+  onSelectChoice,
+  onCall,
+}: {
+  choices: BookingChoice[];
+  phone: string | null;
+  onSelectChoice: (choice: BookingChoice) => void;
+  onCall: () => void;
+}) {
   const { t, tp, locale } = useI18n();
   const { money } = useSettings();
   const { criteria } = useSearch();
@@ -346,7 +351,7 @@ function CompareList({ choices, phone, onBooked }: { choices: BookingChoice[]; p
                       rel="noopener noreferrer"
                       onClick={() => {
                         haptic();
-                        onBooked();
+                        onSelectChoice(c);
                       }}
                       className={cx(
                         'flex min-h-15 items-center justify-between gap-3 rounded-[20px] px-4 py-3 transition-transform active:scale-[0.98]',
@@ -388,7 +393,7 @@ function CompareList({ choices, phone, onBooked }: { choices: BookingChoice[]; p
                       rel="noopener noreferrer"
                       onClick={() => {
                         haptic();
-                        onBooked();
+                        onSelectChoice(c);
                       }}
                       className="inline-flex items-center gap-1 rounded-full bg-card-2 px-3 py-1.5 text-xs font-medium text-muted hover:text-ink"
                     >
@@ -403,7 +408,7 @@ function CompareList({ choices, phone, onBooked }: { choices: BookingChoice[]; p
         })()}
       </ul>
       {phone && (
-        <a href={telHref(phone)} onClick={() => onBooked()} className="flex h-11 items-center justify-center gap-1.5 text-sm font-medium text-link">
+        <a href={telHref(phone)} onClick={() => onCall()} className="flex h-11 items-center justify-center gap-1.5 text-sm font-medium text-link">
           <Phone className="size-4" aria-hidden /> {t('action.call')} · {phone}
         </a>
       )}

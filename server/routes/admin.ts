@@ -34,7 +34,7 @@ adminRouter.post('/golfs', async (req, res) => {
 });
 
 adminRouter.put('/golfs/:id', async (req, res) => {
-  if (!/^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+)$/.test(req.params.id)) return res.status(400).json({ error: 'invalid_id' });
+  if (!/^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+|curated-[\w-]+)$/.test(req.params.id)) return res.status(400).json({ error: 'invalid_id' });
   const { golf, error } = sanitizeGolf(req.params.id, req.body ?? {});
   if (error) return res.status(400).json({ error });
   await saveGolf(golf!);
@@ -195,4 +195,124 @@ adminRouter.post('/extractions/:id/status', async (req, res) => {
 
 adminRouter.post('/validate-hours', (req, res) => {
   res.json({ valid: isValidOpeningHours(String(req.body?.value ?? '')) });
+});
+
+// ───── Statistiques de réservations (traçabilité Web & iOS) ─────
+
+function statsSince(daysParam: unknown): string | null {
+  const n = Number(daysParam);
+  if (n === 7 || n === 30 || n === 90) return new Date(Date.now() - n * 86_400_000).toISOString();
+  return null;
+}
+
+adminRouter.get('/stats/bookings', async (req, res) => {
+  const since = statsSince(req.query.days);
+  const where = since ? 'WHERE b.created_at >= ?' : '';
+  const args = since ? [since] : [];
+
+  const [summaryRow, byChannel, byDay, topGolfs, recent] = await Promise.all([
+    db.get<{
+      total: number;
+      confirmed: number;
+      notBooked: number;
+      pending: number;
+      withInvites: number;
+      webCount: number;
+      iosCount: number;
+    }>(
+      `SELECT COUNT(*)::int AS total,
+              SUM(CASE WHEN b.status = 'confirmed' THEN 1 ELSE 0 END)::int AS confirmed,
+              SUM(CASE WHEN b.status = 'not_booked' THEN 1 ELSE 0 END)::int AS "notBooked",
+              SUM(CASE WHEN b.status = 'attempted' THEN 1 ELSE 0 END)::int AS pending,
+              SUM(CASE WHEN b.outing_id IS NOT NULL THEN 1 ELSE 0 END)::int AS "withInvites",
+              SUM(CASE WHEN b.platform = 'web' THEN 1 ELSE 0 END)::int AS "webCount",
+              SUM(CASE WHEN b.platform = 'ios' THEN 1 ELSE 0 END)::int AS "iosCount"
+       FROM booking_events b ${where}`,
+      ...args,
+    ),
+    db.all<{ channel: string; attempts: number; confirmed: number }>(
+      `SELECT b.channel,
+              COUNT(*)::int AS attempts,
+              SUM(CASE WHEN b.status = 'confirmed' THEN 1 ELSE 0 END)::int AS confirmed
+       FROM booking_events b ${where}
+       GROUP BY b.channel
+       ORDER BY confirmed DESC, attempts DESC`,
+      ...args,
+    ),
+    db.all<{ day: string; attempts: number; confirmed: number }>(
+      `SELECT to_char(b.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+              COUNT(*)::int AS attempts,
+              SUM(CASE WHEN b.status = 'confirmed' THEN 1 ELSE 0 END)::int AS confirmed
+       FROM booking_events b ${where}
+       GROUP BY day
+       ORDER BY day ASC`,
+      ...args,
+    ),
+    db.all<{ golfId: string; golfName: string; attempts: number; confirmed: number }>(
+      `SELECT b.golf_id AS "golfId",
+              MAX(b.golf_name) AS "golfName",
+              COUNT(*)::int AS attempts,
+              SUM(CASE WHEN b.status = 'confirmed' THEN 1 ELSE 0 END)::int AS confirmed
+       FROM booking_events b ${where}
+       GROUP BY b.golf_id
+       ORDER BY confirmed DESC, attempts DESC
+       LIMIT 15`,
+      ...args,
+    ),
+    db.all(
+      `SELECT b.id, b.golf_id AS "golfId", b.golf_name AS "golfName", b.channel, b.platform,
+              b.play_date AS "playDate", b.time_from AS "timeFrom", b.players,
+              b.estimated_price AS "estimatedPrice", b.currency, b.status,
+              b.outing_id AS "outingId", b.created_at AS "createdAt", b.resolved_at AS "resolvedAt",
+              u.name AS "userName", u.email AS "userEmail"
+       FROM booking_events b
+       LEFT JOIN users u ON u.id = b.user_id
+       ${where}
+       ORDER BY b.created_at DESC
+       LIMIT 60`,
+      ...args,
+    ),
+  ]);
+
+  const total = summaryRow?.total ?? 0;
+  const confirmed = summaryRow?.confirmed ?? 0;
+  res.set('Cache-Control', 'no-store').json({
+    summary: {
+      totalAttempts: total,
+      confirmed,
+      notBooked: summaryRow?.notBooked ?? 0,
+      pending: summaryRow?.pending ?? 0,
+      conversionRate: total ? Math.round((confirmed / total) * 1000) / 10 : 0,
+      withInvites: summaryRow?.withInvites ?? 0,
+      webCount: summaryRow?.webCount ?? 0,
+      iosCount: summaryRow?.iosCount ?? 0,
+    },
+    byChannel,
+    byDay,
+    topGolfs,
+    recent,
+  });
+});
+
+adminRouter.get('/stats/bookings.csv', async (req, res) => {
+  const since = statsSince(req.query.days);
+  const rows = await db.all<Record<string, unknown>>(
+    `SELECT b.created_at AS "createdAt", b.status, b.platform, b.channel, b.golf_name AS "golfName",
+            b.golf_id AS "golfId", b.play_date AS "playDate", b.time_from AS "timeFrom", b.players,
+            b.estimated_price AS "estimatedPrice", b.currency, b.outing_id AS "outingId",
+            u.name AS "userName", u.email AS "userEmail"
+     FROM booking_events b
+     LEFT JOIN users u ON u.id = b.user_id
+     ${since ? 'WHERE b.created_at >= ?' : ''}
+     ORDER BY b.created_at DESC
+     LIMIT 2000`,
+    ...(since ? [since] : []),
+  );
+  const cols = ['createdAt', 'status', 'platform', 'channel', 'golfName', 'golfId', 'playDate', 'timeFrom', 'players', 'estimatedPrice', 'currency', 'outingId', 'userName', 'userEmail'];
+  const esc = (v: unknown) => {
+    const s = v == null ? '' : String(v);
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const csv = '\uFEFF' + [cols.join(','), ...rows.map((r) => cols.map((c) => esc(r[c])).join(','))].join('\n');
+  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="golfissa-bookings.csv"' }).send(csv);
 });

@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CalendarPlus, Check, Copy, Mail, MessageCircle, Minus, Plus, Send, Smartphone } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { GolfSummary } from '../../shared/types';
 import { useI18n } from '../i18n';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { linkBookingToOuting } from '../lib/bookingTrack';
 import { downloadIcs } from '../lib/calendar';
 import { todayStr, useSearch } from '../state/search';
 import { Avatar } from './AccountPanel';
@@ -16,13 +17,18 @@ import { Button, buttonClass, cx, haptic, Notice } from './ui';
 export function InviteForm({ golf }: { golf: GolfSummary | null; top?: ReactNode }) {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const qc = useQueryClient();
   const { user } = useAuth();
   const { criteria: c } = useSearch();
 
-  const [date, setDate] = useState(c.date);
-  const [teeTime, setTeeTime] = useState(c.timeFrom);
-  const [players, setPlayers] = useState(c.players);
+  const bookingId = searchParams.get('booking');
+  const [date, setDate] = useState(() => searchParams.get('date') || c.date);
+  const [teeTime, setTeeTime] = useState(() => searchParams.get('time') || c.timeFrom);
+  const [players, setPlayers] = useState(() => {
+    const p = Number(searchParams.get('players'));
+    return Number.isInteger(p) && p >= 1 && p <= 8 ? p : c.players;
+  });
   const [copied, setCopied] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
@@ -77,9 +83,13 @@ export function InviteForm({ golf }: { golf: GolfSummary | null; top?: ReactNode
         message: shareBody || null,
         friendIds: [...selected],
       }),
-    onSuccess: () => {
+    onSuccess: (created) => {
       haptic(20);
+      if (bookingId && created?.id) {
+        void linkBookingToOuting(bookingId, created.id);
+      }
       qc.invalidateQueries({ queryKey: ['outings'] });
+      qc.invalidateQueries({ queryKey: ['my-bookings'] });
     },
   });
 

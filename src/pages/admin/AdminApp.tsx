@@ -1,6 +1,6 @@
 // Espace d'administration (en français uniquement : il est destiné à l'exploitant du site).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, Check, Flag, Globe, KeyRound, LogOut, Mail, Plus, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { BarChart3, Bell, Check, Flag, Globe, KeyRound, LogOut, Mail, Plus, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -16,6 +16,7 @@ import { Button, buttonClass, Notice } from '../../components/ui';
 import { api, type AdminReport, ApiError } from '../../lib/api';
 import { formatIntervals, intervalsOn, parseHours, useHoursLib, weekStart } from '../../lib/hours';
 import { AdminCollect } from './AdminCollect';
+import { AdminStats } from './AdminStats';
 import { ExtractPanel } from './ExtractPanel';
 
 const CAT_LABEL: Record<string, string> = {
@@ -116,6 +117,9 @@ function AdminList() {
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-semibold">Administration</h1>
         <div className="flex flex-wrap gap-2">
+        <Link to="/admin/stats" className={buttonClass('primary', 'sm')}>
+          <BarChart3 className="size-4" aria-hidden /> Statistiques
+        </Link>
         <Link to="/admin/collecte" className={buttonClass('secondary', 'sm')}>
           <Globe className="size-4" aria-hidden /> Collecte sites officiels
         </Link>
@@ -904,6 +908,7 @@ export default function AdminApp() {
         <Route path="signalements" element={<AdminReports />} />
         <Route path="messages" element={<AdminMessages />} />
         <Route path="collecte" element={<AdminCollect />} />
+        <Route path="stats" element={<AdminStats />} />
       </Routes>
     );
   return <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>;

@@ -279,6 +279,34 @@ ALTER TABLE reviews ADD COLUMN IF NOT EXISTS user_id TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS reviews_outing_user ON reviews (outing_id, user_id) WHERE outing_id IS NOT NULL AND user_id IS NOT NULL;
 `,
   },
+  {
+    id: 12,
+    name: 'traçabilité des réservations (tentatives, confirmations, statistiques)',
+    sql: `
+CREATE TABLE IF NOT EXISTS booking_events (
+  id TEXT PRIMARY KEY,
+  user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  session_id TEXT NOT NULL,
+  platform TEXT NOT NULL DEFAULT 'web' CHECK (platform IN ('web','ios')),
+  golf_id TEXT NOT NULL,
+  golf_name TEXT NOT NULL,
+  channel TEXT NOT NULL,
+  play_date TEXT,
+  time_from TEXT,
+  players INTEGER,
+  estimated_price DOUBLE PRECISION,
+  currency TEXT,
+  status TEXT NOT NULL DEFAULT 'attempted' CHECK (status IN ('attempted','confirmed','not_booked')),
+  outing_id TEXT REFERENCES outings(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  resolved_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS booking_events_created ON booking_events(created_at DESC);
+CREATE INDEX IF NOT EXISTS booking_events_status ON booking_events(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS booking_events_user ON booking_events(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS booking_events_golf ON booking_events(golf_id, created_at DESC);
+`,
+  },
 ];
 
 interface MigDriver {

@@ -1,6 +1,11 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
-import { RADII_KM } from '../../shared/types.ts';
+import { z } from 'zod';
+import { CURRENCIES, RADII_KM } from '../../shared/types.ts';
+import { requireUser } from '../auth/session.ts';
+import { db } from '../db/index.ts';
 import { isLat, isLon } from '../lib/geo.ts';
+import { parse } from '../lib/http-helpers.ts';
 import { rateLimit } from '../lib/rateLimit.ts';
 import { autocomplete, reverse } from '../services/geocode.ts';
 import { geoip } from '../services/geoip.ts';
@@ -43,7 +48,7 @@ publicRouter.get('/golfs/:id', async (req, res) => {
 publicRouter.get('/availability', rateLimit(60, 60_000), async (req, res) => {
   const ids = String(req.query.ids ?? '')
     .split(',')
-    .filter((id) => /^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+)$/.test(id))
+    .filter((id) => /^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+|curated-[\w-]+)$/.test(id))
     .slice(0, 60);
   const date = String(req.query.date ?? '');
   const from = String(req.query.from ?? '');
@@ -113,9 +118,103 @@ publicRouter.post('/golfs/:id/reviews', rateLimit(5, 3600_000), async (req, res)
   // Filtre de modération (insultes, propos haineux) et pas de liens (spam)
   if (isObjectionable(author) || isObjectionable(comment) || hasLink(comment) || hasLink(author)) return res.status(400).json({ error: 'inappropriate' });
   const golfId = String(req.params.id);
-  if (!/^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+)$/.test(golfId)) return res.status(400).json({ error: 'invalid_id' });
+  if (!/^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+|curated-[\w-]+)$/.test(golfId)) return res.status(400).json({ error: 'invalid_id' });
   const id = await addReview(golfId, author, rating, comment);
   res.status(201).json({ id });
+});
+
+// ───────── Traçabilité des réservations (Web & iOS) ─────────
+
+const bookingAttemptInput = z.object({
+  golfId: z.string().regex(/^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+|curated-[\w-]+)$/),
+  golfName: z.string().trim().min(1).max(200),
+  channel: z.enum(['club_online', 'greenfee365', 'leadingcourses', 'golfscape', 'golfnow', 'website', 'search', 'email', 'whatsapp', 'phone']),
+  platform: z.enum(['web', 'ios']).default('web'),
+  sessionId: z.string().trim().min(8).max(80),
+  playDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  timeFrom: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
+  players: z.number().int().min(1).max(16).nullable().optional(),
+  estimatedPrice: z.number().min(0).max(5000).nullable().optional(),
+  currency: z.enum(CURRENCIES).nullable().optional(),
+});
+
+publicRouter.post('/bookings/attempt', rateLimit(60, 60_000), async (req, res) => {
+  const b = parse(bookingAttemptInput, req.body, res);
+  if (!b) return;
+  const id = crypto.randomBytes(12).toString('base64url');
+  await db.run(
+    `INSERT INTO booking_events (id, user_id, session_id, platform, golf_id, golf_name, channel, play_date, time_from, players, estimated_price, currency, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'attempted')`,
+    id,
+    req.user?.id ?? null,
+    b.sessionId,
+    b.platform,
+    b.golfId,
+    b.golfName,
+    b.channel,
+    b.playDate ?? null,
+    b.timeFrom ?? null,
+    b.players ?? null,
+    b.estimatedPrice ?? null,
+    b.currency ?? null,
+  );
+  res.status(201).json({ id });
+});
+
+const bookingResolveInput = z.object({
+  status: z.enum(['confirmed', 'not_booked']),
+  sessionId: z.string().trim().min(8).max(80),
+  playDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  timeFrom: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
+  players: z.number().int().min(1).max(16).nullable().optional(),
+  outingId: z.string().trim().min(4).max(80).nullable().optional(),
+});
+
+publicRouter.post('/bookings/:id/resolve', rateLimit(60, 60_000), async (req, res) => {
+  const b = parse(bookingResolveInput, req.body, res);
+  if (!b) return;
+  const id = String(req.params.id);
+  const row = await db.get<{ id: string; user_id: string | null; session_id: string }>(
+    'SELECT id, user_id, session_id FROM booking_events WHERE id = ?',
+    id,
+  );
+  if (!row) return res.status(404).json({ error: 'not_found' });
+  const owns = row.session_id === b.sessionId || (req.user?.id && row.user_id === req.user.id);
+  if (!owns) return res.status(403).json({ error: 'forbidden' });
+  await db.run(
+    `UPDATE booking_events
+     SET status = ?,
+         user_id = COALESCE(user_id, ?),
+         play_date = COALESCE(?, play_date),
+         time_from = COALESCE(?, time_from),
+         players = COALESCE(?, players),
+         outing_id = COALESCE(?, outing_id),
+         resolved_at = now()
+     WHERE id = ?`,
+    b.status,
+    req.user?.id ?? null,
+    b.playDate ?? null,
+    b.timeFrom ?? null,
+    b.players ?? null,
+    b.outingId ?? null,
+    id,
+  );
+  res.json({ ok: true });
+});
+
+publicRouter.get('/me/bookings', requireUser, async (req, res) => {
+  const rows = await db.all(
+    `SELECT id, golf_id AS "golfId", golf_name AS "golfName", channel, platform,
+            play_date AS "playDate", time_from AS "timeFrom", players,
+            estimated_price AS "estimatedPrice", currency, status,
+            outing_id AS "outingId", created_at AS "createdAt", resolved_at AS "resolvedAt"
+     FROM booking_events
+     WHERE user_id = ? AND status = 'confirmed'
+     ORDER BY COALESCE(play_date, '') DESC, created_at DESC
+     LIMIT 50`,
+    req.user!.id,
+  );
+  res.set('Cache-Control', 'no-store').json(rows);
 });
 
 // Notation en 1 clic depuis l'e-mail post-partie (+5 h après le tee time) : aucune connexion requise

@@ -1,17 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CalendarCheck, ExternalLink, Globe, Mail, MapPin, MessageCircle, Navigation, Pencil, Phone, Search } from 'lucide-react';
-import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { GolfDetail } from '../../shared/types';
+import type { Currency, GolfDetail } from '../../shared/types';
 import { hasAppHistory } from '../components/BackLink';
-import { AfterBookingPrompt } from '../components/BookingButton';
+import { choiceChannel } from '../components/BookingButton';
 import { GlassButton, GlassCard } from '../components/glass';
 import { FavoriteButton, GolfPhoto, OpenPill, ShareButton } from '../components/GolfBits';
 import { RatingLine } from '../components/ResultsList';
-import { Badge, Button, buttonClass, cx, Dialog, haptic, Notice } from '../components/ui';
+import { Badge, Button, buttonClass, cx, haptic, Notice } from '../components/ui';
 import { useI18n } from '../i18n';
-import { api, ApiError } from '../lib/api';
+import { api, ApiError, type BookingChannel } from '../lib/api';
 import { bookingChoices } from '../lib/booking';
+import { startBookingAttempt } from '../lib/bookingTrack';
 import { haversineKm } from '../lib/geo';
 import { golfName, vtName } from '../lib/golf';
 import { directionsUrl, internationalDigits as whatsappNumber, telHref } from '../lib/links';
@@ -19,7 +19,7 @@ import { useSettings } from '../lib/settings';
 import { useSearch } from '../state/search';
 
 /** Bloc fusionné : liste directe des options de réservation cliquables avec leurs prix (temps réel si disponible). */
-function BookPricesSection({ golf, onBooked }: { golf: GolfDetail; onBooked: () => void }) {
+function BookPricesSection({ golf }: { golf: GolfDetail }) {
   const { t, tp, locale } = useI18n();
   const { money } = useSettings();
   const { criteria } = useSearch();
@@ -40,6 +40,19 @@ function BookPricesSection({ golf, onBooked }: { golf: GolfDetail; onBooked: () 
   const golfLabel = holesLabel ? `${golf.name} (${holesLabel})` : golf.name;
   const subject = t('book.subject', { date: niceDate, time: criteria.timeFrom });
   const body = t('book.body', { players: criteria.players, date: niceDate, time: criteria.timeFrom, golf: golfLabel });
+
+  const track = (channel: BookingChannel, estimatedPrice?: number | null, currency?: Currency | null) => {
+    startBookingAttempt({
+      golfId: golf.id,
+      golfName: golf.name || t('card.unnamed'),
+      channel,
+      playDate: criteria.date,
+      timeFrom: criteria.timeFrom,
+      players: criteria.players,
+      estimatedPrice: estimatedPrice ?? null,
+      currency: currency ?? null,
+    });
+  };
 
   return (
     <GlassCard role="region" aria-labelledby="s-book" className="space-y-3 p-4 sm:p-5">
@@ -78,7 +91,7 @@ function BookPricesSection({ golf, onBooked }: { golf: GolfDetail; onBooked: () 
                         rel="noopener noreferrer"
                         onClick={() => {
                           haptic();
-                          onBooked();
+                          track(choiceChannel(c), c.amount, c.currency);
                         }}
                         className={cx(
                           'flex min-h-14 items-center justify-between gap-3 rounded-[20px] px-4 py-3 transition-transform active:scale-[0.98]',
@@ -120,7 +133,7 @@ function BookPricesSection({ golf, onBooked }: { golf: GolfDetail; onBooked: () 
                         rel="noopener noreferrer"
                         onClick={() => {
                           haptic();
-                          onBooked();
+                          track(choiceChannel(c), c.amount, c.currency);
                         }}
                         className="inline-flex items-center gap-1 rounded-full bg-card-2 px-3 py-1.5 text-xs font-medium text-muted hover:text-ink"
                       >
@@ -141,7 +154,7 @@ function BookPricesSection({ golf, onBooked }: { golf: GolfDetail; onBooked: () 
               href={`mailto:${golf.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}
               onClick={() => {
                 haptic();
-                onBooked();
+                track('email');
               }}
               className="flex min-h-14 items-center gap-3 rounded-[20px] bg-fairway-700 px-4 py-3 font-semibold text-white shadow-[0_6px_20px_rgba(31,93,74,0.28)] transition-transform active:scale-[0.98] dark:bg-fairway-300 dark:text-fairway-950"
             >
@@ -156,7 +169,7 @@ function BookPricesSection({ golf, onBooked }: { golf: GolfDetail; onBooked: () 
               rel="noopener noreferrer"
               onClick={() => {
                 haptic();
-                onBooked();
+                track('whatsapp');
               }}
               className="frost glass-interactive flex min-h-14 items-center gap-3 rounded-[20px] px-4 py-3 font-semibold"
             >
@@ -170,7 +183,7 @@ function BookPricesSection({ golf, onBooked }: { golf: GolfDetail; onBooked: () 
               href={telHref(golf.phone)}
               onClick={() => {
                 haptic();
-                onBooked();
+                track('phone');
               }}
               className={cx(
                 'flex min-h-14 items-center gap-3 rounded-[20px] px-4 py-3 font-semibold',
@@ -190,7 +203,7 @@ function BookPricesSection({ golf, onBooked }: { golf: GolfDetail; onBooked: () 
               rel="noopener noreferrer"
               onClick={() => {
                 haptic();
-                onBooked();
+                track('search');
               }}
               className="frost glass-interactive flex min-h-14 items-center gap-3 rounded-[20px] px-4 py-3 font-semibold"
             >
@@ -210,7 +223,6 @@ export function GolfPage() {
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const { origin } = useSearch();
-  const [afterBookOpen, setAfterBookOpen] = useState(false);
   const q = useQuery({ queryKey: ['golf', id], queryFn: () => api.golf(id), retry: (n, e) => n < 1 && (e as ApiError).status !== 404 });
   const session = useQuery({ queryKey: ['admin-session'], queryFn: api.admin.session, staleTime: 60_000, retry: false });
 
@@ -330,7 +342,7 @@ export function GolfPage() {
           </a>
         </div>
 
-        <BookPricesSection golf={g} onBooked={() => setAfterBookOpen(true)} />
+        <BookPricesSection golf={g} />
 
         {session.data?.admin && (
           <div className="pt-1">
@@ -340,10 +352,6 @@ export function GolfPage() {
           </div>
         )}
       </article>
-
-      <Dialog open={afterBookOpen} onClose={() => setAfterBookOpen(false)} title={name}>
-        <AfterBookingPrompt golf={g} onClose={() => setAfterBookOpen(false)} />
-      </Dialog>
     </div>
   );
 }

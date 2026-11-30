@@ -115,7 +115,7 @@ socialRouter.delete('/friends/:id', requireUser, async (req, res) => {
 
 const zTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const outingInput = z.object({
-  golfId: z.string().regex(/^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+)$/),
+  golfId: z.string().regex(/^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+|curated-[\w-]+)$/),
   golfName: z.string().trim().min(1).max(200),
   golfLat: z.number().min(-90).max(90).nullable(),
   golfLon: z.number().min(-180).max(180).nullable(),

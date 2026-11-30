@@ -54,11 +54,27 @@ export interface AvailabilityQuery {
 export async function availability(q: AvailabilityQuery): Promise<Record<string, Availability>> {
   const out: Record<string, Availability> = {};
   if (!q.ids.length) return out;
-  const rows = await db.all<{ id: string; booking_url: string | null }>(
-    `SELECT id, booking_url FROM golfs WHERE id IN (${q.ids.map(() => '?').join(',')})`,
-    ...q.ids,
-  );
-  const urls = new Map(rows.map((r) => [r.id, r.booking_url]));
+  const placeholders = q.ids.map(() => '?').join(',');
+  const [rows, autoRows] = await Promise.all([
+    db.all<{ id: string; booking_url: string | null }>(`SELECT id, booking_url FROM golfs WHERE id IN (${placeholders})`, ...q.ids),
+    db.all<{ key: string; value: string }>(
+      `SELECT key, value FROM api_cache WHERE key IN (${placeholders}) AND expires_at > ?`,
+      ...q.ids.map((id) => `site_auto:${id}`),
+      Date.now(),
+    ),
+  ]);
+  const urls = new Map<string, string | null>();
+  for (const r of autoRows) {
+    try {
+      const parsed = JSON.parse(r.value) as { bookingUrl?: string | null };
+      if (parsed.bookingUrl) urls.set(r.key.slice('site_auto:'.length), parsed.bookingUrl);
+    } catch {
+      /* ignore corrupt cache */
+    }
+  }
+  for (const r of rows) {
+    if (r.booking_url) urls.set(r.id, r.booking_url);
+  }
   // Un départ accueille 4 joueurs : au-delà, il faut plusieurs départs libres dans le créneau
   const perTee = Math.min(4, q.players);
   const teesNeeded = Math.ceil(q.players / 4);

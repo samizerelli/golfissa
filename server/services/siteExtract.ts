@@ -29,6 +29,7 @@ export interface Extraction {
   scannedAt: string;
   pages: { url: string; status: 'ok' | 'blocked' | 'error'; note?: string }[];
   prices: PriceFinding[];
+  holes: number | null;
   phones: string[];
   emails: string[];
   openingHours: string | null;
@@ -36,10 +37,10 @@ export interface Extraction {
   bookingUrl: string | null;
 }
 
-const PRICE_LINK = /(tarif|precio|rate|price|green[-_ ]?fee|fees|preise|prijzen|tarieven)/i;
+const PRICE_LINK = /(tarif|precio|rate|price|green[-_ ]?fee|fees|preise|prijzen|tarieven|visitor|visiteur|guest|gasten|tee[-_ ]?time|book|booking|reserv)/i;
 const HOURS_LINK = /(horaire|horario|opening|hours|contact|contacto|öffnungs)/i;
 const BOOKING_HOST =
-  /(^|\.)(golfmanager\.com|chronogolf\.com|foreupsoftware\.com|teesnap\.net|teeitup\.(com|golf)|golfback\.com|imaster\.golf|teeone\.golf|cps\.golf|membersports\.com|tenfore\.golf|golf18network\.com|quick18\.com|ezlinks\.com)$/i;
+  /(^|\.)(golfmanager\.com|chronogolf\.(com|eu|ca|fr)|viyagolf\.com|pccaddie\.net|albatros\.de|golfbox\.(dk|net)|i-golf\.be|book\.golf|foreupsoftware\.com|teesnap\.net|teeitup\.(com|golf)|golfback\.com|imaster\.golf|teeone\.golf|cps\.golf|membersports\.com|tenfore\.golf|golf18network\.com|quick18\.com|ezlinks\.com)$/i;
 
 function isBookingEngineUrl(u: URL): boolean {
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
@@ -61,30 +62,61 @@ function htmlToText(html: string) {
     .trim();
 }
 
-const CURRENCY: Record<string, PriceFinding['currency']> = { '€': 'EUR', eur: 'EUR', euros: 'EUR', chf: 'CHF', 'fr.': 'CHF', $: 'USD', usd: 'USD', '£': 'GBP', gbp: 'GBP' };
+const CURRENCY: Record<string, PriceFinding['currency'] | 'AED'> = {
+  '€': 'EUR',
+  eur: 'EUR',
+  euros: 'EUR',
+  chf: 'CHF',
+  'fr.': 'CHF',
+  $: 'USD',
+  usd: 'USD',
+  '£': 'GBP',
+  gbp: 'GBP',
+  aed: 'AED',
+  dhs: 'AED',
+};
+
+const AED_PER_USD = 3.6725;
+
+/** Détecte le nombre de trous principal mentionné sur le site (36, 27, 18 ou 9). */
+export function findHoles(text: string): number | null {
+  const counts = new Map<number, number>();
+  for (const m of text.matchAll(/\b(36|27|18|9)[\s-]*(?:holes?|trous?|hoyos?|löcher|loch|baans?)\b/gi)) {
+    const n = Number(m[1]);
+    counts.set(n, (counts.get(n) ?? 0) + 1);
+  }
+  if (!counts.size) return null;
+  for (const n of [36, 27, 18, 9]) {
+    if ((counts.get(n) ?? 0) >= 2) return n;
+  }
+  for (const n of [18, 27, 36, 9]) {
+    if (counts.has(n)) return n;
+  }
+  return null;
+}
 
 function classify(label: string, before: string): Pick<PriceFinding, 'category' | 'season' | 'dayType' | 'suggested'> {
   const l = label.toLowerCase();
   const b = before.toLowerCase();
-  const special = /(junior|niñ|enfant|child|senior|pro\b|profesional|socio|member|abonn|abono|annual|anual|bono|block|ticket|carnet|pack|torneo|tournament|alquiler de taquilla|locker)/.test(l);
+  const special = /(junior|niñ|enfant|child|jeugd|senior|pro\b|profesional|socio|member|lid|abonn|abono|annual|anual|bono|block|ticket|carnet|pack|torneo|tournament|alquiler de taquilla|locker)/.test(l);
   let category: PriceFinding['category'] = 'other';
-  if (/twilight|crepuscul|tarde|afternoon|après-midi/.test(l)) category = 'twilight';
+  if (/twilight|crepuscul|tarde|afternoon|après-midi|avond/.test(l)) category = 'twilight';
   else if (/alquiler de palos|club hire|club rental|location de clubs|rental clubs|palos/.test(l)) category = 'club_rental';
   else if (/buggy|voiturette|cart\b|coche/.test(l) && !/green/.test(l)) category = 'buggy';
   else if (/trolley|carrito|chariot/.test(l)) category = 'trolley';
   else if (/bolas|range balls|balles|bucket|cubo/.test(l)) category = 'range_balls';
   else if (/clase|lesson|cours|lección/.test(l)) category = 'lesson';
-  else if (/\b9\s*(hoyos|holes|trous|löcher)/.test(l)) category = 'green_fee_9';
-  else if (/green\s?-?fee|\b18\s*(hoyos|holes|trous|löcher)|green/.test(l)) category = 'green_fee_18';
+  else if (/\b9[\s-]*(hoyos|holes|trous|löcher)/.test(l)) category = 'green_fee_9';
+  else if (/green\s?-?fee|\b18[\s-]*(hoyos|holes|trous|löcher)|green/.test(l)) category = 'green_fee_18';
   const ctx = `${b} ${l}`;
-  const season: Season = /(temporada alta|high season|haute saison|peak|hochsaison)/.test(ctx)
+  const season: Season = /(temporada alta|high season|haute saison|peak|hochsaison|zomer)/.test(ctx)
     ? 'high'
-    : /(temporada baja|low season|basse saison|off.?peak|nebensaison)/.test(ctx)
+    : /(temporada baja|low season|basse saison|off.?peak|nebensaison|winter|hiver)/.test(ctx)
       ? 'low'
       : 'all';
-  const dayType: DayType = /(fin de semana|weekend|week-end|sábado|samedi|saturday|festivo)/.test(l)
+  const dayType: DayType = /(fin de semana|weekend|week-end|sábado|samedi|saturday|festivo|feestdag)/.test(l)
     ? 'weekend'
-    : /(laborable|weekday|semaine|lunes a viernes|monday to friday|entre semana)/.test(l)
+    : /(laborable|weekday|semaine|weekdag|lunes a viernes|monday to friday|entre semana)/.test(l)
       ? 'weekday'
       : 'all';
   return { category, season, dayType, suggested: category !== 'other' && !special };
@@ -93,16 +125,24 @@ function classify(label: string, before: string): Pick<PriceFinding, 'category' 
 /** Montants avec devise + libellé qui les précède (« Greenfee 18 hoyos + buggy: 139€ »). */
 export function findPrices(text: string, sourceUrl: string): PriceFinding[] {
   const out: PriceFinding[] = [];
-  const re = /(?:(€|£|\$|CHF|EUR)\s?(\d{1,4}(?:[.,]\d{1,2})?))|(?:(\d{1,4}(?:[.,]\d{1,2})?)\s?(€|£|\$|CHF|EUR|euros|Fr\.))/gi;
+  const re = /(?:(€|£|\$|CHF|EUR|USD|GBP|AED|DHS)\s?(\d{1,4}(?:[.,]\d{1,2})?))|(?:(\d{1,4}(?:[.,]\d{1,2})?)\s?(€|£|\$|CHF|EUR|USD|GBP|AED|DHS|euros|Fr\.))/gi;
   for (const m of text.matchAll(re)) {
     const num = (m[2] ?? m[3]).replace(',', '.');
-    const cur = CURRENCY[(m[1] ?? m[4]).toLowerCase()] ?? 'EUR';
-    const amount = Number(num);
-    if (!Number.isFinite(amount) || amount < 5 || amount > 2000) continue;
+    const rawCur = CURRENCY[(m[1] ?? m[4]).toLowerCase()] ?? 'EUR';
+    let amount = Number(num);
+    let cur: PriceFinding['currency'];
+    if (rawCur === 'AED') {
+      if (!Number.isFinite(amount) || amount < 40 || amount > 4000) continue;
+      amount = Math.round(amount / AED_PER_USD);
+      cur = 'USD';
+    } else {
+      if (!Number.isFinite(amount) || amount < 5 || amount > 2000) continue;
+      cur = rawCur;
+    }
     const start = m.index!;
     // Libellé : texte depuis le dernier séparateur (« | », « . », montant précédent) jusqu'au montant
     const before = text.slice(Math.max(0, start - 300), start);
-    const seg = before.split(/\||\d+(?:[.,]\d+)?\s?(?:€|£|\$|CHF|EUR)|(?:€|£|\$)\s?\d+/).pop() ?? '';
+    const seg = before.split(/\||\d+(?:[.,]\d+)?\s?(?:€|£|\$|CHF|EUR|USD|GBP|AED|DHS)|(?:€|£|\$|AED)\s?\d+/).pop() ?? '';
     const label = seg.replace(/[:\-–—]\s*$/, '').trim().slice(-90);
     if (!label || label.length < 3) continue;
     out.push({
@@ -170,10 +210,60 @@ function jsonLdNodes(html: string): Record<string, unknown>[] {
   return nodes;
 }
 
+function pricesFromJsonLd(nodes: Record<string, unknown>[], sourceUrl: string): PriceFinding[] {
+  const out: PriceFinding[] = [];
+  for (const n of nodes) {
+    const offers = ([] as unknown[]).concat(n.offers ?? []);
+    for (const o of offers) {
+      if (!o || typeof o !== 'object') continue;
+      const rec = o as Record<string, unknown>;
+      const rawVal = rec.price ?? rec.lowPrice;
+      const rawCur = String(rec.priceCurrency ?? '').toLowerCase();
+      const mapped = CURRENCY[rawCur];
+      let amount = Number(rawVal);
+      if (!mapped || !Number.isFinite(amount)) continue;
+      let currency: PriceFinding['currency'];
+      if (mapped === 'AED') {
+        if (amount < 40 || amount > 4000) continue;
+        amount = Math.round(amount / AED_PER_USD);
+        currency = 'USD';
+      } else {
+        if (amount < 10 || amount > 1000) continue;
+        currency = mapped;
+      }
+      const label = String(rec.name ?? n.name ?? 'Green fee').trim().slice(0, 90);
+      const cls = classify(label, 'green fee');
+      out.push({
+        amount,
+        currency,
+        label,
+        context: label,
+        sourceUrl,
+        ...cls,
+        category: cls.category === 'other' ? 'green_fee_18' : cls.category,
+        suggested: cls.category === 'other' ? true : cls.suggested,
+      });
+    }
+  }
+  return out;
+}
+
+function findBookingUrlInHtml(html: string, base: URL): string | null {
+  for (const m of html.matchAll(/(?:href|src)="([^"#]+)"/gi)) {
+    try {
+      const u = new URL(m[1], base);
+      if (isBookingEngineUrl(u)) return u.href;
+    } catch {
+      /* ignore invalid URL */
+    }
+  }
+  return null;
+}
+
 export async function extractFromSite(siteUrl: string, budgetMs = 9000): Promise<Extraction> {
   const started = Date.now();
   const left = () => budgetMs - (Date.now() - started);
-  const result: Extraction = { site: siteUrl, scannedAt: new Date().toISOString(), pages: [], prices: [], phones: [], emails: [], openingHours: null, pricingUrl: null, bookingUrl: null };
+  const result: Extraction = { site: siteUrl, scannedAt: new Date().toISOString(), pages: [], prices: [], holes: null, phones: [], emails: [], openingHours: null, pricingUrl: null, bookingUrl: null };
   const phones = new Set<string>();
   const emails = new Set<string>();
 
@@ -186,6 +276,8 @@ export async function extractFromSite(siteUrl: string, budgetMs = 9000): Promise
     try {
       const { body, finalUrl } = await fetchText(url, { timeoutMs: Math.min(4000, Math.max(1000, left())) });
       result.pages.push({ url: finalUrl, status: 'ok' });
+      const base = new URL(finalUrl);
+      result.bookingUrl ??= findBookingUrlInHtml(body, base);
       for (const m of body.matchAll(/href="tel:([+\d\s().-]{6,25})"/gi)) phones.add(m[1].trim());
       for (const m of body.matchAll(/href="mailto:([^"?]+@[^"?]+)"/gi)) emails.add(decodeURIComponent(m[1]).trim().toLowerCase());
       const nodes = jsonLdNodes(body);
@@ -194,7 +286,9 @@ export async function extractFromSite(siteUrl: string, budgetMs = 9000): Promise
         if (typeof n.email === 'string') emails.add(n.email.replace(/^mailto:/, '').toLowerCase());
       }
       result.openingHours ??= hoursFromJsonLd(nodes);
-      const prices = findPrices(htmlToText(body), finalUrl);
+      const plain = htmlToText(body);
+      result.holes ??= findHoles(plain);
+      const prices = [...findPrices(plain, finalUrl), ...pricesFromJsonLd(nodes, finalUrl)];
       if (prices.some((p) => p.suggested) && !result.pricingUrl) result.pricingUrl = finalUrl;
       result.prices.push(...prices);
       return { body, finalUrl };
@@ -207,25 +301,25 @@ export async function extractFromSite(siteUrl: string, budgetMs = 9000): Promise
   const home = await scan(siteUrl);
   if (home) {
     const base = new URL(home.finalUrl);
-    const allLinks = [...home.body.matchAll(/href="([^"#]+)"/gi)]
+    const anchors = [...home.body.matchAll(/<a\b[^>]*href="([^"#]+)"[^>]*>([\s\S]*?)<\/a>/gi)]
       .map((m) => {
         try {
-          return new URL(m[1], base);
+          return { url: new URL(m[1], base), text: m[2].replace(/<[^>]+>/g, ' ').trim() };
         } catch {
           return null;
         }
       })
-      .filter((u): u is URL => !!u);
-    const bookingLink = allLinks.find(isBookingEngineUrl);
-    if (bookingLink) result.bookingUrl = bookingLink.href;
-    const links = allLinks.filter((u) => u.hostname.replace(/^www\./, '') === base.hostname.replace(/^www\./, '') && !/\.(pdf|jpe?g|png|webp|zip)$/i.test(u.pathname));
-    const unique = [...new Map(links.map((u) => [u.origin + u.pathname, u])).values()];
-    const priceLinks = unique.filter((u) => PRICE_LINK.test(u.pathname)).slice(0, 2);
-    const hourLinks = unique.filter((u) => HOURS_LINK.test(u.pathname) && !priceLinks.includes(u)).slice(0, 1);
-    for (const u of [...priceLinks, ...hourLinks]) {
-      if (left() < 1500) break;
-      await new Promise((r) => setTimeout(r, 300)); // politesse entre deux pages du même site
-      await scan(u.href);
+      .filter((a): a is { url: URL; text: string } => !!a);
+    const sameHost = anchors.filter(
+      (a) => a.url.hostname.replace(/^www\./, '') === base.hostname.replace(/^www\./, '') && !/\.(pdf|jpe?g|png|webp|zip)$/i.test(a.url.pathname),
+    );
+    const unique = [...new Map(sameHost.map((a) => [a.url.origin + a.url.pathname, a])).values()];
+    const priceLinks = unique.filter((a) => PRICE_LINK.test(a.url.pathname) || PRICE_LINK.test(a.text)).slice(0, 3);
+    const hourLinks = unique.filter((a) => (HOURS_LINK.test(a.url.pathname) || HOURS_LINK.test(a.text)) && !priceLinks.includes(a)).slice(0, 1);
+    for (const a of [...priceLinks, ...hourLinks]) {
+      if (left() < 1200) break;
+      await new Promise((r) => setTimeout(r, 150)); // politesse entre deux pages du même site
+      await scan(a.url.href);
     }
   }
   result.phones = [...phones].slice(0, 3);

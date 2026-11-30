@@ -17,6 +17,7 @@ import { extractFromSite, type PriceFinding } from './siteExtract.ts';
 
 interface AutoSiteCache {
   prices: PriceRow[];
+  holes: number | null;
   openingHours: string | null;
   phone: string | null;
   email: string | null;
@@ -25,12 +26,24 @@ interface AutoSiteCache {
   scannedAt: string;
 }
 
-/** Doublons OSM (anciens noms) ou clubs strictement membres uniquement (aucun accès visiteur). */
+/** Doublons OSM (anciens noms), parcours fermés ou clubs strictement membres uniquement. */
 const EXCLUDED_OSM_IDS = new Set([
   'osm-w291682603', // Alcadeisa Links (doublon OSM de La Hacienda Links Golf Resort)
   'osm-r3873410', // Alcaidesa Links Golf Resort (doublon OSM de La Hacienda Links Golf Resort)
   'osm-w244158078', // La Zagaleta Country Club — Old Course (membres uniquement)
   'osm-w1562550930', // La Zagaleta — New Course (membres uniquement)
+  'osm-w1205046325', // Westin Abu Dhabi Golf Course (doublon OSM de Abu Dhabi Golf Club)
+  'osm-w10711280', // نادي ميدان للجولف ذا تراك (doublon arabe de The Track, Meydan Golf)
+  'osm-w359502813', // Majlis Course (doublon OSM de Emirates Golf Club)
+  'osm-w201577705', // Al Badia Golf Club (fermé définitivement en 2017)
+  'osm-r7411023', // Legends Golf Course (projet abandonné / non exploité)
+  'osm-n2144984984', // Sharjah Wanderers Golf Club (parcours fermé)
+  'osm-w98642883', // Hyatt Golf Park (fermé pour rénovation 2026–2027)
+  'osm-n10673293408', // Golf Indoor Broye (simulateur indoor)
+  'osm-w392182101', // Hippodrome Golf Club (doublon / zone adjacente de Divonne)
+  'osm-w482619986', // Polygone OSM générique nommé "Golf" (78 km de Genève)
+  'osm-w275854809', // Parcours Brunehaut (sous-parcours de Golf Club Enghien)
+  'osm-w32237231', // Parcours Arenberg (sous-parcours de Golf Club Enghien)
 ]);
 
 const AUTO_EXTRACT_TTL_MS = 14 * 24 * 3600_000;
@@ -94,6 +107,7 @@ async function autoExtractOne(id: string, website: string, budgetMs: number): Pr
       const ex = await extractFromSite(website, budgetMs);
       const entry: AutoSiteCache = {
         prices: selectAutoPrices(ex.prices),
+        holes: ex.holes,
         openingHours: ex.openingHours,
         phone: ex.phones[0] ?? null,
         email: ex.emails[0] ?? null,
@@ -104,7 +118,7 @@ async function autoExtractOne(id: string, website: string, budgetMs: number): Pr
       await cacheSet(autoKey(id), entry, AUTO_EXTRACT_TTL_MS);
       return entry;
     } catch {
-      const empty: AutoSiteCache = { prices: [], openingHours: null, phone: null, email: null, pricingUrl: null, bookingUrl: null, scannedAt: new Date().toISOString() };
+      const empty: AutoSiteCache = { prices: [], holes: null, openingHours: null, phone: null, email: null, pricingUrl: null, bookingUrl: null, scannedAt: new Date().toISOString() };
       await cacheSet(autoKey(id), empty, AUTO_EXTRACT_ERROR_TTL_MS).catch(() => {});
       return empty;
     }
@@ -132,6 +146,7 @@ function applyAutoExtract<T extends GolfSummary>(g: T, auto: AutoSiteCache | und
   const prices = hasPrices ? g.prices : auto.prices;
   return {
     ...g,
+    holes: g.holes ?? auto.holes ?? null,
     prices,
     priceReliability: hasPrices ? g.priceReliability : auto.prices.length ? 'indicative' : g.priceReliability,
     priceUpdatedAt: g.priceUpdatedAt ?? (auto.prices.length ? auto.scannedAt.slice(0, 10) : null),
@@ -348,18 +363,20 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
     golfs = deduped;
   }
 
-  // Enrichissement automatique en cache (14 j) sur les sites officiels des parcours sans tarif (budget strict 2,5 s)
+  // Enrichissement automatique en cache (14 j) sur les sites officiels des parcours sans tarif ni moteur (budget strict 3,5 s)
   if (config.databasePath !== ':memory:') {
-    const candidates = golfs.filter((g) => g.website && g.prices.length === 0 && !autoMap.has(g.id)).slice(0, 3);
+    const candidates = golfs
+      .filter((g) => g.website && (g.prices.length === 0 || !g.bookingUrl) && !autoMap.has(g.id))
+      .slice(0, 8);
     if (candidates.length) {
       await Promise.race([
         Promise.all(
           candidates.map(async (g) => {
-            const entry = await autoExtractOne(g.id, g.website!, 2200);
+            const entry = await autoExtractOne(g.id, g.website!, 3800);
             autoMap.set(g.id, entry);
           }),
         ),
-        new Promise((r) => setTimeout(r, 2500)),
+        new Promise((r) => setTimeout(r, 3500)),
       ]);
     }
   }

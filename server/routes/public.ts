@@ -26,7 +26,7 @@ publicRouter.get('/health', (_req, res) => res.json({ ok: true }));
 publicRouter.get('/golfs', async (req, res) => {
   const lat = Number(req.query.lat);
   const lon = Number(req.query.lon);
-  const radius = Number(req.query.radius ?? 25);
+  const radius = Number(req.query.radius ?? 50);
   if (!isLat(lat) || !isLon(lon)) return res.status(400).json({ error: 'invalid_coords' });
   if (!RADII_KM.includes(radius as never)) return res.status(400).json({ error: 'invalid_radius' });
   const data = await searchGolfs(lat, lon, radius);

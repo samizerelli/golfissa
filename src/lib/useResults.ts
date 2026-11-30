@@ -4,6 +4,7 @@ import type { GolfSummary, TravelInfo } from '../../shared/types';
 import { useSearch } from '../state/search';
 import { matchGolf, passes, type GolfMatch } from './criteria';
 import { api } from './api';
+import { useFavorites } from './favorites';
 import { haversineKm } from './geo';
 import { useHoursLib } from './hours';
 
@@ -16,6 +17,7 @@ const snapCoord = (v: number) => Math.round(v * 50) / 50; // ~2 km pour maximise
 
 export function useResults() {
   const { origin, radius, viewport, criteria, draft } = useSearch();
+  const { isFavorite, favorites } = useFavorites();
   const hoursReady = useHoursLib();
 
   // Si l'utilisateur explore la carte (zoom / déplacement), on charge autour du centre visible avec le rayon couvrant l'écran
@@ -69,7 +71,10 @@ export function useResults() {
   const travelLoading = travelQ.isLoading;
 
   // Départs libres (jour, créneau, joueurs) pour les golfs dont le moteur de réservation le publie
-  const ids = useMemo(() => all.filter((g) => g.curated).map((g) => g.id).slice(0, 60), [all]);
+  const ids = useMemo(
+    () => all.filter((g) => g.curated || Boolean(g.bookingUrl && /\.golfmanager\.com\b/i.test(g.bookingUrl))).map((g) => g.id).slice(0, 60),
+    [all],
+  );
   const availQ = useQuery({
     queryKey: ['availability', ids.join(','), criteria.date, criteria.timeFrom, criteria.timeTo, criteria.players],
     queryFn: ({ signal }) => api.availability(ids, criteria.date, criteria.timeFrom, criteria.timeTo, criteria.players, signal),
@@ -96,12 +101,12 @@ export function useResults() {
     // 1 = à confirmer directement avec le club (téléphone / WhatsApp)
     const section = (g: GolfSummary) => (avail?.[g.id]?.status === 'available' || hasOnlineBooking(g) ? 0 : 1);
     const visible = all
-      .filter((g) => reachable(g) && !full(g.id) && passes(matches.get(g.id)!, criteria))
+      .filter((g) => reachable(g) && !full(g.id) && passes(matches.get(g.id)!, criteria) && (!criteria.onlyFavorites || isFavorite(g.id)))
       .sort((a, b) => section(a) - section(b) || (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
     return { visible, matches };
     // hoursReady : on recalcule quand la bibliothèque d'horaires est chargée
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all, criteria, hoursReady, avail]);
+  }, [all, criteria, hoursReady, avail, favorites]);
 
   // Clubs retirés car complets : nommés sous le compteur (rien n'est masqué sans le dire)
   const hiddenFull = avail ? all.filter((g) => avail[g.id]?.status === 'full').map((g) => g.name) : [];

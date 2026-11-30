@@ -38,8 +38,8 @@ export function prefilledBookingUrl(raw: string, p: BookingPrefill): PrefilledLi
     u.searchParams.set('fecha', p.date.replaceAll('-', ''));
     // Un départ accueille 4 joueurs au plus : au-delà, la page propose les départs à 4 places
     u.searchParams.set('numJug', String(Math.min(4, Math.max(1, p.players))));
-    // Matin (m) ou après-midi (t) seulement si la plage choisie tient dans l'une des deux
-    const halfDay = p.timeTo <= '12:00' ? 'm' : p.timeFrom >= '12:00' ? 't' : null;
+    // Matin (m) jusqu'à 13:30 (ex. créneau par défaut 09:30–12:30) ou après-midi (t) à partir de 12:00
+    const halfDay = p.timeFrom < '12:00' && p.timeTo <= '13:30' ? 'm' : p.timeFrom >= '12:00' ? 't' : null;
     if (halfDay) u.searchParams.set('hora', halfDay);
     else u.searchParams.delete('hora');
     return { url: u.href, filled: { date: true, players: true, halfDay: !!halfDay } };

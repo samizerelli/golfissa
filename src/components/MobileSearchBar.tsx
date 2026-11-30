@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Loader2, Minus, Plus, SlidersHorizontal, Users } from 'lucide-react';
+import { ChevronDown, ChevronUp, Heart, Loader2, Minus, Plus, SlidersHorizontal, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { RADII_KM, type RadiusKm } from '../../shared/types';
 import { useI18n } from '../i18n';
@@ -36,6 +36,7 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
     `${c.timeFrom}–${c.timeTo}`,
     c.holes === '9' ? t('filters.holes9') : c.holes === '18' ? t('filters.holes18') : null,
     c.minRating > 0 ? `★ ${c.minRating}+` : null,
+    c.onlyFavorites ? `♥ ${t('s1.favoritesOnly')}` : null,
     tp('bar.players', c.players),
   ].filter(Boolean);
 
@@ -93,15 +94,34 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
           {t('bar.filters')}
           {loc.busy && <Loader2 className="size-3 animate-spin" aria-hidden />}
         </span>
-        <button
-          type="button"
-          onClick={() => toggleExpanded(false)}
-          aria-expanded={true}
-          aria-label={t('common.close')}
-          className="inline-flex h-7 items-center gap-0.5 rounded-full px-2 text-xs font-medium text-muted hover:bg-card-2 hover:text-ink"
-        >
-          <ChevronUp className="size-4" aria-hidden />
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              haptic();
+              setCriteria({ onlyFavorites: !c.onlyFavorites });
+            }}
+            aria-pressed={!!c.onlyFavorites}
+            className={cx(
+              'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold transition-all active:scale-95',
+              c.onlyFavorites
+                ? 'border-rose-500/40 bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
+                : 'border-line bg-white/70 text-muted hover:text-ink dark:bg-white/10',
+            )}
+          >
+            <Heart className={cx('size-3', c.onlyFavorites && 'fill-rose-500 text-rose-500')} aria-hidden />
+            {t('s1.favoritesOnly')}
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleExpanded(false)}
+            aria-expanded={true}
+            aria-label={t('common.close')}
+            className="inline-flex h-7 items-center gap-0.5 rounded-full px-2 text-xs font-medium text-muted hover:bg-card-2 hover:text-ink"
+          >
+            <ChevronUp className="size-4" aria-hidden />
+          </button>
+        </div>
       </div>
 
       {/* Ligne 1 : Lieu + Me localiser + Rayon */}

@@ -1,10 +1,10 @@
-import { Minus, Plus } from 'lucide-react';
+import { Heart, Minus, Plus } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { RADII_KM, type RadiusKm } from '../../shared/types';
 import { useI18n } from '../i18n';
 import { minSlotForDate, todayStr, useSearch, type HolesFilter, type RatingFilter } from '../state/search';
 import { LocateError, LocateInline, LocationSearch, useLocate } from './SearchControls';
-import { Segmented } from './ui';
+import { cx, haptic, Segmented } from './ui';
 
 const toMin = (t: string) => {
   const [h, m] = t.split(':').map(Number);
@@ -213,9 +213,28 @@ export function SearchForm({ loc: externalLoc }: { loc?: ReturnType<typeof useLo
         />
       </Field>
 
-      <Field label={t('s1.players')}>
-        <Stepper label={t('s1.players')} value={c.players} onChange={(players) => setCriteria({ players })} />
-      </Field>
+      <div className="flex items-end justify-between gap-2">
+        <Field label={t('s1.players')}>
+          <Stepper label={t('s1.players')} value={c.players} onChange={(players) => setCriteria({ players })} />
+        </Field>
+        <button
+          type="button"
+          onClick={() => {
+            haptic();
+            setCriteria({ onlyFavorites: !c.onlyFavorites });
+          }}
+          aria-pressed={!!c.onlyFavorites}
+          className={cx(
+            'inline-flex h-12 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-all active:scale-95',
+            c.onlyFavorites
+              ? 'border-rose-500/40 bg-rose-50 text-rose-600 shadow-xs dark:bg-rose-500/15 dark:text-rose-300'
+              : 'frost text-ink hover:bg-card-2',
+          )}
+        >
+          <Heart className={cx('size-4', c.onlyFavorites && 'fill-rose-500 text-rose-500')} aria-hidden />
+          {t('s1.favoritesOnly')}
+        </button>
+      </div>
 
     </form>
   );

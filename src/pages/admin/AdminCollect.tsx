@@ -24,7 +24,7 @@ export function AdminCollect() {
   const [q, setQ] = useState('');
   const [places, setPlaces] = useState<PlaceSuggestion[]>([]);
   const [place, setPlace] = useState<PlaceSuggestion | null>(null);
-  const [radius, setRadius] = useState<RadiusKm>(25);
+  const [radius, setRadius] = useState<RadiusKm>(50);
   const [golfs, setGolfs] = useState<GolfSummary[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [state, setState] = useState<Record<string, RunState>>({});

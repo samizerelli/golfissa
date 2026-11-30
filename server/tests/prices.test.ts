@@ -32,6 +32,10 @@ test('lien de réservation pré-rempli selon le moteur du golf', async () => {
   const p = { date: '2026-10-22', timeFrom: '08:00', timeTo: '12:00', players: 3 };
   const teeone = prefilledBookingUrl('https://open.teeone.golf/es/santamaria/disponibilidad', p);
   assert.equal(teeone.url, 'https://open.teeone.golf/es/santamaria/disponibilidad?fecha=20261022&numJug=3&hora=m');
+  assert.equal(
+    prefilledBookingUrl('https://open.teeone.golf/es/naranjos/disponibilidad', { date: '2026-11-30', timeFrom: '09:30', timeTo: '12:30', players: 2 }).url,
+    'https://open.teeone.golf/es/naranjos/disponibilidad?fecha=20261130&numJug=2&hora=m',
+  );
   // Plage à cheval sur midi : pas de filtre matin / après-midi ; 6 joueurs → départs à 4 places
   assert.equal(
     prefilledBookingUrl('https://open.teeone.golf/es/santamaria/disponibilidad', { ...p, timeTo: '18:00', players: 6 }).url,

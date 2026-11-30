@@ -38,6 +38,8 @@ export interface Criteria {
   /** Note minimale sur 5 (0 = toutes les notes) */
   minRating: RatingFilter;
   players: number;
+  /** Afficher uniquement les parcours enregistrés en favoris */
+  onlyFavorites?: boolean;
   /** Masquer les golfs dont une information filtrée (horaires, trous) est inconnue */
   hideUnknown: boolean;
 }
@@ -95,7 +97,7 @@ export function defaultSlot(
 }
 
 // Parcours 18 trous par défaut (modifiable dans les filtres)
-export const DEFAULT_CRITERIA = (now = new Date()): Criteria => ({ ...defaultSlot(now), holes: '18', minRating: 0, players: 2, hideUnknown: false });
+export const DEFAULT_CRITERIA = (now = new Date()): Criteria => ({ ...defaultSlot(now), holes: '18', minRating: 0, players: 2, onlyFavorites: false, hideUnknown: false });
 
 /** Filtres repris de l'adresse (?date=&from=&to=&holes=&players=&radius=&minRating=) ; valeurs invalides ou passées ignorées. */
 export function criteriaFromUrl(search: string, now = new Date()): { criteria: Criteria; radius: RadiusKm | null; hasExplicitSlot: boolean } {
@@ -121,6 +123,7 @@ export function criteriaFromUrl(search: string, now = new Date()): { criteria: C
   if (minRating === 3.5 || minRating === 4 || minRating === 4.5) c.minRating = minRating;
   const players = Number(q.get('players'));
   if (Number.isInteger(players) && players >= 1 && players <= 8) c.players = players;
+  if (q.get('favorites') === '1') c.onlyFavorites = true;
   const r = Number(q.get('radius'));
   return { criteria: c, radius: [10, 25, 50, 100].includes(r) ? (r as RadiusKm) : null, hasExplicitSlot };
 }
@@ -167,7 +170,7 @@ const SearchContext = createContext<Ctx | null>(null);
 export function SearchProvider({ children }: { children: ReactNode }) {
   const [origin, setOriginState] = useState<Origin | null>(null);
   const [initial] = useState(() => criteriaFromUrl(window.location.pathname === '/' ? window.location.search : ''));
-  const [radius, setRadiusState] = useState<RadiusKm>(initial.radius ?? 25);
+  const [radius, setRadiusState] = useState<RadiusKm>(initial.radius ?? 50);
   const [fitTrigger, setFitTrigger] = useState(0);
   const [viewport, setViewportState] = useState<MapViewport | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);

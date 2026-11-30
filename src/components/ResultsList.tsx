@@ -1,4 +1,4 @@
-import { Car, ChevronRight, CircleHelp, Compass, MapPin, MessageCircle, Phone, Search, Star, X } from 'lucide-react';
+import { Car, ChevronRight, CircleHelp, Compass, Heart, MapPin, MessageCircle, Phone, Search, Star, X } from 'lucide-react';
 import { Fragment, forwardRef, useRef, useState, type CSSProperties, type MouseEvent, type MutableRefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RADII_KM, type Availability, type Currency, type GolfSummary, type RadiusKm, type TravelInfo } from '../../shared/types';
@@ -12,16 +12,8 @@ import { useSettings } from '../lib/settings';
 import { hasOnlineBooking, useResults } from '../lib/useResults';
 import { DEFAULT_CRITERIA, useSearch, type Criteria } from '../state/search';
 import { BookingButton } from './BookingButton';
+import { FavoriteButton } from './GolfBits';
 import { Badge, Button, cx, haptic, Notice, Stars } from './ui';
-
-const QUICK_DESTINATIONS = [
-  { label: 'Genève', lat: 46.2044, lon: 6.1432 },
-  { label: 'Lausanne', lat: 46.5197, lon: 6.6323 },
-  { label: 'Zurich', lat: 47.3769, lon: 8.5417 },
-  { label: 'Crans-Montana', lat: 46.3072, lon: 7.4816 },
-  { label: 'Évian', lat: 46.4006, lon: 6.59 },
-  { label: 'Marbella', lat: 36.5101, lon: -4.8824 },
-] as const;
 
 /** Pastille compacte « ★ 4,1 » affichée devant le nom du parcours (avis GolFissa ou note web vérifiée). */
 export function RatingBadge({ golf }: { golf: GolfSummary }) {
@@ -252,13 +244,16 @@ const ResultCard = forwardRef<
           className={cx('frost glass-interactive flex cursor-pointer items-center rounded-[18px] px-3 py-2', dimmed && 'opacity-70', selected && 'shadow-[0_0_0_2px_#7fb6e6]')}
         >
           <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-1.5">
               <h3 className="min-w-0 flex-1 truncate text-[15px] leading-snug">{name}</h3>
-              {liveAvailable || online || golf.website || golf.name ? (
-                <BookingButton golf={golf} avail={avail} compact />
-              ) : golf.phone ? (
-                <ContactClub golf={golf} compact />
-              ) : null}
+              <div className="flex shrink-0 items-center gap-1">
+                <FavoriteButton golf={golf} compact />
+                {liveAvailable || online || golf.website || golf.name ? (
+                  <BookingButton golf={golf} avail={avail} compact />
+                ) : golf.phone ? (
+                  <ContactClub golf={golf} compact />
+                ) : null}
+              </div>
             </div>
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1.5">
@@ -304,6 +299,7 @@ const ResultCard = forwardRef<
               {golf.isDemo && <Badge tone="demo">{t('demo.badge')}</Badge>}
             </div>
             <span className="flex shrink-0 items-center gap-1">
+              <FavoriteButton golf={golf} compact />
               {liveAvailable || online || golf.website || golf.name ? (
                 <BookingButton golf={golf} avail={avail} compact />
               ) : (
@@ -343,7 +339,7 @@ const ResultCard = forwardRef<
 export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRefObject<Map<string, HTMLElement>>; compact?: boolean }) {
   const { t, tp, locale } = useI18n();
   const navigate = useNavigate();
-  const { criteria: c, setCriteria, origin, setOrigin, radius, setRadius, selectedId, setSelectedId, hoverId, setHoverId } = useSearch();
+  const { criteria: c, setCriteria, origin, radius, setRadius, selectedId, setSelectedId, hoverId, setHoverId } = useSearch();
   const { golfsQ, all, visible: listed, matches, travel, avail, availLoading, availKnown, confirmed, confirmedCount, hiddenFull, refreshing } = useResults();
   // Recherche d'un parcours par son nom (loupe) : parmi tous les golfs du rayon, sans les autres filtres
   const [searchOpen, setSearchOpen] = useState(false);
@@ -378,18 +374,38 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
                     : tp('s2.count', confirmedCount)}
         </h2>
         {origin && golfsQ.data && all.length > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              setSearchOpen((o) => !o);
-              setQuery('');
-            }}
-            className={cx('grid size-10 shrink-0 place-items-center rounded-full border border-line bg-white text-ink shadow-xs transition-transform active:scale-95', searchOpen && 'bg-fairway-50 border-fairway-600/30')}
-            aria-label={t('s2.searchOpen')}
-            aria-expanded={searchOpen}
-          >
-            {searchOpen ? <X className="size-4" aria-hidden /> : <Search className="size-4" aria-hidden />}
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                haptic();
+                setCriteria({ onlyFavorites: !c.onlyFavorites });
+              }}
+              aria-pressed={!!c.onlyFavorites}
+              aria-label={t('s1.favoritesOnly')}
+              title={t('s1.favoritesOnly')}
+              className={cx(
+                'grid size-10 shrink-0 place-items-center rounded-full border shadow-xs transition-transform active:scale-95',
+                c.onlyFavorites
+                  ? 'border-rose-500/40 bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
+                  : 'border-line bg-white text-muted hover:text-ink dark:bg-white/10',
+              )}
+            >
+              <Heart className={cx('size-4', c.onlyFavorites && 'fill-rose-500 text-rose-500')} aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchOpen((o) => !o);
+                setQuery('');
+              }}
+              className={cx('grid size-10 shrink-0 place-items-center rounded-full border border-line bg-white text-ink shadow-xs transition-transform active:scale-95 dark:bg-white/10', searchOpen && 'bg-fairway-50 border-fairway-600/30')}
+              aria-label={t('s2.searchOpen')}
+              aria-expanded={searchOpen}
+            >
+              {searchOpen ? <X className="size-4" aria-hidden /> : <Search className="size-4" aria-hidden />}
+            </button>
+          </div>
         )}
       </div>
       {searchOpen && (
@@ -407,27 +423,6 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
         </label>
       )}
       {searching && visible.length === 0 && <p className="text-sm text-muted">{t('s2.searchNone', { q: query.trim() })}</p>}
-      {!origin && (
-        <div className="space-y-2">
-          <p className="text-xs font-semibold tracking-wide text-muted uppercase">{t('s2.quickCities')}</p>
-          <div className="flex flex-wrap gap-1.5">
-            {QUICK_DESTINATIONS.map((d) => (
-              <button
-                key={d.label}
-                type="button"
-                onClick={() => {
-                  haptic();
-                  setOrigin({ lat: d.lat, lon: d.lon, label: d.label, source: 'search' });
-                }}
-                className="frost glass-interactive inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium text-ink"
-              >
-                <MapPin className="size-3.5 text-fairway-700 dark:text-fairway-300" aria-hidden />
-                {d.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
       {origin && golfsQ.data && !searching && (availLoading || hiddenFull.length > 0) && (
         <p className="text-xs text-muted" aria-live="polite">
           {availLoading
@@ -457,8 +452,8 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
       {golfsQ.data && !searching && visible.length === 0 && (
         <div className="frost flex flex-col items-center rounded-[24px] px-5 py-7 text-center" role="status">
           <Compass className="mb-3 size-8 text-glacier-700 dark:text-glacier-300" aria-hidden />
-          <p className="text-lg font-semibold">{t('s2.emptyTitle')}</p>
-          <p className="mt-1 text-sm text-muted">{t('s2.emptyBody')}</p>
+          <p className="text-lg font-semibold">{c.onlyFavorites ? t('s2.noFavoritesInArea') : t('s2.emptyTitle')}</p>
+          {!c.onlyFavorites && <p className="mt-1 text-sm text-muted">{t('s2.emptyBody')}</p>}
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {next && (
               <Button variant="primary" onClick={() => setRadius(next)}>
@@ -469,7 +464,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
               onClick={() => {
                 const d = DEFAULT_CRITERIA();
                 const date = c.date ?? d.date;
-                setCriteria({ holes: 'any', minRating: 0, hideUnknown: false, timeFrom: date === d.date ? d.timeFrom : '06:00', timeTo: '21:00', players: c.players, date });
+                setCriteria({ holes: 'any', minRating: 0, onlyFavorites: false, hideUnknown: false, timeFrom: date === d.date ? d.timeFrom : '06:00', timeTo: '21:00', players: c.players, date });
               }}
             >
               {t('s2.relax')}

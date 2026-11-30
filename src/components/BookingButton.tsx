@@ -144,6 +144,7 @@ export function BookingButton({
         <Dialog open={compareOpen} onClose={() => setCompareOpen(false)} title={golf.name || t('card.unnamed')}>
           <CompareList
             choices={choices}
+            avail={avail}
             phone={golf.phone}
             onSelectChoice={(c) => {
               track(choiceChannel(c), { estimatedPrice: c.amount, currency: c.currency });
@@ -314,11 +315,13 @@ export function BookingButton({
 /** Comparatif ultra-épuré : date/créneau/joueurs + liste directe des options de réservation. */
 function CompareList({
   choices,
+  avail,
   phone,
   onSelectChoice,
   onCall,
 }: {
   choices: BookingChoice[];
+  avail?: Availability;
   phone: string | null;
   onSelectChoice: (choice: BookingChoice) => void;
   onCall: () => void;
@@ -330,9 +333,18 @@ function CompareList({
 
   return (
     <div className="space-y-3 pb-1">
-      <p className="text-sm text-muted tabular-nums">
-        {day(criteria.date)} · {criteria.timeFrom}–{criteria.timeTo} · {tp('bar.players', criteria.players)}
-      </p>
+      <div className="space-y-1">
+        <p className="text-sm text-muted tabular-nums">
+          {day(criteria.date)} · {criteria.timeFrom}–{criteria.timeTo} · {tp('bar.players', criteria.players)}
+        </p>
+        {avail?.status === 'available' ? (
+          <p className="text-xs font-semibold text-fairway-700 dark:text-fairway-300">
+            {tp('s2.teeTimesFree', avail.count, { t: avail.first })}
+          </p>
+        ) : (
+          <p className="text-xs text-muted">{t('book.liveSlotsHint')}</p>
+        )}
+      </div>
       <ul className="space-y-2">
         {(() => {
           const priced = choices.filter((x) => x.amount != null);

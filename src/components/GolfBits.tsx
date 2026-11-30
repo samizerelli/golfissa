@@ -220,7 +220,7 @@ export function PriceSummary({ golf }: { golf: GolfSummary }) {
   );
 }
 
-export function FavoriteButton({ golf, className }: { golf: GolfSummary; className?: string }) {
+export function FavoriteButton({ golf, compact = false, className }: { golf: GolfSummary; compact?: boolean; className?: string }) {
   const { t } = useI18n();
   const { isFavorite, toggle } = useFavorites();
   const fav = isFavorite(golf.id);
@@ -235,9 +235,21 @@ export function FavoriteButton({ golf, className }: { golf: GolfSummary; classNa
       aria-pressed={fav}
       aria-label={fav ? t('action.unfavorite') : t('action.favorite')}
       title={fav ? t('action.unfavorite') : t('action.favorite')}
-      className={cx('glass glass-interactive grid size-11 place-items-center rounded-full', className)}
+      className={cx(
+        compact
+          ? 'grid size-8 shrink-0 place-items-center rounded-full transition-transform active:scale-90 hover:bg-card-2'
+          : 'glass glass-interactive grid size-11 place-items-center rounded-full',
+        className,
+      )}
     >
-      <Heart className={cx('size-5 transition-transform duration-300', fav ? 'scale-110 fill-gold-500 text-gold-700' : 'text-ink')} aria-hidden />
+      <Heart
+        className={cx(
+          compact ? 'size-4' : 'size-5',
+          'transition-transform duration-300',
+          fav ? 'scale-110 fill-rose-500 text-rose-500' : compact ? 'text-muted' : 'text-ink',
+        )}
+        aria-hidden
+      />
     </button>
   );
 }

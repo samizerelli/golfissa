@@ -44,8 +44,9 @@ function useFiltersInUrl() {
   useEffect(() => {
     const next: Record<string, string> = { holes: c.holes, players: String(c.players), radius: String(radius) };
     if (c.minRating > 0) next.minRating = String(c.minRating);
+    if (c.onlyFavorites) next.favorites = '1';
     setParams(next, { replace: true });
-  }, [c.holes, c.minRating, c.players, radius, setParams]);
+  }, [c.holes, c.minRating, c.onlyFavorites, c.players, radius, setParams]);
 }
 
 /** Écran d'arrivée (route « / ») : filtres et golfs disponibles. Sur ordinateur, la liste est dans un panneau à droite. */

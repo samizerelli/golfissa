@@ -50,7 +50,6 @@ export function RatingLine({ golf, size = 'sm', hideEmpty = false }: { golf: Gol
   );
 }
 
-const CURRENCY_SYM: Record<Currency, string> = { EUR: '€', CHF: 'CHF ', USD: '$', GBP: '£' };
 
 /** Tarif le plus bas disponible toutes sources confondues (temps réel, grille club, offres en ligne). */
 function lowestCardPrice(
@@ -82,16 +81,11 @@ function lowestCardPrice(
 /** Prix par personne pour la date et le créneau choisis (toujours le prix le plus bas sur les cartes). */
 export function PricePerPerson({ golf, criteria, avail, large = false, inCard = false }: { golf: GolfSummary; criteria: Criteria; avail?: Availability; large?: boolean; inCard?: boolean }) {
   const { t } = useI18n();
-  const { money, currency, convert } = useSettings();
+  const { money, convert } = useSettings();
   if (inCard) {
     const best = lowestCardPrice(golf, criteria, avail, convert);
     if (!best) {
-      return (
-        <span className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap text-muted">
-          <span className="text-base font-semibold tracking-tight tabular-nums">{`${CURRENCY_SYM[currency]}--.--`}</span>
-          <span className="text-xs"> {t('s2.perPerson')}</span>
-        </span>
-      );
+      return <span className="ml-auto shrink-0 text-right text-xs leading-tight whitespace-nowrap text-muted">{t('price.notProvided')}</span>;
     }
     const v = money(best.amount, best.currency);
     return (
@@ -198,18 +192,14 @@ export function SlotStatus({ golf, match, date, hideUnknown = false }: { golf: G
   );
 }
 
-/** Prix de la version compacte : toujours le tarif le plus bas toutes sources confondues, ou « €--.-- / player ». */
+/** Prix de la version compacte : toujours le tarif le plus bas toutes sources confondues, ou « Tarif non communiqué ». */
 function CompactPrice({ golf, criteria, avail }: { golf: GolfSummary; criteria: Criteria; avail?: Availability }) {
   const { t } = useI18n();
-  const { money, currency, convert } = useSettings();
+  const { money, convert } = useSettings();
   const shown = lowestCardPrice(golf, criteria, avail, convert);
   if (!shown) {
-    return (
-      <span className="ml-auto shrink-0 text-right leading-none whitespace-nowrap text-muted">
-        <span className="text-[13px] font-semibold tracking-tight tabular-nums">{`${CURRENCY_SYM[currency]}--.--`}</span>
-        <span className="text-[10px]"> {t('s2.perPerson')}</span>
-      </span>
-    );
+    // Aucun tarif publié : on le dit clairement (jamais de faux prix ni de « €--.-- »)
+    return <span className="ml-auto shrink-0 text-right text-[11px] leading-none whitespace-nowrap text-muted">{t('price.notProvided')}</span>;
   }
   return (
     <span className="ml-auto shrink-0 text-right leading-none whitespace-nowrap">

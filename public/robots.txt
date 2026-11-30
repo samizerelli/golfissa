@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /profil
+Disallow: /connexion
+Disallow: /invitation/
+Disallow: /inviter/
+Disallow: /api/
+
+Sitemap: https://www.golfissa.com/sitemap.xml

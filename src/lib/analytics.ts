@@ -1,4 +1,4 @@
-import { isNative, tokenStore } from './platform';
+import { isNative } from './platform';
 
 const BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '') + '/api';
 const INSTALL_KEY = 'gf.iid';
@@ -90,7 +90,6 @@ export function flushAnalytics(keepalive = false) {
     flushTimer = null;
   }
   const batch = queue.splice(0, 30);
-  const token = isNative() ? tokenStore.get() : null;
   const payload = {
     installId: getInstallId(),
     sessionId: getAnalyticsSessionId(),
@@ -102,12 +101,12 @@ export function flushAnalytics(keepalive = false) {
   try {
     void fetch(`${BASE}/t`, {
       method: 'POST',
-      credentials: isNative() ? 'omit' : 'include',
+      // Mesure d'audience anonyme : ni cookie de session ni jeton de connexion
+      credentials: 'omit',
       keepalive,
       headers: {
         'Content-Type': 'application/json',
         'X-GF-CSRF': '1',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify(payload),
     }).catch(() => undefined);
@@ -175,8 +174,7 @@ export function trackSearch(input: {
   trackEvent({
     type: 'search',
     searchLabel: input.searchLabel?.slice(0, 160) ?? null,
-    searchLat: lat,
-    searchLon: lon,
+    // Position de recherche jamais envoyée : seul le libellé (ex. « Marbella, Spain ») sert aux statistiques
     radiusKm: input.radiusKm,
     meta: {
       results: input.resultCount,

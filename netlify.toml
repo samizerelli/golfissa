@@ -18,10 +18,77 @@
   to = "/404"
   status = 404
 
+# Pages de l'application (rendues par React) : réponse 200
+[[redirects]]
+  from = "/"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/aide"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/conditions"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/confidentialite"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/mentions-legales"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/connexion"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/favoris"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/profil"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/admin"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/admin/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/invitation/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/inviter/*"
+  to = "/index.html"
+  status = 200
+
+# Toute autre adresse : la même page (l'app renvoie vers l'accueil) mais avec un vrai code 404 pour les moteurs de recherche
 [[redirects]]
   from = "/*"
   to = "/index.html"
-  status = 200
+  status = 404
 
 [[headers]]
   for = "/assets/*"

@@ -356,6 +356,14 @@ CREATE INDEX IF NOT EXISTS analytics_events_install ON analytics_events(install_
 CREATE INDEX IF NOT EXISTS analytics_events_platform ON analytics_events(platform, created_at DESC);
 `,
   },
+  {
+    id: 14,
+    name: 'mesure d’audience anonyme : suppression du lien avec les comptes et des coordonnées de recherche',
+    sql: `
+UPDATE analytics_installs SET user_id = NULL WHERE user_id IS NOT NULL;
+UPDATE analytics_events SET user_id = NULL, search_lat = NULL, search_lon = NULL WHERE user_id IS NOT NULL OR search_lat IS NOT NULL OR search_lon IS NOT NULL;
+`,
+  },
 ];
 
 interface MigDriver {

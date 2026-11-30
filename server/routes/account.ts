@@ -157,6 +157,10 @@ accountRouter.get('/me/export', userRateLimit('export', 5, 3600_000), async (req
     reports_sent: await db.all('SELECT kind, target_id, reason, details, created_at FROM reports WHERE reporter_id = ?', id),
     contact_messages: await db.all('SELECT topic, message, created_at FROM contact_messages WHERE user_id = ?', id),
     push_devices: await db.all('SELECT platform, lang, created_at FROM push_devices WHERE user_id = ?', id),
+    booking_clicks: await db.all(
+      'SELECT golf_name, channel, play_date, time_from, players, estimated_price, currency, status, created_at FROM booking_events WHERE user_id = ?',
+      id,
+    ),
   };
   res.setHeader('Content-Disposition', `attachment; filename="golfissa-export-${new Date().toISOString().slice(0, 10)}.json"`);
   res.json(data);
@@ -173,6 +177,8 @@ accountRouter.delete('/me', requireUser, async (req, res) => {
   await revokeAppleFor(req.user!.id);
   // Messages envoyés depuis le compte (ils contiennent l'e-mail) : effacés avec lui
   await db.run('DELETE FROM contact_messages WHERE user_id = ?', req.user!.id);
+  // Historique des clics « Réserver » : effacé lui aussi (la politique promet un effacement complet)
+  await db.run('DELETE FROM booking_events WHERE user_id = ?', req.user!.id);
   await db.run('DELETE FROM users WHERE id = ?', req.user!.id);
   for (const name of ['authjs.session-token', '__Secure-authjs.session-token']) res.clearCookie(name, { path: '/' });
   res.json({ ok: true });

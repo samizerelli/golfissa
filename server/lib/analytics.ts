@@ -85,8 +85,13 @@ export const analyticsBatchSchema = z.object({
 
 export type AnalyticsBatch = z.infer<typeof analyticsBatchSchema>;
 
-/** Enregistre un lot d'événements client + met à jour la fiche d'installation/appareil. */
-export async function ingestAnalyticsBatch(batch: AnalyticsBatch, geo: RequestGeo, userId: string | null) {
+/**
+ * Enregistre un lot d'événements client + met à jour la fiche d'installation/appareil.
+ * Mesure d'audience anonyme : jamais de lien avec le compte (user_id toujours NULL), jamais d'adresse IP,
+ * jamais de coordonnées de recherche ; seule la zone déduite de la connexion (pays, région, ville) est gardée.
+ */
+export async function ingestAnalyticsBatch(batch: AnalyticsBatch, geo: RequestGeo) {
+  const userId = null;
   const isNewSession = batch.events.some((e) => e.type === 'session_start');
 
   await db.run(
@@ -131,8 +136,8 @@ export async function ingestAnalyticsBatch(batch: AnalyticsBatch, geo: RequestGe
       geo.region,
       geo.city,
       ev.searchLabel ?? null,
-      ev.searchLat ?? null,
-      ev.searchLon ?? null,
+      null, // search_lat : coordonnées de recherche non conservées
+      null, // search_lon
       ev.radiusKm ?? null,
       ev.meta ? JSON.stringify(ev.meta) : null,
     );

@@ -50,4 +50,7 @@ export async function cached<T>(key: string, fetcher: () => Promise<T>, ttlMs = 
 /** Purge des entrées expirées depuis plus de 30 jours */
 export async function pruneCache() {
   await db.run('DELETE FROM api_cache WHERE expires_at < ?', Date.now() - 30 * 24 * 3600_000);
+  // Mesure d'audience anonyme : conservation 13 mois maximum (politique de confidentialité)
+  await db.run("DELETE FROM analytics_events WHERE created_at < now() - interval '13 months'");
+  await db.run("DELETE FROM analytics_installs WHERE last_seen_at < now() - interval '13 months'");
 }

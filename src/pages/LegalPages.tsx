@@ -129,13 +129,13 @@ export function TermsPage() {
 export function PrivacyPage() {
   return (
     <Page title="Politique de confidentialité">
-      <p className="text-sm text-muted">Mise à jour le 21 octobre 2026. S’applique au site www.golfissa.com et à l’app GolFissa pour iPhone.</p>
+      <p className="text-sm text-muted">Mise à jour le 30 novembre 2026. S’applique au site www.golfissa.com et à l’app GolFissa pour iPhone.</p>
       <h2>En résumé</h2>
       <ul>
         <li>
           <strong>Votre position géographique n’est ni enregistrée ni partagée.</strong>
         </li>
-        <li>Aucune publicité, aucun outil de mesure d’audience, aucun pistage.</li>
+        <li>Aucune publicité, aucun pistage, aucun outil tiers : seulement une mesure d’audience anonyme, hébergée chez nous.</li>
         <li>Sans compte, rien ne vous identifie : favoris et préférences restent sur votre appareil.</li>
         <li>Avec un compte, nous gardons seulement ce qu’il faut pour vos amis et vos parties ; vous pouvez tout télécharger ou tout supprimer à tout moment.</li>
       </ul>
@@ -181,15 +181,41 @@ export function PrivacyPage() {
         cela n’est associé à votre identité.
       </p>
 
+      <h2>Mesure d’audience anonyme</h2>
+      <p>
+        Pour savoir quelles fonctions servent et améliorer GolFissa, le site et l’app comptent les visites et les actions
+        principales (pages ouvertes, recherches, golfs consultés, clics sur Réserver, Itinéraire ou Appeler, favoris, invitations
+        partagées). Cette mesure est faite par notre propre serveur, sans aucun outil tiers, et elle est <strong>anonyme</strong> :
+      </p>
+      <ul>
+        <li>elle n’est jamais reliée à votre compte, même si vous êtes connecté ;</li>
+        <li>aucune adresse IP et aucune coordonnée GPS ne sont enregistrées ; seule la zone approximative déduite de la connexion
+          (pays, région, ville) est gardée, ainsi que le nom du lieu recherché (par ex. « Marbella ») ;</li>
+        <li>un identifiant aléatoire est gardé sur votre appareil pour compter les visites sans double compte ; il ne contient
+          aucune information sur vous et vous pouvez l’effacer en vidant les données du site ;</li>
+        <li>les données sont conservées au plus 13 mois et ne sont jamais vendues ni partagées.</li>
+      </ul>
+
+      <h2>Réservations</h2>
+      <p>
+        La réservation et le paiement se font toujours sur le site du golf ou de la plateforme choisie. Quand vous touchez
+        « Réserver », GolFissa note le golf, le canal choisi, la date, l’heure, le nombre de joueurs et le prix estimé affiché,
+        puis vous demande au retour si la réservation a abouti, pour vous proposer d’inviter vos amis. Si vous êtes connecté, cet
+        historique est lié à votre compte, inclus dans le téléchargement de vos données et effacé avec le compte.
+      </p>
+
       <h2>Compte GolFissa (facultatif)</h2>
       <p>Si vous créez un compte, nous enregistrons :</p>
       <ul>
         <li>votre e-mail, votre prénom, votre mot de passe sous forme hachée (jamais en clair), et si vous le souhaitez une photo et votre index ;</li>
         <li>vos amis et demandes d’ami, les parties que vous organisez ou auxquelles vous répondez, vos notifications ;</li>
-        <li>la date de votre dernière connexion, pour la sécurité du compte.</li>
+        <li>la date de votre dernière connexion, pour la sécurité du compte ;</li>
+        <li>l’e-mail des personnes de vos contacts que vous choisissez d’inviter : il sert seulement à les prévenir dans l’app si
+          elles ont déjà un compte GolFissa. Votre carnet d’adresses, lui, est lu uniquement sur votre iPhone et n’est jamais copié.</li>
       </ul>
       <p>
-        Ces données servent uniquement au fonctionnement du service (amis, invitations, rappels). Votre prénom et votre photo sont
+        Ces données servent uniquement au fonctionnement du service (amis, invitations, rappels, et un e-mail quelques heures après
+        une partie pour noter le golf en un clic). Votre prénom et votre photo sont
         visibles par vos amis et par les joueurs qui vous recherchent ; votre e-mail n’est jamais montré. Elles sont conservées
         jusqu’à la suppression du compte, qui efface tout immédiatement.
       </p>
@@ -214,7 +240,8 @@ export function PrivacyPage() {
       </p>
       <h2>Stockage sur votre appareil</h2>
       <p>
-        Le site enregistre dans votre navigateur (<em>localStorage</em>) vos favoris, la langue, la devise et le thème. Sur le
+        Le site enregistre dans votre navigateur (<em>localStorage</em>) vos favoris, la langue, la devise, le thème et
+        l’identifiant aléatoire de la mesure d’audience décrit plus haut. Sur le
         site, la connexion utilise un cookie de session strictement nécessaire. Dans l’app iPhone, la connexion est gardée dans le
         trousseau sécurisé d’iOS.
       </p>
@@ -223,6 +250,9 @@ export function PrivacyPage() {
       <ul>
         <li>Netlify, Inc. (hébergement du site, du serveur et de la base de données).</li>
         <li>Apple (notifications sur iPhone, « Se connecter avec Apple »), seulement si vous utilisez ces fonctions.</li>
+        <li>Infomaniak (Suisse), pour l’envoi des e-mails (connexion, invitations, notation après une partie).</li>
+        <li>Google (Places), interrogé par notre serveur pour compléter la fiche des golfs (note, horaires, site, téléphone), sans aucune
+          donnée vous concernant.</li>
         <li>Services cartographiques cités plus haut, sans donnée vous identifiant.</li>
       </ul>
       <p>Aucune donnée n’est vendue ni utilisée à des fins publicitaires.</p>

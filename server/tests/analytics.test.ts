@@ -118,3 +118,27 @@ test('analytique propriétaire : ingestion Web + iOS, géoloc Netlify, stats adm
   assert.match(csv, /Marbella, Spain/);
   assert.match(csv, /Los Naranjos Golf Club/);
 });
+
+test('mesure d’audience anonyme : jamais de coordonnées de recherche ni de lien avec un compte', async () => {
+  const { db } = await import('../db/index.ts');
+  const r = await fetch(`${base}/t`, {
+    method: 'POST',
+    headers: { ...json, Authorization: 'Bearer jeton-quelconque' },
+    body: JSON.stringify({
+      installId: 'anon_install_0001',
+      sessionId: 'anon_sess_0001',
+      platform: 'web',
+      events: [{ type: 'search', searchLabel: 'Lausanne', searchLat: 46.52, searchLon: 6.63, radiusKm: 25 }],
+    }),
+  });
+  assert.equal(r.status, 204);
+  const ev = await db.get<{ user_id: string | null; search_lat: number | null; search_lon: number | null; search_label: string }>(
+    "SELECT user_id, search_lat, search_lon, search_label FROM analytics_events WHERE install_id = 'anon_install_0001'",
+  );
+  assert.equal(ev?.search_label, 'Lausanne');
+  assert.equal(ev?.user_id, null);
+  assert.equal(ev?.search_lat, null);
+  assert.equal(ev?.search_lon, null);
+  const inst = await db.get<{ user_id: string | null }>("SELECT user_id FROM analytics_installs WHERE install_id = 'anon_install_0001'");
+  assert.equal(inst?.user_id, null);
+});

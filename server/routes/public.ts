@@ -236,6 +236,6 @@ publicRouter.post('/t', rateLimit(120, 60_000), async (req, res) => {
   const b = parse(analyticsBatchSchema, req.body, res);
   if (!b) return;
   const geo = extractRequestGeo(req);
-  await ingestAnalyticsBatch(b, geo, req.user?.id ?? null);
+  await ingestAnalyticsBatch(b, geo);
   res.status(204).end();
 });

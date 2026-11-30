@@ -58,8 +58,8 @@ JOUER ENSEMBLE
 • Partagez l'invitation par Messages, WhatsApp ou e-mail, même à un ami sans l'app
 
 RESPECT DE VOTRE VIE PRIVÉE
-• Votre position n'est jamais enregistrée
-• Aucune publicité, aucun pistage
+• Votre position GPS n'est jamais enregistrée
+• Aucune publicité, aucun pistage, statistiques anonymes uniquement
 • Compte facultatif ; export et suppression de vos données depuis l'app
 
 GolFissa ne vend rien : la réservation et le paiement se font sur le site du golf ou de la plateforme choisie. Tarifs et disponibilités à confirmer auprès du golf.
@@ -105,8 +105,8 @@ PLAY TOGETHER
 • Share the invitation by Messages, WhatsApp or email, even with a friend who doesn't have the app
 
 YOUR PRIVACY
-• Your location is never stored
-• No ads, no tracking
+• Your GPS position is never stored
+• No ads, no tracking, anonymous statistics only
 • Optional account; export or delete your data from the app
 
 GolFissa sells nothing: booking and payment happen on the website of the course or platform you choose. Please confirm prices and availability with the course.
@@ -152,8 +152,8 @@ JUGAD JUNTOS
 • Comparte la invitación por Mensajes, WhatsApp o e-mail, incluso con quien no tiene la app
 
 TU PRIVACIDAD
-• Tu ubicación nunca se guarda
-• Sin publicidad ni seguimiento
+• Tu posición GPS nunca se guarda
+• Sin publicidad ni seguimiento, solo estadísticas anónimas
 • Cuenta opcional; exporta o elimina tus datos desde la app
 
 GolFissa no vende nada: la reserva y el pago se hacen en la web del campo o de la plataforma elegida. Confirma precios y disponibilidad con el campo.

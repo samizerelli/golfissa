@@ -2,4 +2,4 @@
 "NSLocationWhenInUseUsageDescription" = "GolFissa utilise votre position pour afficher les golfs autour de vous et le temps de trajet jusqu'à chacun. Elle n'est ni enregistrée ni partagée.";
 "NSLocationAlwaysAndWhenInUseUsageDescription" = "GolFissa n'utilise votre position que pendant l'utilisation de l'app, pour afficher les golfs autour de vous et le temps de trajet jusqu'à chacun. Elle n'est ni enregistrée ni partagée.";
 "CFBundleDisplayName" = "GolFissa";
-"NSContactsUsageDescription" = "GolFissa ouvre vos contacts pour choisir qui inviter à une partie. Rien n’est copié ni envoyé à GolFissa : seule la personne choisie sert à envoyer votre invitation.";
+"NSContactsUsageDescription" = "GolFissa cherche dans les contacts de votre iPhone pour choisir qui inviter à une partie. Votre carnet n’est jamais copié chez GolFissa : seul l’e-mail de la personne que vous invitez est envoyé, pour la prévenir dans l’app si elle a un compte.";

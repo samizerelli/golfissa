@@ -33,7 +33,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSContactsUsageDescription</key>
-	<string>GolFissa searches your contacts locally on your device so you can add friends or invite them to a round. Your address book is never copied or uploaded to GolFissa.</string>
+	<string>GolFissa searches your contacts on your iPhone so you can choose who to invite to a round. Your address book is never copied to GolFissa: only the email of a person you choose to invite is sent, to notify them in the app if they have an account.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>GolFissa only uses your location while you use the app, to show golf courses around you and the travel time to each one. It is never saved or shared.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

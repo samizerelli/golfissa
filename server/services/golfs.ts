@@ -11,6 +11,7 @@ import { config } from '../config.ts';
 import { db } from '../db/index.ts';
 import { cacheSet } from '../lib/cache.ts';
 import { haversineKm, round } from '../lib/geo.ts';
+import { googleGolfsAround, hasLatin, matchGooglePlace, type GoogleGolfPlace } from './googlePlaces.ts';
 import { golfById, golfsAround, isNonGolfVenue, parseOsmId, type OsmGolf } from './osm.ts';
 import { extractFromSite, type PriceFinding } from './siteExtract.ts';
 
@@ -110,6 +111,19 @@ async function autoExtractOne(id: string, website: string, budgetMs: number): Pr
   })().finally(() => autoInflight.delete(id));
   autoInflight.set(id, p);
   return p;
+}
+
+function applyGooglePlace<T extends GolfSummary>(g: T, place: GoogleGolfPlace | null): T {
+  if (!place) return g;
+  return {
+    ...g,
+    name: !hasLatin(g.name) && hasLatin(place.name) ? place.name : g.name,
+    rating: g.rating ?? (place.rating != null ? { average: place.rating, count: place.ratingCount, source: 'Google' } : null),
+    website: g.website ?? place.website,
+    phone: g.phone ?? place.phone,
+    address: g.address ?? place.address,
+    openingHours: g.openingHours ?? place.openingHours,
+  };
 }
 
 function applyAutoExtract<T extends GolfSummary>(g: T, auto: AutoSiteCache | undefined): T {
@@ -307,15 +321,32 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
     .filter((r) => haversineKm(lat, lon, r.lat!, r.lon!) <= radiusKm);
 
   const ids = [...osm.map((g) => g.id), ...manual.map((r) => r.id)];
-  const [rows, prices, ratings, autoMap] = await Promise.all([rowsByIds(osm.map((g) => g.id)), pricesByIds(ids), ratingsByIds(ids), cachedAutoByIds(ids)]);
+  const [rows, prices, ratings, autoMap, gPlaces] = await Promise.all([
+    rowsByIds(osm.map((g) => g.id)),
+    pricesByIds(ids),
+    ratingsByIds(ids),
+    cachedAutoByIds(ids),
+    googleGolfsAround(lat, lon, radiusKm),
+  ]);
   for (const m of manual) rows.set(m.id, m);
 
   let golfs = [
     ...osm.map((g) => merge(g, rows.get(g.id), prices.get(g.id) ?? [], ratings.get(g.id) ?? null)),
     ...manual.map((r) => merge(null, r, prices.get(r.id) ?? [], ratings.get(r.id) ?? null)),
   ]
+    .map((g) => applyGooglePlace(g, matchGooglePlace(g, gPlaces)))
     .map((g) => ({ ...g, distanceKm: round(haversineKm(lat, lon, g.lat, g.lon), 1) }))
     .sort((a, b) => a.distanceKm - b.distanceKm);
+
+  // Dédoublonnage post-Google (ex. même parcours OSM en arabe + anglais devenus identiques après traduction du nom)
+  if (gPlaces.length) {
+    const deduped: typeof golfs = [];
+    for (const g of golfs) {
+      if (g.name && deduped.some((k) => k.name && sameGolf(norm(k.name), norm(g.name)) && haversineKm(k.lat, k.lon, g.lat, g.lon) < 1.5)) continue;
+      deduped.push(g);
+    }
+    golfs = deduped;
+  }
 
   // Enrichissement automatique en cache (14 j) sur les sites officiels des parcours sans tarif (budget strict 2,5 s)
   if (config.databasePath !== ':memory:') {
@@ -360,6 +391,8 @@ export async function getGolf(id: string): Promise<GolfDetail | null> {
   if (!osm && (!row || row.lat == null)) return null;
   const [prices, ratings, reviews, autoMap] = await Promise.all([pricesByIds([id]), ratingsByIds([id]), getReviews(id), cachedAutoByIds([id])]);
   let base = merge(osm, row, prices.get(id) ?? [], ratings.get(id) ?? null);
+  const gPlaces = await googleGolfsAround(base.lat, base.lon, 25);
+  base = applyGooglePlace(base, matchGooglePlace(base, gPlaces));
   let auto = autoMap.get(id);
   if (!auto && config.databasePath !== ':memory:' && base.website && base.prices.length === 0) {
     auto = await Promise.race([

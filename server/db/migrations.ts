@@ -384,6 +384,25 @@ CREATE TABLE IF NOT EXISTS email_verifications (
 CREATE INDEX IF NOT EXISTS email_verifications_user ON email_verifications(user_id);
 `,
   },
+  {
+    id: 17,
+    name: 'favoris synchronisés avec le compte (app + site) ; removed_at garde la trace d’un retrait pour la fusion',
+    sql: `
+CREATE TABLE IF NOT EXISTS user_favorites (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  golf_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  lat DOUBLE PRECISION NOT NULL,
+  lon DOUBLE PRECISION NOT NULL,
+  holes INTEGER,
+  photo TEXT,
+  is_demo BOOLEAN NOT NULL DEFAULT false,
+  added_at TIMESTAMPTZ NOT NULL,
+  removed_at TIMESTAMPTZ,
+  PRIMARY KEY (user_id, golf_id)
+);
+`,
+  },
 ];
 
 interface MigDriver {

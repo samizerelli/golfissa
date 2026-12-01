@@ -1,57 +1,138 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { GolfSummary } from '../../shared/types';
+import { api, type SyncedFavorite } from './api';
+import { useAuth } from './auth';
 import { readStore, writeStore } from './storage';
 
-/** Instantané minimal conservé dans le localStorage pour afficher la liste hors ligne */
-export interface FavoriteGolf {
+/** Instantané minimal du golf (affichage hors ligne), identique sur l'appareil et dans le compte */
+export type FavoriteGolf = SyncedFavorite;
+
+interface Tombstone {
   id: string;
-  name: string;
-  lat: number;
-  lon: number;
-  holes: number | null;
-  photo: string | null;
-  isDemo: boolean;
-  addedAt: string;
+  at: string;
 }
 
 interface Ctx {
   favorites: FavoriteGolf[];
   isFavorite: (id: string) => boolean;
   toggle: (g: Pick<GolfSummary, 'id' | 'name' | 'lat' | 'lon' | 'holes' | 'photo' | 'isDemo'>) => void;
+  /** true si les favoris sont enregistrés dans le compte (synchronisés entre l'app et le site) */
+  synced: boolean;
 }
 
 const FavoritesContext = createContext<Ctx | null>(null);
 const KEY = 'gf.favorites';
+/** Retraits pas encore transmis au compte (pour qu'un autre appareil ne les fasse pas réapparaître) */
+const REMOVED_KEY = 'gf.favorites.removed';
+const FOCUS_THROTTLE_MS = 15_000;
 
+/**
+ * Favoris : enregistrés sur l'appareil (fonctionne sans compte et hors ligne) et, une fois connecté,
+ * fusionnés avec le compte à chaque changement, à la connexion et au retour sur l'app ou l'onglet.
+ */
 export function FavoritesProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
   const [favorites, setFavorites] = useState<FavoriteGolf[]>(() => readStore<FavoriteGolf[]>(KEY, []));
+  const [synced, setSynced] = useState(false);
+  const latest = useRef(favorites);
+  const version = useRef(0);
+  const inFlight = useRef(false);
+  const again = useRef(false);
+  const lastSync = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const toggle = useCallback<Ctx['toggle']>((g) => {
-    setFavorites((prev) => {
-      const next = prev.some((f) => f.id === g.id)
-        ? prev.filter((f) => f.id !== g.id)
-        : [
-            {
-              id: g.id,
-              name: g.name,
-              lat: g.lat,
-              lon: g.lon,
-              holes: g.holes,
-              photo: g.photo,
-              isDemo: g.isDemo,
-              addedAt: new Date().toISOString(),
-            },
-            ...prev,
-          ];
-      writeStore(KEY, next);
-      return next;
-    });
+  const save = useCallback((next: FavoriteGolf[]) => {
+    latest.current = next;
+    writeStore(KEY, next);
+    setFavorites(next);
   }, []);
+
+  const sync = useCallback(async () => {
+    if (!userId) return;
+    if (inFlight.current) {
+      again.current = true;
+      return;
+    }
+    inFlight.current = true;
+    const startVersion = version.current;
+    const removed = readStore<Tombstone[]>(REMOVED_KEY, []);
+    try {
+      const items = latest.current.filter((f) => f.id && Number.isFinite(f.lat) && Number.isFinite(f.lon) && !Number.isNaN(Date.parse(f.addedAt)));
+      const res = await api.syncFavorites({ items, removed });
+      lastSync.current = Date.now();
+      // Retraits transmis : on les oublie (ceux faits pendant l'envoi restent en attente)
+      const sent = new Set(removed.map((r) => `${r.id}|${r.at}`));
+      writeStore(REMOVED_KEY, readStore<Tombstone[]>(REMOVED_KEY, []).filter((r) => !sent.has(`${r.id}|${r.at}`)));
+      // Un cœur touché pendant l'envoi : on renvoie plutôt que d'écraser ce changement
+      if (version.current === startVersion) save(res.favorites);
+      else again.current = true;
+      setSynced(true);
+    } catch {
+      setSynced(false); // hors ligne : nouvel essai au prochain changement ou retour sur l'app
+    } finally {
+      inFlight.current = false;
+      if (again.current) {
+        again.current = false;
+        void sync();
+      }
+    }
+  }, [userId, save]);
+
+  // Connexion : fusion des favoris de cet appareil avec ceux du compte.
+  // Déconnexion (ou suppression du compte) : la liste du compte ne reste pas sur l'appareil.
+  const prevUser = useRef<string | null>(null);
+  useEffect(() => {
+    if (userId) void sync();
+    else if (prevUser.current) {
+      save([]);
+      writeStore(REMOVED_KEY, []);
+      setSynced(false);
+    }
+    prevUser.current = userId;
+  }, [userId, sync, save]);
+
+  // Retour sur l'app ou l'onglet : récupère les changements faits sur l'autre appareil
+  useEffect(() => {
+    if (!userId) return;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastSync.current > FOCUS_THROTTLE_MS) void sync();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    window.addEventListener('online', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+      window.removeEventListener('online', onVisible);
+    };
+  }, [userId, sync]);
+
+  const toggle = useCallback<Ctx['toggle']>(
+    (g) => {
+      const prev = latest.current;
+      const now = new Date().toISOString();
+      const removing = prev.some((f) => f.id === g.id);
+      const tombs = readStore<Tombstone[]>(REMOVED_KEY, []).filter((r) => r.id !== g.id);
+      writeStore(REMOVED_KEY, removing ? [...tombs, { id: g.id, at: now }].slice(-500) : tombs);
+      version.current++;
+      save(
+        removing
+          ? prev.filter((f) => f.id !== g.id)
+          : [{ id: g.id, name: g.name ?? '', lat: g.lat, lon: g.lon, holes: g.holes, photo: g.photo, isDemo: g.isDemo, addedAt: now }, ...prev],
+      );
+      if (userId) {
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => void sync(), 400);
+      }
+    },
+    [save, sync, userId],
+  );
 
   const value = useMemo<Ctx>(() => {
     const ids = new Set(favorites.map((f) => f.id));
-    return { favorites, toggle, isFavorite: (id) => ids.has(id) };
-  }, [favorites, toggle]);
+    return { favorites, toggle, isFavorite: (id) => ids.has(id), synced: Boolean(userId) && synced };
+  }, [favorites, toggle, userId, synced]);
 
   return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>;
 }

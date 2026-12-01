@@ -217,6 +217,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export interface SyncedFavorite {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  holes: number | null;
+  photo: string | null;
+  isDemo: boolean;
+  addedAt: string;
+}
+
 const q = (o: Record<string, string | number>) => new URLSearchParams(Object.entries(o).map(([k, v]) => [k, String(v)]));
 
 export type BookingChannel =
@@ -422,6 +433,9 @@ export const api = {
   exportLink: () => request<{ url: string }>('/me/export-link', { method: 'POST' }),
   /** Renvoyer l'e-mail « Confirmez votre adresse » */
   resendVerification: () => request<{ ok: true }>('/account/resend-verification', { method: 'POST' }),
+  /** Favoris : fusion de cet appareil avec le compte (la dernière action l'emporte), renvoie la liste commune */
+  syncFavorites: (body: { items: SyncedFavorite[]; removed: { id: string; at: string }[] }) =>
+    request<{ favorites: SyncedFavorite[] }>('/me/favorites/sync', { method: 'POST', body: JSON.stringify(body) }),
 
   /** Formulaire « Aide et contact » */
   contact: (body: { email: string; topic: string; message: string }) => request<{ ok: true }>('/contact', { method: 'POST', body: JSON.stringify(body) }),

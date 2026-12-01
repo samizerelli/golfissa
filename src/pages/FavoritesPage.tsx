@@ -1,6 +1,7 @@
 import { ChevronRight, Heart, HeartOff } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BackLink } from '../components/BackLink';
+import { FavSyncNote } from '../components/FavSyncNote';
 import { Badge } from '../components/ui';
 import { useI18n } from '../i18n';
 import { useFavorites } from '../lib/favorites';
@@ -17,6 +18,7 @@ export function FavoritesPage() {
       <div className="mx-auto w-full max-w-2xl space-y-4 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-32">
         <BackLink home />
         <h1 className="text-[28px] leading-tight">{t('fav.title')}</h1>
+        <FavSyncNote />
         {favorites.length === 0 && (
           <div className="glass glass-rounded animate-rise flex flex-col items-center px-6 py-10 text-center">
             <span className="frost mb-4 grid size-16 place-items-center rounded-full">

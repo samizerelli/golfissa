@@ -197,6 +197,7 @@ accountRouter.get('/me/export', userRateLimit('export', 5, 3600_000), async (req
     blocked_players: await db.all('SELECT blocked_id, created_at FROM user_blocks WHERE blocker_id = ?', id),
     reports_sent: await db.all('SELECT kind, target_id, reason, details, created_at FROM reports WHERE reporter_id = ?', id),
     contact_messages: await db.all('SELECT topic, message, created_at FROM contact_messages WHERE user_id = ?', id),
+    favorites: await db.all('SELECT golf_id, name, added_at FROM user_favorites WHERE user_id = ? AND (removed_at IS NULL OR added_at > removed_at)', id),
     push_devices: await db.all('SELECT platform, lang, created_at FROM push_devices WHERE user_id = ?', id),
     booking_clicks: await db.all(
       'SELECT golf_name, channel, play_date, time_from, players, estimated_price, currency, status, created_at FROM booking_events WHERE user_id = ?',
@@ -229,4 +230,95 @@ accountRouter.delete('/me', requireUser, async (req, res) => {
 accountRouter.get('/dev/outbox', async (_req, res) => {
   if (config.isProd) return res.status(404).json({ error: 'not_found' });
   res.json(await db.all('SELECT id, to_email AS "to", subject, url, created_at AS "createdAt" FROM dev_outbox ORDER BY id DESC LIMIT 20'));
+});
+
+// ───────────── Favoris synchronisés (app iOS + site) ─────────────
+
+const favItem = z.object({
+  id: z.string().min(1).max(80),
+  name: z.string().trim().max(160),
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  holes: z.number().int().min(0).max(200).nullable().default(null),
+  photo: z.string().max(2000).nullable().default(null),
+  isDemo: z.boolean().default(false),
+  addedAt: z.string().datetime(),
+});
+
+interface FavRow {
+  golf_id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  holes: number | null;
+  photo: string | null;
+  is_demo: boolean;
+  added_at: string | Date;
+  removed_at: string | Date | null;
+}
+const ms = (d: string | Date | null | undefined) => (d == null ? -Infinity : new Date(d).getTime());
+
+/**
+ * Fusion des favoris de cet appareil avec ceux du compte : pour chaque golf, la dernière action (ajout ou retrait,
+ * d'où qu'elle vienne) l'emporte. Renvoie la liste à jour, identique sur tous les appareils.
+ */
+accountRouter.post('/me/favorites/sync', requireUser, userRateLimit('favorites', 600, 3600_000), async (req, res) => {
+  const b = parse(
+    z.object({
+      items: z.array(favItem).max(500).default([]),
+      removed: z.array(z.object({ id: z.string().min(1).max(80), at: z.string().datetime() })).max(500).default([]),
+    }),
+    req.body,
+    res,
+  );
+  if (!b) return;
+  const uid = req.user!.id;
+  const now = Date.now();
+  // Horloge de l'appareil jamais dans le futur
+  const clamp = (iso: string) => Math.min(new Date(iso).getTime(), now);
+  const rows = await db.all<FavRow>('SELECT * FROM user_favorites WHERE user_id = ?', uid);
+  const server = new Map(rows.map((r) => [r.golf_id, r]));
+  const removedAt = new Map(b.removed.map((r) => [r.id, clamp(r.at)]));
+  const local = new Map(b.items.map((i) => [i.id, i]));
+  for (const id of new Set([...local.keys(), ...removedAt.keys()])) {
+    const s = server.get(id);
+    const l = local.get(id);
+    const lastAdd = Math.max(ms(s?.added_at), l ? clamp(l.addedAt) : -Infinity);
+    const lastRemove = Math.max(ms(s?.removed_at), removedAt.get(id) ?? -Infinity);
+    if (!Number.isFinite(lastAdd)) continue; // retrait d'un golf jamais enregistré : rien à garder
+    if (s && ms(s.added_at) === lastAdd && ms(s.removed_at) === lastRemove) continue; // inchangé
+    const snap = l ?? { name: s!.name, lat: s!.lat, lon: s!.lon, holes: s!.holes, photo: s!.photo, isDemo: s!.is_demo };
+    await db.run(
+      `INSERT INTO user_favorites (user_id, golf_id, name, lat, lon, holes, photo, is_demo, added_at, removed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (user_id, golf_id) DO UPDATE SET name = excluded.name, lat = excluded.lat, lon = excluded.lon, holes = excluded.holes,
+         photo = excluded.photo, is_demo = excluded.is_demo, added_at = excluded.added_at, removed_at = excluded.removed_at`,
+      uid,
+      id,
+      snap.name,
+      snap.lat,
+      snap.lon,
+      snap.holes,
+      snap.photo,
+      snap.isDemo,
+      new Date(lastAdd).toISOString(),
+      Number.isFinite(lastRemove) ? new Date(lastRemove).toISOString() : null,
+    );
+  }
+  const active = await db.all<FavRow>(
+    'SELECT * FROM user_favorites WHERE user_id = ? AND (removed_at IS NULL OR added_at > removed_at) ORDER BY added_at DESC',
+    uid,
+  );
+  res.set('Cache-Control', 'no-store').json({
+    favorites: active.map((r) => ({
+      id: r.golf_id,
+      name: r.name,
+      lat: r.lat,
+      lon: r.lon,
+      holes: r.holes,
+      photo: r.photo,
+      isDemo: r.is_demo,
+      addedAt: new Date(r.added_at).toISOString(),
+    })),
+  });
 });

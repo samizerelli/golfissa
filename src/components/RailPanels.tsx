@@ -12,6 +12,7 @@ import { CURRENCIES, type Currency } from '../../shared/types';
 import { LANGS, useI18n } from '../i18n';
 import { api, ApiError, type Notification, type Outing } from '../lib/api';
 import { trackEvent } from '../lib/analytics';
+import { FavSyncNote } from './FavSyncNote';
 import { useFavorites } from '../lib/favorites';
 import { useSettings, type Theme } from '../lib/settings';
 import { AccountPanel, Avatar } from './AccountPanel';
@@ -37,20 +38,29 @@ export function AccountBody({ onNavigate }: { onNavigate: () => void }) {
 export function FavoritesBody({ onNavigate }: { onNavigate: () => void }) {
   const { t } = useI18n();
   const { favorites, toggle } = useFavorites();
-  if (!favorites.length) return <p className="text-sm text-muted">{t('fav.empty')}</p>;
+  if (!favorites.length)
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-muted">{t('fav.empty')}</p>
+        <FavSyncNote onNavigate={onNavigate} />
+      </div>
+    );
   return (
-    <ul className="space-y-2">
-      {favorites.map((f) => (
-        <li key={f.id} className="frost flex items-center gap-3 rounded-[20px] px-3.5 py-2">
-          <Link to={`/golf/${encodeURIComponent(f.id)}`} onClick={onNavigate} className="min-w-0 flex-1 truncate font-semibold hover:underline">
-            {f.name || t('card.unnamed')}
-          </Link>
-          <button type="button" onClick={() => toggle(f)} className="grid size-11 place-items-center rounded-full hover:bg-card-2" aria-label={`${t('action.unfavorite')} : ${f.name}`}>
-            <X className="size-4" aria-hidden />
-          </button>
-        </li>
-      ))}
-    </ul>
+    <>
+      <FavSyncNote onNavigate={onNavigate} />
+      <ul className="space-y-2">
+        {favorites.map((f) => (
+          <li key={f.id} className="frost flex items-center gap-3 rounded-[20px] px-3.5 py-2">
+            <Link to={`/golf/${encodeURIComponent(f.id)}`} onClick={onNavigate} className="min-w-0 flex-1 truncate font-semibold hover:underline">
+              {f.name || t('card.unnamed')}
+            </Link>
+            <button type="button" onClick={() => toggle(f)} className="grid size-11 place-items-center rounded-full hover:bg-card-2" aria-label={`${t('action.unfavorite')} : ${f.name}`}>
+              <X className="size-4" aria-hidden />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

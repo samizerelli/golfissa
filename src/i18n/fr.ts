@@ -584,6 +584,9 @@ export const fr = {
   'fav.title': 'Mes favoris',
   'fav.empty': 'Aucun favori pour le moment. Touchez le cœur sur un golf pour l’ajouter.',
   'fav.local': 'Vos favoris sont enregistrés uniquement sur cet appareil.',
+  'fav.synced': 'Favoris enregistrés dans votre compte : les mêmes sur l’app et sur le site.',
+  'fav.syncPending': 'Synchronisation des favoris avec votre compte dès que la connexion revient.',
+  'fav.signIn': 'Se connecter pour les retrouver partout',
 
   'demo.badge': 'Démo',
   'demo.notice': 'Golf fictif — données de démonstration',

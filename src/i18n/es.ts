@@ -586,7 +586,7 @@ export const es: Dict = {
   'fav.title': 'Mis favoritos',
   'fav.empty': 'Aún no tienes favoritos. Toca el corazón de un campo para añadirlo.',
   'fav.local': 'Tus favoritos se guardan solo en este dispositivo.',
-  'fav.synced': 'Favoritos guardados en tu cuenta: los mismos en la app y en la web.',
+  'fav.synced': 'Favoritos de la cuenta {email}: los mismos en la app y en la web con esta cuenta.',
   'fav.syncPending': 'Tus favoritos se sincronizarán con tu cuenta en cuanto vuelva la conexión.',
   'fav.signIn': 'Inicia sesión para tenerlos en todas partes',
 

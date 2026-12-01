@@ -586,7 +586,7 @@ export const en: Dict = {
   'fav.title': 'My favourites',
   'fav.empty': 'No favourites yet. Tap the heart on a golf course to add it.',
   'fav.local': 'Your favourites are stored on this device only.',
-  'fav.synced': 'Favourites saved to your account: the same in the app and on the website.',
+  'fav.synced': 'Favourites of the account {email}: the same in the app and on the website signed in to this account.',
   'fav.syncPending': 'Your favourites will sync with your account as soon as you are back online.',
   'fav.signIn': 'Sign in to find them everywhere',
 

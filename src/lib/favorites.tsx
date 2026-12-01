@@ -19,6 +19,8 @@ interface Ctx {
   toggle: (g: Pick<GolfSummary, 'id' | 'name' | 'lat' | 'lon' | 'holes' | 'photo' | 'isDemo'>) => void;
   /** true si les favoris sont enregistrés dans le compte (synchronisés entre l'app et le site) */
   synced: boolean;
+  /** Récupère tout de suite la liste du compte (ex. à l'ouverture de l'écran Favoris) */
+  refresh: () => void;
 }
 
 const FavoritesContext = createContext<Ctx | null>(null);
@@ -149,8 +151,8 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Ctx>(() => {
     const ids = new Set(favorites.map((f) => f.id));
-    return { favorites, toggle, isFavorite: (id) => ids.has(id), synced: Boolean(userId) && synced };
-  }, [favorites, toggle, userId, synced]);
+    return { favorites, toggle, isFavorite: (id) => ids.has(id), synced: Boolean(userId) && synced, refresh: () => void sync() };
+  }, [favorites, toggle, userId, synced, sync]);
 
   return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>;
 }

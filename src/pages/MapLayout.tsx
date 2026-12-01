@@ -4,7 +4,7 @@ import { Outlet, useMatch, useOutletContext, useSearchParams } from 'react-route
 import type { Currency, GolfSummary } from '../../shared/types';
 import { ActionRail } from '../components/ActionRail';
 import { SectionBoundary } from '../components/ErrorBoundary';
-import { BottomSheet, SHEET_LIST_RATIO, SHEET_PEEK, type Snap } from '../components/BottomSheet';
+import { BottomSheet, SHEET_LIST_RATIO, SHEET_PEEK, SHEET_UNDER_FILTERS_RATIO, type Snap } from '../components/BottomSheet';
 import { InviteForm } from '../components/InviteScreen';
 import { Logo } from '../components/Logo';
 import { MapView } from '../components/MapView';
@@ -89,6 +89,20 @@ export function MapLayout() {
   const cardRefs = useRef(new Map<string, HTMLElement>());
   const [snap, setSnap] = useState<Snap>('half');
   const [sheetScroll, setSheetScroll] = useState(0);
+  // Mobile : filtres tout en haut, carte au milieu, liste en bas (hauteur des filtres mesurée en direct)
+  const topBarRef = useRef<HTMLDivElement>(null);
+  const [topBarH, setTopBarH] = useState(0);
+  const filtersOnTop = !desktop && !inviteId;
+  useEffect(() => {
+    const el = topBarRef.current;
+    if (!filtersOnTop || !el) {
+      setTopBarH(0);
+      return;
+    }
+    const ro = new ResizeObserver(() => setTopBarH(Math.round(el.getBoundingClientRect().height)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [filtersOnTop]);
 
   const fromList = inviteId ? (all.find((g) => g.id === inviteId) ?? null) : null;
   const detail = useQuery({ queryKey: ['golf', inviteId], queryFn: () => api.golf(inviteId!), enabled: !!inviteId && !fromList, staleTime: 10 * 60_000 });
@@ -106,8 +120,15 @@ export function MapLayout() {
     () =>
       desktop
         ? { top: 0, bottom: 0, left: !inviteId ? (wide ? 952 : mid ? 892 : 872) : 460, right: inviteId ? 440 : 90 }
-        : { top: 48, bottom: snap === 'peek' ? SHEET_PEEK : Math.round(window.innerHeight * SHEET_LIST_RATIO), left: 0, right: 0 },
-    [desktop, wide, mid, inviteId, snap],
+        : filtersOnTop
+          ? {
+              top: topBarH,
+              bottom: snap === 'peek' ? SHEET_PEEK : Math.round((window.innerHeight - topBarH - 8) * (snap === 'half' ? SHEET_UNDER_FILTERS_RATIO : 1)),
+              left: 0,
+              right: 0,
+            }
+          : { top: 48, bottom: snap === 'peek' ? SHEET_PEEK : Math.round(window.innerHeight * SHEET_LIST_RATIO), left: 0, right: 0 },
+    [desktop, wide, mid, inviteId, snap, filtersOnTop, topBarH],
   );
 
   const labelFor = useCallback(
@@ -194,15 +215,19 @@ export function MapLayout() {
           </footer>
         </aside>
       ) : (
-        <BottomSheet
-          snap={snap}
-          onSnap={setSnap}
-          lightBody={!inviteId}
-          onBodyScroll={setSheetScroll}
-          header={inviteId ? null : <MobileSearchBar scrollTop={sheetScroll} />}
-        >
-          {content}
-        </BottomSheet>
+        <>
+          {filtersOnTop && (
+            <div
+              ref={topBarRef}
+              className="absolute inset-x-0 top-0 z-[1001] mx-auto max-w-[640px] px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2"
+            >
+              <MobileSearchBar scrollTop={sheetScroll} />
+            </div>
+          )}
+          <BottomSheet snap={snap} onSnap={setSnap} lightBody={!inviteId} onBodyScroll={setSheetScroll} topOffset={filtersOnTop ? topBarH : 0}>
+            {content}
+          </BottomSheet>
+        </>
       )}
 
       {/* Golfs disponibles selon les filtres, mis à jour en direct (ordinateur) — surface blanche distincte des filtres */}

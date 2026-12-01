@@ -7,10 +7,20 @@ const ORDER: Snap[] = ['peek', 'half', 'full'];
 /** Cran par défaut : la liste d'abord, une bande de carte reste visible au-dessus */
 export const SHEET_LIST_RATIO = 0.76;
 export const SHEET_PEEK = 196;
+/** Sous la barre des filtres : part de la hauteur restante pour la liste à mi-hauteur (le reste montre la carte) */
+export const SHEET_UNDER_FILTERS_RATIO = 0.58;
 
-/** Hauteurs des 3 crans, calculées sur la hauteur visible réelle (équivalent 100dvh) */
-function heights() {
+/**
+ * Hauteurs des 3 crans, calculées sur la hauteur visible réelle (équivalent 100dvh).
+ * topOffset : hauteur occupée en haut de l'écran par la barre des filtres ; le tiroir ne la recouvre jamais,
+ * et à mi-hauteur il laisse la carte visible entre les filtres et la liste.
+ */
+function heights(topOffset = 0) {
   const vh = window.visualViewport?.height ?? window.innerHeight;
+  if (topOffset > 0) {
+    const room = vh - topOffset - 8;
+    return { peek: Math.min(SHEET_PEEK, room), half: Math.round(Math.max(SHEET_PEEK, room * SHEET_UNDER_FILTERS_RATIO)), full: Math.round(room) };
+  }
   // Plein écran : sous l'encoche / Dynamic Island de l'iPhone (zone sûre du haut), avec une marge
   return { peek: SHEET_PEEK, half: Math.round(vh * SHEET_LIST_RATIO), full: Math.round(vh - Math.max(64, safeTop() + 16)) };
 }
@@ -36,8 +46,10 @@ export function BottomSheet({
   header,
   lightBody = false,
   onBodyScroll,
+  topOffset = 0,
   children,
 }: {
+  topOffset?: number;
   snap: Snap;
   onSnap: (s: Snap) => void;
   header?: ReactNode;
@@ -46,21 +58,22 @@ export function BottomSheet({
   children: ReactNode;
 }) {
   const { t } = useI18n();
-  const [h, setH] = useState(heights);
+  const [h, setH] = useState(() => heights(topOffset));
   const [drag, setDrag] = useState<number | null>(null);
   const start = useRef<{ y: number; height: number } | null>(null);
   const samples = useRef<{ y: number; t: number }[]>([]);
   const moved = useRef(false);
 
   useEffect(() => {
-    const on = () => setH(heights());
+    const on = () => setH(heights(topOffset));
+    on();
     window.addEventListener('resize', on);
     window.visualViewport?.addEventListener('resize', on);
     return () => {
       window.removeEventListener('resize', on);
       window.visualViewport?.removeEventListener('resize', on);
     };
-  }, []);
+  }, [topOffset]);
 
   const height = drag ?? h[snap];
 

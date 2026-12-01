@@ -133,5 +133,7 @@ export const authProviders = () => ({
   credentials: true,
   email: !!config.emailServer || !config.isProd,
   google: !!config.google,
-  apple: !!(config.appleWebId && appleWebSecret),
+  // Bouton Apple du site masqué tant que Chrome affiche une fausse alerte « site dangereux » sur la redirection
+  // vers Apple (domaine récent). Pour le réafficher : variable Netlify AUTH_APPLE_WEB_BUTTON=1.
+  apple: !!(config.appleWebId && appleWebSecret) && process.env.AUTH_APPLE_WEB_BUTTON === '1',
 });

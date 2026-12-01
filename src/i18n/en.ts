@@ -612,6 +612,7 @@ export const en: Dict = {
 
   'common.loading': 'Loading…',
   'common.close': 'Close',
+  'common.cancel': 'Cancel',
   'common.error': 'Something went wrong.',
   'common.unknown': 'Not provided',
 };

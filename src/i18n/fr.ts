@@ -610,6 +610,7 @@ export const fr = {
 
   'common.loading': 'Chargement…',
   'common.close': 'Fermer',
+  'common.cancel': 'Annuler',
   'common.error': 'Une erreur est survenue.',
   'common.unknown': 'Non communiqué',
 } as const;

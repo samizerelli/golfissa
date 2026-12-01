@@ -516,19 +516,7 @@ export function FriendsBody() {
                 {t('fr.remove')}
               </button>
               {/* Signaler / Bloquer : exigés par Apple (règle 1.2), rangés dans un menu discret */}
-              <details className="relative">
-                <summary
-                  className="grid size-11 cursor-pointer list-none place-items-center rounded-full text-muted hover:bg-card-2 hover:text-ink [&::-webkit-details-marker]:hidden"
-                  aria-label={t('fr.more')}
-                  title={t('fr.more')}
-                >
-                  <MoreHorizontal className="size-5" aria-hidden />
-                </summary>
-                <div className="glass absolute top-12 right-0 z-20 flex min-w-40 flex-col items-start rounded-[16px] px-3 py-1 shadow-lg">
-                  <ReportButton kind="user" targetId={f.id} />
-                  <BlockButton id={f.id} name={f.name} onDone={refresh} />
-                </div>
-              </details>
+              <FriendMoreMenu id={f.id} name={f.name} onDone={refresh} />
             </li>
           ))}
         </ul>
@@ -585,6 +573,48 @@ function notifText(n: Notification, t: ReturnType<typeof useI18n>['t'], locale: 
 const inApp = () => isNative() || !!(window as { Capacitor?: unknown }).Capacitor;
 
 /** Bloquer un joueur (confirmation, puis rafraîchissement des listes) */
+/** Menu « ⋯ » d'un ami : Signaler, Bloquer, Annuler. Se ferme en touchant ailleurs, avec Échap ou « Annuler ». */
+function FriendMoreMenu({ id, name, onDone }: { id: string; name: string | null; onDone: () => void }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-label={t('fr.more')}
+        title={t('fr.more')}
+        className="grid size-11 place-items-center rounded-full text-muted hover:bg-card-2 hover:text-ink"
+      >
+        <MoreHorizontal className="size-5" aria-hidden />
+      </button>
+      {/* Toucher n'importe où en dehors du menu le referme sans rien faire */}
+      {open && <button type="button" aria-label={t('common.cancel')} tabIndex={-1} className="fixed inset-0 z-30 cursor-default" onClick={() => setOpen(false)} />}
+      {/* Gardé monté quand il est fermé : la fenêtre « Signaler » (affichée par-dessus) reste ouverte après la fermeture du menu */}
+      <div
+        className={cx(
+          'absolute top-12 right-0 z-40 flex min-w-44 flex-col items-stretch rounded-[16px] border border-line bg-card-solid px-3 py-1 shadow-xl',
+          !open && 'hidden',
+        )}
+        onClick={() => setOpen(false)}
+      >
+        <ReportButton kind="user" targetId={id} />
+        <BlockButton id={id} name={name} onDone={onDone} />
+        <button type="button" className="h-11 border-t border-line text-left text-sm text-muted hover:text-ink">
+          {t('common.cancel')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function BlockButton({ id, name, onDone }: { id: string; name: string | null; onDone: () => void }) {
   const { t } = useI18n();
   const qc = useQueryClient();

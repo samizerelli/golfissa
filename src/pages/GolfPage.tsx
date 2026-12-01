@@ -108,9 +108,10 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
       {choices.length > 0 ? (
         <ul className="space-y-2">
           {(() => {
+            // Tous les canaux sur une ligne chacun pour comparer : prix connus d'abord, puis « Voir le prix »
             const priced = choices.filter((x) => x.amount != null);
             const unpriced = choices.filter((x) => x.amount == null);
-            const main = priced.length > 0 ? priced : choices;
+            const main = [...priced, ...unpriced];
             return (
               <>
                 {main.map((c) => {
@@ -161,26 +162,6 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
                     </li>
                   );
                 })}
-                {priced.length > 0 && unpriced.length > 0 && (
-                  <li className="flex flex-wrap items-center gap-2 pt-1">
-                    {unpriced.map((c) => (
-                      <a
-                        key={c.key}
-                        href={c.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => {
-                          haptic();
-                          track(choiceChannel(c), c.amount, c.currency);
-                        }}
-                        className="inline-flex items-center gap-1 rounded-full bg-card-2 px-3 py-1.5 text-xs font-medium text-muted hover:text-ink"
-                      >
-                        {c.kind === 'platform' ? c.name : t('cmp.clubShort')}
-                        <ExternalLink className="size-3 opacity-70" aria-hidden />
-                      </a>
-                    ))}
-                  </li>
-                )}
               </>
             );
           })()}

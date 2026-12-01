@@ -95,7 +95,7 @@ export function flushAnalytics(keepalive = false) {
     sessionId: getAnalyticsSessionId(),
     platform: isNative() ? ('ios' as const) : ('web' as const),
     lang: typeof navigator !== 'undefined' ? (navigator.language || '').slice(0, 16) : null,
-    appVersion: isNative() ? '1.0.3' : 'web',
+    appVersion: isNative() ? '1.0.4' : 'web',
     events: batch,
   };
   try {

@@ -20,26 +20,49 @@ export async function geoPermission(): Promise<PermissionState | 'unknown'> {
   }
 }
 
+/** Rejette avec « timeout » si la promesse ne répond pas à temps (le module natif peut ne jamais répondre). */
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject('timeout' satisfies GeoErrorCode), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      },
+    );
+  });
+}
+
 /**
  * App iOS : module de localisation natif (une seule demande d'autorisation, au nom de GolFissa, avec le texte
  * de Info.plist) au lieu de l'API du navigateur intégré, qui afficherait « localhost souhaite… ».
+ * Chaque appel au module a un délai maximum : sans réponse d'iOS, on ne reste jamais bloqué sur « Localisation… ».
+ * Seule la demande d'autorisation (l'utilisateur lit la fenêtre d'iOS) n'est pas limitée dans le temps.
  */
-async function nativeOnce(opts: PositionOptions): Promise<{ lat: number; lon: number }> {
-  const { Geolocation } = await import('@capacitor/geolocation');
-  let perm = await Geolocation.checkPermissions().catch(() => null);
+async function nativeOnce(opts: PositionOptions, watchdogMs: number): Promise<{ lat: number; lon: number }> {
+  const { Geolocation } = await withTimeout(import('@capacitor/geolocation'), 3000);
+  let perm = await withTimeout(Geolocation.checkPermissions(), 3000).catch(() => null);
   if (perm?.location === 'prompt' || perm?.location === 'prompt-with-rationale') perm = await Geolocation.requestPermissions({ permissions: ['location'] }).catch(() => null);
   if (perm?.location === 'denied') throw 'denied' satisfies GeoErrorCode;
   try {
-    const p = await Geolocation.getCurrentPosition({ enableHighAccuracy: opts.enableHighAccuracy, timeout: opts.timeout, maximumAge: opts.maximumAge });
+    const p = await withTimeout(
+      Geolocation.getCurrentPosition({ enableHighAccuracy: opts.enableHighAccuracy, timeout: opts.timeout, maximumAge: opts.maximumAge }),
+      watchdogMs,
+    );
     return { lat: p.coords.latitude, lon: p.coords.longitude };
   } catch (e) {
+    if (e === 'timeout') throw e;
     const msg = String((e as Error)?.message ?? e).toLowerCase();
     throw (msg.includes('denied') ? 'denied' : msg.includes('timeout') ? 'timeout' : 'unavailable') satisfies GeoErrorCode;
   }
 }
 
 function once(opts: PositionOptions, watchdogMs: number): Promise<{ lat: number; lon: number }> {
-  if (isNative()) return nativeOnce(opts);
+  if (isNative()) return nativeOnce(opts, watchdogMs);
   return new Promise((resolve, reject) => {
     // Filet de sécurité : si la demande d'autorisation est ignorée/fermée, certains navigateurs
     // n'appellent jamais les callbacks et l'option « timeout » ne s'applique pas.
@@ -101,4 +124,27 @@ export function platform(): Platform {
   if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document)) return 'ios';
   if (/Android/.test(ua)) return 'android';
   return 'desktop';
+}
+
+// ───────── Dernière position GPS connue (sur l'appareil uniquement) ─────────
+const LAST_KEY = 'gf.lastGps';
+const LAST_MAX_AGE_MS = 24 * 3600_000;
+
+export function rememberPosition(p: { lat: number; lon: number }, label: string | null) {
+  try {
+    localStorage.setItem(LAST_KEY, JSON.stringify({ lat: p.lat, lon: p.lon, label, at: Date.now() }));
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
+/** Position GPS de moins de 24 h, pour ne pas afficher une page vide si le GPS ne répond pas à l'ouverture */
+export function lastKnownPosition(): { lat: number; lon: number; label: string | null } | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_KEY) ?? 'null') as { lat: number; lon: number; label: string | null; at: number } | null;
+    if (!v || !Number.isFinite(v.lat) || !Number.isFinite(v.lon) || Date.now() - v.at > LAST_MAX_AGE_MS) return null;
+    return { lat: v.lat, lon: v.lon, label: v.label ?? null };
+  } catch {
+    return null;
+  }
 }

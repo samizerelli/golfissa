@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { PlaceSuggestion } from '../../shared/types';
 import { useI18n } from '../i18n';
 import { api } from '../lib/api';
-import { DEFAULT_MAP_CENTER, getPosition, getPositionAuto, haversineKm, platform, type GeoErrorCode } from '../lib/geo';
+import { DEFAULT_MAP_CENTER, getPosition, getPositionAuto, haversineKm, lastKnownPosition, platform, rememberPosition, type GeoErrorCode } from '../lib/geo';
 import { useSearch } from '../state/search';
 import { cx, haptic } from './ui';
 
@@ -222,15 +222,29 @@ export function useLocate() {
       setAutoFailed(false);
       if (!opts.auto) haptic(12);
       setOrigin({ ...p, label: null, source: 'gps' });
+      rememberPosition(p, null);
       // Nom de ville approximatif, uniquement pour l'affichage
       api
         .reverse(p.lat, p.lon, lang)
-        .then((r) => r.label && setOrigin({ ...p, label: r.label, source: 'gps' }))
+        .then((r) => {
+          if (!r.label) return;
+          setOrigin({ ...p, label: r.label, source: 'gps' });
+          rememberPosition(p, r.label);
+        })
         .catch(() => undefined);
     } catch (e) {
       if (opts.auto) {
-        setAutoFailed(true);
-        setMapHint(DEFAULT_MAP_CENTER);
+        // GPS muet à l'ouverture : dernière position connue (moins de 24 h) plutôt qu'une page vide
+        const last = lastKnownPosition();
+        if (last) {
+          setOrigin({ ...last, source: 'gps' });
+          // Nouvel essai discret un peu plus tard : position mise à jour si l'utilisateur s'est déplacé
+          setTimeout(() => void refreshIfMoved(), 8000);
+        }
+        else {
+          setAutoFailed(true);
+          setMapHint(DEFAULT_MAP_CENTER);
+        }
       } else setError(typeof e === 'string' ? (e as GeoErrorCode) : 'unavailable');
     } finally {
       setBusy(false);
@@ -246,6 +260,7 @@ export function useLocate() {
       if (!cur || cur.source !== 'gps') return;
       if (haversineKm(cur.lat, cur.lon, p.lat, p.lon) < 0.3) return;
       setOrigin({ ...p, label: cur.label, source: 'gps' });
+      rememberPosition(p, cur.label);
       api
         .reverse(p.lat, p.lon, lang)
         .then((r) => r.label && setOrigin({ ...p, label: r.label, source: 'gps' }))

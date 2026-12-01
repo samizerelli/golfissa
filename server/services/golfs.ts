@@ -358,12 +358,26 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
     .map((g) => ({ ...g, distanceKm: round(haversineKm(lat, lon, g.lat, g.lon), 1) }))
     .sort((a, b) => a.distanceKm - b.distanceKm);
 
-  // Dédoublonnage post-Google (ex. même parcours OSM en arabe + anglais devenus identiques après traduction du nom)
-  if (gPlaces.length) {
+  // Dédoublonnage (même parcours présent deux fois dans OSM, ou noms devenus identiques après traduction Google) :
+  // on garde la fiche la plus complète et on réunit les offres de réservation des deux pour ne perdre aucun prix
+  {
+    const richness = (g: GolfSummary) => g.offers.filter((o) => o.amount != null).length * 3 + g.prices.length + g.offers.length;
+    const offerKey = (o: GolfSummary['offers'][number]) => `${o.platform}|${o.ref ?? ''}`;
     const deduped: typeof golfs = [];
     for (const g of golfs) {
-      if (g.name && deduped.some((k) => k.name && sameGolf(norm(k.name), norm(g.name)) && haversineKm(k.lat, k.lon, g.lat, g.lon) < 1.5)) continue;
-      deduped.push(g);
+      const i = g.name ? deduped.findIndex((k) => k.name && sameGolf(norm(k.name), norm(g.name)) && haversineKm(k.lat, k.lon, g.lat, g.lon) < 1.5) : -1;
+      if (i < 0) {
+        deduped.push(g);
+        continue;
+      }
+      const k = deduped[i];
+      const [keep, other] = richness(g) > richness(k) ? [g, k] : [k, g];
+      const seen = new Set(keep.offers.map(offerKey));
+      deduped[i] = {
+        ...keep,
+        distanceKm: Math.min(keep.distanceKm, other.distanceKm),
+        offers: [...keep.offers, ...other.offers.filter((o) => !seen.has(offerKey(o)))],
+      };
     }
     golfs = deduped;
   }

@@ -2,7 +2,7 @@
  * « Se connecter avec Apple » dans l'app iOS.
  *
  * L'app reçoit d'iOS un jeton d'identité signé par Apple ; le serveur le vérifie avec les clés publiques d'Apple
- * (émetteur, destinataire = identifiant de l'app, expiration, nonce) puis ouvre ou crée le compte GolfUs.
+ * (émetteur, destinataire = identifiant de l'app, expiration, nonce) puis ouvre ou crée le compte GolFissa.
  * Aucune clé secrète n'est nécessaire pour cette vérification.
  *
  * Suppression du compte : Apple demande de révoquer l'accès. Possible quand une clé « Sign in with Apple »

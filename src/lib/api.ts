@@ -14,7 +14,7 @@ import type {
 import { isNative, pushDeviceStore, tokenStore } from './platform';
 import { trackEvent } from './analytics';
 
-/** Adresse du serveur : vide sur le web (même origine), https://golfus.ch dans l'app iOS (VITE_API_BASE) */
+/** Adresse du serveur : vide sur le web (même origine), https://www.golfissa.com dans l'app iOS (VITE_API_BASE) */
 const BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '') + '/api';
 
 export interface Friend {
@@ -35,7 +35,7 @@ export interface OutingInput {
   players: number;
   message: string | null;
   friendIds: string[];
-  /** E-mails des contacts choisis : ceux qui ont un compte GolfUs reçoivent l'invitation dans l'app */
+  /** E-mails des contacts choisis : ceux qui ont un compte GolFissa reçoivent l'invitation dans l'app */
   emails?: string[];
 }
 export interface Outing {

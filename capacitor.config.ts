@@ -5,6 +5,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
  * et embarquée dans l'app ; les données viennent du serveur de production (voir .env.ios).
  */
 const config: CapacitorConfig = {
+  // ⚠️ Identifiant d'app Apple définitif (ch.golfus.app) : Apple interdit de le changer, il est invisible pour les utilisateurs.
   appId: 'ch.golfus.app',
   appName: 'GolFissa',
   webDir: 'dist-ios',

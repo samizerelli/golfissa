@@ -243,7 +243,7 @@ export function InviteForm({ golf }: { golf: GolfSummary | null; top?: ReactNode
         )}
       </div>
 
-      {/* Amis GolfUs (uniquement si connecté et déjà des amis dans l'app) */}
+      {/* Amis GolFissa (uniquement si connecté et déjà des amis dans l'app) */}
       {user && friendList.length > 0 && (
         <section className="space-y-2.5 border-t border-line pt-3">
           <h2 className="text-xs font-semibold tracking-wide text-muted uppercase">{t('s3.friends')}</h2>

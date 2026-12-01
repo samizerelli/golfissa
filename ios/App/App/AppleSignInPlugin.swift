@@ -2,7 +2,7 @@ import AuthenticationServices
 import Capacitor
 
 /// « Se connecter avec Apple » (feuille système d'iOS). Renvoie le jeton d'identité signé par Apple,
-/// vérifié ensuite par le serveur GolfUs (POST /api/mobile/apple). Module interne à l'app, sans dépendance.
+/// vérifié ensuite par le serveur GolFissa (POST /api/mobile/apple). Module interne à l'app, sans dépendance.
 @objc(AppleSignInPlugin)
 public class AppleSignInPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
     public let identifier = "AppleSignInPlugin"

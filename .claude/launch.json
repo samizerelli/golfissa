@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "golfus",
+      "name": "golfissa",
       "runtimeExecutable": "/Users/sami/.local/node/bin/npm",
       "runtimeArgs": ["run", "dev"],
       "port": 5173,

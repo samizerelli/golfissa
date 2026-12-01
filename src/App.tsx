@@ -29,7 +29,7 @@ const TermsPage = named(() => import('./pages/LegalPages'), 'TermsPage');
 const SupportPage = named(() => import('./pages/SupportPage'), 'SupportPage');
 const AdminApp = lazy(() => import('./pages/admin/AdminApp'));
 
-/** App iOS : ouvre l'écran demandé par iOS (notification, lien golfus.ch) et tient à jour le jeton push. */
+/** App iOS : ouvre l'écran demandé par iOS (notification, lien golfissa.com) et tient à jour le jeton push. */
 function NativeBridge() {
   const navigate = useNavigate();
   const { setOpen } = useRail();

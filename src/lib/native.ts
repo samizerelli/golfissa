@@ -3,10 +3,11 @@
  * - Jeton de connexion conservé dans le trousseau iOS (Keychain).
  * - Barre d'état assortie au thème clair / sombre.
  * - Sites externes (réservation, itinéraire, plateformes) ouverts dans Safari intégré, pas dans l'app.
- * - Notification touchée ou lien golfus.ch (Universal Link) : ouverture du bon écran.
+ * - Notification touchée ou lien golfissa.com (Universal Link) : ouverture du bon écran.
  */
 import { isNative, openInApp, PUBLIC_ORIGIN, tokenStore } from './platform';
 
+// ⚠️ Identifiant technique hérité de l'ancien nom GolfUs : NE PAS renommer (sinon les membres de l'app seraient déconnectés).
 const TOKEN_KEY = 'golfus.session';
 
 export async function initNative() {
@@ -26,7 +27,7 @@ export async function initNative() {
     const panel = (a.notification.data as { panel?: string } | undefined)?.panel;
     openInApp({ path: '/', panel: panel === 'friends' || panel === 'notifications' ? panel : 'outings' });
   });
-  // Lien https://golfus.ch/… ouvert dans l'app (Universal Link) : même page que sur le site
+  // Lien https://www.golfissa.com/… ouvert dans l'app (Universal Link) : même page que sur le site
   void App.addListener('appUrlOpen', ({ url }) => {
     try {
       const u = new URL(url);

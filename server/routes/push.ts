@@ -49,7 +49,7 @@ pushRouter.delete('/push/devices/:token', requireUser, async (req, res) => {
 });
 
 /**
- * Universal Links : les liens https://golfus.ch/invitation/… et /golf/… ouvrent l'app si elle est installée.
+ * Universal Links : les liens https://www.golfissa.com/invitation/… et /golf/… ouvrent l'app si elle est installée.
  * Fichier publié seulement quand APPLE_TEAM_ID est configuré.
  */
 export function appleAppSiteAssociation(_req: import('express').Request, res: import('express').Response) {

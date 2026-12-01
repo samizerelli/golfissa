@@ -62,7 +62,7 @@ export const pushDeviceStore = {
 };
 
 /**
- * Ouverture demandée par iOS (notification touchée, lien golfus.ch ouvert dans l'app). Peut arriver avant que
+ * Ouverture demandée par iOS (notification touchée, lien golfissa.com ouvert dans l'app). Peut arriver avant que
  * l'interface soit prête : la demande est gardée jusqu'à ce qu'un écouteur s'abonne (voir NativeBridge).
  */
 export interface OpenRequest {

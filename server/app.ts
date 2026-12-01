@@ -38,7 +38,7 @@ export function createApp(extra?: (app: express.Express) => void) {
     next();
   });
 
-  // App iOS (Capacitor) : la page vient de capacitor://localhost, l'API de golfus.ch → CORS limité à ces origines,
+  // App iOS (Capacitor) : la page vient de capacitor://localhost, l'API de golfissa.com → CORS limité à ces origines,
   // sans cookies (l'app s'authentifie par jeton)
   app.use('/api', (req, res, next) => {
     const origin = req.get('origin');

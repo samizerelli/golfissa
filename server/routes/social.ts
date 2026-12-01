@@ -151,7 +151,7 @@ const outingInput = z.object({
   players: z.number().int().min(1).max(12),
   message: z.string().trim().max(1000).refine(clean, { message: 'inappropriate' }).nullable(),
   friendIds: z.array(z.string().uuid()).max(20),
-  // Contacts du téléphone avec un e-mail : ceux qui ont un compte GolfUs sont invités dans l'app (notification)
+  // Contacts du téléphone avec un e-mail : ceux qui ont un compte GolFissa sont invités dans l'app (notification)
   emails: z.array(z.string().trim().toLowerCase().email().max(254)).max(20).optional(),
 });
 

@@ -21,7 +21,7 @@ export async function geoPermission(): Promise<PermissionState | 'unknown'> {
 }
 
 /**
- * App iOS : module de localisation natif (une seule demande d'autorisation, au nom de GolfUs, avec le texte
+ * App iOS : module de localisation natif (une seule demande d'autorisation, au nom de GolFissa, avec le texte
  * de Info.plist) au lieu de l'API du navigateur intégré, qui afficherait « localhost souhaite… ».
  */
 async function nativeOnce(opts: PositionOptions): Promise<{ lat: number; lon: number }> {

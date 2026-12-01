@@ -1,6 +1,6 @@
 /**
  * Invités hors de l'app : contact choisi dans le carnet d'adresses de l'iPhone, ou nom saisi à la main.
- * Le contact n'est jamais envoyé au serveur, sauf son e-mail (pour retrouver un compte GolfUs et le prévenir dans l'app).
+ * Le contact n'est jamais envoyé au serveur, sauf son e-mail (pour retrouver un compte GolFissa et le prévenir dans l'app).
  */
 import { internationalDigits } from './links';
 import { isNative } from './platform';

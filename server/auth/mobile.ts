@@ -1,7 +1,7 @@
 /**
  * Connexion de l'app iOS (Capacitor) par jeton.
  *
- * Dans l'app, la page est servie depuis capacitor://localhost et l'API depuis https://golfus.ch : iOS bloque
+ * Dans l'app, la page est servie depuis capacitor://localhost et l'API depuis https://www.golfissa.com : iOS bloque
  * les cookies intersites, la session par cookie du site ne peut donc pas servir. L'app reçoit à la connexion
  * un jeton signé (HS256, clé dérivée de AUTH_SECRET), conservé dans le trousseau iOS (Keychain), et l'envoie
  * dans l'en-tête « Authorization: Bearer … ». Le site web garde sa session par cookie.
@@ -21,6 +21,7 @@ import { parse } from '../lib/http-helpers.ts';
 import { exchangeAppleCode, verifyAppleIdentity } from './apple.ts';
 import { checkCredentials } from './config.ts';
 
+// ⚠️ Identifiant technique hérité de l'ancien nom GolfUs : NE PAS renommer (sinon tous les membres de l'app iOS seraient déconnectés).
 const AUDIENCE = 'golfus-ios';
 const TTL_DAYS = 30;
 

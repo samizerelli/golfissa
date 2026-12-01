@@ -1,5 +1,5 @@
 /**
- * API GolfUs sur Netlify Functions (format v2, ESM natif).
+ * API GolFissa sur Netlify Functions (format v2, ESM natif).
  *
  * L'application Express tourne à l'intérieur de la fonction sur un port local ; chaque requête Netlify
  * lui est relayée telle quelle (méthode, en-têtes, corps, cookies), puis la réponse est renvoyée.

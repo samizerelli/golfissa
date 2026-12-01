@@ -151,7 +151,6 @@ export const CURATED_GOLFS: CuratedGolf[] = [
       { platform: 'greenfee365', ref: 'santa-clara-golf-marbella', amount: 150, observedFor: '2026-10-22', note: 'Conditions (buggy…) à vérifier sur la plateforme' },
       { platform: 'club_online', amount: 190, observedFor: '2026-10-20', note: 'Remise en ligne de 5 % (buggy inclus)' },
       { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/santa-clara-golf-club-marbella', amount: 180, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
-      { platform: 'golfscape', ref: 'marbella-golf-courses/santa-clara-golf-marbella' },
     ],
     prices: [
       // Seul tarif public : celui affiché par la réservation en ligne (relevé le 20/10/2026)
@@ -228,7 +227,6 @@ export const CURATED_GOLFS: CuratedGolf[] = [
       { category: 'range_balls', amount: 2, note: 'Jeton de 17 balles' },
     ],
     offers: [
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/real-club-de-golf-guadalmina' },
     ],
   },
   {
@@ -250,6 +248,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     ],
     priceUpdatedAt: '2026-10-20',
     offers: [
+      { platform: 'golfscape', ref: 'marbella-golf-courses/la-cala-resort-campo-america', amount: 60, observedFor: '2026-12-01', note: 'Campos America, Asia et Europa : 60 à 167 € — Prix affiché sur Golfscape, relevé le 01/12/2026' },
       { platform: 'greenfee365', ref: 'la-cala-campo-asia', amount: 161, observedFor: '2026-10-22', note: 'Campo Asia : 161 à 170 € en journée, 91 € dès 16:00' },
       { platform: 'greenfee365', ref: 'la-cala-campo-europa', amount: 168, observedFor: '2026-10-22', note: 'Campo Europa : 168 € en journée, 91 € dès 16:00' },
       { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/la-cala-resort', amount: 52, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
@@ -315,9 +314,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     services: { buggy: true, clubRental: true, restaurant: true, proShop: true, lessons: true, drivingRange: true },
     priceUpdatedAt: '2026-10-20',
     offers: [
-      { platform: 'greenfee365', ref: 'chaparral-golf-club', amount: null, observedFor: null },
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/chaparral-golf-club' },
-      { platform: 'golfscape', ref: 'marbella-golf-courses/chaparral-golf-club' },
+      { platform: 'greenfee365', ref: 'chaparral-golf-club', amount: 55, observedFor: '2026-12-01', note: 'Prix « From » affiché sur la fiche greenfee365, relevé le 01/12/2026' },
+      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/chaparral-golf-club', amount: 95, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
     ],
     prices: [
       { category: 'green_fee_18', amount: 135, fromDate: '03-01', toDate: '05-31', note: 'Buggy inclus' },
@@ -370,7 +368,6 @@ export const CURATED_GOLFS: CuratedGolf[] = [
       { category: 'club_rental', amount: 25, note: '18 trous (15 € pour 9 trous)' },
     ],
     offers: [
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/la-noria-golf-resort' },
     ],
   },
   {
@@ -438,7 +435,6 @@ export const CURATED_GOLFS: CuratedGolf[] = [
       { platform: 'greenfee365', ref: 'villa-padierna-flamingos', amount: 192, observedFor: '2026-10-22' },
       { platform: 'club_online', amount: 182, observedFor: '2026-10-20', note: 'Remise en ligne de 5 %' },
       { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/villa-padierna-golf-club', amount: 52, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
-      { platform: 'golfscape', ref: 'marbella-golf-courses/villa-padierna-golf-club-flamingos-course' },
     ],
     prices: [
       { category: 'green_fee_18', amount: 192, note: 'Tarif affiché en réservation en ligne le 20/10/2026 (182 € avec la remise en ligne ; 242 € avec un buggy)' },
@@ -457,7 +453,6 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     offers: [
       { platform: 'greenfee365', ref: 'villa-padierna-alferini', amount: 205, observedFor: '2026-10-22' },
       { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/villa-padierna-golf-club', amount: 52, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
-      { platform: 'golfscape', ref: 'marbella-golf-courses/villa-padierna-golf-club-alferini-course' },
     ],
   },
   {
@@ -473,7 +468,6 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     offers: [
       { platform: 'greenfee365', ref: 'villa-padierna-tramores', amount: 78, observedFor: '2026-10-22', note: 'Parcours 18 trous, par 63' },
       { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/villa-padierna-golf-club', amount: 52, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
-      { platform: 'golfscape', ref: 'marbella-golf-courses/villa-padierna-golf-club-tramores-course' },
     ],
   },
   {
@@ -573,7 +567,6 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     offers: [
       { platform: 'greenfee365', ref: 'el-paraiso-golf-club', amount: 60, observedFor: '2026-12-01', note: 'Prix « From » affiché sur la fiche greenfee365, relevé le 01/12/2026' },
       { platform: 'club_online', amount: 152, observedFor: '2026-10-21', note: 'Remise en ligne de 5 % sur 160 €' },
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/el-paraiso-golf-club' },
     ],
     prices: [
       { category: 'green_fee_18', amount: 160, note: 'Tarif affiché en réservation en ligne pour le 21/10/2026 (152 € avec la remise en ligne)' },
@@ -692,7 +685,6 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     offers: [
       { platform: 'greenfee365', ref: 'marbella-club-golf-resort', amount: 90, observedFor: '2026-12-01', note: 'Prix « From » affiché sur la fiche greenfee365, relevé le 01/12/2026' },
       { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/marbella-club-golf-resort', amount: 128, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
-      { platform: 'golfscape', ref: 'marbella-golf-courses/marbella-club-golf-resort' },
     ],
   },
 
@@ -1409,6 +1401,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     name: 'Estepona Golf',
     lat: 36.41302,
     lon: -5.21223,
+    offers: [{ platform: 'golfscape', ref: 'marbella-golf-courses/estepona-golf', amount: 44, observedFor: '2026-12-01', note: '44 à 81 € — Prix affiché sur Golfscape, relevé le 01/12/2026' }],
     holes: 18,
     par: 71,
     phone: '+34 952 937 605',
@@ -1430,6 +1423,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     name: 'Doña Julia Golf Club',
     lat: 36.38813,
     lon: -5.2345,
+    offers: [{ platform: 'golfscape', ref: 'marbella-golf-courses/dona-julia-golf-club', amount: 84, observedFor: '2026-12-01', note: 'Prix affiché sur Golfscape, relevé le 01/12/2026' }],
     holes: 18,
     par: 71,
     phone: '+34 952 937 753',
@@ -1556,6 +1550,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     name: 'La Reserva Club Sotogrande',
     lat: 36.29466,
     lon: -5.32832,
+    offers: [{ platform: 'golfscape', ref: 'marbella-golf-courses/la-reserva-club-sotogrande', amount: 294, observedFor: '2026-12-01', note: '294 à 455 € — Prix affiché sur Golfscape, relevé le 01/12/2026' }],
     holes: 18,
     par: 72,
     phone: '+34 956 78 52 52',
@@ -1661,6 +1656,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     name: 'Añoreta Resort & Golf',
     lat: 36.72335,
     lon: -4.24174,
+    offers: [{ platform: 'golfscape', ref: 'marbella-golf-courses/anoreta-golf', amount: 72, observedFor: '2026-12-01', note: '72 à 99 € — Prix affiché sur Golfscape, relevé le 01/12/2026' }],
     holes: 18,
     par: 72,
     phone: '+34 952 40 40 00',

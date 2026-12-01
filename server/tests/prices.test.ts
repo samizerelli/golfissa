@@ -127,3 +127,11 @@ test('créneau par défaut = après le lever du soleil et jamais avant l’heure
   assert.equal(bad.criteria.players, 2);
   assert.equal(bad.criteria.holes, '18');
 });
+
+test('comparateur : chaque offre de plateforme des fiches vérifiées a un prix relevé (sauf clubs privés)', async () => {
+  const { CURATED_GOLFS } = await import('../db/curatedData.ts');
+  const missing = CURATED_GOLFS.filter((g) => g.access !== 'members').flatMap((g) =>
+    (g.offers ?? []).filter((o) => o.platform !== 'club_online' && o.amount == null).map((o) => `${g.name} → ${o.platform}`),
+  );
+  assert.deepEqual(missing, [], `Offres sans prix : relever le prix ou retirer la plateforme si elle ne vend pas ce parcours`);
+});

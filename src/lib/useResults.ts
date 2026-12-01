@@ -23,17 +23,22 @@ export function hasOnlineBooking(g: GolfSummary) {
  * - full     : public, complet sur ce créneau (autre horaire ou autre jour possible)
  * - noOnline : pas de réservation en ligne, réservation par téléphone ou e-mail auprès du club
  * - members  : club privé réservé aux membres (indiqué par le site officiel du club)
+ * - unknown  : aucune information de réservation ni de contact (ni site, ni téléphone, ni e-mail)
  */
-export type GolfStatus = 'primary' | 'noPrice' | 'full' | 'noOnline' | 'members';
+export type GolfStatus = 'primary' | 'noPrice' | 'full' | 'noOnline' | 'unknown' | 'members';
 export function golfStatus(g: GolfSummary, criteria: Criteria, avail?: Availability): GolfStatus {
   if (g.access === 'members') return 'members';
   if (avail?.status === 'full') return 'full';
   const online = avail?.status === 'available' || hasOnlineBooking(g);
-  if (!online) return 'noOnline';
+  if (!online) return g.phone || g.email || g.website ? 'noOnline' : 'unknown';
   return hasDisplayPrice(g, criteria, avail) ? 'primary' : 'noPrice';
 }
-/** Ordre d'affichage : réservables d'abord, puis grisés (sans tarif, complets, sans résa en ligne, privés) */
-const STATUS_ORDER: Record<GolfStatus, number> = { primary: 0, noPrice: 1, full: 2, noOnline: 3, members: 4 };
+/**
+ * Ordre d'affichage : réservables avec tarif d'abord, puis grisés, du plus au moins réservable :
+ * complets (réservables en ligne à un autre créneau), réservables en ligne sans tarif, réservation par
+ * téléphone / e-mail, sans aucune information, clubs privés.
+ */
+const STATUS_ORDER: Record<GolfStatus, number> = { primary: 0, full: 1, noPrice: 2, noOnline: 3, unknown: 4, members: 5 };
 
 /**
  * En tête de liste (non grisé) : tout golf qui affiche un tarif, réservable en ligne ou par téléphone / e-mail.

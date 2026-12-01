@@ -59,13 +59,13 @@ function hasAnyPrice(golf: GolfSummary): boolean {
 
 /**
  * Mention à la place du prix quand aucun tarif ne correspond : « Complet » si le club publie des tarifs
- * mais aucun pour ce créneau / ces filtres, sinon « Contacter le club ».
+ * mais aucun pour ce créneau / ces filtres, « Contacter le club » s'il est joignable, sinon « Infos à vérifier ».
  */
 function NoPriceLabel({ golf, compact = false }: { golf: GolfSummary; compact?: boolean }) {
   const { t } = useI18n();
   return (
     <span className={cx('ml-auto shrink-0 text-right whitespace-nowrap text-muted', compact ? 'text-[11px] leading-none' : 'text-xs leading-tight')}>
-      {hasAnyPrice(golf) ? t('status.full') : t('price.contactClub')}
+      {hasAnyPrice(golf) ? t('status.full') : golf.phone || golf.email || golf.website || golf.bookingUrl ? t('price.contactClub') : t('price.noInfo')}
     </span>
   );
 }
@@ -292,7 +292,8 @@ const ResultCard = forwardRef<
   // Ligne de statut sous la distance : seulement « Pas de résa en ligne » (complet / privé sont déjà en face de la distance)
   const showStatus = status === 'noOnline';
   const action =
-    status === 'full' || status === 'members' ? null : status === 'noOnline' && (golf.phone || golf.email) ? (
+    // Complet : le bouton Réserver reste, pour choisir un autre créneau ou un autre jour sur le moteur du club
+    status === 'members' ? null : status === 'noOnline' && (golf.phone || golf.email) ? (
       <ContactClub golf={golf} compact={compact} />
     ) : (
       <BookingButton golf={golf} avail={avail} compact />

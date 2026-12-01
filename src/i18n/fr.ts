@@ -482,6 +482,7 @@ export const fr = {
   'price.greenFee': 'Green fee',
   'price.notProvided': 'Tarif non communiqué',
   'price.contactClub': 'Contacter le club',
+  'price.noInfo': 'Infos à vérifier',
   'price.indicative': 'Tarif indicatif — à confirmer auprès du golf',
   'price.verified': 'Tarif vérifié',
   'price.verifiedOn': 'Tarif vérifié le {date}',

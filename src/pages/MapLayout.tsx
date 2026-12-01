@@ -78,6 +78,9 @@ export function InviteRoute() {
 export function MapLayout() {
   const { t } = useI18n();
   const desktop = useMediaQuery('(min-width: 1024px)');
+  // Grands écrans : liste plus large pour afficher le nom complet des clubs sur une ligne
+  const wide = useMediaQuery('(min-width: 1440px)');
+  const mid = useMediaQuery('(min-width: 1280px)');
   const invite = useMatch('/inviter/:id');
   const inviteId = invite?.params.id ? decodeURIComponent(invite.params.id) : null;
   const { origin, radius, fitTrigger, viewport, setViewport, selectedId, setSelectedId, hoverId, mapHint } = useSearch();
@@ -102,9 +105,9 @@ export function MapLayout() {
   const insets = useMemo(
     () =>
       desktop
-        ? { top: 0, bottom: 0, left: !inviteId ? 872 : 460, right: inviteId ? 440 : 90 }
+        ? { top: 0, bottom: 0, left: !inviteId ? (wide ? 952 : mid ? 892 : 872) : 460, right: inviteId ? 440 : 90 }
         : { top: 48, bottom: snap === 'peek' ? SHEET_PEEK : Math.round(window.innerHeight * SHEET_LIST_RATIO), left: 0, right: 0 },
-    [desktop, inviteId, snap],
+    [desktop, wide, mid, inviteId, snap],
   );
 
   const labelFor = useCallback(
@@ -206,7 +209,7 @@ export function MapLayout() {
       {desktop && !inviteId && (
         <aside
           aria-label={t('results.list')}
-          className="courses-surface animate-rise absolute top-4 bottom-4 left-[452px] z-[1000] flex w-[404px] flex-col rounded-[28px] border border-white/85 shadow-[0_12px_36px_rgba(15,26,36,0.14)] backdrop-blur-xl"
+          className="courses-surface animate-rise absolute top-4 bottom-4 left-[452px] z-[1000] flex w-[404px] min-[1280px]:w-[424px] min-[1440px]:w-[484px] flex-col rounded-[28px] border border-white/85 shadow-[0_12px_36px_rgba(15,26,36,0.14)] backdrop-blur-xl"
         >
           <div data-scroll className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-5">
             <ResultsList cardRefs={cardRefs} />

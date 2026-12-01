@@ -377,13 +377,12 @@ const ResultCard = forwardRef<
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 flex-1 items-center gap-2">
-              {/* Grand écran : nom complet sur plusieurs lignes (la liste compacte iPhone garde le nom sur une ligne) */}
-              <h3 className="min-w-0 text-[16px] leading-snug [overflow-wrap:anywhere]">{name}</h3>
+              {/* Grand écran : nom complet sur une seule ligne (le bouton Réserver passe sur la ligne du prix) */}
+              <h3 className="min-w-0 truncate text-[16px] leading-snug" title={name}>{name}</h3>
               {golf.isDemo && <Badge tone="demo">{t('demo.badge')}</Badge>}
             </div>
             <span className="flex shrink-0 items-center gap-1">
               <FavoriteButton golf={golf} compact />
-              {action}
               <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
             </span>
           </div>
@@ -406,7 +405,10 @@ const ResultCard = forwardRef<
                 {golf.holes && <span className="shrink-0">{t('card.holes', { n: golf.holes })}</span>}
               </p>
             </div>
-            {priceSlot(false)}
+            <span className="ml-auto flex shrink-0 items-center gap-2">
+              {priceSlot(false)}
+              {action}
+            </span>
           </div>
           {showStatus && <StatusLine status={status} />}
         </div>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { PriceRow } from '../../shared/types.ts';
+import type { GolfSummary, PriceRow } from '../../shared/types.ts';
 import { applicablePrices, inDateRange, priceFor } from '../../src/lib/prices.ts';
 
 const row = (p: Partial<PriceRow> & Pick<PriceRow, 'amount'>): PriceRow => ({ category: 'green_fee_18', season: 'all', dayType: 'all', currency: 'EUR', ...p });
@@ -134,4 +134,75 @@ test('comparateur : chaque offre de plateforme des fiches vérifiées a un prix 
     (g.offers ?? []).filter((o) => o.platform !== 'club_online' && o.amount == null).map((o) => `${g.name} → ${o.platform}`),
   );
   assert.deepEqual(missing, [], `Offres sans prix : relever le prix ou retirer la plateforme si elle ne vend pas ce parcours`);
+});
+
+/** Fiche vérifiée telle que l'app la reçoit (mêmes valeurs par défaut que l'import curated.ts) */
+async function curatedSummaries() {
+  const { CURATED_GOLFS } = await import('../db/curatedData.ts');
+  return CURATED_GOLFS.filter((g) => g.access !== 'members').map((g) => ({
+    photo: null, phone: null, website: null, bookingUrl: null, pricingUrl: null, address: null, openingHours: null, rating: null,
+    priceReliability: 'indicative' as const, priceUpdatedAt: null, highSeasonMonths: [], services: {}, isDemo: false, curated: true, holes: null, par: null,
+    ...g,
+    prices: (g.prices ?? []).map((p) => ({ currency: 'EUR' as const, season: 'all' as const, dayType: 'all' as const, ...p })),
+    offers: (g.offers ?? []).map((o) => ({ currency: 'EUR' as const, amount: null, observedFor: null, ...o })),
+  })) as unknown as GolfSummary[];
+}
+
+test('club avec moteur de réservation en ligne : jamais « Voir le prix » quand le moteur affiche ses tarifs', async () => {
+  const { bookingChoices } = await import('../../src/lib/booking.ts');
+  // Seuls les moteurs interrogés en temps réel (Golfmanager) peuvent se passer d'un relevé
+  const live = (u: string) => new URL(u).hostname.endsWith('.golfmanager.com');
+  const missing: string[] = [];
+  for (const g of await curatedSummaries()) {
+    if (!g.bookingUrl || live(g.bookingUrl)) continue;
+    for (const date of ['2026-02-10', '2026-07-15', '2026-12-02']) {
+      const c = { date, timeFrom: '08:30', timeTo: '13:30', holes: 'any' as const, minRating: 0 as const, players: 2, hideUnknown: false };
+      const club = bookingChoices(g, c).find((x) => x.kind === 'club' || x.kind === 'club_online');
+      if (!club || club.amount == null) missing.push(`${g.name} (${date})`);
+    }
+  }
+  assert.deepEqual([...new Set(missing)], [], 'Relever le tarif affiché par le moteur du club (offre club_online datée) ou par sa grille officielle');
+});
+
+test('un relevé d’un seul jour n’est jamais présenté comme le tarif de toute l’année', async () => {
+  const { CURATED_GOLFS } = await import('../db/curatedData.ts');
+  const bad = CURATED_GOLFS.flatMap((g) =>
+    (g.prices ?? []).filter((p) => !p.fromDate && /(réservation en ligne|relevé).*\d\d\/\d\d\/20\d\d/i.test(p.note ?? '')).map((p) => `${g.name} → ${p.amount}`),
+  );
+  assert.deepEqual(bad, [], 'Un prix vu pour une date précise va dans une offre club_online avec observedFor');
+});
+
+test('golfs à plusieurs parcours sur le même moteur TeeOne : le lien ouvre le bon parcours', async () => {
+  const byClub = new Map<string, string[]>();
+  for (const g of await curatedSummaries()) {
+    if (!g.bookingUrl?.includes('open.teeone.golf')) continue;
+    const u = new URL(g.bookingUrl);
+    const key = u.pathname.split('/')[2];
+    byClub.set(key, [...(byClub.get(key) ?? []), `${g.name}|${u.searchParams.get('rec') ?? ''}`]);
+  }
+  for (const [club, all] of byClub) {
+    // Même parcours présent deux fois dans OSM (même nom) : un seul parcours
+    const list = [...new Map(all.map((x) => [x.split('|')[0], x])).values()];
+    if (list.length < 2) continue;
+    const recs = list.map((x) => x.split('|')[1]);
+    assert.ok(recs.every(Boolean) && new Set(recs).size === recs.length, `${club} : chaque parcours doit avoir son propre ?rec= (${list.join(', ')})`);
+  }
+  const { prefilledBookingUrl } = await import('../../src/lib/booking.ts');
+  assert.equal(
+    prefilledBookingUrl('https://open.teeone.golf/es/villapadierna/disponibilidad?rec=97', { date: '2026-12-02', timeFrom: '08:30', timeTo: '13:30', players: 2 }).url,
+    'https://open.teeone.golf/es/villapadierna/disponibilidad?rec=97&fecha=20261202&numJug=2&hora=m',
+  );
+});
+
+test('comparatif : pas de ligne « Voir le prix » en doublon ni pour un simple site vitrine', async () => {
+  const { bookingChoices } = await import('../../src/lib/booking.ts');
+  const base = {
+    id: 'g', name: 'Golf', lat: 0, lon: 0, holes: 18, par: 72, photo: null, phone: null, website: 'https://golf.example', bookingUrl: null, pricingUrl: null,
+    address: null, openingHours: null, rating: null, prices: [], priceReliability: 'indicative' as const, priceUpdatedAt: null, highSeasonMonths: [], services: {}, isDemo: false, curated: true,
+    offers: [{ platform: 'greenfee365' as const, ref: 'g', amount: 90, currency: 'EUR' as const, observedFor: '2026-12-01' }],
+  };
+  const c = { date: '2026-12-02', timeFrom: '08:30', timeTo: '13:30', holes: 'any' as const, minRating: 0 as const, players: 2, hideUnknown: false };
+  assert.deepEqual(bookingChoices(base, c).map((x) => x.kind), ['platform']);
+  const engine = { ...base, bookingUrl: 'https://open.teeone.golf/es/test/disponibilidad', offers: [...base.offers, { platform: 'club_online' as const, amount: 129, currency: 'EUR' as const, observedFor: '2026-12-02' }] };
+  assert.deepEqual(bookingChoices(engine, c).map((x) => [x.kind, x.amount]), [['platform', 90], ['club_online', 129]]);
 });

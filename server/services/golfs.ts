@@ -364,7 +364,7 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
   // Dédoublonnage (même parcours présent deux fois dans OSM, ou noms devenus identiques après traduction Google) :
   // on garde la fiche la plus complète et on réunit les offres de réservation des deux pour ne perdre aucun prix
   {
-    const richness = (g: GolfSummary) => g.offers.filter((o) => o.amount != null).length * 3 + g.prices.length + g.offers.length;
+    const richness = (g: GolfSummary) => g.offers.filter((o) => o.amount != null).length * 3 + g.prices.length + g.offers.length + (g.bookingUrl ? 2 : 0);
     const offerKey = (o: GolfSummary['offers'][number]) => `${o.platform}|${o.ref ?? ''}`;
     const deduped: typeof golfs = [];
     for (const g of golfs) {
@@ -378,6 +378,12 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
       const seen = new Set(keep.offers.map(offerKey));
       deduped[i] = {
         ...keep,
+        // Liens et contacts de l'autre fiche conservés s'ils manquent (ex. moteur de réservation connu sur un seul des deux)
+        bookingUrl: keep.bookingUrl ?? other.bookingUrl,
+        pricingUrl: keep.pricingUrl ?? other.pricingUrl,
+        website: keep.website ?? other.website,
+        phone: keep.phone ?? other.phone,
+        holes: keep.holes ?? other.holes,
         distanceKm: Math.min(keep.distanceKm, other.distanceKm),
         offers: [...keep.offers, ...other.offers.filter((o) => !seen.has(offerKey(o)))],
       };

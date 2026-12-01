@@ -4,7 +4,7 @@ import { useState, type MouseEvent, type ReactNode } from 'react';
 import type { Availability, Currency, GolfSummary } from '../../shared/types';
 import { useI18n } from '../i18n';
 import { api, type BookingChannel } from '../lib/api';
-import { bookingChoices, prefilledBookingUrl, type BookingChoice } from '../lib/booking';
+import { bookingChoices, choiceNote, prefilledBookingUrl, type BookingChoice } from '../lib/booking';
 import { startBookingAttempt } from '../lib/bookingTrack';
 import { cheaperLater } from '../lib/criteria';
 import { internationalDigits as whatsappNumber, telHref } from '../lib/links';
@@ -326,7 +326,7 @@ function CompareList({
   onSelectChoice: (choice: BookingChoice) => void;
   onCall: () => void;
 }) {
-  const { t, tp, locale } = useI18n();
+  const { t, tp, locale, lang } = useI18n();
   const { money } = useSettings();
   const { criteria } = useSearch();
   const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
@@ -354,7 +354,7 @@ function CompareList({
             <>
               {main.map((c) => {
                 const v = c.amount != null ? money(c.amount, c.currency) : null;
-                const sub = c.note ?? '';
+                const sub = choiceNote(c.note, lang, t);
                 return (
                   <li key={c.key}>
                     <a
@@ -374,7 +374,7 @@ function CompareList({
                     >
                       <span className="min-w-0 flex-1">
                         <span className="block font-semibold">
-                          {c.kind === 'platform' ? c.name : c.kind === 'club_online' ? t('s2.onlineClub') : t('cmp.clubShort')}
+                          {c.kind === 'platform' ? c.name : t('cmp.clubShort')}
                         </span>
                         {(c.cheapest || sub) && (
                           <span className="mt-1 flex flex-wrap items-center gap-1.5">

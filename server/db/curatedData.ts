@@ -149,12 +149,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     priceUpdatedAt: '2026-10-20',
     offers: [
       { platform: 'greenfee365', ref: 'santa-clara-golf-marbella', amount: 150, observedFor: '2026-10-22', note: 'Conditions (buggy…) à vérifier sur la plateforme' },
-      { platform: 'club_online', amount: 190, observedFor: '2026-10-20', note: 'Remise en ligne de 5 % (buggy inclus)' },
+      { platform: 'club_online', amount: 190, observedFor: '2026-12-02', note: 'Buggy inclus — tarif club 200 €, 190 € en ligne (-5 %), relevé le 01/12/2026 sur la réservation en ligne du club pour le 02/12/2026 (matin, 2 joueurs)' },
       { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/santa-clara-golf-club-marbella', amount: 180, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
-    ],
-    prices: [
-      // Seul tarif public : celui affiché par la réservation en ligne (relevé le 20/10/2026)
-      { category: 'green_fee_18', amount: 200, note: 'Buggy inclus — tarif affiché en réservation en ligne le 20/10/2026 (190 € avec la remise en ligne)' },
     ],
   },
   {
@@ -409,12 +405,23 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     pricingUrl: 'https://open.teeone.golf/es/santana/disponibilidad',
     services: { buggy: true, restaurant: true },
     priceUpdatedAt: '2026-10-20',
-    prices: [
-      { category: 'green_fee_18', amount: 135, note: 'Buggy non inclus — tarif affiché en réservation en ligne le 20/10/2026 (115 € pour un départ à 14:40)' },
-      { category: 'trolley', amount: 15, note: 'Chariot électrique' },
-    ],
+    prices: [{ category: 'trolley', amount: 15, note: 'Chariot électrique' }],
     offers: [
+      { platform: 'club_online', amount: 95, observedFor: '2026-12-04', note: 'Buggy non inclus — relevé le 01/12/2026 sur la réservation en ligne du club (02/12 complet le matin ; 95 € le 04/12)' },
       { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/santana-golf-and-country-club', amount: 95, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
+    ],
+  },
+  {
+    id: 'osm-w1586170252',
+    name: 'Los Arqueros Golf & Country Club',
+    lat: 36.5125895,
+    lon: -5.0117901,
+    holes: 18,
+    phone: '+34 952 78 46 00',
+    website: 'http://www.losarquerosgolf.com/',
+    bookingUrl: 'https://open.teeone.golf/es/arqueros/disponibilidad?rec=54',
+    offers: [
+      { platform: 'club_online', amount: 81, observedFor: '2026-12-02', note: 'Tarif club 90 €, 81 € en ligne (-10 %), relevé le 01/12/2026 sur la réservation en ligne du club pour le 02/12/2026 (matin, 2 joueurs)' },
     ],
   },
   {
@@ -427,17 +434,12 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     phone: '+34 952 88 91 57',
     website: 'https://www.villapadierna.es/en/flamingos/',
-    bookingUrl: 'https://open.teeone.golf/es/villapadierna/disponibilidad',
-    pricingUrl: 'https://open.teeone.golf/es/villapadierna/disponibilidad',
+    bookingUrl: 'https://open.teeone.golf/es/villapadierna/disponibilidad?rec=90',
     services: { buggy: true },
-    priceUpdatedAt: '2026-10-20',
     offers: [
       { platform: 'greenfee365', ref: 'villa-padierna-flamingos', amount: 192, observedFor: '2026-10-22' },
-      { platform: 'club_online', amount: 182, observedFor: '2026-10-20', note: 'Remise en ligne de 5 %' },
+      { platform: 'club_online', amount: 114, observedFor: '2026-12-02', note: 'Tarif club 146 €, 114 € en ligne (-22 %), relevé le 01/12/2026 sur la réservation en ligne du club pour le 02/12/2026 (matin, 2 joueurs)' },
       { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/villa-padierna-golf-club', amount: 52, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
-    ],
-    prices: [
-      { category: 'green_fee_18', amount: 192, note: 'Tarif affiché en réservation en ligne le 20/10/2026 (182 € avec la remise en ligne ; 242 € avec un buggy)' },
     ],
   },
   {
@@ -449,8 +451,9 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     lon: -5.049807,
     phone: '+34 952 88 91 57',
     website: 'https://www.villapadierna.es/en/alferini/',
-    bookingUrl: 'https://open.teeone.golf/es/villapadierna/disponibilidad',
+    bookingUrl: 'https://open.teeone.golf/es/villapadierna/disponibilidad?rec=97',
     offers: [
+      { platform: 'club_online', amount: 129, observedFor: '2026-12-02', note: 'Tarif club 160 €, 129 € en ligne (-19 %), relevé le 01/12/2026 sur la réservation en ligne du club pour le 02/12/2026 (matin, 2 joueurs)' },
       { platform: 'greenfee365', ref: 'villa-padierna-alferini', amount: 205, observedFor: '2026-10-22' },
       { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/villa-padierna-golf-club', amount: 52, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
     ],
@@ -464,8 +467,9 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     lon: -5.044095,
     phone: '+34 952 88 91 57',
     website: 'https://www.villapadierna.es/en/tramores/',
-    bookingUrl: 'https://open.teeone.golf/es/villapadierna/disponibilidad',
+    bookingUrl: 'https://open.teeone.golf/es/villapadierna/disponibilidad?rec=98',
     offers: [
+      { platform: 'club_online', amount: 52, observedFor: '2026-12-02', note: 'Parcours par 63 — tarif club 66 €, 52 € en ligne (-21 %), relevé le 01/12/2026 sur la réservation en ligne du club pour le 02/12/2026 (matin, 2 joueurs)' },
       { platform: 'greenfee365', ref: 'villa-padierna-tramores', amount: 78, observedFor: '2026-10-22', note: 'Parcours 18 trous, par 63' },
       { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/villa-padierna-golf-club', amount: 52, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
     ],
@@ -566,11 +570,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     priceUpdatedAt: '2026-10-20',
     offers: [
       { platform: 'greenfee365', ref: 'el-paraiso-golf-club', amount: 60, observedFor: '2026-12-01', note: 'Prix « From » affiché sur la fiche greenfee365, relevé le 01/12/2026' },
-      { platform: 'club_online', amount: 152, observedFor: '2026-10-21', note: 'Remise en ligne de 5 % sur 160 €' },
-    ],
-    prices: [
-      { category: 'green_fee_18', amount: 160, note: 'Tarif affiché en réservation en ligne pour le 21/10/2026 (152 € avec la remise en ligne)' },
-      { category: 'green_fee_9', amount: 85, note: 'Tarif affiché en réservation en ligne le 20/10/2026 (80 € avec la remise en ligne)' },
+      { platform: 'club_online', amount: 152, observedFor: '2026-10-21', note: 'Tarif club 160 €, 152 € en ligne (-5 %) relevé pour le 21/10/2026 ; aucun départ en vente en ligne début décembre (vérifié le 01/12/2026)' },
     ],
   },
   {
@@ -628,8 +628,9 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     accessSource: 'https://www.clubdegolfaloha.com/',
   },
   {
-    // Pas de tarif publié par le club (site indisponible) : seulement l'offre de la plateforme
+    // Moteur de réservation Golfmanager du club : prix et départs en temps réel
     id: 'osm-w172434912',
+    bookingUrl: 'https://cabopino.golfmanager.com/consumer/ebookings',
     webRating: 3.8,
     webRatingSource: 'Leading Courses',
     name: 'Cabopino Golf',

@@ -106,7 +106,10 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
     const amount = liveMin ?? p?.amount ?? fallback?.amount ?? null;
     const currency: Currency = liveMin != null ? 'EUR' : (p?.currency ?? fallback?.currency ?? 'EUR');
     const basis: BookingChoice['basis'] = liveMin != null || p ? 'date' : fallback ? 'observed' : 'none';
-    list.push({
+    // Ligne « Voir le prix » seulement quand elle apporte quelque chose : jamais à côté d'un prix relevé sur le
+    // moteur du club (doublon), ni pour un simple site vitrine sans tarif (le bouton « Site web » de la fiche suffit)
+    const clubOnlinePriced = (golf.offers ?? []).some((o) => o.platform === 'club_online' && o.amount != null);
+    if (amount != null || (golf.bookingUrl && !clubOnlinePriced)) list.push({
       key: 'club',
       kind: 'club',
       name: golf.name,
@@ -170,4 +173,17 @@ export function cheaperElsewhere(golf: GolfSummary, c: Criteria, liveAvail?: Ava
   if (!best || best.amount == null) return null;
   if (official != null && best.amount >= official) return null;
   return best;
+}
+
+/**
+ * Ligne affichée sous un prix du comparatif. Les notes de relevé sont rédigées en français : hors français,
+ * seule la mention traduite « Tarif indicatif · relevé le … » est montrée (jamais de texte interne non traduit).
+ */
+export function choiceNote(note: string | null, lang: string, t: (k: 'price.observed', v: { d: string }) => string): string {
+  if (!note) return '';
+  const m = note.match(/relevé le (\d{2}\/\d{2}\/\d{4})/);
+  if (!m) return lang === 'fr' ? note : '';
+  const head = note.split(/ — |, relevé le /)[0].trim();
+  const extra = lang === 'fr' && head && !head.startsWith('Prix') && !head.includes('relevé') ? `${head} · ` : '';
+  return `${extra}${t('price.observed', { d: m[1] })}`;
 }

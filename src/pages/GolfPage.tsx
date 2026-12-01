@@ -12,7 +12,7 @@ import { Badge, Button, buttonClass, cx, haptic, Notice } from '../components/ui
 import { useI18n } from '../i18n';
 import { api, ApiError, type BookingChannel } from '../lib/api';
 import { trackEvent } from '../lib/analytics';
-import { bookingChoices } from '../lib/booking';
+import { bookingChoices, choiceNote } from '../lib/booking';
 import { startBookingAttempt } from '../lib/bookingTrack';
 import { haversineKm } from '../lib/geo';
 import { golfName, vtName } from '../lib/golf';
@@ -21,17 +21,9 @@ import { useSettings } from '../lib/settings';
 import { useSearch } from '../state/search';
 
 /** Raccourcit les mentions de relevé de prix : « [précision ·] Tarif indicatif · relevé le JJ/MM/AAAA » */
-function shortNote(note: string, t: (k: 'price.observed', v: { d: string }) => string): string {
-  const m = note.match(/relevé le (\d{2}\/\d{2}\/\d{4})/);
-  if (!m) return note;
-  const head = note.split(' — ')[0].trim();
-  const extra = head && !head.startsWith('Prix') ? `${head} · ` : '';
-  return `${extra}${t('price.observed', { d: m[1] })}`;
-}
-
 /** Bloc fusionné : liste directe des options de réservation cliquables avec leurs prix (temps réel si disponible). */
 function BookPricesSection({ golf }: { golf: GolfDetail }) {
-  const { t, tp, locale } = useI18n();
+  const { t, tp, locale, lang } = useI18n();
   const { money } = useSettings();
   const { criteria } = useSearch();
   const hasLiveEngine = Boolean(golf.bookingUrl && /\.golfmanager\.com\b/i.test(golf.bookingUrl));
@@ -116,7 +108,7 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
               <>
                 {main.map((c) => {
                   const v = c.amount != null ? money(c.amount, c.currency) : null;
-                  const sub = c.note ?? '';
+                  const sub = choiceNote(c.note, lang, t);
                   return (
                     <li key={c.key}>
                       <a
@@ -137,7 +129,7 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-2">
                             <span className="font-semibold">
-                              {c.kind === 'platform' ? c.name : c.kind === 'club_online' ? t('s2.onlineClub') : t('cmp.clubShort')}
+                              {c.kind === 'platform' ? c.name : t('cmp.clubShort')}
                             </span>
                             {c.cheapest && (
                               <span className="rounded-full bg-fairway-700 px-2 py-0.5 text-[11px] font-semibold text-white dark:bg-fairway-300 dark:text-fairway-950">
@@ -145,7 +137,7 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
                               </span>
                             )}
                           </span>
-                          {sub && <span className="mt-0.5 block text-xs leading-snug text-muted">{shortNote(sub, t)}</span>}
+                          {sub && <span className="mt-0.5 block text-xs leading-snug text-muted">{sub}</span>}
                         </span>
                         <span className="flex shrink-0 items-center gap-2">
                           {v ? (

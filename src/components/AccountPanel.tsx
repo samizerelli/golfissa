@@ -9,6 +9,11 @@ import { isNative } from '../lib/platform';
 
 const input = 'frost mt-1.5 h-12 w-full rounded-[16px] px-4 text-base text-ink';
 
+/** Adresse relais « Masquer mon adresse e-mail » d'Apple (les messages sont transférés vers la vraie boîte) */
+export function isAppleRelay(email: string | null | undefined) {
+  return /@privaterelay\.appleid\.com$/i.test(email ?? '');
+}
+
 export function Avatar({ src, name, size = 56 }: { src: string | null; name: string | null; size?: number }) {
   return src ? (
     <img src={src} alt="" width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
@@ -106,7 +111,10 @@ export function AccountPanel() {
           <input ref={fileRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={(e) => onPhoto(e.target.files?.[0])} />
           <div className="min-w-0">
             <h2 className="truncate text-xl">{user.name || t('account.title')}</h2>
-            <p className="truncate text-sm text-muted">{user.email}</p>
+            {/* « Se connecter avec Apple » avec e-mail masqué : adresse relais illisible, remplacée par une mention claire */}
+            <p className="truncate text-sm text-muted" title={user.email}>
+              {isAppleRelay(user.email) ? t('account.appleHiddenEmail') : user.email}
+            </p>
           </div>
         </div>
         {emailParam === 'confirme' && user.emailVerified && <Notice tone="info">✅ {t('verify.done')}</Notice>}

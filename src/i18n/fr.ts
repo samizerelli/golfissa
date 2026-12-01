@@ -42,6 +42,7 @@ export const fr = {
   'auth.err.emailRequired': 'Saisissez d’abord votre e-mail.',
   'auth.err.generic': 'Une erreur est survenue. Réessayez.',
   'account.title': 'Mon compte',
+  'account.appleHiddenEmail': 'Connecté avec Apple · e-mail masqué',
   'account.photo': 'Changer la photo',
   'account.removePhoto': 'Retirer la photo',
   'account.photoError': 'Impossible d’enregistrer cette photo.',

@@ -44,6 +44,7 @@ export const es: Dict = {
   'auth.err.emailRequired': 'Introduce primero tu correo.',
   'auth.err.generic': 'Se ha producido un error. Inténtalo de nuevo.',
   'account.title': 'Mi cuenta',
+  'account.appleHiddenEmail': 'Sesión con Apple · correo oculto',
   'account.photo': 'Cambiar la foto',
   'account.removePhoto': 'Quitar la foto',
   'account.photoError': 'No se ha podido guardar esta foto.',

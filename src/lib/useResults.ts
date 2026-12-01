@@ -133,8 +133,8 @@ export function useResults() {
     [all],
   );
   const availQ = useQuery({
-    queryKey: ['availability', ids.join(','), criteria.date, criteria.timeFrom, criteria.timeTo, criteria.players],
-    queryFn: ({ signal }) => api.availability(ids, criteria.date, criteria.timeFrom, criteria.timeTo, criteria.players, signal),
+    queryKey: ['availability', ids.join(','), criteria.date, criteria.timeFrom, criteria.timeTo, criteria.players, criteria.holes],
+    queryFn: ({ signal }) => api.availability(ids, criteria.date, criteria.timeFrom, criteria.timeTo, criteria.players, signal, criteria.holes),
     enabled: ids.length > 0,
     staleTime: 60_000,
   });

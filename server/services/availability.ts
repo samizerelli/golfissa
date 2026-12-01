@@ -14,11 +14,14 @@ import { config } from '../config.ts';
 import { db } from '../db/index.ts';
 import { cached } from '../lib/cache.ts';
 import { AUTO_KEY_PREFIX } from './golfs.ts';
+import { SPECIAL_RATE } from './siteExtract.ts';
+
+type GmType = NonNullable<GmSlot['types']>[number];
 
 interface GmSlot {
   date: string;
   slots: number;
-  types?: { price?: number; onlyMembers?: boolean; onlyPackage?: boolean; min?: number; max?: number }[];
+  types?: { name?: string; tags?: string[]; price?: number; onlyMembers?: boolean; onlyPackage?: boolean; min?: number; max?: number }[];
 }
 
 const TTL = 10 * 60_000;
@@ -29,7 +32,7 @@ const minutes = (hhmm: string) => {
 
 async function golfmanagerDay(host: string, date: string): Promise<GmSlot[]> {
   const { value } = await cached(
-    `avail:gm3:${host}:${date}`,
+    `avail:gm4:${host}:${date}`,
     async () => {
       const res = await fetch(`https://${host}/ebookings/searchAvailability.api?idResourceType=1&start=${date}`, {
         headers: { 'User-Agent': config.userAgent, Accept: 'application/json' },
@@ -37,7 +40,7 @@ async function golfmanagerDay(host: string, date: string): Promise<GmSlot[]> {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as { availability?: GmSlot[] };
-      return (data.availability ?? []).map((s) => ({ date: s.date, slots: s.slots, types: (s.types ?? []).map((t) => ({ price: t.price, onlyMembers: t.onlyMembers, onlyPackage: t.onlyPackage, min: t.min, max: t.max })) }));
+      return (data.availability ?? []).map((s) => ({ date: s.date, slots: s.slots, types: (s.types ?? []).map((t) => ({ name: t.name, tags: t.tags, price: t.price, onlyMembers: t.onlyMembers, onlyPackage: t.onlyPackage, min: t.min, max: t.max })) }));
     },
     TTL,
   );
@@ -50,6 +53,8 @@ export interface AvailabilityQuery {
   from: string;
   to: string;
   players: number;
+  /** 9 ou 18 trous (facultatif) : seul le tarif correspondant sert de prix affiché */
+  holes?: 9 | 18 | null;
 }
 
 export async function availability(q: AvailabilityQuery): Promise<Record<string, Availability>> {
@@ -80,7 +85,23 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
   const perTee = Math.min(4, q.players);
   const teesNeeded = Math.ceil(q.players / 4);
   // Un tarif n'est réservable que pour un nombre de joueurs compris entre son min et son max (hors packs multi-parcours)
-  const fitsGroup = (x: { onlyMembers?: boolean; onlyPackage?: boolean; min?: number; max?: number }) => !x.onlyMembers && !x.onlyPackage && (x.min ?? 1) <= perTee && (x.max ?? 4) >= perTee;
+  // Tarif public pour un adulte : jamais junior, étudiant, senior, membre, pack… (ex. « Green Fee 9H Junior » à 30 €)
+  const fitsGroup = (x: GmType) =>
+    !x.onlyMembers && !x.onlyPackage && !SPECIAL_RATE.test((x.name ?? '').toLowerCase()) && (x.min ?? 1) <= perTee && (x.max ?? 4) >= perTee;
+  const holesOf = (x: GmType): 9 | 18 | null => {
+    const n = (x.name ?? '').toLowerCase();
+    if (/\b9\s?(h|hoyos|holes|trous)\b/.test(n) || /twilight|crepuscul/.test(n)) return 9;
+    if (/\b18\s?(h|hoyos|holes|trous)\b/.test(n)) return 18;
+    if (x.tags?.includes('9holes')) return 9;
+    if (x.tags?.includes('18holes')) return 18;
+    return null;
+  };
+  // Prix affiché : celui du parcours demandé, sinon le 18 trous s'il existe (le prix « dès » d'un 18 trous n'est pas un 9 trous)
+  const priceFor = (types: GmType[]) => {
+    const wanted = q.holes ?? 18;
+    const same = types.filter((x) => holesOf(x) === wanted || holesOf(x) === null);
+    return (same.length ? same : types).map((x) => x.price!);
+  };
   const a = minutes(q.from);
   const b = minutes(q.to);
 
@@ -109,7 +130,7 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
           const m = /^\d\d:\d\d$/.test(local) ? minutes(local) : -1;
           return m >= a && m < b && s.slots >= perTee && (s.types ?? []).some(fitsGroup);
         });
-        const prices = fits.flatMap((s) => (s.types ?? []).filter((x) => fitsGroup(x) && typeof x.price === 'number').map((x) => x.price!));
+        const prices = priceFor(fits.flatMap((s) => (s.types ?? []).filter((x) => fitsGroup(x) && typeof x.price === 'number')));
         out[id] =
           fits.length >= teesNeeded
             ? { status: 'available', source: 'golfmanager', count: fits.length, first: fits[0].date.slice(11, 16), minPrice: prices.length ? Math.min(...prices) : null }

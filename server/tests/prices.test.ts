@@ -237,3 +237,33 @@ test('tarifs junior, étudiants, seniors : jamais proposés comme prix du parcou
     .map((p) => p.amount);
   assert.deepEqual(ok, [95, 55]);
 });
+
+test('prix en temps réel (Golfmanager) : jamais un tarif junior ni un pack, 18 trous par défaut', async () => {
+  const { availability } = await import('../services/availability.ts');
+  const { db } = await import('../db/index.ts');
+  await db.run(
+    `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999000111', 'Test GM', 36.5, -5, 'https://testgm.golfmanager.com/consumer/ebookings') ON CONFLICT (id) DO NOTHING`,
+  );
+  const slot = (time: string) => ({
+    date: `2099-01-10T${time}:00+01:00`,
+    slots: 4,
+    types: [
+      { name: 'Green Fee 9H Junior', tags: ['18holes'], price: 30, min: 1, max: 4 },
+      { name: 'Green Fee 18H Junior', tags: ['18holes'], price: 40, min: 1, max: 4 },
+      { name: 'PACK 2 GF 18H + BUGGY', tags: ['18holes'], price: 96, min: 2, max: 4, onlyPackage: false },
+      { name: 'Green Fee 9H Buggy Incl.', tags: ['9holes'], price: 79, min: 1, max: 4 },
+      { name: 'Green Fee 18H', tags: ['18holes'], price: 80, min: 1, max: 4 },
+    ],
+  });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(JSON.stringify({ availability: [slot('09:00'), slot('10:00')] }))) as typeof fetch;
+  try {
+    const r = await availability({ ids: ['osm-w999000111'], date: '2099-01-10', from: '08:00', to: '12:00', players: 2 });
+    assert.equal(r['osm-w999000111'].status, 'available');
+    assert.equal((r['osm-w999000111'] as { minPrice: number }).minPrice, 80);
+    const r9 = await availability({ ids: ['osm-w999000111'], date: '2099-01-10', from: '08:00', to: '12:00', players: 2, holes: 9 });
+    assert.equal((r9['osm-w999000111'] as { minPrice: number }).minPrice, 79);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

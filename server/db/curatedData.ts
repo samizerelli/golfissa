@@ -26,7 +26,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     offers: [
       { platform: 'greenfee365', ref: 'marbella-golf-and-country-club', amount: 104.38, observedFor: '2026-10-22', note: 'Prix affiché pour tous les départs du jour ; conditions (buggy…) à vérifier sur la plateforme' },
       { platform: 'club_online', amount: 130, observedFor: '2026-10-20', note: 'Remise en ligne de 6 % sur le tarif officiel (buggy partagé inclus)' },
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/higuer%C3%B3n-marbella-golf-resort' },
+      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/higuer%C3%B3n-marbella-golf-resort', amount: 82, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
     ],
     prices: [
       // Haute saison 2026 : 01/03–24/05 et 07/09–15/11 (buggy partagé inclus)
@@ -85,7 +85,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
       { category: 'club_rental', amount: 40, note: 'Le matin (30 € dès 14 h)' },
     ],
     offers: [
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/santa-maria-golf-country-club' },
+      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/santa-maria-golf-country-club', amount: 60, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
     ],
   },
   {
@@ -107,7 +107,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     priceUpdatedAt: '2026-10-20',
     offers: [
       { platform: 'greenfee365', ref: 'los-naranjos-golf-club', amount: 177, observedFor: '2026-10-22', note: '136 € l’après-midi (twilight)' },
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/los-naranjos-golf-club' },
+      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/los-naranjos-golf-club', amount: 112, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
     ],
     prices: [
       { category: 'green_fee_18', amount: 139, fromDate: '05-14', toDate: '05-24', note: 'Buggy inclus' },
@@ -150,7 +150,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     offers: [
       { platform: 'greenfee365', ref: 'santa-clara-golf-marbella', amount: 150, observedFor: '2026-10-22', note: 'Conditions (buggy…) à vérifier sur la plateforme' },
       { platform: 'club_online', amount: 190, observedFor: '2026-10-20', note: 'Remise en ligne de 5 % (buggy inclus)' },
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/santa-clara-golf-club-marbella' },
+      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/santa-clara-golf-club-marbella', amount: 180, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
       { platform: 'golfscape', ref: 'marbella-golf-courses/santa-clara-golf-marbella' },
     ],
     prices: [
@@ -178,9 +178,9 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     priceUpdatedAt: '2026-10-20',
     offers: [
       { platform: 'greenfee365', ref: 'atalaya-golf-and-country-club-nueva', amount: 185, observedFor: '2026-10-22', note: 'New Course' },
-      { platform: 'greenfee365', ref: 'atalaya-golf-and-country-club', amount: null, observedFor: null, note: 'Old Course' },
+      { platform: 'greenfee365', ref: 'atalaya-golf-and-country-club', amount: 82.8, observedFor: '2026-12-01', note: 'Old Course — Prix « From » affiché sur la fiche greenfee365, relevé le 01/12/2026' },
       { platform: 'club_online', amount: 131, observedFor: '2026-10-20', note: 'Old Course : remise en ligne de 25 % sur 175 €' },
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/atalaya-golf-country-club' },
+      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/atalaya-golf-country-club', amount: 90, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
     ],
     prices: [
       // Tarifs officiels visiteurs (remises disponibles en réservation en ligne)
@@ -252,7 +252,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     offers: [
       { platform: 'greenfee365', ref: 'la-cala-campo-asia', amount: 161, observedFor: '2026-10-22', note: 'Campo Asia : 161 à 170 € en journée, 91 € dès 16:00' },
       { platform: 'greenfee365', ref: 'la-cala-campo-europa', amount: 168, observedFor: '2026-10-22', note: 'Campo Europa : 168 € en journée, 91 € dès 16:00' },
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/la-cala-resort' },
+      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/la-cala-resort', amount: 52, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
     ],
     prices: [
       // Prix dynamiques (variables selon le jour, l'heure et le parcours) : relevés en réservation en ligne le 20/10/2026
@@ -296,7 +296,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
       { category: 'club_rental', amount: 45, note: '1 jour (70 € 2 jours, 100 € la semaine)' },
     ],
     offers: [
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/calanova-golf-club' },
+      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/calanova-golf-club', amount: 75, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
     ],
   },
   {
@@ -394,7 +394,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
       { category: 'buggy', amount: 25, fromDate: '10-01', toDate: '05-31', note: '9 trous : 75 € green fee + buggy, soit 25 € de buggy' },
     ],
     offers: [
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/cerrado-del-%C3%A1guila-golf-resort' },
+      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/cerrado-del-%C3%A1guila-golf-resort', amount: 50, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
     ],
   },
   {
@@ -417,7 +417,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
       { category: 'trolley', amount: 15, note: 'Chariot électrique' },
     ],
     offers: [
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/santana-golf-and-country-club' },
+      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/santana-golf-and-country-club', amount: 95, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
     ],
   },
   {
@@ -437,7 +437,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     offers: [
       { platform: 'greenfee365', ref: 'villa-padierna-flamingos', amount: 192, observedFor: '2026-10-22' },
       { platform: 'club_online', amount: 182, observedFor: '2026-10-20', note: 'Remise en ligne de 5 %' },
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/villa-padierna-golf-club' },
+      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/villa-padierna-golf-club', amount: 52, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
       { platform: 'golfscape', ref: 'marbella-golf-courses/villa-padierna-golf-club-flamingos-course' },
     ],
     prices: [
@@ -456,7 +456,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     bookingUrl: 'https://open.teeone.golf/es/villapadierna/disponibilidad',
     offers: [
       { platform: 'greenfee365', ref: 'villa-padierna-alferini', amount: 205, observedFor: '2026-10-22' },
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/villa-padierna-golf-club' },
+      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/villa-padierna-golf-club', amount: 52, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
       { platform: 'golfscape', ref: 'marbella-golf-courses/villa-padierna-golf-club-alferini-course' },
     ],
   },
@@ -472,7 +472,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     bookingUrl: 'https://open.teeone.golf/es/villapadierna/disponibilidad',
     offers: [
       { platform: 'greenfee365', ref: 'villa-padierna-tramores', amount: 78, observedFor: '2026-10-22', note: 'Parcours 18 trous, par 63' },
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/villa-padierna-golf-club' },
+      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/villa-padierna-golf-club', amount: 52, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
       { platform: 'golfscape', ref: 'marbella-golf-courses/villa-padierna-golf-club-tramores-course' },
     ],
   },
@@ -571,7 +571,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     pricingUrl: 'https://open.teeone.golf/es/paraiso/disponibilidad',
     priceUpdatedAt: '2026-10-20',
     offers: [
-      { platform: 'greenfee365', ref: 'el-paraiso-golf-club', amount: null, observedFor: null },
+      { platform: 'greenfee365', ref: 'el-paraiso-golf-club', amount: 60, observedFor: '2026-12-01', note: 'Prix « From » affiché sur la fiche greenfee365, relevé le 01/12/2026' },
       { platform: 'club_online', amount: 152, observedFor: '2026-10-21', note: 'Remise en ligne de 5 % sur 160 €' },
       { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/el-paraiso-golf-club' },
     ],
@@ -644,7 +644,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     lon: -4.739034,
     offers: [
       { platform: 'greenfee365', ref: 'cabopino-golf', amount: 116, observedFor: '2026-10-22' },
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/cabopino-golf-marbella' },
+      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/cabopino-golf-marbella', amount: 60, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
     ],
   },
   {
@@ -657,7 +657,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     lon: -5.001428,
     offers: [
       { platform: 'greenfee365', ref: 'la-quinta-golf-club', amount: 152, observedFor: '2026-10-22' },
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/la-quinta-golf-&-country-club' },
+      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/la-quinta-golf-&-country-club', amount: 98, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
     ],
   },
   {
@@ -668,7 +668,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     lon: -4.97874,
     offers: [
       { platform: 'greenfee365', ref: 'magna-marbella', amount: 32.5, observedFor: '2026-10-22', note: 'Parcours 9 trous' },
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/magna-marbella-golf' },
+      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/pg-by-magna-marbella-golf', amount: 31, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
     ],
   },
   {
@@ -679,7 +679,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     name: 'Greenlife Golf Marbella',
     lat: 36.505391,
     lon: -4.779539,
-    offers: [{ platform: 'greenfee365', ref: 'greenlife-golf', amount: null, observedFor: null, note: 'Parcours 9 trous' }],
+    offers: [{ platform: 'greenfee365', ref: 'greenlife-golf', amount: 33, observedFor: '2026-12-01', note: 'Parcours 9 trous — Prix « From » affiché sur la fiche greenfee365, relevé le 01/12/2026' }],
   },
   {
     // Pas de tarif publié par le club (site indisponible) : seulement l'offre de la plateforme
@@ -690,8 +690,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     lat: 36.498919,
     lon: -5.060034,
     offers: [
-      { platform: 'greenfee365', ref: 'marbella-club-golf-resort', amount: null, observedFor: null },
-      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/marbella-club-golf-resort' },
+      { platform: 'greenfee365', ref: 'marbella-club-golf-resort', amount: 90, observedFor: '2026-12-01', note: 'Prix « From » affiché sur la fiche greenfee365, relevé le 01/12/2026' },
+      { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/marbella-club-golf-resort', amount: 128, observedFor: '2026-12-01', note: 'Prix « dès » affiché sur la fiche Leading Courses (tous parcours et horaires confondus), relevé le 01/12/2026' },
       { platform: 'golfscape', ref: 'marbella-golf-courses/marbella-club-golf-resort' },
     ],
   },

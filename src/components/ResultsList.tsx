@@ -289,17 +289,22 @@ const ResultCard = forwardRef<
   const dimmed = !isPrimary || status === 'full' || status === 'members';
   // Pastille de statut uniquement pour les cartes grisées (pas pendant le chargement des disponibilités)
   // (« Pas de résa en ligne » reste visible aussi sur les golfs avec tarif affichés en tête de liste)
-  const showStatus = (dimmed || status === 'noOnline') && (status === 'full' || status === 'noOnline' || status === 'members');
+  // Ligne de statut sous la distance : seulement « Pas de résa en ligne » (complet / privé sont déjà en face de la distance)
+  const showStatus = status === 'noOnline';
   const action =
     status === 'full' || status === 'members' ? null : status === 'noOnline' && (golf.phone || golf.email) ? (
       <ContactClub golf={golf} compact={compact} />
     ) : (
       <BookingButton golf={golf} avail={avail} compact />
     );
+  // Complet / club privé : pastille (cadenas, calendrier) + conseil, une seule fois, en face de la distance
   const priceSlot = (c: boolean) =>
     status === 'full' || status === 'members' ? (
-      <span className={cx('ml-auto shrink-0 text-right whitespace-nowrap text-muted', c ? 'text-[11px] leading-none' : 'text-xs leading-tight')}>
-        {status === 'members' ? t('status.members') : t('status.full')}
+      <span className="ml-auto flex shrink-0 items-center gap-1.5">
+        <StatusBadge status={status} compact={c} />
+        <span className={cx('whitespace-nowrap text-muted', c ? 'text-[11px]' : 'text-xs')}>
+          {status === 'members' ? t('status.membersHint') : t('status.fullHint')}
+        </span>
       </span>
     ) : c ? (
       <CompactPrice golf={golf} criteria={criteria} avail={avail} />

@@ -49,12 +49,13 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
 
   if (!expanded) {
     return (
+      <div className="filters-surface rounded-[18px] border">
       <button
         type="button"
         onClick={() => toggleExpanded(true)}
         aria-expanded={false}
         aria-label={`${t('bar.edit')} : ${place}, ${details.join(', ')}`}
-        className="filters-surface flex w-full items-center justify-between gap-2 rounded-[18px] border px-3 py-2 text-left transition-transform active:scale-[0.99]"
+        className="flex w-full items-center justify-between gap-2 px-3 pt-2 pb-0.5 text-left transition-transform active:scale-[0.99]"
       >
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold">{place}</span>
@@ -66,6 +67,8 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
           <ChevronDown className="size-3.5" aria-hidden />
         </span>
       </button>
+      <FiltersGrip expanded={false} onChange={toggleExpanded} label={t('bar.edit')} />
+      </div>
     );
   }
 
@@ -85,7 +88,7 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
   return (
     <section
       aria-label={t('bar.filters')}
-      className="filters-surface space-y-2 rounded-[22px] border p-2.5"
+      className="filters-surface space-y-2 rounded-[22px] border p-2.5 pb-0"
     >
       {/* En-tête distinct de la zone Filtres + bouton replier */}
       <div className="flex items-center justify-between gap-2 px-0.5">
@@ -274,6 +277,51 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
       </div>
 
       <LocateError loc={loc} />
+      <FiltersGrip expanded onChange={toggleExpanded} label={t('common.close')} />
     </section>
+  );
+}
+
+/**
+ * Poignée sous les filtres (même trait que celui de la liste) : glisser vers le haut les replie en une ligne,
+ * glisser vers le bas les déplie ; un simple toucher alterne.
+ */
+function FiltersGrip({ expanded, onChange, label }: { expanded: boolean; onChange: (next: boolean) => void; label: string }) {
+  const start = useRef<number | null>(null);
+  const moved = useRef(false);
+  const end = () => {
+    start.current = null;
+  };
+  return (
+    <button
+      type="button"
+      aria-expanded={expanded}
+      aria-label={label}
+      onPointerDown={(e) => {
+        start.current = e.clientY;
+        moved.current = false;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        if (start.current == null || moved.current) return;
+        const dy = e.clientY - start.current;
+        if (Math.abs(dy) < 16) return;
+        moved.current = true;
+        const next = dy > 0;
+        if (next !== expanded) onChange(next);
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onClick={() => {
+        if (moved.current) {
+          moved.current = false;
+          return;
+        }
+        onChange(!expanded);
+      }}
+      className="flex h-6 w-full shrink-0 cursor-grab touch-none items-center justify-center active:cursor-grabbing"
+    >
+      <span className="h-[5px] w-10 rounded-full bg-[rgba(15,26,36,0.22)] dark:bg-white/30" aria-hidden />
+    </button>
   );
 }

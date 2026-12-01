@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
-import type { GolfSummary, TravelInfo } from '../../shared/types';
-import { useSearch } from '../state/search';
+import type { Availability, GolfSummary, TravelInfo } from '../../shared/types';
+import { useSearch, type Criteria } from '../state/search';
 import { trackSearch } from './analytics';
-import { matchGolf, passes, type GolfMatch } from './criteria';
+import { bookingChoices } from './booking';
+import { matchGolf, passes, pricePerPerson, type GolfMatch } from './criteria';
 import { api } from './api';
 import { useFavorites } from './favorites';
 import { haversineKm } from './geo';
@@ -12,6 +13,13 @@ import { useHoursLib } from './hours';
 /** Un club est réservable en ligne s'il dispose d'un moteur de réservation ou d'au moins une plateforme partenaire. */
 export function hasOnlineBooking(g: GolfSummary) {
   return Boolean(g.bookingUrl || g.offers?.some((o) => o.platform !== 'club_online' && o.ref));
+}
+
+/** Un club affiche un tarif clair (temps réel, grille club ou plateforme de réservation). */
+export function hasDisplayPrice(g: GolfSummary, criteria: Criteria, avail?: Availability): boolean {
+  if (avail?.status === 'available' && avail.minPrice != null) return true;
+  if (pricePerPerson(g, criteria) != null) return true;
+  return bookingChoices(g, criteria, avail).some((c) => c.amount != null);
 }
 
 const snapCoord = (v: number) => Math.round(v * 50) / 50; // ~2 km pour maximiser les hits de cache lors d'un déplacement carte
@@ -110,25 +118,31 @@ export function useResults() {
     // Tout golf identifié (nommé ou joignable) reste visible : ne pas masquer des parcours réels d'OSM dont
     // le téléphone ou le site web n'a pas encore été renseigné (ex. Torrequebrada, Estepona, Sotogrande…).
     const reachable = (g: (typeof all)[number]) => !!(g.name?.trim() || g.phone || g.website || g.bookingUrl || g.offers?.length);
-    const full = (id: string) => avail?.[id]?.status === 'full';
-    // 2 sections claires, chacune triée strictement du plus proche au plus éloigné :
-    // 0 = réservables en ligne (départs vérifiés en direct Golfmanager, TeeOne, greenfee365…)
-    // 1 = à confirmer directement avec le club (téléphone / WhatsApp)
-    const section = (g: GolfSummary) => (avail?.[g.id]?.status === 'available' || hasOnlineBooking(g) ? 0 : 1);
+    const isFull = (id: string) => avail?.[id]?.status === 'full';
+    // 3 niveaux classés du plus proche au plus éloigné :
+    // 0 = disponibilité claire (réservable en ligne / créneaux libres, non complet) ET tarif affiché
+    // 1 = sans tarif affiché ou disponibilité à vérifier (affichés en grisé à la fin)
+    // 2 = complet sur le créneau choisi (affichés en grisé tout à la fin)
+    const isPrimary = (g: GolfSummary) =>
+      !isFull(g.id) && (avail?.[g.id]?.status === 'available' || hasOnlineBooking(g)) && hasDisplayPrice(g, criteria, avail?.[g.id]);
+    const section = (g: GolfSummary) => (isFull(g.id) ? 2 : isPrimary(g) ? 0 : 1);
     const visible = all
-      .filter((g) => reachable(g) && !full(g.id) && passes(matches.get(g.id)!, criteria) && (!criteria.onlyFavorites || isFavorite(g.id)))
+      .filter((g) => reachable(g) && passes(matches.get(g.id)!, criteria) && (!criteria.onlyFavorites || isFavorite(g.id)))
       .sort((a, b) => section(a) - section(b) || (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
     return { visible, matches };
     // hoursReady : on recalcule quand la bibliothèque d'horaires est chargée
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [all, criteria, hoursReady, avail, favorites]);
 
-  // Clubs retirés car complets : nommés sous le compteur (rien n'est masqué sans le dire)
-  const hiddenFull = avail ? all.filter((g) => avail[g.id]?.status === 'full').map((g) => g.name) : [];
+  // Clubs complets : désormais affichés en grisé en fin de liste (plus masqués en silence)
+  const hiddenFull: string[] = [];
   // Disponibilité connue : réponse reçue, ou aucun golf dont on peut consulter les départs
   const availKnown = !!avail || ids.length === 0;
-  // Réservables en ligne : départs vérifiés en direct OU lien/plateforme de réservation en ligne
-  const confirmed = (g: GolfSummary) => avail?.[g.id]?.status === 'available' || hasOnlineBooking(g);
+  // Première liste : disponibilité claire (non complet, réservable en ligne) + tarif affiché
+  const confirmed = (g: GolfSummary) =>
+    avail?.[g.id]?.status !== 'full' &&
+    (avail?.[g.id]?.status === 'available' || hasOnlineBooking(g)) &&
+    hasDisplayPrice(g, criteria, avail?.[g.id]);
   const confirmedCount = visible.filter(confirmed).length;
   // Rafraîchissement en cours (nouveau rayon, filtres pas encore appliqués, disponibilités) : résultats conservés, état léger
   const refreshing = (golfsQ.isFetching && !!golfsQ.data) || availQ.isFetching || draft !== criteria;

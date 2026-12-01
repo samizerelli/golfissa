@@ -212,13 +212,13 @@ function CompactPrice({ golf, criteria, avail }: { golf: GolfSummary; criteria: 
 
 const ResultCard = forwardRef<
   HTMLLIElement,
-  { golf: GolfSummary; match?: GolfMatch; travel?: TravelInfo; avail?: Availability; dimUnconfirmed?: boolean; selected: boolean; compact?: boolean; onHover: (on: boolean) => void; onOpen: () => void; style?: CSSProperties }
->(function ResultCard({ golf, travel, avail, dimUnconfirmed = true, selected, compact = false, onHover, onOpen, style }, ref) {
-  // Réservable en ligne (moteur direct ou plateforme) : toujours en pleine couleur avec bouton Réserver
+  { golf: GolfSummary; match?: GolfMatch; travel?: TravelInfo; avail?: Availability; isPrimary?: boolean; selected: boolean; compact?: boolean; onHover: (on: boolean) => void; onOpen: () => void; style?: CSSProperties }
+>(function ResultCard({ golf, travel, avail, isPrimary = true, selected, compact = false, onHover, onOpen, style }, ref) {
   const online = hasOnlineBooking(golf);
   const liveAvailable = avail?.status === 'available';
-  const unconfirmed = !liveAvailable && !online && !!avail;
-  const dimmed = unconfirmed && dimUnconfirmed;
+  const isFull = avail?.status === 'full';
+  // Sans tarif clair, sans dispo en ligne ou complet sur le créneau : carte grisée en fin de liste
+  const dimmed = !isPrimary || isFull;
   const { t, locale } = useI18n();
   const { criteria } = useSearch();
   const name = golf.name || t('card.unnamed');
@@ -231,14 +231,20 @@ const ResultCard = forwardRef<
           onClick={onOpen}
           onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen())}
           aria-label={`${name} — ${t('s2.choose')}`}
-          className={cx('frost glass-interactive flex cursor-pointer items-center rounded-[18px] px-3 py-2', dimmed && 'opacity-70', selected && 'shadow-[0_0_0_2px_#7fb6e6]')}
+          className={cx(
+            'frost glass-interactive flex cursor-pointer items-center rounded-[18px] px-3 py-2 transition-opacity',
+            dimmed && 'opacity-55 grayscale-[70%]',
+            selected && 'shadow-[0_0_0_2px_#7fb6e6]',
+          )}
         >
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex items-center justify-between gap-1.5">
               <h3 className="min-w-0 flex-1 truncate text-[15px] leading-snug">{name}</h3>
               <div className="flex shrink-0 items-center gap-1">
                 <FavoriteButton golf={golf} compact />
-                {liveAvailable || online || golf.website || golf.name ? (
+                {isFull ? (
+                  <Badge tone="neutral">{t('s2.fullSlot')}</Badge>
+                ) : liveAvailable || online || golf.website || golf.name ? (
                   <BookingButton golf={golf} avail={avail} compact />
                 ) : golf.phone ? (
                   <ContactClub golf={golf} compact />
@@ -277,8 +283,8 @@ const ResultCard = forwardRef<
         onFocus={() => onHover(true)}
         aria-label={`${name} — ${t('s2.choose')}`}
         className={cx(
-          'frost glass-interactive flex cursor-pointer gap-3 rounded-[22px] px-3.5 py-2.5',
-          dimmed && 'opacity-70',
+          'frost glass-interactive flex cursor-pointer gap-3 rounded-[22px] px-3.5 py-2.5 transition-opacity',
+          dimmed && 'opacity-55 grayscale-[70%]',
           selected && 'shadow-[0_0_0_2px_#7fb6e6,0_12px_32px_rgba(31,70,110,0.18)]',
         )}
       >
@@ -290,10 +296,12 @@ const ResultCard = forwardRef<
             </div>
             <span className="flex shrink-0 items-center gap-1">
               <FavoriteButton golf={golf} compact />
-              {liveAvailable || online || golf.website || golf.name ? (
+              {isFull ? (
+                <Badge tone="neutral">{t('s2.fullSlot')}</Badge>
+              ) : liveAvailable || online || golf.website || golf.name ? (
                 <BookingButton golf={golf} avail={avail} compact />
               ) : (
-                unconfirmed && <ContactClub golf={golf} />
+                !isPrimary && <ContactClub golf={golf} />
               )}
               <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
             </span>
@@ -338,11 +346,11 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
   const q = fold(query.trim());
   const searching = q.length > 0;
   const visible = searching ? all.filter((g) => fold(g.name ?? '').includes(q)) : listed;
-  // Premier golf sans réservation en ligne : un intertitre sépare les clubs réservables en ligne de ceux à contacter directement
-  const firstUnconfirmed = availKnown && !searching ? visible.findIndex((g) => !confirmed(g)) : -1;
+  // Premier golf sans tarif ou sans dispo confirmée : intertitre avant la section grisée
+  const firstUnconfirmed = !searching ? visible.findIndex((g) => !confirmed(g)) : -1;
   const unconfirmedCount = firstUnconfirmed >= 0 ? visible.length - confirmedCount : 0;
-  // Aucun départ vérifiable en ligne mais des golfs à contacter : ne pas laisser croire qu'ils sont complets
-  const noneOnline = availKnown && !searching && confirmedCount === 0 && unconfirmedCount > 0;
+  // Aucun golf avec tarif + dispo en ligne dans la zone
+  const noneOnline = !searching && confirmedCount === 0 && unconfirmedCount > 0;
   const topRef = useRef<HTMLDivElement>(null);
   const err = golfsQ.error as ApiError | null;
   const next = RADII_KM.find((r) => r > radius) as RadiusKm | undefined;
@@ -360,7 +368,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
                 : !availKnown
                   ? t('s2.availChecking')
                   : noneOnline
-                    ? tp('s2.count', visible.length)
+                    ? tp('s2.toConfirmTitle', visible.length)
                     : tp('s2.count', confirmedCount)}
         </h2>
         {origin && golfsQ.data && all.length > 0 && (
@@ -467,9 +475,11 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
       <ul className={cx('space-y-2 transition-opacity duration-300', refreshing && 'opacity-60')} aria-label={t('results.list')} aria-busy={refreshing}>
         {visible.map((g, i) => (
           <Fragment key={g.id}>
-          {i === firstUnconfirmed && !noneOnline && (
-            <li className={cx(i > 0 && 'pt-3')}>
-              <h3 className={cx('font-semibold text-gold-ink', compact ? 'text-sm' : 'text-[15px]')}>{tp('s2.toConfirmTitle', unconfirmedCount)}</h3>
+          {i === firstUnconfirmed && unconfirmedCount > 0 && !noneOnline && (
+            <li className={cx(i > 0 && 'pt-4')}>
+              <h3 className={cx('font-semibold text-muted', compact ? 'text-xs uppercase tracking-wide' : 'text-[13px] uppercase tracking-wide')}>
+                {tp('s2.toConfirmTitle', unconfirmedCount)}
+              </h3>
             </li>
           )}
           <ResultCard
@@ -482,7 +492,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
             match={matches.get(g.id)}
             travel={travel.get(g.id)}
             avail={avail ? (avail[g.id] ?? { status: 'unknown', source: null }) : undefined}
-            dimUnconfirmed={!noneOnline}
+            isPrimary={searching ? avail?.[g.id]?.status !== 'full' : confirmed(g)}
             selected={g.id === selectedId || g.id === hoverId}
             compact={compact}
             onHover={(on) => setHoverId(on ? g.id : null)}

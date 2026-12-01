@@ -97,6 +97,9 @@ export function defaultSlot(
 }
 
 // Parcours 18 trous par défaut (modifiable dans les filtres)
+/** Périmètre par défaut, au démarrage comme à chaque changement de ville */
+export const DEFAULT_RADIUS_KM: RadiusKm = 25;
+
 export const DEFAULT_CRITERIA = (now = new Date()): Criteria => ({ ...defaultSlot(now), holes: '18', minRating: 0, players: 2, onlyFavorites: false, hideUnknown: false });
 
 /** Filtres repris de l'adresse (?date=&from=&to=&holes=&players=&radius=&minRating=) ; valeurs invalides ou passées ignorées. */
@@ -170,7 +173,7 @@ const SearchContext = createContext<Ctx | null>(null);
 export function SearchProvider({ children }: { children: ReactNode }) {
   const [origin, setOriginState] = useState<Origin | null>(null);
   const [initial] = useState(() => criteriaFromUrl(window.location.pathname === '/' ? window.location.search : ''));
-  const [radius, setRadiusState] = useState<RadiusKm>(initial.radius ?? 50);
+  const [radius, setRadiusState] = useState<RadiusKm>(initial.radius ?? DEFAULT_RADIUS_KM);
   const [fitTrigger, setFitTrigger] = useState(0);
   const [viewport, setViewportState] = useState<MapViewport | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -256,6 +259,8 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       origin,
       setOrigin: (o) => {
         setOriginState(o);
+        // Nouvelle ville ou position : toujours repartir sur le périmètre par défaut
+        setRadiusState(DEFAULT_RADIUS_KM);
         setViewportState(null);
         setFitTrigger((n) => n + 1);
         setSelectedId(null);
@@ -280,8 +285,8 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       fitTrigger,
       viewport,
       setViewport: (v) => {
+        // Le zoom manuel de la carte élargit/réduit la zone affichée sans modifier le périmètre choisi
         setViewportState(v);
-        if (v) setRadiusState(v.radiusKm);
       },
       playAt,
       isNow,

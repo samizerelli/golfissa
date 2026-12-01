@@ -71,14 +71,29 @@ function FitToRadius({
   const last = useRef('');
   useEffect(() => {
     let fallback: ReturnType<typeof setTimeout> | null = null;
+    let release: ReturnType<typeof setTimeout> | null = null;
+    let startedAt = 0;
+    let armed = false;
     const clear = () => {
-      programmaticRef.current = false;
       if (fallback) {
         clearTimeout(fallback);
         fallback = null;
       }
-      map.off('moveend', clear);
+      map.off('moveend', onEnd);
       map.off('dragstart', clear);
+      // Laisser passer le dernier « moveend » de l'animation avant de rendre la main au suivi manuel
+      if (release) clearTimeout(release);
+      release = setTimeout(() => {
+        programmaticRef.current = false;
+        armed = false;
+        release = null;
+      }, 350);
+    };
+    // Une animation interrompue (ex. nouvelle ville choisie pendant un déplacement) émet un « moveend » immédiat :
+    // on attend la fin réelle du cadrage pour ne pas confondre la suite avec un zoom de l'utilisateur
+    const onEnd = () => {
+      if (Date.now() - startedAt < 800) return;
+      clear();
     };
     const run = () => {
       if (hasViewport) {
@@ -89,7 +104,13 @@ function FitToRadius({
       if (key === last.current || key === 'none' || !hasSize(map)) return;
       last.current = key;
       programmaticRef.current = true;
-      map.once('moveend', clear);
+      if (release) {
+        clearTimeout(release);
+        release = null;
+      }
+      startedAt = Date.now();
+      armed = true;
+      map.on('moveend', onEnd);
       map.once('dragstart', clear);
       // Sécurité si flyToBounds est un no-op (carte déjà exactement cadrée)
       fallback = setTimeout(clear, 1500);
@@ -112,8 +133,11 @@ function FitToRadius({
     return () => {
       map.off('resize', run);
       if (fallback) clearTimeout(fallback);
-      map.off('moveend', clear);
+      map.off('moveend', onEnd);
       map.off('dragstart', clear);
+      if (release) clearTimeout(release);
+      // Effet relancé en plein cadrage : ne jamais laisser la carte bloquée en mode « déplacement automatique »
+      if (armed) programmaticRef.current = false;
     };
   }, [key, origin, radiusKm, hasViewport, map, insets, hint, programmaticRef]);
   return null;

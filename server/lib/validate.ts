@@ -94,6 +94,8 @@ export function sanitizeGolf(id: string, b: Record<string, unknown>): { golf?: G
       website: httpUrl(b.website),
       bookingUrl: httpUrl(b.bookingUrl),
       pricingUrl: httpUrl(b.pricingUrl),
+      access: b.access === 'members' ? 'members' : null,
+      accessSource: b.access === 'members' ? httpUrl(b.accessSource) : null,
       address: str(b.address, 300),
       openingHours,
       description: { fr: str(desc.fr, 5000) ?? undefined, en: str(desc.en, 5000) ?? undefined, es: str(desc.es, 5000) ?? undefined },

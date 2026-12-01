@@ -109,6 +109,8 @@ export interface GolfSummary {
   par: number | null;
   photo: string | null;
   phone: string | null;
+  /** E-mail public du club (pour réserver quand il n'y a pas de réservation en ligne) */
+  email?: string | null;
   website: string | null;
   bookingUrl: string | null;
   pricingUrl: string | null;
@@ -126,7 +128,13 @@ export interface GolfSummary {
   isDemo: boolean;
   /** Le golf a été complété/corrigé dans la base locale */
   curated: boolean;
+  /** « members » : club privé réservé aux membres, d'après le site officiel du club (null = public ou inconnu) */
+  access?: GolfAccess | null;
+  /** Page du site officiel du club qui l'indique */
+  accessSource?: string | null;
 }
+
+export type GolfAccess = 'members';
 
 export interface Review {
   id: number;
@@ -203,4 +211,7 @@ export interface GolfEditable {
   /** Note publique relevée sur le web (sur 5, ex. Leading Courses) utilisée tant qu'aucun avis GolFissa n'existe */
   webRating?: number | null;
   webRatingSource?: string | null;
+  /** Club privé réservé aux membres : uniquement si le site officiel du club l'indique */
+  access?: GolfAccess | null;
+  accessSource?: string | null;
 }

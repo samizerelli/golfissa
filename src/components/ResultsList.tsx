@@ -1,4 +1,4 @@
-import { Car, ChevronRight, CircleHelp, Compass, Heart, MapPin, MessageCircle, Phone, Search, Star, X } from 'lucide-react';
+import { CalendarClock, Car, ChevronRight, CircleHelp, Compass, Heart, Lock, Mail, MapPin, MessageCircle, Phone, PhoneCall, Search, Star, X } from 'lucide-react';
 import { Fragment, forwardRef, useRef, useState, type CSSProperties, type MouseEvent, type MutableRefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RADII_KM, type Availability, type Currency, type GolfSummary, type RadiusKm, type TravelInfo } from '../../shared/types';
@@ -9,7 +9,7 @@ import { pricePerPerson, type GolfMatch } from '../lib/criteria';
 import { formatIntervals, intervalsOn, parseHours, useHoursLib } from '../lib/hours';
 import { telHref, whatsappMobile } from '../lib/links';
 import { useSettings } from '../lib/settings';
-import { hasOnlineBooking, useResults } from '../lib/useResults';
+import { golfStatus, useResults, type GolfStatus } from '../lib/useResults';
 import { DEFAULT_CRITERIA, useSearch, type Criteria } from '../state/search';
 import { BookingButton } from './BookingButton';
 import { FavoriteButton } from './GolfBits';
@@ -150,17 +150,30 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
 function ContactClub({ golf, compact = false }: { golf: GolfSummary; compact?: boolean }) {
   const { t, locale } = useI18n();
   const { criteria } = useSearch();
-  if (!golf.phone) return null;
-  const wa = whatsappMobile(golf.phone);
+  if (!golf.phone && !golf.email) return null;
+  // En liste compacte (mobile) : un seul bouton pour garder le nom lisible
+  const wa = golf.phone && !compact ? whatsappMobile(golf.phone) : null;
   const date = new Date(`${criteria.date}T12:00:00`).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
   const body = t('book.body', { players: criteria.players, date, time: criteria.timeFrom, golf: golf.name });
   const chip = cx('inline-flex items-center gap-1 rounded-full bg-card-2 px-2.5 text-xs font-semibold text-link', compact ? 'h-7' : 'h-8');
   const stop = (e: MouseEvent) => e.stopPropagation();
   return (
     <span className="flex shrink-0 items-center gap-1">
-      <a href={telHref(golf.phone)} onClick={stop} className={chip} aria-label={`${t('action.call')} ${golf.name}`}>
-        <Phone className="size-3.5" aria-hidden /> {t('action.call')}
-      </a>
+      {golf.phone && (
+        <a href={telHref(golf.phone)} onClick={stop} className={chip} aria-label={`${t('action.call')} ${golf.name}`}>
+          <Phone className="size-3.5" aria-hidden /> {t('action.call')}
+        </a>
+      )}
+      {golf.email && !wa && !(compact && golf.phone) && (
+        <a
+          href={`mailto:${golf.email}?subject=${encodeURIComponent(golf.name)}&body=${encodeURIComponent(body)}`}
+          onClick={stop}
+          className={chip}
+          aria-label={`${t('action.email')} ${golf.name}`}
+        >
+          <Mail className="size-3.5" aria-hidden /> {t('action.email')}
+        </a>
+      )}
       {wa && (
         <a href={`https://wa.me/${wa}?text=${encodeURIComponent(body)}`} target="_blank" rel="noopener noreferrer" onClick={stop} className={chip} aria-label={`WhatsApp ${golf.name}`}>
           <MessageCircle className="size-3.5" aria-hidden /> WhatsApp
@@ -210,17 +223,66 @@ function CompactPrice({ golf, criteria, avail }: { golf: GolfSummary; criteria: 
   );
 }
 
+/** Statut des parcours grisés : complet (autre créneau possible), pas de réservation en ligne, ou club privé. */
+export function StatusBadge({ status, compact = false }: { status: GolfStatus; compact?: boolean }) {
+  const { t } = useI18n();
+  const conf = {
+    full: { Icon: CalendarClock, label: t('status.full'), hint: t('status.fullDetail') },
+    noOnline: { Icon: PhoneCall, label: t('status.noOnline'), hint: t('status.noOnlineDetail') },
+    members: { Icon: Lock, label: t('status.members'), hint: t('status.membersDetail') },
+  } as const;
+  if (status !== 'full' && status !== 'noOnline' && status !== 'members') return null;
+  const { Icon, label, hint } = conf[status];
+  return (
+    <span
+      title={hint}
+      className={cx(
+        'inline-flex shrink-0 items-center gap-1 rounded-full bg-[rgba(15,26,36,0.08)] font-semibold whitespace-nowrap text-[rgba(15,26,36,0.75)] dark:bg-white/10 dark:text-white/80',
+        compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px]',
+      )}
+    >
+      <Icon className={compact ? 'size-3' : 'size-3.5'} aria-hidden />
+      {label}
+    </span>
+  );
+}
+
+/** Ligne de statut sous le nom : pastille + conseil (« Essayez un autre créneau », « Réservé aux membres »…) */
+function StatusLine({ status, compact = false }: { status: GolfStatus; compact?: boolean }) {
+  const { t } = useI18n();
+  const hint = status === 'full' ? t('status.fullHint') : status === 'members' ? t('status.membersHint') : status === 'noOnline' ? t('status.noOnlineHint') : null;
+  if (!hint) return null;
+  return (
+    <div className="flex min-w-0 items-center gap-1.5">
+      <StatusBadge status={status} compact={compact} />
+      <span className={cx('truncate text-muted', compact ? 'text-[11px]' : 'text-xs')}>{hint}</span>
+    </div>
+  );
+}
+
 const ResultCard = forwardRef<
   HTMLLIElement,
   { golf: GolfSummary; match?: GolfMatch; travel?: TravelInfo; avail?: Availability; isPrimary?: boolean; selected: boolean; compact?: boolean; onHover: (on: boolean) => void; onOpen: () => void; style?: CSSProperties }
 >(function ResultCard({ golf, travel, avail, isPrimary = true, selected, compact = false, onHover, onOpen, style }, ref) {
-  const online = hasOnlineBooking(golf);
-  const liveAvailable = avail?.status === 'available';
-  const isFull = avail?.status === 'full';
-  // Sans tarif clair, sans dispo en ligne ou complet sur le créneau : carte grisée en fin de liste
-  const dimmed = !isPrimary || isFull;
   const { t, locale } = useI18n();
   const { criteria } = useSearch();
+  const status = golfStatus(golf, criteria, avail);
+  // Sans tarif clair, sans réservation en ligne, complet sur le créneau ou club privé : carte grisée en fin de liste
+  const dimmed = !isPrimary || status === 'full' || status === 'members';
+  // Pastille de statut uniquement pour les cartes grisées (pas pendant le chargement des disponibilités)
+  const showStatus = dimmed && (status === 'full' || status === 'noOnline' || status === 'members');
+  const action =
+    status === 'full' || status === 'members' ? null : status === 'noOnline' && (golf.phone || golf.email) ? (
+      <ContactClub golf={golf} compact={compact} />
+    ) : (
+      <BookingButton golf={golf} avail={avail} compact />
+    );
+  const priceSlot = (c: boolean) =>
+    status === 'full' || status === 'members' ? null : c ? (
+      <CompactPrice golf={golf} criteria={criteria} avail={avail} />
+    ) : (
+      <PricePerPerson golf={golf} criteria={criteria} avail={avail} inCard />
+    );
   const name = golf.name || t('card.unnamed');
   if (compact) {
     return (
@@ -242,13 +304,7 @@ const ResultCard = forwardRef<
               <h3 className="min-w-0 flex-1 truncate text-[15px] leading-snug">{name}</h3>
               <div className="flex shrink-0 items-center gap-1">
                 <FavoriteButton golf={golf} compact />
-                {isFull ? (
-                  <Badge tone="neutral">{t('s2.fullSlot')}</Badge>
-                ) : liveAvailable || online || golf.website || golf.name ? (
-                  <BookingButton golf={golf} avail={avail} compact />
-                ) : golf.phone ? (
-                  <ContactClub golf={golf} compact />
-                ) : null}
+                {action}
               </div>
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -264,8 +320,9 @@ const ResultCard = forwardRef<
                     .join(' · ')}
                 </p>
               </div>
-              <CompactPrice golf={golf} criteria={criteria} avail={avail} />
+              {priceSlot(true)}
             </div>
+            {showStatus && <StatusLine status={status} compact />}
           </div>
         </div>
       </li>
@@ -296,13 +353,7 @@ const ResultCard = forwardRef<
             </div>
             <span className="flex shrink-0 items-center gap-1">
               <FavoriteButton golf={golf} compact />
-              {isFull ? (
-                <Badge tone="neutral">{t('s2.fullSlot')}</Badge>
-              ) : liveAvailable || online || golf.website || golf.name ? (
-                <BookingButton golf={golf} avail={avail} compact />
-              ) : (
-                !isPrimary && <ContactClub golf={golf} />
-              )}
+              {action}
               <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
             </span>
           </div>
@@ -325,8 +376,9 @@ const ResultCard = forwardRef<
                 {golf.holes && <span className="shrink-0">{t('card.holes', { n: golf.holes })}</span>}
               </p>
             </div>
-            <PricePerPerson golf={golf} criteria={criteria} avail={avail} inCard />
+            {priceSlot(false)}
           </div>
+          {showStatus && <StatusLine status={status} />}
         </div>
       </div>
     </li>

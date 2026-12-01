@@ -182,6 +182,8 @@ interface GolfRow {
   offers?: string;
   web_rating?: number | null;
   web_rating_source?: string | null;
+  access?: string | null;
+  access_source?: string | null;
 }
 
 interface PriceDbRow {
@@ -263,6 +265,7 @@ function merge(osm: OsmGolf | null, row: GolfRow | undefined, prices: PriceRow[]
     par: pick(row?.par, osm?.par),
     photo: photos[0] ?? osm?.photo ?? null,
     phone: pick(row?.phone, osm?.phone),
+    email: pick(row?.email, osm?.email),
     website: pick(row?.website, osm?.website),
     bookingUrl: row?.booking_url ?? null,
     pricingUrl: row?.pricing_url ?? null,
@@ -277,6 +280,8 @@ function merge(osm: OsmGolf | null, row: GolfRow | undefined, prices: PriceRow[]
     services: json(row?.services, {}),
     isDemo: !!row?.is_demo,
     curated: !!row,
+    access: row?.access === 'members' ? 'members' : null,
+    accessSource: row?.access === 'members' ? (row.access_source ?? null) : null,
   };
 }
 
@@ -468,6 +473,8 @@ const EMPTY_EDITABLE = (id: string): GolfEditable => ({
   prices: [],
   webRating: null,
   webRatingSource: null,
+  access: null,
+  accessSource: null,
 });
 
 /** Fiche enregistrée en base uniquement (sans appel à OpenStreetMap), ou null. */
@@ -501,6 +508,8 @@ export async function getStoredEditable(id: string): Promise<GolfEditable | null
     prices,
     webRating: row.web_rating ?? null,
     webRatingSource: row.web_rating_source ?? null,
+    access: row.access === 'members' ? 'members' : null,
+    accessSource: row.access_source ?? null,
   };
 }
 
@@ -538,6 +547,8 @@ export async function getEditable(id: string): Promise<{ golf: GolfEditable; osm
         prices,
         webRating: row.web_rating ?? null,
         webRatingSource: row.web_rating_source ?? null,
+        access: row.access === 'members' ? 'members' : null,
+        accessSource: row.access_source ?? null,
       }
     : EMPTY_EDITABLE(id);
   return { golf, osm };
@@ -548,15 +559,16 @@ export async function saveGolf(g: GolfEditable) {
   await db.tx(async () => {
     await db.run(
       `INSERT INTO golfs (id, name, lat, lon, is_demo, holes, par, phone, email, website, booking_url, pricing_url, address,
-         opening_hours, description, photos, courses, services, price_reliability, price_updated_at, high_season_months, offers, web_rating, web_rating_source, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, now())
+         opening_hours, description, photos, courses, services, price_reliability, price_updated_at, high_season_months, offers, web_rating, web_rating_source, access, access_source, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, now())
        ON CONFLICT (id) DO UPDATE SET name=excluded.name, lat=excluded.lat, lon=excluded.lon, is_demo=excluded.is_demo,
          holes=excluded.holes, par=excluded.par, phone=excluded.phone, email=excluded.email, website=excluded.website,
          booking_url=excluded.booking_url, pricing_url=excluded.pricing_url, address=excluded.address,
          opening_hours=excluded.opening_hours, description=excluded.description, photos=excluded.photos,
          courses=excluded.courses, services=excluded.services, price_reliability=excluded.price_reliability,
          price_updated_at=excluded.price_updated_at, high_season_months=excluded.high_season_months, offers=excluded.offers,
-         web_rating=excluded.web_rating, web_rating_source=excluded.web_rating_source, updated_at=now()`,
+         web_rating=excluded.web_rating, web_rating_source=excluded.web_rating_source,
+         access=excluded.access, access_source=excluded.access_source, updated_at=now()`,
       g.id,
       nul(g.name),
       nul(g.lat),
@@ -581,6 +593,8 @@ export async function saveGolf(g: GolfEditable) {
       JSON.stringify(g.offers ?? []),
       nul(g.webRating),
       nul(g.webRatingSource),
+      g.access === 'members' ? 'members' : null,
+      g.access === 'members' ? nul(g.accessSource) : null,
     );
     await db.run('DELETE FROM prices WHERE golf_id = ?', g.id);
     for (const p of g.prices ?? [])

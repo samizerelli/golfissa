@@ -364,6 +364,14 @@ UPDATE analytics_installs SET user_id = NULL WHERE user_id IS NOT NULL;
 UPDATE analytics_events SET user_id = NULL, search_lat = NULL, search_lon = NULL WHERE user_id IS NOT NULL OR search_lat IS NOT NULL OR search_lon IS NOT NULL;
 `,
   },
+  {
+    id: 15,
+    name: 'accès des golfs : club privé réservé aux membres (source : site officiel)',
+    sql: `
+ALTER TABLE golfs ADD COLUMN IF NOT EXISTS access TEXT;
+ALTER TABLE golfs ADD COLUMN IF NOT EXISTS access_source TEXT;
+`,
+  },
 ];
 
 interface MigDriver {

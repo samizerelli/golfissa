@@ -616,10 +616,23 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     phone: '+34 95 281 30 21',
     website: 'https://realclubdegolflasbrisas.com/',
+    // Site officiel (relevé le 01/12/2026) : « This is a Members' club and guests will only be permitted on the course in the company of a Member »
+    access: 'members',
+    accessSource: 'https://www.realclubdegolflasbrisas.com/club-info',
     bookingUrl: 'https://open.teeone.golf/es/brisas/disponibilidad',
     offers: [
       { platform: 'leadingcourses', ref: 'clubs/europe+spain+andalusia/real-club-de-golf-las-brisas' },
     ],
+  },
+  {
+    // Site officiel (relevé le 01/12/2026) : « Aloha is a private, 'members only' club » ; réservations via la plateforme des membres
+    id: 'osm-r1402560',
+    name: 'Club de Golf Aloha',
+    lat: 36.5115651,
+    lon: -4.9609411,
+    website: 'https://www.clubdegolfaloha.com/',
+    access: 'members',
+    accessSource: 'https://www.clubdegolfaloha.com/',
   },
   {
     // Pas de tarif publié par le club (site indisponible) : seulement l'offre de la plateforme

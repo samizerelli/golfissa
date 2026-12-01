@@ -12,8 +12,28 @@ import { useHoursLib } from './hours';
 
 /** Un club est réservable en ligne s'il dispose d'un moteur de réservation ou d'au moins une plateforme partenaire. */
 export function hasOnlineBooking(g: GolfSummary) {
+  if (g.access === 'members') return false;
   return Boolean(g.bookingUrl || g.offers?.some((o) => o.platform !== 'club_online' && o.ref));
 }
+
+/**
+ * Statut d'un golf dans la liste :
+ * - primary  : réservable en ligne (ou départs libres) avec un tarif affiché
+ * - noPrice  : réservable en ligne mais sans tarif communiqué
+ * - full     : public, complet sur ce créneau (autre horaire ou autre jour possible)
+ * - noOnline : pas de réservation en ligne, réservation par téléphone ou e-mail auprès du club
+ * - members  : club privé réservé aux membres (indiqué par le site officiel du club)
+ */
+export type GolfStatus = 'primary' | 'noPrice' | 'full' | 'noOnline' | 'members';
+export function golfStatus(g: GolfSummary, criteria: Criteria, avail?: Availability): GolfStatus {
+  if (g.access === 'members') return 'members';
+  if (avail?.status === 'full') return 'full';
+  const online = avail?.status === 'available' || hasOnlineBooking(g);
+  if (!online) return 'noOnline';
+  return hasDisplayPrice(g, criteria, avail) ? 'primary' : 'noPrice';
+}
+/** Ordre d'affichage : réservables d'abord, puis grisés (sans tarif, complets, sans résa en ligne, privés) */
+const STATUS_ORDER: Record<GolfStatus, number> = { primary: 0, noPrice: 1, full: 2, noOnline: 3, members: 4 };
 
 /** Un club affiche un tarif clair (temps réel, grille club ou plateforme de réservation). */
 export function hasDisplayPrice(g: GolfSummary, criteria: Criteria, avail?: Availability): boolean {
@@ -118,14 +138,9 @@ export function useResults() {
     // Tout golf identifié (nommé ou joignable) reste visible : ne pas masquer des parcours réels d'OSM dont
     // le téléphone ou le site web n'a pas encore été renseigné (ex. Torrequebrada, Estepona, Sotogrande…).
     const reachable = (g: (typeof all)[number]) => !!(g.name?.trim() || g.phone || g.website || g.bookingUrl || g.offers?.length);
-    const isFull = (id: string) => avail?.[id]?.status === 'full';
-    // 3 niveaux classés du plus proche au plus éloigné :
-    // 0 = disponibilité claire (réservable en ligne / créneaux libres, non complet) ET tarif affiché
-    // 1 = sans tarif affiché ou disponibilité à vérifier (affichés en grisé à la fin)
-    // 2 = complet sur le créneau choisi (affichés en grisé tout à la fin)
-    const isPrimary = (g: GolfSummary) =>
-      !isFull(g.id) && (avail?.[g.id]?.status === 'available' || hasOnlineBooking(g)) && hasDisplayPrice(g, criteria, avail?.[g.id]);
-    const section = (g: GolfSummary) => (isFull(g.id) ? 2 : isPrimary(g) ? 0 : 1);
+    // Réservables avec tarif d'abord, puis en grisé : sans tarif, complets, sans résa en ligne, clubs privés
+    // (chaque groupe trié du plus proche au plus éloigné)
+    const section = (g: GolfSummary) => STATUS_ORDER[golfStatus(g, criteria, avail?.[g.id])];
     const visible = all
       .filter((g) => reachable(g) && passes(matches.get(g.id)!, criteria) && (!criteria.onlyFavorites || isFavorite(g.id)))
       .sort((a, b) => section(a) - section(b) || (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
@@ -139,10 +154,7 @@ export function useResults() {
   // Disponibilité connue : réponse reçue, ou aucun golf dont on peut consulter les départs
   const availKnown = !!avail || ids.length === 0;
   // Première liste : disponibilité claire (non complet, réservable en ligne) + tarif affiché
-  const confirmed = (g: GolfSummary) =>
-    avail?.[g.id]?.status !== 'full' &&
-    (avail?.[g.id]?.status === 'available' || hasOnlineBooking(g)) &&
-    hasDisplayPrice(g, criteria, avail?.[g.id]);
+  const confirmed = (g: GolfSummary) => golfStatus(g, criteria, avail?.[g.id]) === 'primary';
   const confirmedCount = visible.filter(confirmed).length;
   // Rafraîchissement en cours (nouveau rayon, filtres pas encore appliqués, disponibilités) : résultats conservés, état léger
   const refreshing = (golfsQ.isFetching && !!golfsQ.data) || availQ.isFetching || draft !== criteria;

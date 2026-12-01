@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { ArrowLeft, CalendarCheck, ExternalLink, Globe, Mail, MapPin, MessageCircle, Navigation, Pencil, Phone, Search } from 'lucide-react';
+import { ArrowLeft, CalendarCheck, CalendarClock, ExternalLink, Lock, Globe, Mail, MapPin, MessageCircle, Navigation, Pencil, Phone, Search } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Currency, GolfDetail } from '../../shared/types';
 import { hasAppHistory } from '../components/BackLink';
 import { choiceChannel } from '../components/BookingButton';
 import { GlassButton, GlassCard } from '../components/glass';
 import { FavoriteButton, GolfPhoto, OpenPill, ShareButton } from '../components/GolfBits';
-import { RatingLine } from '../components/ResultsList';
+import { RatingLine, StatusBadge } from '../components/ResultsList';
 import { Badge, Button, buttonClass, cx, haptic, Notice } from '../components/ui';
 import { useI18n } from '../i18n';
 import { api, ApiError, type BookingChannel } from '../lib/api';
@@ -56,6 +56,23 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
     });
   };
 
+  if (golf.access === 'members') {
+    // Club privé (indiqué par le site officiel) : pas de réservation pour le public
+    return (
+      <GlassCard role="region" aria-labelledby="s-book" className="space-y-2 p-4 sm:p-5">
+        <h2 id="s-book" className="inline-flex items-center gap-2 text-lg font-semibold">
+          <Lock className="size-5" aria-hidden /> {t('status.members')}
+        </h2>
+        <p className="text-sm text-muted">{t('status.membersDetail')}</p>
+        {golf.accessSource && (
+          <a href={golf.accessSource} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-link">
+            {t('status.membersSource')} <ExternalLink className="size-3.5" aria-hidden />
+          </a>
+        )}
+      </GlassCard>
+    );
+  }
+
   return (
     <GlassCard role="region" aria-labelledby="s-book" className="space-y-3 p-4 sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
@@ -66,6 +83,12 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
           {day(criteria.date)} · {criteria.timeFrom}–{criteria.timeTo} · {tp('bar.players', criteria.players)}
         </span>
       </div>
+      {liveAvail?.status === 'full' && (
+        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted">
+          <CalendarClock className="size-4" aria-hidden />
+          {t('status.fullDetail')}
+        </p>
+      )}
       {liveAvail?.status === 'available' && (
         <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-fairway-700 dark:text-fairway-300">
           <CalendarCheck className="size-4" aria-hidden />
@@ -304,8 +327,9 @@ export function GolfPage() {
         )}
 
         <GlassCard strong className={cx('relative space-y-2 p-4 sm:p-5', hasPhoto && 'mx-1.5 -mt-12 sm:mx-4')}>
-          {(g.isDemo || g.holes || g.par) && (
+          {(g.isDemo || g.holes || g.par || g.access === 'members') && (
             <div className="flex flex-wrap gap-1.5">
+              {g.access === 'members' && <StatusBadge status="members" />}
               {g.isDemo && <Badge tone="demo">{t('demo.notice')}</Badge>}
               {g.holes && <Badge>{t('card.holes', { n: g.holes })}</Badge>}
               {g.par && <Badge>{t('card.par', { n: g.par })}</Badge>}

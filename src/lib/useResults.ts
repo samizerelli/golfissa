@@ -35,6 +35,15 @@ export function golfStatus(g: GolfSummary, criteria: Criteria, avail?: Availabil
 /** Ordre d'affichage : réservables d'abord, puis grisés (sans tarif, complets, sans résa en ligne, privés) */
 const STATUS_ORDER: Record<GolfStatus, number> = { primary: 0, noPrice: 1, full: 2, noOnline: 3, members: 4 };
 
+/**
+ * En tête de liste (non grisé) : tout golf qui affiche un tarif, réservable en ligne ou par téléphone / e-mail.
+ * Complets et clubs privés restent en fin de liste.
+ */
+export function isListedFirst(g: GolfSummary, criteria: Criteria, avail?: Availability): boolean {
+  const s = golfStatus(g, criteria, avail);
+  return s === 'primary' || (s === 'noOnline' && hasDisplayPrice(g, criteria, avail));
+}
+
 /** Un club affiche un tarif clair (temps réel, grille club ou plateforme de réservation). */
 export function hasDisplayPrice(g: GolfSummary, criteria: Criteria, avail?: Availability): boolean {
   if (avail?.status === 'available' && avail.minPrice != null) return true;
@@ -140,7 +149,7 @@ export function useResults() {
     const reachable = (g: (typeof all)[number]) => !!(g.name?.trim() || g.phone || g.website || g.bookingUrl || g.offers?.length);
     // Réservables avec tarif d'abord, puis en grisé : sans tarif, complets, sans résa en ligne, clubs privés
     // (chaque groupe trié du plus proche au plus éloigné)
-    const section = (g: GolfSummary) => STATUS_ORDER[golfStatus(g, criteria, avail?.[g.id])];
+    const section = (g: GolfSummary) => (isListedFirst(g, criteria, avail?.[g.id]) ? 0 : STATUS_ORDER[golfStatus(g, criteria, avail?.[g.id])]);
     const visible = all
       .filter((g) => reachable(g) && passes(matches.get(g.id)!, criteria) && (!criteria.onlyFavorites || isFavorite(g.id)))
       .sort((a, b) => section(a) - section(b) || (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
@@ -154,7 +163,7 @@ export function useResults() {
   // Disponibilité connue : réponse reçue, ou aucun golf dont on peut consulter les départs
   const availKnown = !!avail || ids.length === 0;
   // Première liste : disponibilité claire (non complet, réservable en ligne) + tarif affiché
-  const confirmed = (g: GolfSummary) => golfStatus(g, criteria, avail?.[g.id]) === 'primary';
+  const confirmed = (g: GolfSummary) => isListedFirst(g, criteria, avail?.[g.id]);
   const confirmedCount = visible.filter(confirmed).length;
   // Rafraîchissement en cours (nouveau rayon, filtres pas encore appliqués, disponibilités) : résultats conservés, état léger
   const refreshing = (golfsQ.isFetching && !!golfsQ.data) || availQ.isFetching || draft !== criteria;

@@ -288,7 +288,8 @@ const ResultCard = forwardRef<
   // Sans tarif clair, sans réservation en ligne, complet sur le créneau ou club privé : carte grisée en fin de liste
   const dimmed = !isPrimary || status === 'full' || status === 'members';
   // Pastille de statut uniquement pour les cartes grisées (pas pendant le chargement des disponibilités)
-  const showStatus = dimmed && (status === 'full' || status === 'noOnline' || status === 'members');
+  // (« Pas de résa en ligne » reste visible aussi sur les golfs avec tarif affichés en tête de liste)
+  const showStatus = (dimmed || status === 'noOnline') && (status === 'full' || status === 'noOnline' || status === 'members');
   const action =
     status === 'full' || status === 'members' ? null : status === 'noOnline' && (golf.phone || golf.email) ? (
       <ContactClub golf={golf} compact={compact} />
@@ -296,7 +297,11 @@ const ResultCard = forwardRef<
       <BookingButton golf={golf} avail={avail} compact />
     );
   const priceSlot = (c: boolean) =>
-    status === 'full' || status === 'members' ? null : c ? (
+    status === 'full' || status === 'members' ? (
+      <span className={cx('ml-auto shrink-0 text-right whitespace-nowrap text-muted', c ? 'text-[11px] leading-none' : 'text-xs leading-tight')}>
+        {status === 'members' ? t('status.members') : t('status.full')}
+      </span>
+    ) : c ? (
       <CompactPrice golf={golf} criteria={criteria} avail={avail} />
     ) : (
       <PricePerPerson golf={golf} criteria={criteria} avail={avail} inCard />

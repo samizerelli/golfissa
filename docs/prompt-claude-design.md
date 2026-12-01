@@ -1,7 +1,7 @@
 # Prompt pour Claude Design
 
 ```
-Refais le design de mon app GolFissa : https://golfus-app.netlify.app (code : https://github.com/samizerelli/golfus).
+Refais le design de mon app GolFissa : https://golfus-app.netlify.app (code : https://github.com/samizerelli/golfissa).
 
 GolFissa sert à organiser une partie de golf entre amis : on appuie sur « New game », on choisit un golf, on invite ses amis, ils répondent « Rejoindre » ou « Décliner ».
 

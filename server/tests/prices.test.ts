@@ -226,3 +226,14 @@ test('devises : chaque tarif garde la devise publiée par le club (jamais conver
   const f = findPrices('Green fee 18 holes: AED 650 | Twilight 9 holes: CHF 60', 'https://example.test');
   assert.deepEqual(f.map((x) => [x.amount, x.currency]), [[650, 'AED'], [60, 'CHF']]);
 });
+
+test('tarifs junior, étudiants, seniors : jamais proposés comme prix du parcours', async () => {
+  const { findPrices } = await import('../services/siteExtract.ts');
+  const page =
+    'Green fee 18 hoyos: 95€ | Green fee 9 hoyos: 55€ | TARIFAS JUNIOR | 9 hoyos: 15€ | 18 hoyos: 25€ | ' +
+    'Green fee 9 holes 20€ (juniors under 18) | Estudiantes 18 hoyos 40€ | Senior 18 holes 70€ | Green fee 18 trous enfant 30€';
+  const ok = findPrices(page, 'https://example.test')
+    .filter((p) => p.suggested)
+    .map((p) => p.amount);
+  assert.deepEqual(ok, [95, 55]);
+});

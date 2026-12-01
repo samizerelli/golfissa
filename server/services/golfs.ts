@@ -49,7 +49,9 @@ const EXCLUDED_OSM_IDS = new Set([
 
 const AUTO_EXTRACT_TTL_MS = 14 * 24 * 3600_000;
 const AUTO_EXTRACT_ERROR_TTL_MS = 3 * 24 * 3600_000;
-const autoKey = (id: string) => `site_auto:${id}`;
+// v2 : tarifs junior / étudiants / seniors exclus (les anciens relevés en cache sont ignorés)
+export const AUTO_KEY_PREFIX = 'site_auto:v2:';
+const autoKey = (id: string) => `${AUTO_KEY_PREFIX}${id}`;
 
 function selectAutoPrices(findings: PriceFinding[]): PriceRow[] {
   const buckets = new Map<string, PriceRow>();
@@ -90,7 +92,7 @@ async function cachedAutoByIds(ids: string[]): Promise<Map<string, AutoSiteCache
   );
   for (const r of rows) {
     try {
-      map.set(r.key.slice('site_auto:'.length), JSON.parse(r.value) as AutoSiteCache);
+      map.set(r.key.slice(AUTO_KEY_PREFIX.length), JSON.parse(r.value) as AutoSiteCache);
     } catch {
       /* ignore corrupt cache */
     }

@@ -13,6 +13,7 @@ import type { Availability } from '../../shared/types.ts';
 import { config } from '../config.ts';
 import { db } from '../db/index.ts';
 import { cached } from '../lib/cache.ts';
+import { AUTO_KEY_PREFIX } from './golfs.ts';
 
 interface GmSlot {
   date: string;
@@ -59,7 +60,7 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
     db.all<{ id: string; booking_url: string | null }>(`SELECT id, booking_url FROM golfs WHERE id IN (${placeholders})`, ...q.ids),
     db.all<{ key: string; value: string }>(
       `SELECT key, value FROM api_cache WHERE key IN (${placeholders}) AND expires_at > ?`,
-      ...q.ids.map((id) => `site_auto:${id}`),
+      ...q.ids.map((id) => `${AUTO_KEY_PREFIX}${id}`),
       Date.now(),
     ),
   ]);
@@ -67,7 +68,7 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
   for (const r of autoRows) {
     try {
       const parsed = JSON.parse(r.value) as { bookingUrl?: string | null };
-      if (parsed.bookingUrl) urls.set(r.key.slice('site_auto:'.length), parsed.bookingUrl);
+      if (parsed.bookingUrl) urls.set(r.key.slice(AUTO_KEY_PREFIX.length), parsed.bookingUrl);
     } catch {
       /* ignore corrupt cache */
     }

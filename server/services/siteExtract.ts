@@ -94,10 +94,34 @@ export function findHoles(text: string): number | null {
   return null;
 }
 
-function classify(label: string, before: string): Pick<PriceFinding, 'category' | 'season' | 'dayType' | 'suggested'> {
+/**
+ * Tarifs réservés à une catégorie de joueurs (juniors, étudiants, seniors, membres…) ou forfaits : jamais proposés
+ * comme green fee, sinon un « 9 trous junior » à 15 € s'afficherait comme le prix du parcours.
+ */
+const SPECIAL_RATE =
+  /(junior|juvenil|j[oó]venes|jeunes?\b|youth|jugend|kinder|kids?\b|niñ|nino|infantil|menores|enfant|child|cadete|alevin|benjam|jeugd|student|estudiant|étudiant|[eé]tudiant|universit|sub-?\s?\d{2}|under\s?\d{2}|u\s?-?1[0-9]\b|moins de \d{2}|menos de \d{2}|< ?\d{2} ?(?:años|ans|years)|senior|pro\b|profesional|socio|member|lid|abonn|abono|annual|anual|bono|block|ticket|carnet|pack|torneo|tournament|alquiler de taquilla|locker|residen|federad)/;
+
+/** Fin de la dernière occurrence d'un motif dans un texte (-1 si absent) */
+function lastMatch(re: RegExp, text: string) {
+  let at = -1;
+  for (const m of text.matchAll(new RegExp(re.source, 'g'))) at = m.index! + m[0].length;
+  return at;
+}
+
+/**
+ * Ligne d'un tableau placée sous un titre « JUNIOR », « Estudiantes »… : le titre s'applique jusqu'au prochain
+ * libellé de tarif général (green fee, visiteurs, adultes).
+ */
+function inSpecialSection(before: string) {
+  const zone = before.slice(-200).toLowerCase();
+  return lastMatch(SPECIAL_RATE, zone) > lastMatch(/green\s?-?fee|visit(?:or|ante|eur)|adult|general|público|public/, zone);
+}
+
+function classify(label: string, before: string, near = ''): Pick<PriceFinding, 'category' | 'season' | 'dayType' | 'suggested'> {
   const l = label.toLowerCase();
   const b = before.toLowerCase();
-  const special = /(junior|niñ|enfant|child|jeugd|senior|pro\b|profesional|socio|member|lid|abonn|abono|annual|anual|bono|block|ticket|carnet|pack|torneo|tournament|alquiler de taquilla|locker)/.test(l);
+  // Libellé + texte juste autour du montant (titre de la ligne ou du tableau, précision après le prix)
+  const special = SPECIAL_RATE.test(`${l} ${near.toLowerCase()}`);
   let category: PriceFinding['category'] = 'other';
   if (/twilight|crepuscul|tarde|afternoon|après-midi|avond/.test(l)) category = 'twilight';
   else if (/alquiler de palos|club hire|club rental|location de clubs|rental clubs|palos/.test(l)) category = 'club_rental';
@@ -144,13 +168,17 @@ export function findPrices(text: string, sourceUrl: string): PriceFinding[] {
     const seg = before.split(/\||\d+(?:[.,]\d+)?\s?(?:€|£|\$|CHF|EUR|USD|GBP|AED|DHS)|(?:€|£|\$|AED)\s?\d+/).pop() ?? '';
     const label = seg.replace(/[:\-–—]\s*$/, '').trim().slice(-90);
     if (!label || label.length < 3) continue;
+    // Autour du montant : segment précédent (titre « JUNIOR », « Estudiantes »…) et précision qui suit le prix
+    const segs = before.split(/\||\d+(?:[.,]\d+)?\s?(?:€|£|\$|CHF|EUR|USD|GBP|AED|DHS)|(?:€|£|\$|AED)\s?\d+/);
+    const prevSeg = (segs[segs.length - 2] ?? '').slice(-80);
+    const after = text.slice(start + m[0].length, start + m[0].length + 40).split(/\||\d+(?:[.,]\d+)?\s?(?:€|£|\$|CHF|EUR|USD|GBP|AED)|(?:€|£|\$|AED)\s?\d+/)[0];
     out.push({
       amount,
       currency: cur,
       label,
       context: text.slice(Math.max(0, start - 120), start + m[0].length + 40).trim(),
       sourceUrl,
-      ...classify(label, before),
+      ...classify(label, before, `${prevSeg} ${after}${inSpecialSection(before) ? ' junior' : ''}`),
     });
   }
   // Doublons exacts (même libellé, même montant)

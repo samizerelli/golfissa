@@ -61,3 +61,13 @@ test('Calendrier : génère un fichier .ics valide et un lien Google Calendar', 
   assert.ok(gcal.startsWith('https://calendar.google.com/calendar/render?'));
   assert.ok(gcal.includes('dates=20261128T103000%2F20261128T133000'));
 });
+
+test('noms en caractères latins : name:en préféré au nom local non latin, practices reconnus par leur nom anglais', async () => {
+  const { latinName, isLatin, isNonGolfVenue } = await import('../services/osm.ts');
+  assert.equal(latinName({ name: 'สนามกอล์ฟราชพฤกษ์', 'name:en': 'Rajpruek Golf Course' }), 'Rajpruek Golf Course');
+  assert.equal(latinName({ name: 'Golf Club de Genève', 'name:en': 'Geneva Golf Club' }), 'Golf Club de Genève');
+  assert.equal(latinName({ name: 'نادي دبي للغولف', 'name:fr': 'Club de golf de Dubaï' }), 'Club de golf de Dubaï');
+  assert.equal(isLatin('Flora Ville Golf Course'), true);
+  assert.equal(isLatin('สนามกอล์ฟ 42'), false);
+  assert.equal(isNonGolfVenue({ leisure: 'golf_course', name: 'สนามไดร์ฟกอล์ฟ 42 ทีออฟ', 'name:en': '42 Tee-Off Driving Range' }), true);
+});

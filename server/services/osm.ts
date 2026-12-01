@@ -74,14 +74,32 @@ const NON_GOLF_SPORT = /\b(footgolf|foot_golf|disc_golf|discgolf|swingolf|miniat
 const NON_GOLF_NAME =
   /\b(foot[- ]?golf|mini[- ]?golf|disc[- ]?golf|swin[- ]?golf|indoor\s+golf|golf\s+simulator|simulateur|driving\s+range|range\s+golf|golf\s+lessons|golf\s+academy|pitch\s*&\s*putt|pitch\s+and\s+putt|practice)\b/i;
 
+/** Nom écrit en caractères latins (lisible partout dans le monde) : lettres latines et aucune lettre d'un autre alphabet. */
+export const isLatin = (s: string | null | undefined): s is string =>
+  !!s && /\p{Script=Latin}/u.test(s) && !/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(s);
+
+/**
+ * Nom du parcours en caractères latins : le nom local s'il est déjà latin, sinon le nom anglais (name:en),
+ * international (int_name) ou dans une autre langue à alphabet latin. À défaut, le nom local.
+ */
+export function latinName(t: Record<string, string>): string | null {
+  const local = t.name?.trim() || null;
+  if (isLatin(local)) return local;
+  const preferred = ['name:en', 'int_name', 'official_name:en', 'short_name:en', 'name:fr', 'name:es', 'name:de', 'name:it', 'name:pt', 'name:nl', 'alt_name:en'];
+  for (const k of preferred) if (isLatin(t[k]?.trim())) return t[k].trim();
+  for (const [k, v] of Object.entries(t)) if (/^name:[a-z]{2,3}$/.test(k) && isLatin(v?.trim())) return v.trim();
+  return local;
+}
+
 /** Écarte les lieux qui ne sont pas de vrais parcours de golf (footgolf, minigolf, disc-golf, practice seul…). */
 export function isNonGolfVenue(tags: Record<string, string>, name?: string | null): boolean {
   if (tags.sport && NON_GOLF_SPORT.test(tags.sport)) return true;
   if (tags.leisure && /^(miniature_golf|disc_golf_course)$/i.test(tags.leisure)) return true;
   if (tags.golf && /^(driving_range|miniature)$/i.test(tags.golf)) return true;
   if (tags.indoor === 'yes') return true;
-  const label = name ?? tags.name ?? tags['name:fr'] ?? tags['name:en'] ?? '';
-  if (label && NON_GOLF_NAME.test(label)) return true;
+  // Tous les noms connus (local + latins) : un practice nommé en thaï a souvent « Driving Range » en anglais
+  const labels = [name, tags.name, latinName(tags), tags['name:fr'], tags['name:en']].filter(Boolean) as string[];
+  if (labels.some((l) => NON_GOLF_NAME.test(l))) return true;
   return false;
 }
 
@@ -100,7 +118,7 @@ function fromTags(type: OverpassElement['type'], num: number, lat: number, lon: 
   const address = [street, city].filter(Boolean).join(', ') || null;
   return {
     id: `osm-${TYPE_PREFIX[type]}${num}`,
-    name: t.name ?? t['name:fr'] ?? t['name:en'] ?? null,
+    name: latinName(t),
     lat,
     lon,
     holes: int(t.holes ?? t['golf:holes']),
@@ -187,6 +205,7 @@ async function nominatimArea(lat: number, lon: number, radiusKm: number): Promis
       q: 'golf course',
       format: 'jsonv2',
       extratags: '1',
+      'accept-language': 'en', // nom anglais (latin) quand il existe
       addressdetails: '1',
       limit: '40',
       bounded: '1',
@@ -209,6 +228,7 @@ async function nominatimLookup(type: 'node' | 'way' | 'relation', num: number): 
     osm_ids: `${type[0].toUpperCase()}${num}`,
     format: 'jsonv2',
     extratags: '1',
+    'accept-language': 'en', // nom anglais (latin) quand il existe
     addressdetails: '1',
   });
   const res = await nominatimQueue(() =>
@@ -225,7 +245,7 @@ async function nominatimLookup(type: 'node' | 'way' | 'relation', num: number): 
 const CELL = 0.1;
 const CELL_MARGIN_KM = 8;
 const AREA_RADII = [10, 25, 50, 100] as const;
-const AREA_CACHE_PREFIX = 'osm:area:v3';
+const AREA_CACHE_PREFIX = 'osm:area:v4'; // v4 : noms en caractères latins (name:en…)
 /** Cache OSM long (7 jours par défaut) : les parcours de golf changent rarement, la recherche devient instantanée. */
 const OSM_AREA_TTL_MS = Number(process.env.OSM_CACHE_TTL_HOURS ?? 168) * 3600_000;
 /** Un repli Nominatim (potentiellement tronqué à 40 résultats sur les grands rayons) n'est mis en cache que 5 min. */
@@ -281,7 +301,7 @@ export async function golfsAround(lat: number, lon: number, radiusKm: number): P
       } catch {
         // Si un ancien cache Overpass complet existe, il est nettement plus complet qu'un repli Nominatim tronqué
         if (exactHit) return { value: exactHit.value, stale: true };
-        const fbKey = `osm:area:fb:${cLat}:${cLon}:${radiusKm}`;
+        const fbKey = `osm:area:fb2:${cLat}:${cLon}:${radiusKm}`;
         const fbHit = await cacheGet<OsmGolf[]>(fbKey);
         if (fbHit?.fresh) return { value: fbHit.value, stale: true };
         const golfs = await nominatimArea(cLat, cLon, radiusKm + CELL_MARGIN_KM);
@@ -297,7 +317,7 @@ export async function golfsAround(lat: number, lon: number, radiusKm: number): P
 export async function golfById(id: string): Promise<OsmGolf | null> {
   const p = parseOsmId(id);
   if (!p) return null;
-  const { value } = await cached(`osm:id:v1:${id}`, async () => {
+  const { value } = await cached(`osm:id:v2:${id}`, async () => {
     try {
       const els = await runOverpass(`[out:json][timeout:25];${p.type}(${p.num});out center tags;`);
       return els.map(normalize).find((g) => g !== null) ?? null;

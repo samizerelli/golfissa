@@ -630,6 +630,9 @@ h3 {
     repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 48px, transparent 48px 96px),
     linear-gradient(180deg, #0b2a20 0%, #0f3d2e 55%, #0a2219 100%);
 }
+.web-splash {
+  background: radial-gradient(circle at 50% 46%, #2f7a61 0%, #1f5d4a 42%, #17463a 75%, #12382e 100%);
+}
 .intro-ball {
   animation: ball-float 3.2s ease-in-out infinite;
 }

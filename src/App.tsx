@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { GlassFx } from './components/glass';
 import { RailProvider, useRail } from './components/ActionRail';
 import { BookingReturnPrompt } from './components/BookingReturnPrompt';
-import { hadAccount, Intro, introSeen, markSeen } from './components/Intro';
+import { hadAccount, Intro, introSeen, markSeen, splashSeen, WebSplash } from './components/Intro';
 import { api } from './lib/api';
 import { useAuth } from './lib/auth';
 import { useI18n } from './i18n';
@@ -66,6 +66,9 @@ export default function App() {
   }, [user, lang]);
   // Intro « I wanna play » : visiteur non connecté, à l'arrivée sur l'accueil, une fois par session
   const [introOpen, setIntroOpen] = useState(() => !introSeen());
+  // Site web : écran de démarrage identique à l'app (une fois par session), la géolocalisation se fait derrière
+  const [splashOpen, setSplashOpen] = useState(() => !isNative() && !splashSeen());
+  const closeSplash = useCallback(() => setSplashOpen(false), []);
   // Intro « I wanna play » : affichée dans l'app iOS native ; sur le web, accès immédiat à la carte et aux parcours
   const showIntro = isNative() && introOpen && !user && pathname === '/' && !(loading && hadAccount());
   // Le visiteur part sur une autre page : l'intro ne doit plus surgir par-dessus en revenant.
@@ -84,6 +87,7 @@ export default function App() {
       <GlassFx />
       <OfflineBanner />
       {showIntro && <Intro onClose={() => setIntroOpen(false)} />}
+      {splashOpen && <WebSplash onDone={closeSplash} />}
       <a
         href="#main"
         className="sr-only z-[2000] rounded-full bg-fairway-700 px-4 py-2 text-white focus:not-sr-only focus:fixed focus:top-2 focus:left-2"

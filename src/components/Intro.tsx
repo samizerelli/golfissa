@@ -30,7 +30,7 @@ export function hadAccount() {
 }
 
 /** Balle de golf en SVG : alvéoles, ombrage et inscription « I wanna play ». */
-function GolfBall() {
+export function GolfBall() {
   // Alvéoles disposées en quinconce, uniquement dans le disque
   const dimples: [number, number][] = [];
   for (let y = 18; y <= 182; y += 13) {
@@ -166,6 +166,66 @@ export function Intro({ onClose }: { onClose: () => void }) {
       >
         {t('intro.guest')}
       </button>
+    </div>
+  );
+}
+
+const SPLASH_KEY = 'gf.splashSeen';
+const SPLASH_MS = 3800;
+
+/** Écran de démarrage du site : affiché une fois par session (l'app iOS a son écran natif). */
+export function splashSeen() {
+  try {
+    return sessionStorage.getItem(SPLASH_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Écran de démarrage du site, identique à celui de l'app : balle « I wanna play », GolFissa, « Fissa... Fissa... ».
+ * Reste 3,8 s (le temps de la géolocalisation en arrière-plan) puis s'efface ; un toucher le ferme plus tôt.
+ */
+export function WebSplash({ onDone }: { onDone: () => void }) {
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(SPLASH_KEY, '1');
+    } catch {
+      /* stockage indisponible */
+    }
+    document.documentElement.classList.add('intro-open');
+    const fade = setTimeout(() => setLeaving(true), SPLASH_MS - 400);
+    const done = setTimeout(onDone, SPLASH_MS);
+    return () => {
+      clearTimeout(fade);
+      clearTimeout(done);
+      document.documentElement.classList.remove('intro-open');
+    };
+  }, [onDone]);
+  return (
+    <div
+      className={`web-splash fixed inset-0 z-[3000] flex flex-col items-center justify-center gap-6 px-6 text-white transition-opacity duration-400 ${leaving ? 'opacity-0' : 'opacity-100'}`}
+      role="presentation"
+      onClick={() => setLeaving(true)}
+      onTransitionEnd={() => leaving && onDone()}
+    >
+      <div className="size-[min(48vw,240px)]">
+        <GolfBall />
+      </div>
+      <p className="text-center text-[44px] leading-none font-semibold tracking-tight">
+        Gol<span className="text-gold-400">Fissa</span>
+      </p>
+      <p className="-mt-2 inline-flex items-center gap-2 text-[22px] font-light italic tracking-wide">
+        <svg viewBox="0 0 56 18" className="h-3.5 w-11 shrink-0" aria-hidden="true">
+          <polygon points="0,3 54,1.8 54,4.2" fill="#f5f8f6" opacity=".7" />
+          <polygon points="10,9 54,7.9 54,10.1" fill="#ece8d8" opacity=".7" />
+          <polygon points="20,15 54,14 54,16" fill="#daaf58" opacity=".8" />
+        </svg>
+        <span>
+          <span className="text-white/95">Fissa...</span> <span className="text-gold-400">Fissa...</span>
+        </span>
+      </p>
     </div>
   );
 }

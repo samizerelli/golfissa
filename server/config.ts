@@ -72,7 +72,7 @@ export const config = {
   emailFrom: process.env.EMAIL_FROM?.trim() || 'GolFissa <no-reply@golfissa.com>',
   google: process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET ? { id: process.env.AUTH_GOOGLE_ID, secret: process.env.AUTH_GOOGLE_SECRET } : null,
   /**
-   * « Se connecter avec Apple » sur le site : AUTH_APPLE_ID = identifiant du Services ID (ex. com.golfissa.web).
+   * « Se connecter avec Apple » sur le site : AUTH_APPLE_ID = identifiant du Services ID Apple du site.
    * Le secret est fabriqué automatiquement par le serveur à partir de la clé « Sign in with Apple »
    * (APPLE_SIWA_KEY_ID + APPLE_SIWA_PRIVATE_KEY + APPLE_TEAM_ID) ; AUTH_APPLE_SECRET reste possible en secours.
    */

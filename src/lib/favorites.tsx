@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { GolfSummary } from '../../shared/types';
 import { api, type SyncedFavorite } from './api';
 import { useAuth } from './auth';
+import { isNative } from './platform';
 import { readStore, writeStore } from './storage';
 
 /** Instantané minimal du golf (affichage hors ligne), identique sur l'appareil et dans le compte */
@@ -25,6 +26,7 @@ const KEY = 'gf.favorites';
 /** Retraits pas encore transmis au compte (pour qu'un autre appareil ne les fasse pas réapparaître) */
 const REMOVED_KEY = 'gf.favorites.removed';
 const FOCUS_THROTTLE_MS = 15_000;
+const POLL_MS = 20_000;
 
 /**
  * Favoris : enregistrés sur l'appareil (fonctionne sans compte et hors ligne) et, une fois connecté,
@@ -92,7 +94,8 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     prevUser.current = userId;
   }, [userId, sync, save]);
 
-  // Retour sur l'app ou l'onglet : récupère les changements faits sur l'autre appareil
+  // Retour sur l'app ou l'onglet, et toutes les 20 s tant qu'il est affiché (un onglet déjà au premier plan ne reçoit
+  // aucun événement quand on regarde à nouveau l'écran) : récupère les changements faits sur l'autre appareil
   useEffect(() => {
     if (!userId) return;
     const onVisible = () => {
@@ -101,7 +104,22 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
     window.addEventListener('online', onVisible);
+    const poll = setInterval(onVisible, POLL_MS);
+    // App iOS : retour au premier plan
+    let resume: { remove: () => Promise<void> } | null = null;
+    let cancelled = false;
+    if (isNative()) {
+      void import('@capacitor/app').then(({ App }) =>
+        App.addListener('resume', () => void sync()).then((h) => {
+          if (cancelled) void h.remove();
+          else resume = h;
+        }),
+      );
+    }
     return () => {
+      cancelled = true;
+      clearInterval(poll);
+      void resume?.remove();
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
       window.removeEventListener('online', onVisible);

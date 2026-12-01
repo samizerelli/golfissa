@@ -3,6 +3,7 @@ import Apple from '@auth/express/providers/apple';
 import Credentials from '@auth/express/providers/credentials';
 import Google from '@auth/express/providers/google';
 import Nodemailer from '@auth/express/providers/nodemailer';
+import crypto from 'node:crypto';
 import { config } from '../config.ts';
 import { db } from '../db/index.ts';
 import { PostgresAdapter } from './adapter.ts';
@@ -42,6 +43,29 @@ export async function checkCredentials(rawEmail: unknown, rawPassword: unknown) 
   return { id: u.id, email: u.email, name: u.name };
 }
 
+const b64url = (b: Buffer | string) => Buffer.from(b).toString('base64url');
+
+/**
+ * Secret client « Sign in with Apple » pour le site (JWT ES256 signé avec la clé Apple, valable 150 jours,
+ * refabriqué à chaque démarrage du serveur : plus besoin de le renouveler à la main tous les 6 mois).
+ */
+function appleWebClientSecret(): string | null {
+  if (config.appleWebSecret) return config.appleWebSecret;
+  const { siwaKeyId, siwaPrivateKey } = config.appleNative;
+  if (!config.appleWebId || !siwaKeyId || !siwaPrivateKey || !config.apns.teamId) return null;
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    const head = b64url(JSON.stringify({ alg: 'ES256', kid: siwaKeyId }));
+    const body = b64url(JSON.stringify({ iss: config.apns.teamId, iat: now, exp: now + 150 * 86400, aud: 'https://appleid.apple.com', sub: config.appleWebId }));
+    const sig = crypto.sign('sha256', Buffer.from(`${head}.${body}`), { key: siwaPrivateKey, dsaEncoding: 'ieee-p1363' });
+    return `${head}.${body}.${b64url(sig)}`;
+  } catch (e) {
+    console.error('[apple web] secret', (e as Error).message);
+    return null;
+  }
+}
+const appleWebSecret = appleWebClientSecret();
+
 export const authConfig: ExpressAuthConfig = {
   adapter: PostgresAdapter(),
   secret: config.authSecret || undefined,
@@ -76,7 +100,7 @@ export const authConfig: ExpressAuthConfig = {
         ]
       : []),
     ...(config.google ? [Google({ clientId: config.google.id, clientSecret: config.google.secret, allowDangerousEmailAccountLinking: true })] : []),
-    ...(config.apple ? [Apple({ clientId: config.apple.id, clientSecret: config.apple.secret, allowDangerousEmailAccountLinking: true })] : []),
+    ...(config.appleWebId && appleWebSecret ? [Apple({ clientId: config.appleWebId, clientSecret: appleWebSecret, allowDangerousEmailAccountLinking: true })] : []),
   ],
   callbacks: {
     async jwt({ token, user, account }) {
@@ -109,5 +133,5 @@ export const authProviders = () => ({
   credentials: true,
   email: !!config.emailServer || !config.isProd,
   google: !!config.google,
-  apple: !!config.apple,
+  apple: !!(config.appleWebId && appleWebSecret),
 });

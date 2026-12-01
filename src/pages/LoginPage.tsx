@@ -65,7 +65,8 @@ export function LoginPage() {
       const r = await auth.signInPassword(email, password);
       if (!r.ok) return setError(r.error ?? 'generic');
       await refresh();
-      navigate(after, { replace: true });
+      // Nouveau compte : direction le profil, où s'affiche le rappel « Confirmez votre adresse e-mail »
+      navigate(mode === 'register' && after === '/' ? '/profil' : after, { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.code : 'generic');
     } finally {

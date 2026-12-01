@@ -420,6 +420,8 @@ export const api = {
   exportUrl: () => BASE + '/me/export',
   /** App iOS : lien d'export temporaire (5 min), ouvert dans Safari intégré */
   exportLink: () => request<{ url: string }>('/me/export-link', { method: 'POST' }),
+  /** Renvoyer l'e-mail « Confirmez votre adresse » */
+  resendVerification: () => request<{ ok: true }>('/account/resend-verification', { method: 'POST' }),
 
   /** Formulaire « Aide et contact » */
   contact: (body: { email: string; topic: string; message: string }) => request<{ ok: true }>('/contact', { method: 'POST', body: JSON.stringify(body) }),

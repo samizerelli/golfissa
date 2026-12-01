@@ -372,6 +372,18 @@ ALTER TABLE golfs ADD COLUMN IF NOT EXISTS access TEXT;
 ALTER TABLE golfs ADD COLUMN IF NOT EXISTS access_source TEXT;
 `,
   },
+  {
+    id: 16,
+    name: 'confirmation de l’adresse e-mail à l’inscription (jeton à usage unique, empreinte seulement)',
+    sql: `
+CREATE TABLE IF NOT EXISTS email_verifications (
+  token_hash TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS email_verifications_user ON email_verifications(user_id);
+`,
+  },
 ];
 
 interface MigDriver {

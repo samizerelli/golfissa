@@ -49,6 +49,8 @@ export function AccountPanel() {
   const [pwOpen, setPwOpen] = useState(params.get('motdepasse') === '1');
   const [delOpen, setDelOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const emailParam = params.get('email');
+  const [resent, setResent] = useState(false);
 
   useEffect(() => {
     if (user) {
@@ -59,7 +61,15 @@ export function AccountPanel() {
   }, [user]);
 
   if (loading) return <div className="skeleton h-40 w-full rounded-[28px]" aria-hidden />;
-  if (!user) return <GuestCard />;
+  if (!user)
+    return (
+      <>
+        {/* Lien de confirmation ouvert sur un appareil où l'on n'est pas connecté (ex. e-mail lu sur l'ordinateur) */}
+        {emailParam === 'confirme' && <Notice tone="info">✅ {t('verify.done')}</Notice>}
+        {emailParam === 'expire' && <Notice tone="error">{t('verify.expired')}</Notice>}
+        <GuestCard />
+      </>
+    );
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -99,6 +109,33 @@ export function AccountPanel() {
             <p className="truncate text-sm text-muted">{user.email}</p>
           </div>
         </div>
+        {emailParam === 'confirme' && user.emailVerified && <Notice tone="info">✅ {t('verify.done')}</Notice>}
+        {emailParam === 'expire' && !user.emailVerified && <Notice tone="error">{t('verify.expired')}</Notice>}
+        {/* Compte e-mail + mot de passe pas encore confirmé : rappel discret et renvoi du lien */}
+        {user.hasPassword && !user.emailVerified && (
+          <Notice
+            tone="info"
+            action={
+              resent ? undefined : (
+                <Button
+                  size="sm"
+                  onClick={async () => {
+                    try {
+                      await api.resendVerification();
+                      setResent(true);
+                    } catch {
+                      setMsg({ tone: 'error', text: t('verify.resendError') });
+                    }
+                  }}
+                >
+                  {t('verify.resend')}
+                </Button>
+              )
+            }
+          >
+            {resent ? t('verify.sent', { email: user.email }) : t('verify.pending', { email: user.email })}
+          </Notice>
+        )}
         {user.image && (
           <button type="button" className="h-11 text-sm text-muted hover:text-ink" onClick={async () => (await api.setAvatar(null), refresh())}>
             {t('account.removePhoto')}

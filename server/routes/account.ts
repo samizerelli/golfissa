@@ -11,6 +11,26 @@ import { parse, userRateLimit } from '../lib/http-helpers.ts';
 import { clean } from '../lib/moderation.ts';
 import { revokeAppleFor } from '../auth/apple.ts';
 import { signExportToken, verifyExportToken } from '../auth/mobile.ts';
+import { verifyEmailMessage } from '../auth/emails.ts';
+import { sendMail } from '../auth/mailer.ts';
+
+const VERIFY_TTL_MS = 48 * 3600_000;
+const tokenHash = (t: string) => crypto.createHash('sha256').update(t).digest('hex');
+
+/** Envoie l'e-mail « Confirmez votre adresse » (jeton à usage unique, seule son empreinte est enregistrée). */
+async function sendVerification(userId: string) {
+  const u = await db.get<{ email: string; name: string | null; lang: string; email_verified: string | null }>(
+    'SELECT email, name, lang, email_verified FROM users WHERE id = ?',
+    userId,
+  );
+  if (!u || u.email_verified) return;
+  const token = crypto.randomBytes(32).toString('base64url');
+  await db.run('DELETE FROM email_verifications WHERE user_id = ?', userId);
+  await db.run('INSERT INTO email_verifications (token_hash, user_id, expires_at) VALUES (?, ?, ?)', tokenHash(token), userId, new Date(Date.now() + VERIFY_TTL_MS).toISOString());
+  const url = `${config.appUrl}/api/account/verify-email?token=${encodeURIComponent(token)}`;
+  const m = verifyEmailMessage(u.lang, u.name ?? '', url);
+  await sendMail(u.email, m.subject, m.text, m.html, url);
+}
 
 const LANGS = ['fr', 'en', 'es'] as const;
 export const accountRouter = Router();
@@ -35,15 +55,36 @@ accountRouter.post('/account/register', userRateLimit('register', 10, 3600_000),
   if (problem) return res.status(400).json({ error: problem });
   const exists = await db.get('SELECT 1 FROM users WHERE email = ?', b.email);
   if (exists) return res.status(409).json({ error: 'email_taken' });
+  const id = crypto.randomUUID();
   await db.run(
     'INSERT INTO users (id, email, name, password_hash, lang, terms_accepted_at) VALUES (?, ?, ?, ?, ?, now())',
-    crypto.randomUUID(),
+    id,
     b.email,
     b.name,
     await hashPassword(b.password),
     b.lang,
   );
+  // E-mail de confirmation : un échec d'envoi n'empêche pas l'inscription (renvoi possible depuis le profil)
+  await sendVerification(id).catch((e) => console.error('[verify-email]', (e as Error).message));
   res.status(201).json({ ok: true });
+});
+
+/** Lien reçu par e-mail : confirme l'adresse puis renvoie vers le site (ou l'app via lien universel). */
+accountRouter.get('/account/verify-email', async (req, res) => {
+  const token = typeof req.query.token === 'string' ? req.query.token : '';
+  const row = token
+    ? await db.get<{ user_id: string; expires_at: string }>('SELECT user_id, expires_at FROM email_verifications WHERE token_hash = ?', tokenHash(token))
+    : undefined;
+  if (!row || new Date(row.expires_at).getTime() < Date.now()) return res.redirect(302, '/profil?email=expire');
+  await db.run('UPDATE users SET email_verified = COALESCE(email_verified, now()) WHERE id = ?', row.user_id);
+  await db.run('DELETE FROM email_verifications WHERE user_id = ?', row.user_id);
+  res.redirect(302, '/profil?email=confirme');
+});
+
+/** Renvoyer l'e-mail de confirmation depuis le profil (3 fois par heure au plus). */
+accountRouter.post('/account/resend-verification', requireUser, userRateLimit('verify-resend', 3, 3600_000), async (req, res) => {
+  await sendVerification(req.user!.id);
+  res.json({ ok: true });
 });
 
 interface MeRow {

@@ -52,6 +52,24 @@ export function RatingLine({ golf, size = 'sm', hideEmpty = false }: { golf: Gol
 
 
 /** Tarif le plus bas disponible toutes sources confondues (temps réel, grille club, offres en ligne). */
+/** Le club publie des tarifs (grille ou plateforme), même si aucun ne correspond aux filtres choisis */
+function hasAnyPrice(golf: GolfSummary): boolean {
+  return golf.prices.some((p) => p.amount > 0) || golf.offers.some((o) => o.amount != null);
+}
+
+/**
+ * Mention à la place du prix quand aucun tarif ne correspond : « Complet » si le club publie des tarifs
+ * mais aucun pour ce créneau / ces filtres, sinon « Contacter le club ».
+ */
+function NoPriceLabel({ golf, compact = false }: { golf: GolfSummary; compact?: boolean }) {
+  const { t } = useI18n();
+  return (
+    <span className={cx('ml-auto shrink-0 text-right whitespace-nowrap text-muted', compact ? 'text-[11px] leading-none' : 'text-xs leading-tight')}>
+      {hasAnyPrice(golf) ? t('status.full') : t('price.contactClub')}
+    </span>
+  );
+}
+
 function lowestCardPrice(
   golf: GolfSummary,
   criteria: Criteria,
@@ -85,7 +103,7 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
   if (inCard) {
     const best = lowestCardPrice(golf, criteria, avail, convert);
     if (!best) {
-      return <span className="ml-auto shrink-0 text-right text-xs leading-tight whitespace-nowrap text-muted">{t('price.notProvided')}</span>;
+      return <NoPriceLabel golf={golf} />;
     }
     const v = money(best.amount, best.currency);
     return (
@@ -212,7 +230,7 @@ function CompactPrice({ golf, criteria, avail }: { golf: GolfSummary; criteria: 
   const shown = lowestCardPrice(golf, criteria, avail, convert);
   if (!shown) {
     // Aucun tarif publié : on le dit clairement (jamais de faux prix ni de « €--.-- »)
-    return <span className="ml-auto shrink-0 text-right text-[11px] leading-none whitespace-nowrap text-muted">{t('price.notProvided')}</span>;
+    return <NoPriceLabel golf={golf} compact />;
   }
   return (
     <span className="ml-auto shrink-0 text-right leading-none whitespace-nowrap">

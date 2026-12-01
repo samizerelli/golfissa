@@ -483,6 +483,7 @@ export const es: Dict = {
 
   'price.greenFee': 'Green fee',
   'price.notProvided': 'Precio no disponible',
+  'price.contactClub': 'Contactar con el club',
   'price.indicative': 'Precio orientativo — confírmalo con el club',
   'price.verified': 'Precio verificado',
   'price.verifiedOn': 'Precio verificado el {date}',

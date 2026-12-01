@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, BookUser, CalendarPlus, Check, ChevronRight, Copy, FileText, Flag, LifeBuoy, Lock, Mail, MessageCircle, Search, Share2, ShieldCheck, Smartphone, UserPlus, Wrench, X } from 'lucide-react';
+import { Bell, BookUser, CalendarPlus, Check, ChevronRight, Copy, FileText, Flag, LifeBuoy, Lock, Mail, MessageCircle, MoreHorizontal, Search, Share2, ShieldCheck, Smartphone, UserPlus, Wrench, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { downloadIcs } from '../lib/calendar';
@@ -508,11 +508,27 @@ export function FriendsBody() {
                 <span className="block truncate font-medium">{f.name}</span>
                 <span className="block text-xs text-muted">{hcp(f.handicapIndex)}</span>
               </span>
-              <button type="button" onClick={() => confirm(`${t('fr.remove')} ${f.name} ?`) && remove.mutate(f.id)} className="h-11 px-2 text-xs text-muted hover:text-ink">
+              <button
+                type="button"
+                onClick={() => confirm(`${t('fr.remove')} ${f.name} ?`) && remove.mutate(f.id)}
+                className="h-11 px-2 text-sm font-semibold text-red-700 hover:underline dark:text-red-300"
+              >
                 {t('fr.remove')}
               </button>
-              <ReportButton kind="user" targetId={f.id} className="px-1" />
-              <BlockButton id={f.id} name={f.name} onDone={refresh} />
+              {/* Signaler / Bloquer : exigés par Apple (règle 1.2), rangés dans un menu discret */}
+              <details className="relative">
+                <summary
+                  className="grid size-11 cursor-pointer list-none place-items-center rounded-full text-muted hover:bg-card-2 hover:text-ink [&::-webkit-details-marker]:hidden"
+                  aria-label={t('fr.more')}
+                  title={t('fr.more')}
+                >
+                  <MoreHorizontal className="size-5" aria-hidden />
+                </summary>
+                <div className="glass absolute top-12 right-0 z-20 flex min-w-40 flex-col items-start rounded-[16px] px-3 py-1 shadow-lg">
+                  <ReportButton kind="user" targetId={f.id} />
+                  <BlockButton id={f.id} name={f.name} onDone={refresh} />
+                </div>
+              </details>
             </li>
           ))}
         </ul>

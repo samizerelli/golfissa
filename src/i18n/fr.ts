@@ -280,6 +280,7 @@ export const fr = {
   'fr.inviteText': 'Salut ! Rejoins-moi sur GolFissa pour réserver et organiser nos parties de golf : {url}',
   'fr.outgoingHint': 'Ils verront votre demande dans Amis en ouvrant GolFissa, et devront l’accepter avant que vous puissiez les inviter à une partie.',
   'fr.remove': 'Retirer',
+  'fr.more': 'Plus d’options',
   'fr.none': 'Aucun ami pour le moment.',
   'fr.sent': 'Demande envoyée',
   'fr.ask': 'Demander',

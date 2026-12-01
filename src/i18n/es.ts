@@ -282,6 +282,7 @@ export const es: Dict = {
   'fr.inviteText': '¡Hola! Únete a GolFissa para reservar y organizar nuestras partidas de golf: {url}',
   'fr.outgoingHint': 'Verán tu solicitud en Amigos al abrir GolFissa y deberán aceptarla antes de que puedas invitarles a una partida.',
   'fr.remove': 'Quitar',
+  'fr.more': 'Más opciones',
   'fr.none': 'Aún no tienes amigos.',
   'fr.sent': 'Solicitud enviada',
   'fr.ask': 'Añadir',

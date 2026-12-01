@@ -282,6 +282,7 @@ export const en: Dict = {
   'fr.inviteText': 'Hey! Join me on GolFissa to book and plan our golf rounds together: {url}',
   'fr.outgoingHint': 'They will see your request in Friends when they open GolFissa, and must accept it before you can invite them to a round.',
   'fr.remove': 'Remove',
+  'fr.more': 'More options',
   'fr.none': 'No friends yet.',
   'fr.sent': 'Request sent',
   'fr.ask': 'Add',

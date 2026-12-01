@@ -377,7 +377,8 @@ const ResultCard = forwardRef<
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 flex-1 items-center gap-2">
-              <h3 className="min-w-0 truncate text-[16px] leading-snug">{name}</h3>
+              {/* Grand écran : nom complet sur plusieurs lignes (la liste compacte iPhone garde le nom sur une ligne) */}
+              <h3 className="min-w-0 text-[16px] leading-snug [overflow-wrap:anywhere]">{name}</h3>
               {golf.isDemo && <Badge tone="demo">{t('demo.badge')}</Badge>}
             </div>
             <span className="flex shrink-0 items-center gap-1">

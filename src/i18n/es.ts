@@ -485,6 +485,7 @@ export const es: Dict = {
   'price.notProvided': 'Precio no disponible',
   'price.contactClub': 'Contactar con el club',
   'price.noInfo': 'Datos por confirmar',
+  'price.observed': 'Precio orientativo · consultado el {d}',
   'price.indicative': 'Precio orientativo — confírmalo con el club',
   'price.verified': 'Precio verificado',
   'price.verifiedOn': 'Precio verificado el {date}',

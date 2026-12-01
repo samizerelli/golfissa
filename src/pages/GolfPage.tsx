@@ -20,6 +20,15 @@ import { directionsUrl, internationalDigits as whatsappNumber, telHref } from '.
 import { useSettings } from '../lib/settings';
 import { useSearch } from '../state/search';
 
+/** Raccourcit les mentions de relevé de prix : « [précision ·] Tarif indicatif · relevé le JJ/MM/AAAA » */
+function shortNote(note: string, t: (k: 'price.observed', v: { d: string }) => string): string {
+  const m = note.match(/relevé le (\d{2}\/\d{2}\/\d{4})/);
+  if (!m) return note;
+  const head = note.split(' — ')[0].trim();
+  const extra = head && !head.startsWith('Prix') ? `${head} · ` : '';
+  return `${extra}${t('price.observed', { d: m[1] })}`;
+}
+
 /** Bloc fusionné : liste directe des options de réservation cliquables avec leurs prix (temps réel si disponible). */
 function BookPricesSection({ golf }: { golf: GolfDetail }) {
   const { t, tp, locale } = useI18n();
@@ -104,10 +113,9 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
             const main = priced.length > 0 ? priced : choices;
             return (
               <>
-                {main.map((c, idx) => {
+                {main.map((c) => {
                   const v = c.amount != null ? money(c.amount, c.currency) : null;
                   const sub = c.note ?? '';
-                  const highlight = c.cheapest || (idx === 0 && (v != null || main.length === 1));
                   return (
                     <li key={c.key}>
                       <a
@@ -119,30 +127,35 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
                           track(choiceChannel(c), c.amount, c.currency);
                         }}
                         className={cx(
-                          'flex min-h-14 items-center justify-between gap-3 rounded-[20px] px-4 py-3 transition-transform active:scale-[0.98]',
-                          highlight
-                            ? 'bg-fairway-700 text-white shadow-[0_6px_20px_rgba(31,93,74,0.28)] dark:bg-fairway-300 dark:text-fairway-950'
+                          'flex min-h-16 items-center justify-between gap-3 rounded-[20px] px-4 py-3 transition-transform active:scale-[0.98]',
+                          c.cheapest
+                            ? 'bg-fairway-50 ring-2 ring-fairway-500/60 dark:bg-fairway-900/40 dark:ring-fairway-300/50'
                             : 'frost glass-interactive',
                         )}
                       >
                         <span className="min-w-0 flex-1">
-                          <span className="block font-semibold">
-                            {c.kind === 'platform' ? c.name : c.kind === 'club_online' ? t('s2.onlineClub') : t('cmp.clubShort')}
-                          </span>
-                          {(c.cheapest || sub) && (
-                            <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                              {c.cheapest && <Badge tone="gold">{t('cmp.cheapest')}</Badge>}
-                              {sub && <span className="text-xs opacity-80">{sub}</span>}
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold">
+                              {c.kind === 'platform' ? c.name : c.kind === 'club_online' ? t('s2.onlineClub') : t('cmp.clubShort')}
                             </span>
-                          )}
+                            {c.cheapest && (
+                              <span className="rounded-full bg-fairway-700 px-2 py-0.5 text-[11px] font-semibold text-white dark:bg-fairway-300 dark:text-fairway-950">
+                                {t('cmp.cheapest')}
+                              </span>
+                            )}
+                          </span>
+                          {sub && <span className="mt-0.5 block text-xs leading-snug text-muted">{shortNote(sub, t)}</span>}
                         </span>
                         <span className="flex shrink-0 items-center gap-2">
                           {v ? (
-                            <span className="text-lg font-semibold tabular-nums">{v.text}</span>
+                            <span className="text-right leading-none">
+                              <span className="block text-[11px] text-muted">{t('s2.from')}</span>
+                              <span className={cx('text-xl font-semibold tabular-nums', c.cheapest && 'text-fairway-700 dark:text-fairway-300')}>{v.text}</span>
+                            </span>
                           ) : (
                             <span className="text-sm font-medium">{t('cmp.seePrice')}</span>
                           )}
-                          <ExternalLink className="size-4 opacity-70" aria-hidden />
+                          <ExternalLink className="size-4 text-muted" aria-hidden />
                         </span>
                       </a>
                     </li>
@@ -350,39 +363,39 @@ export function GolfPage() {
             </p>
           )}
           <OpenPill golf={g} />
-        </GlassCard>
-
-        <div className="flex gap-2">
-          {g.phone && (
+          {/* Actions rapides intégrées à la carte du club */}
+          <div className="!mt-4 grid grid-flow-col auto-cols-fr gap-2 border-t border-[var(--line)] pt-3">
+            {g.phone && (
+              <a
+                href={telHref(g.phone)}
+                onClick={() => trackEvent({ type: 'golf_call_click', golfId: g.id, golfName: name })}
+                className="flex flex-col items-center gap-1 rounded-2xl bg-card-2 py-2.5 text-xs font-semibold text-ink transition-transform active:scale-95 hover:bg-fairway-50 dark:hover:bg-white/10"
+              >
+                <Phone className="size-5 text-fairway-700 dark:text-fairway-300" aria-hidden /> {t('action.call')}
+              </a>
+            )}
+            {g.website && (
+              <a
+                href={g.website}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackEvent({ type: 'golf_website_click', golfId: g.id, golfName: name })}
+                className="flex flex-col items-center gap-1 rounded-2xl bg-card-2 py-2.5 text-xs font-semibold text-ink transition-transform active:scale-95 hover:bg-fairway-50 dark:hover:bg-white/10"
+              >
+                <Globe className="size-5 text-fairway-700 dark:text-fairway-300" aria-hidden /> {t('action.website')}
+              </a>
+            )}
             <a
-              href={telHref(g.phone)}
-              onClick={() => trackEvent({ type: 'golf_call_click', golfId: g.id, golfName: name })}
-              className={cx(buttonClass('secondary', 'sm'), 'h-11 flex-1')}
-            >
-              <Phone className="size-4" aria-hidden /> {t('action.call')}
-            </a>
-          )}
-          {g.website && (
-            <a
-              href={g.website}
+              href={directionsUrl(g.lat, g.lon, g.name)}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => trackEvent({ type: 'golf_website_click', golfId: g.id, golfName: name })}
-              className={cx(buttonClass('secondary', 'sm'), 'h-11 flex-1')}
+              onClick={() => trackEvent({ type: 'golf_directions_click', golfId: g.id, golfName: name })}
+              className="flex flex-col items-center gap-1 rounded-2xl bg-card-2 py-2.5 text-xs font-semibold text-ink transition-transform active:scale-95 hover:bg-fairway-50 dark:hover:bg-white/10"
             >
-              <Globe className="size-4" aria-hidden /> {t('action.website')}
+              <Navigation className="size-5 text-fairway-700 dark:text-fairway-300" aria-hidden /> {t('action.directions')}
             </a>
-          )}
-          <a
-            href={directionsUrl(g.lat, g.lon, g.name)}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => trackEvent({ type: 'golf_directions_click', golfId: g.id, golfName: name })}
-            className={cx(buttonClass('secondary', 'sm'), 'h-11 flex-1')}
-          >
-            <Navigation className="size-4" aria-hidden /> {t('action.directions')}
-          </a>
-        </div>
+          </div>
+        </GlassCard>
 
         <BookPricesSection golf={g} />
 

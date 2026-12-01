@@ -483,6 +483,7 @@ export const fr = {
   'price.notProvided': 'Tarif non communiqué',
   'price.contactClub': 'Contacter le club',
   'price.noInfo': 'Infos à vérifier',
+  'price.observed': 'Tarif indicatif · relevé le {d}',
   'price.indicative': 'Tarif indicatif — à confirmer auprès du golf',
   'price.verified': 'Tarif vérifié',
   'price.verifiedOn': 'Tarif vérifié le {date}',

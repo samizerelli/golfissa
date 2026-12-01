@@ -71,3 +71,11 @@ test('noms en caractères latins : name:en préféré au nom local non latin, pr
   assert.equal(isLatin('สนามกอล์ฟ 42'), false);
   assert.equal(isNonGolfVenue({ leisure: 'golf_course', name: 'สนามไดร์ฟกอล์ฟ 42 ทีออฟ', 'name:en': '42 Tee-Off Driving Range' }), true);
 });
+
+test('translittération lisible en dernier recours : termes de golf en anglais, nom latin inchangé', async () => {
+  const { toLatinName } = await import('../lib/latin.ts');
+  assert.equal(toLatinName('Golf Club de Genève'), 'Golf Club de Genève');
+  assert.match(toLatinName('สนามกอล์ฟกานตรัตน์'), /^[A-Za-z ]+ Golf Course$/);
+  assert.match(toLatinName('東京ゴルフ倶楽部'), /^[A-Za-z ]+ Golf Club$/);
+  assert.match(toLatinName('نادي دبي للغولف'), /Golf Club$/);
+});

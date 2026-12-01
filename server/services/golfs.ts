@@ -11,6 +11,7 @@ import { config } from '../config.ts';
 import { db } from '../db/index.ts';
 import { cacheSet } from '../lib/cache.ts';
 import { haversineKm, round } from '../lib/geo.ts';
+import { toLatinName } from '../lib/latin.ts';
 import { googleGolfsAround, hasLatin, matchGooglePlace, type GoogleGolfPlace } from './googlePlaces.ts';
 import { golfById, golfsAround, isNonGolfVenue, parseOsmId, type OsmGolf } from './osm.ts';
 import { extractFromSite, type PriceFinding } from './siteExtract.ts';
@@ -355,6 +356,8 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
     ...manual.map((r) => merge(null, r, prices.get(r.id) ?? [], ratings.get(r.id) ?? null)),
   ]
     .map((g) => applyGooglePlace(g, matchGooglePlace(g, gPlaces)))
+    // Dernier recours : nom toujours en caractères latins (après le nom anglais d'OSM et celui de Google)
+    .map((g) => (g.name ? { ...g, name: toLatinName(g.name) } : g))
     .map((g) => ({ ...g, distanceKm: round(haversineKm(lat, lon, g.lat, g.lon), 1) }))
     .sort((a, b) => a.distanceKm - b.distanceKm);
 
@@ -429,6 +432,7 @@ export async function getGolf(id: string): Promise<GolfDetail | null> {
   let base = merge(osm, row, prices.get(id) ?? [], ratings.get(id) ?? null);
   const gPlaces = await googleGolfsAround(base.lat, base.lon, 25);
   base = applyGooglePlace(base, matchGooglePlace(base, gPlaces));
+  if (base.name) base = { ...base, name: toLatinName(base.name) };
   let auto = autoMap.get(id);
   if (!auto && config.databasePath !== ':memory:' && base.website && base.prices.length === 0) {
     auto = await Promise.race([

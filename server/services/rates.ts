@@ -11,7 +11,8 @@ export async function getRates(): Promise<RatesResponse> {
     );
     const { CHF, USD, GBP } = data.rates;
     if (!CHF || !USD || !GBP) throw new Error('Taux incomplets');
-    return { base: 'EUR' as const, date: data.date, rates: { EUR: 1, CHF, USD, GBP } };
+    // Dirham (AED) : parité fixe officielle avec le dollar (1 USD = 3,6725 AED), absente des taux BCE
+    return { base: 'EUR' as const, date: data.date, rates: { EUR: 1, CHF, USD, GBP, AED: USD * 3.6725 } };
   });
   return value;
 }

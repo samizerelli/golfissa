@@ -206,3 +206,23 @@ test('comparatif : pas de ligne « Voir le prix » en doublon ni pour un simple 
   const engine = { ...base, bookingUrl: 'https://open.teeone.golf/es/test/disponibilidad', offers: [...base.offers, { platform: 'club_online' as const, amount: 129, currency: 'EUR' as const, observedFor: '2026-12-02' }] };
   assert.deepEqual(bookingChoices(engine, c).map((x) => [x.kind, x.amount]), [['platform', 90], ['club_online', 129]]);
 });
+
+test('devises : chaque tarif garde la devise publiée par le club (jamais converti)', async () => {
+  const { CURATED_GOLFS } = await import('../db/curatedData.ts');
+  // Aucune trace de conversion dans les fiches (ex. « ~650 AED » stocké en dollars)
+  const converted = CURATED_GOLFS.flatMap((g) =>
+    [...(g.prices ?? []), ...(g.offers ?? [])]
+      .filter((p) => /~\s?\d[\d\s]*\s?(AED|CHF|USD|GBP|EUR|€|\$|£)|converti/i.test(p.note ?? ''))
+      .map((p) => `${g.name} → ${p.amount} (${p.note})`),
+  );
+  assert.deepEqual(converted, [], 'Saisir le montant dans la devise affichée par le club');
+  // Émirats : dirhams
+  const uae = CURATED_GOLFS.filter((g) => g.lat != null && g.lat > 22 && g.lat < 27 && g.lon != null && g.lon > 51 && g.lon < 57);
+  assert.ok(uae.length > 0);
+  for (const g of uae) for (const p of g.prices ?? []) assert.equal(p.currency, 'AED', `${g.name} : tarif en ${p.currency}`);
+
+  // Extraction automatique d'un site : montant et devise tels que publiés
+  const { findPrices } = await import('../services/siteExtract.ts');
+  const f = findPrices('Green fee 18 holes: AED 650 | Twilight 9 holes: CHF 60', 'https://example.test');
+  assert.deepEqual(f.map((x) => [x.amount, x.currency]), [[650, 'AED'], [60, 'CHF']]);
+});

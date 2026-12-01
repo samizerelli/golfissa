@@ -24,7 +24,7 @@ import { useSearch } from '../state/search';
 /** Bloc fusionné : liste directe des options de réservation cliquables avec leurs prix (temps réel si disponible). */
 function BookPricesSection({ golf }: { golf: GolfDetail }) {
   const { t, tp, locale, lang } = useI18n();
-  const { money } = useSettings();
+  const { money, convert } = useSettings();
   const { criteria } = useSearch();
   const hasLiveEngine = Boolean(golf.bookingUrl && /\.golfmanager\.com\b/i.test(golf.bookingUrl));
   const liveQ = useQuery({
@@ -34,7 +34,7 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
     staleTime: 60_000,
   });
   const liveAvail = liveQ.data?.[golf.id];
-  const choices = bookingChoices(golf, criteria, liveAvail);
+  const choices = bookingChoices(golf, criteria, liveAvail, convert);
   const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
 
   const wa = whatsappNumber(golf.phone);

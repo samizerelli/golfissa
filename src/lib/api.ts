@@ -65,7 +65,7 @@ export interface Notification {
 
 export interface PriceFinding {
   amount: number;
-  currency: 'EUR' | 'CHF' | 'USD' | 'GBP';
+  currency: Currency;
   label: string;
   context: string;
   category: string;

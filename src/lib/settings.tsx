@@ -10,25 +10,18 @@ export type Theme = 'system' | 'light' | 'dark';
 interface Ctx {
   theme: Theme;
   setTheme: (t: Theme) => void;
-  currency: Currency;
-  setCurrency: (c: Currency) => void;
   rates: RatesResponse | null;
-  /** Convertit un montant ; renvoie null si les taux ne sont pas disponibles */
+  /** Convertit un montant (en euros par défaut) pour COMPARER des prix entre eux ; jamais pour l'affichage */
   convert: (amount: number, from: Currency, to?: Currency) => number | null;
-  /** Formate un montant dans la devise choisie (ou la devise d'origine si la conversion est impossible) */
-  money: (amount: number, from: Currency) => { text: string; converted: boolean; original: string };
+  /** Formate un montant dans sa devise d'origine, telle que publiée par le club ou la plateforme (jamais convertie) */
+  money: (amount: number, from: Currency) => { text: string; converted: false; original: string };
 }
 
 const SettingsContext = createContext<Ctx | null>(null);
 
-function defaultCurrency(): Currency {
-  return 'EUR';
-}
-
 export function SettingsProvider({ children }: { children: ReactNode }) {
   const { locale } = useI18n();
   const [theme, setThemeState] = useState<Theme>(() => readStore<Theme>('gf.theme', 'system'));
-  const [currency, setCurrencyState] = useState<Currency>(() => readStore<Currency>('gf.currency', defaultCurrency()));
   const { data: rates = null } = useQuery({ queryKey: ['rates'], queryFn: api.rates, staleTime: 6 * 3600_000, retry: 1 });
 
   useEffect(() => {
@@ -47,13 +40,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setThemeState(t);
     writeStore('gf.theme', t);
   }, []);
-  const setCurrency = useCallback((c: Currency) => {
-    setCurrencyState(c);
-    writeStore('gf.currency', c);
-  }, []);
 
   const value = useMemo<Ctx>(() => {
-    const convert = (amount: number, from: Currency, to: Currency = currency) => {
+    const convert = (amount: number, from: Currency, to: Currency = 'EUR') => {
       if (from === to) return amount;
       if (!rates) return null;
       return (amount / rates.rates[from]) * rates.rates[to];
@@ -62,12 +51,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       new Intl.NumberFormat(locale, { style: 'currency', currency: c, maximumFractionDigits: n % 1 === 0 || n >= 100 ? 0 : 2 }).format(n);
     const money = (amount: number, from: Currency) => {
       const original = fmt(amount, from);
-      const c = convert(amount, from);
-      if (c === null || from === currency) return { text: original, converted: false, original };
-      return { text: fmt(Math.round(c), currency), converted: true, original };
+      return { text: original, converted: false as const, original };
     };
-    return { theme, setTheme, currency, setCurrency, rates, convert, money };
-  }, [theme, setTheme, currency, setCurrency, rates, locale]);
+    return { theme, setTheme, rates, convert, money };
+  }, [theme, setTheme, rates, locale]);
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 }

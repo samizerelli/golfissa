@@ -95,7 +95,10 @@ function platformUrl(o: BookingOffer, date: string) {
  * tarif officiel du club pour la date choisie (ou dernier tarif publié indicatif), et offres plateformes vérifiées.
  * Aucun tarif connu n'est masqué derrière « Voir le prix » : chaque montant relevé s'affiche d'emblée comme indicatif.
  */
-export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Availability): BookingChoice[] {
+/** Ramène un montant à une même unité pour comparer des devises différentes (l'affichage garde la devise d'origine) */
+export type ToBase = (amount: number, currency: Currency) => number | null;
+
+export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Availability, toBase?: ToBase): BookingChoice[] {
   const prefill = { date: c.date, timeFrom: c.timeFrom, timeTo: c.timeTo, players: c.players };
   const club = golf.bookingUrl ? prefilledBookingUrl(golf.bookingUrl, prefill) : golf.website ? { url: golf.website, filled: { date: false, players: false, halfDay: false } } : null;
   const list: BookingChoice[] = [];
@@ -158,20 +161,22 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
       cheapest: false,
     });
   }
-  // Tri : prix connus croissants, puis canaux à consulter
-  list.sort((a, b) => (a.amount ?? Infinity) - (b.amount ?? Infinity));
+  // Tri : prix connus croissants (comparés dans une même unité si les devises diffèrent), puis canaux à consulter
+  const key = (x: BookingChoice) => (x.amount == null ? Infinity : (toBase?.(x.amount, x.currency) ?? x.amount));
+  list.sort((a, b) => key(a) - key(b));
   const priced = list.filter((x) => x.amount != null);
   if (priced.length > 1) priced[0].cheapest = true;
   return list;
 }
 
 /** Offre la moins chère d'une plateforme (ou du club en ligne) si elle bat le tarif officiel du jour. */
-export function cheaperElsewhere(golf: GolfSummary, c: Criteria, liveAvail?: Availability) {
-  const choices = bookingChoices(golf, c, liveAvail);
-  const official = choices.find((x) => x.kind === 'club')?.amount ?? null;
+export function cheaperElsewhere(golf: GolfSummary, c: Criteria, liveAvail?: Availability, toBase?: ToBase) {
+  const choices = bookingChoices(golf, c, liveAvail, toBase);
+  const club = choices.find((x) => x.kind === 'club' && x.amount != null);
   const best = choices.find((x) => x.kind !== 'club' && x.amount != null);
   if (!best || best.amount == null) return null;
-  if (official != null && best.amount >= official) return null;
+  const v = (x: BookingChoice) => toBase?.(x.amount!, x.currency) ?? x.amount!;
+  if (club && v(best) >= v(club)) return null;
   return best;
 }
 

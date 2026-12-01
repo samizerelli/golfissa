@@ -85,6 +85,7 @@ export function BookingButton({
   fullWidth?: boolean;
 }) {
   const { t, locale } = useI18n();
+  const { convert } = useSettings();
   const { playAt, criteria } = useSearch();
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(() => toDate(playAt));
@@ -124,7 +125,7 @@ export function BookingButton({
     ? 'inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full bg-fairway-700 px-3 text-xs font-semibold text-white whitespace-nowrap shadow-[0_3px_10px_rgba(31,93,74,0.22)] transition-transform active:scale-95 hover:bg-fairway-600 dark:bg-fairway-300 dark:text-fairway-950'
     : cx(buttonClass('primary', size), fullWidth && 'h-13 w-full text-base');
 
-  const choices = bookingChoices(golf, criteria, avail);
+  const choices = bookingChoices(golf, criteria, avail, convert);
   if (choices.length > 1) {
     return (
       <>

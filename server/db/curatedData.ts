@@ -1880,7 +1880,7 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     ],
   },
   // =========================================================================
-  // ABU DHABI (UAE) — tarifs convertis depuis AED (1 USD = 3,6725 AED)
+  // ABU DHABI (UAE) — tarifs en dirhams (AED), la devise affichée par les clubs
   // =========================================================================
   {
     id: 'osm-r1184439',
@@ -1896,8 +1896,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     services: { drivingRange: true, restaurant: true, proShop: true, clubRental: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
-      { category: 'green_fee_9', dayType: 'weekday', amount: 40, currency: 'USD', note: 'Tarif indicatif ~145 AED (9 trous éclairés)' },
-      { category: 'green_fee_9', dayType: 'weekend', amount: 49, currency: 'USD', note: 'Tarif indicatif ~180 AED (9 trous éclairés)' },
+      { category: 'green_fee_9', dayType: 'weekday', amount: 145, currency: 'AED', note: 'Tarif indicatif (9 trous éclairés)' },
+      { category: 'green_fee_9', dayType: 'weekend', amount: 180, currency: 'AED', note: 'Tarif indicatif (9 trous éclairés)' },
     ],
   },
   {
@@ -1914,8 +1914,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
-      { category: 'green_fee_18', fromDate: '10-01', toDate: '04-30', amount: 177, currency: 'USD', note: 'Haute saison ~650 AED (voiturette partagée incluse)' },
-      { category: 'green_fee_18', fromDate: '05-01', toDate: '09-30', amount: 108, currency: 'USD', note: 'Basse saison ~395 AED (voiturette partagée incluse)' },
+      { category: 'green_fee_18', fromDate: '10-01', toDate: '04-30', amount: 650, currency: 'AED', note: 'Haute saison (voiturette partagée incluse)' },
+      { category: 'green_fee_18', fromDate: '05-01', toDate: '09-30', amount: 395, currency: 'AED', note: 'Basse saison (voiturette partagée incluse)' },
     ],
   },
   {
@@ -1932,8 +1932,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
-      { category: 'green_fee_18', fromDate: '10-01', toDate: '04-30', amount: 259, currency: 'USD', note: 'National Course haute saison ~950 AED (voiturette incluse)' },
-      { category: 'green_fee_18', fromDate: '05-01', toDate: '09-30', amount: 123, currency: 'USD', note: 'Basse saison ~450 AED' },
+      { category: 'green_fee_18', fromDate: '10-01', toDate: '04-30', amount: 950, currency: 'AED', note: 'National Course haute saison (voiturette incluse)' },
+      { category: 'green_fee_18', fromDate: '05-01', toDate: '09-30', amount: 450, currency: 'AED', note: 'Basse saison' },
     ],
   },
   {
@@ -1950,8 +1950,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
-      { category: 'green_fee_18', fromDate: '10-01', toDate: '04-30', amount: 204, currency: 'USD', note: 'Haute saison ~750 AED (voiturette partagée incluse)' },
-      { category: 'green_fee_18', fromDate: '05-01', toDate: '09-30', amount: 123, currency: 'USD', note: 'Basse saison ~450 AED' },
+      { category: 'green_fee_18', fromDate: '10-01', toDate: '04-30', amount: 750, currency: 'AED', note: 'Haute saison (voiturette partagée incluse)' },
+      { category: 'green_fee_18', fromDate: '05-01', toDate: '09-30', amount: 450, currency: 'AED', note: 'Basse saison' },
     ],
   },
   {
@@ -1966,9 +1966,9 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     services: { drivingRange: true, restaurant: true, proShop: true, clubRental: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
-      { category: 'green_fee_18', dayType: 'weekday', amount: 41, currency: 'USD', note: 'Parcours sable 18 trous ~150 AED' },
-      { category: 'green_fee_18', dayType: 'weekend', amount: 54, currency: 'USD', note: 'Parcours sable 18 trous ~200 AED' },
-      { category: 'green_fee_9', amount: 27, currency: 'USD', note: '9 trous ~100 AED' },
+      { category: 'green_fee_18', dayType: 'weekday', amount: 150, currency: 'AED', note: 'Parcours sable 18 trous' },
+      { category: 'green_fee_18', dayType: 'weekend', amount: 200, currency: 'AED', note: 'Parcours sable 18 trous' },
+      { category: 'green_fee_9', amount: 100, currency: 'AED', note: '9 trous' },
     ],
   },
   {
@@ -1985,11 +1985,11 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
-      { category: 'green_fee_9', amount: 68, currency: 'USD', note: 'Parcours 9 trous éclairé ~250 AED — Yas Island' },
+      { category: 'green_fee_9', amount: 250, currency: 'AED', note: 'Parcours 9 trous éclairé — Yas Island' },
     ],
   },
   // =========================================================================
-  // DUBAI & SHARJAH (UAE) — tarifs convertis depuis AED (1 USD = 3,6725 AED)
+  // DUBAI & SHARJAH (UAE) — tarifs en dirhams (AED), la devise affichée par les clubs
   // =========================================================================
   {
     id: 'osm-n2546501218',
@@ -2005,8 +2005,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
-      { category: 'green_fee_9', amount: 82, currency: 'USD', note: '9 trous éclairés ~300 AED (voiturette incluse)' },
-      { category: 'green_fee_18', amount: 136, currency: 'USD', note: '18 trous ~500 AED (voiturette incluse)' },
+      { category: 'green_fee_9', amount: 300, currency: 'AED', note: '9 trous éclairés (voiturette incluse)' },
+      { category: 'green_fee_18', amount: 500, currency: 'AED', note: '18 trous (voiturette incluse)' },
     ],
   },
   {
@@ -2023,9 +2023,9 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
-      { category: 'green_fee_18', fromDate: '10-01', toDate: '05-31', amount: 259, currency: 'USD', note: 'Haute saison ~950 AED (voiturette incluse)' },
-      { category: 'green_fee_18', fromDate: '06-01', toDate: '09-30', amount: 135, currency: 'USD', note: 'Basse saison ~495 AED' },
-      { category: 'twilight', fromTime: '14:30', amount: 125, currency: 'USD', note: 'Twilight dès 14h30 ~460 AED' },
+      { category: 'green_fee_18', fromDate: '10-01', toDate: '05-31', amount: 950, currency: 'AED', note: 'Haute saison (voiturette incluse)' },
+      { category: 'green_fee_18', fromDate: '06-01', toDate: '09-30', amount: 495, currency: 'AED', note: 'Basse saison' },
+      { category: 'twilight', fromTime: '14:30', amount: 460, currency: 'AED', note: 'Twilight dès 14h30' },
     ],
   },
   {
@@ -2042,8 +2042,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
-      { category: 'green_fee_18', fromDate: '10-01', toDate: '05-31', amount: 286, currency: 'USD', note: 'Haute saison ~1 050 AED (voiturette incluse)' },
-      { category: 'green_fee_18', fromDate: '06-01', toDate: '09-30', amount: 150, currency: 'USD', note: 'Basse saison ~550 AED' },
+      { category: 'green_fee_18', fromDate: '10-01', toDate: '05-31', amount: 1050, currency: 'AED', note: 'Haute saison (voiturette incluse)' },
+      { category: 'green_fee_18', fromDate: '06-01', toDate: '09-30', amount: 550, currency: 'AED', note: 'Basse saison' },
     ],
   },
   {
@@ -2060,8 +2060,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
-      { category: 'green_fee_18', fromDate: '10-01', toDate: '05-31', amount: 231, currency: 'USD', note: 'Haute saison ~850 AED (voiturette incluse)' },
-      { category: 'green_fee_18', fromDate: '06-01', toDate: '09-30', amount: 114, currency: 'USD', note: 'Basse saison ~420 AED' },
+      { category: 'green_fee_18', fromDate: '10-01', toDate: '05-31', amount: 850, currency: 'AED', note: 'Haute saison (voiturette incluse)' },
+      { category: 'green_fee_18', fromDate: '06-01', toDate: '09-30', amount: 420, currency: 'AED', note: 'Basse saison' },
     ],
   },
   {
@@ -2078,8 +2078,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
-      { category: 'green_fee_18', fromDate: '10-01', toDate: '05-31', amount: 340, currency: 'USD', note: 'Faldo / Majlis haute saison dès ~1 250 AED (voiturette incluse)' },
-      { category: 'green_fee_18', fromDate: '06-01', toDate: '09-30', amount: 177, currency: 'USD', note: 'Basse saison ~650 AED' },
+      { category: 'green_fee_18', fromDate: '10-01', toDate: '05-31', amount: 1250, currency: 'AED', note: 'Faldo / Majlis haute saison, tarif « dès » (voiturette incluse)' },
+      { category: 'green_fee_18', fromDate: '06-01', toDate: '09-30', amount: 650, currency: 'AED', note: 'Basse saison' },
     ],
   },
   {
@@ -2096,8 +2096,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
-      { category: 'green_fee_18', fromDate: '10-01', toDate: '05-31', amount: 381, currency: 'USD', note: 'Haute saison dès ~1 400 AED (voiturette incluse)' },
-      { category: 'green_fee_18', fromDate: '06-01', toDate: '09-30', amount: 177, currency: 'USD', note: 'Basse saison ~650 AED' },
+      { category: 'green_fee_18', fromDate: '10-01', toDate: '05-31', amount: 1400, currency: 'AED', note: 'Haute saison, tarif « dès » (voiturette incluse)' },
+      { category: 'green_fee_18', fromDate: '06-01', toDate: '09-30', amount: 650, currency: 'AED', note: 'Basse saison' },
     ],
   },
   {
@@ -2114,9 +2114,9 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
-      { category: 'green_fee_18', fromDate: '10-01', toDate: '05-31', amount: 381, currency: 'USD', note: 'Haute saison dès ~1 400 AED (voiturette incluse)' },
-      { category: 'green_fee_18', fromDate: '06-01', toDate: '09-30', amount: 163, currency: 'USD', note: 'Basse saison ~600 AED' },
-      { category: 'green_fee_9', amount: 108, currency: 'USD', note: '9 trous Par 3 éclairé ~395 AED' },
+      { category: 'green_fee_18', fromDate: '10-01', toDate: '05-31', amount: 1400, currency: 'AED', note: 'Haute saison, tarif « dès » (voiturette incluse)' },
+      { category: 'green_fee_18', fromDate: '06-01', toDate: '09-30', amount: 600, currency: 'AED', note: 'Basse saison' },
+      { category: 'green_fee_9', amount: 395, currency: 'AED', note: '9 trous Par 3 éclairé' },
     ],
   },
   {
@@ -2133,8 +2133,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
-      { category: 'green_fee_18', fromDate: '10-01', toDate: '05-31', amount: 340, currency: 'USD', note: 'Fire / Earth haute saison dès ~1 250 AED (voiturette incluse)' },
-      { category: 'green_fee_18', fromDate: '06-01', toDate: '09-30', amount: 163, currency: 'USD', note: 'Basse saison ~600 AED' },
+      { category: 'green_fee_18', fromDate: '10-01', toDate: '05-31', amount: 1250, currency: 'AED', note: 'Fire / Earth haute saison, tarif « dès » (voiturette incluse)' },
+      { category: 'green_fee_18', fromDate: '06-01', toDate: '09-30', amount: 600, currency: 'AED', note: 'Basse saison' },
     ],
   },
   {
@@ -2151,8 +2151,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
-      { category: 'green_fee_18', fromDate: '10-01', toDate: '05-31', amount: 204, currency: 'USD', note: 'Haute saison dès ~750 AED (voiturette GPS incluse)' },
-      { category: 'green_fee_18', fromDate: '06-01', toDate: '09-30', amount: 123, currency: 'USD', note: 'Basse saison ~450 AED' },
+      { category: 'green_fee_18', fromDate: '10-01', toDate: '05-31', amount: 750, currency: 'AED', note: 'Haute saison, tarif « dès » (voiturette GPS incluse)' },
+      { category: 'green_fee_18', fromDate: '06-01', toDate: '09-30', amount: 450, currency: 'AED', note: 'Basse saison' },
     ],
   },
   {
@@ -2169,8 +2169,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
-      { category: 'green_fee_9', amount: 109, currency: 'USD', note: '9 trous ~400 AED' },
-      { category: 'green_fee_18', amount: 177, currency: 'USD', note: '18 trous (2×9) ~650 AED' },
+      { category: 'green_fee_9', amount: 400, currency: 'AED', note: '9 trous' },
+      { category: 'green_fee_18', amount: 650, currency: 'AED', note: '18 trous (2×9)' },
     ],
   },
   {
@@ -2185,8 +2185,8 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
-      { category: 'green_fee_9', amount: 45, currency: 'USD', note: '9 trous dès ~165 AED' },
-      { category: 'green_fee_18', amount: 67, currency: 'USD', note: '18 trous dès ~245 AED' },
+      { category: 'green_fee_9', amount: 165, currency: 'AED', note: '9 trous, tarif « dès »' },
+      { category: 'green_fee_18', amount: 245, currency: 'AED', note: '18 trous, tarif « dès »' },
     ],
   },
   // =========================================================================

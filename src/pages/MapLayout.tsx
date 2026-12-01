@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { Outlet, useMatch, useOutletContext, useSearchParams } from 'react-router-dom';
-import type { GolfSummary } from '../../shared/types';
+import type { Currency, GolfSummary } from '../../shared/types';
 import { ActionRail } from '../components/ActionRail';
 import { SectionBoundary } from '../components/ErrorBoundary';
 import { BottomSheet, SHEET_LIST_RATIO, SHEET_PEEK, type Snap } from '../components/BottomSheet';
@@ -112,7 +112,7 @@ export function MapLayout() {
 
   const labelFor = useCallback(
     (g: GolfSummary) => {
-      const list: { amount: number; currency: 'EUR' | 'CHF' | 'USD' | 'GBP' }[] = [];
+      const list: { amount: number; currency: Currency }[] = [];
       const a = avail?.[g.id];
       if (a?.status === 'available' && a.minPrice != null) list.push({ amount: a.minPrice, currency: 'EUR' });
       const p = cheapestGreenFee(g, convert);

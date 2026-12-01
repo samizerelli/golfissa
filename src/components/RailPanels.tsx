@@ -8,7 +8,6 @@ import { isNative, PUBLIC_ORIGIN } from '../lib/platform';
 import { shareLink } from '../lib/share';
 import { useAuth } from '../lib/auth';
 import { enablePush, lastPushError, pushState, retryPush, type PushState } from '../lib/push';
-import { CURRENCIES, type Currency } from '../../shared/types';
 import { LANGS, useI18n } from '../i18n';
 import { api, ApiError, type Notification, type Outing } from '../lib/api';
 import { trackEvent } from '../lib/analytics';
@@ -160,9 +159,12 @@ function OutingCard({ o }: { o: Outing }) {
   );
 }
 
+type RoundsTab = 'upcoming' | 'past' | 'cancelled';
+
 export function OutingsBody() {
   const { t, locale } = useI18n();
   const { setOpen } = useRail();
+  const [tab, setTab] = useState<RoundsTab>('upcoming');
   const q = useQuery({ queryKey: ['outings'], queryFn: api.outings });
   const bookingsQ = useQuery({ queryKey: ['my-bookings'], queryFn: api.myBookings });
   if (q.isLoading && bookingsQ.isLoading) return <div className="skeleton h-28 w-full rounded-[22px]" aria-hidden />;
@@ -171,57 +173,72 @@ export function OutingsBody() {
   const outings = q.data ?? [];
   if (!outings.length && !unlinkedBookings.length) return <p className="text-sm text-muted">{t('out.empty')}</p>;
   const key = (o: Outing) => o.date + o.timeFrom;
-  const upcoming = outings.filter((o) => o.date >= today).sort((a, b) => key(a).localeCompare(key(b)));
-  const past = outings.filter((o) => o.date < today).sort((a, b) => key(b).localeCompare(key(a)));
+  // Trois onglets : à venir (dont réservations à partager), passées, annulées
+  const active = outings.filter((o) => o.status !== 'cancelled');
+  const upcoming = active.filter((o) => o.date >= today).sort((a, b) => key(a).localeCompare(key(b)));
+  const past = active.filter((o) => o.date < today).sort((a, b) => key(b).localeCompare(key(a)));
+  const cancelled = outings.filter((o) => o.status === 'cancelled').sort((a, b) => key(b).localeCompare(key(a)));
+  const counts: Record<RoundsTab, number> = { upcoming: upcoming.length + unlinkedBookings.length, past: past.length, cancelled: cancelled.length };
+  const list = tab === 'upcoming' ? upcoming : tab === 'past' ? past : cancelled;
+  const label = (k: RoundsTab, key: 'out.tabUpcoming' | 'out.tabPast' | 'out.tabCancelled') => (counts[k] ? `${t(key)} (${counts[k]})` : t(key));
   return (
     <>
-      {unlinkedBookings.length > 0 && (
-        <section className="space-y-2.5">
-          <h3 className="text-[13px] font-semibold tracking-wide text-muted uppercase">{t('book.confirmedSection')}</h3>
-          <ul className="space-y-2.5">
-            {unlinkedBookings.map((b) => {
-              const d = b.playDate ? new Date(`${b.playDate}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' }) : null;
-              const params = new URLSearchParams({ booking: b.id });
-              if (b.playDate) params.set('date', b.playDate);
-              if (b.timeFrom) params.set('time', b.timeFrom);
-              if (b.players) params.set('players', String(b.players));
-              return (
-                <li key={b.id} className="frost flex items-center justify-between gap-3 rounded-[20px] p-3.5">
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold">{b.golfName}</p>
-                    <p className="text-xs text-muted tabular-nums">
-                      {[d, b.timeFrom, b.players ? `${b.players} ${t('s1.players').toLowerCase()}` : null].filter(Boolean).join(' · ')}
-                    </p>
-                  </div>
-                  <Link
-                    to={`/inviter/${encodeURIComponent(b.golfId)}?${params.toString()}`}
-                    onClick={() => setOpen(null)}
-                    className={cx(buttonClass('primary', 'sm'), 'shrink-0')}
-                  >
-                    <Flag className="size-3.5" aria-hidden /> {t('detail.invite')}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+      <Segmented<RoundsTab>
+        label={t('out.title')}
+        value={tab}
+        onChange={setTab}
+        size="sm"
+        options={[
+          { value: 'upcoming', label: label('upcoming', 'out.tabUpcoming') },
+          { value: 'past', label: label('past', 'out.tabPast') },
+          { value: 'cancelled', label: label('cancelled', 'out.tabCancelled') },
+        ]}
+      />
+      {tab === 'upcoming' && (
+        <>
+          {unlinkedBookings.length > 0 && (
+            <section className="space-y-2.5">
+              <h3 className="text-[13px] font-semibold tracking-wide text-muted uppercase">{t('book.confirmedSection')}</h3>
+              <ul className="space-y-2.5">
+                {unlinkedBookings.map((b) => {
+                  const d = b.playDate ? new Date(`${b.playDate}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' }) : null;
+                  const params = new URLSearchParams({ booking: b.id });
+                  if (b.playDate) params.set('date', b.playDate);
+                  if (b.timeFrom) params.set('time', b.timeFrom);
+                  if (b.players) params.set('players', String(b.players));
+                  return (
+                    <li key={b.id} className="frost flex items-center justify-between gap-3 rounded-[20px] p-3.5">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold">{b.golfName}</p>
+                        <p className="text-xs text-muted tabular-nums">
+                          {[d, b.timeFrom, b.players ? `${b.players} ${t('s1.players').toLowerCase()}` : null].filter(Boolean).join(' · ')}
+                        </p>
+                      </div>
+                      <Link
+                        to={`/inviter/${encodeURIComponent(b.golfId)}?${params.toString()}`}
+                        onClick={() => setOpen(null)}
+                        className={cx(buttonClass('primary', 'sm'), 'shrink-0')}
+                      >
+                        <Flag className="size-3.5" aria-hidden /> {t('detail.invite')}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+        </>
       )}
-      {upcoming.length > 0 && (
+      {list.length > 0 ? (
         <ul className="space-y-3">
-          {upcoming.map((o) => (
+          {list.map((o) => (
             <OutingCard key={o.id} o={o} />
           ))}
         </ul>
-      )}
-      {past.length > 0 && (
-        <section className="space-y-3">
-          <h3 className="text-[13px] font-semibold tracking-wide text-muted uppercase">{t('out.pastTitle')}</h3>
-          <ul className="space-y-3">
-            {past.map((o) => (
-              <OutingCard key={o.id} o={o} />
-            ))}
-          </ul>
-        </section>
+      ) : (
+        !(tab === 'upcoming' && unlinkedBookings.length > 0) && (
+          <p className="text-sm text-muted">{t(tab === 'upcoming' ? 'out.emptyUpcoming' : tab === 'past' ? 'out.emptyPast' : 'out.emptyCancelled')}</p>
+        )
       )}
     </>
   );
@@ -731,7 +748,7 @@ export function ShareAppCard() {
 
 export function SettingsBody({ onNavigate }: { onNavigate: () => void }) {
   const { t, lang, setLang } = useI18n();
-  const { theme, setTheme, currency, setCurrency } = useSettings();
+  const { theme, setTheme } = useSettings();
   const { user } = useAuth();
   return (
     <>
@@ -742,10 +759,6 @@ export function SettingsBody({ onNavigate }: { onNavigate: () => void }) {
           {
             label: t('settings.language'),
             el: <Segmented label={t('settings.language')} value={lang} onChange={setLang} options={LANGS.map((l) => ({ value: l, label: { fr: 'Français', en: 'English', es: 'Español' }[l] }))} size="sm" />,
-          },
-          {
-            label: t('settings.currency'),
-            el: <Segmented<Currency> label={t('settings.currency')} value={currency} onChange={setCurrency} options={CURRENCIES.map((c) => ({ value: c, label: c }))} size="sm" />,
           },
           {
             label: t('settings.theme'),

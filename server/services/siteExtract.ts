@@ -7,13 +7,13 @@
  * - rien n'est publié automatiquement : les propositions sont validées par un administrateur (une page peut
  *   mélanger green fees, abonnements et cours, l'attribution d'un montant peut être ambiguë).
  */
-import type { PriceCategory, Season, DayType } from '../../shared/types.ts';
+import type { Currency, PriceCategory, Season, DayType } from '../../shared/types.ts';
 import { fetchText } from '../lib/fetchText.ts';
 import { robotsAllows } from '../lib/robots.ts';
 
 export interface PriceFinding {
   amount: number;
-  currency: 'EUR' | 'CHF' | 'USD' | 'GBP';
+  currency: Currency;
   label: string;
   context: string;
   category: PriceCategory | 'other';
@@ -62,7 +62,7 @@ function htmlToText(html: string) {
     .trim();
 }
 
-const CURRENCY: Record<string, PriceFinding['currency'] | 'AED'> = {
+const CURRENCY: Record<string, Currency> = {
   '€': 'EUR',
   eur: 'EUR',
   euros: 'EUR',
@@ -76,7 +76,6 @@ const CURRENCY: Record<string, PriceFinding['currency'] | 'AED'> = {
   dhs: 'AED',
 };
 
-const AED_PER_USD = 3.6725;
 
 /** Détecte le nombre de trous principal mentionné sur le site (36, 27, 18 ou 9). */
 export function findHoles(text: string): number | null {
@@ -131,10 +130,10 @@ export function findPrices(text: string, sourceUrl: string): PriceFinding[] {
     const rawCur = CURRENCY[(m[1] ?? m[4]).toLowerCase()] ?? 'EUR';
     let amount = Number(num);
     let cur: PriceFinding['currency'];
+    // Montant gardé dans la devise publiée par le club (jamais converti)
     if (rawCur === 'AED') {
       if (!Number.isFinite(amount) || amount < 40 || amount > 4000) continue;
-      amount = Math.round(amount / AED_PER_USD);
-      cur = 'USD';
+      cur = 'AED';
     } else {
       if (!Number.isFinite(amount) || amount < 5 || amount > 2000) continue;
       cur = rawCur;
@@ -225,8 +224,7 @@ function pricesFromJsonLd(nodes: Record<string, unknown>[], sourceUrl: string): 
       let currency: PriceFinding['currency'];
       if (mapped === 'AED') {
         if (amount < 40 || amount > 4000) continue;
-        amount = Math.round(amount / AED_PER_USD);
-        currency = 'USD';
+        currency = 'AED';
       } else {
         if (amount < 10 || amount > 1000) continue;
         currency = mapped;

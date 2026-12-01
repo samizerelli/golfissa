@@ -80,7 +80,7 @@ function lowestCardPrice(
   if (avail?.status === 'available' && avail.minPrice != null) list.push({ amount: avail.minPrice, currency: 'EUR' });
   const p = pricePerPerson(golf, criteria);
   if (p) list.push({ amount: p.amount, currency: p.currency });
-  for (const c of bookingChoices(golf, criteria, avail)) {
+  for (const c of bookingChoices(golf, criteria, avail, convert)) {
     if (c.amount != null) list.push({ amount: c.amount, currency: c.currency });
   }
   if (!list.length) return null;
@@ -118,9 +118,9 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
   }
   const liveMin = avail?.status === 'available' && avail.minPrice != null ? avail.minPrice : null;
   const p = pricePerPerson(golf, criteria);
-  const clubFallback = !liveMin && !p ? bookingChoices(golf, criteria, avail).find((x) => x.amount != null) ?? null : null;
+  const clubFallback = !liveMin && !p ? bookingChoices(golf, criteria, avail, convert).find((x) => x.amount != null) ?? null : null;
   const primary = liveMin != null ? { amount: liveMin, currency: 'EUR' as const, varies: false, fromTime: null, toTime: null, category: 'green_fee_18' as const } : p;
-  const alt = cheaperElsewhere(golf, criteria, avail);
+  const alt = cheaperElsewhere(golf, criteria, avail, convert);
   const altLine = alt && alt.amount != null && (
     <span className="block text-[11px] font-semibold text-fairway-700 tabular-nums">
       {t(primary ? 's2.orElsewhere' : 's2.elsewhere', { p: money(alt.amount, alt.currency).text, where: alt.kind === 'platform' ? alt.name : t('s2.onlineClub') })}

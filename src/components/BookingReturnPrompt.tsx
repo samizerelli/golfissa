@@ -13,9 +13,37 @@ import {
 import { isNative } from '../lib/platform';
 import { buttonClass, cx, Dialog, haptic } from './ui';
 
+/** Temps minimum passé sur le site du club pour qu'on demande « Avez-vous réservé ? » (un coup d'œil au prix ne suffit pas) */
+const MIN_AWAY_MS = 60_000;
+const ASKED_KEY = 'gf.bookingAsked';
+
+const today = () => new Date().toISOString().slice(0, 10);
+/** Au plus une question par golf et par jour */
+function alreadyAskedToday(golfId: string): boolean {
+  try {
+    const m = JSON.parse(localStorage.getItem(ASKED_KEY) ?? '{}') as Record<string, string>;
+    return m[golfId] === today();
+  } catch {
+    return false;
+  }
+}
+function markAsked(golfId: string) {
+  try {
+    const m = JSON.parse(localStorage.getItem(ASKED_KEY) ?? '{}') as Record<string, string>;
+    const d = today();
+    // On ne garde que les entrées du jour
+    const next: Record<string, string> = { [golfId]: d };
+    for (const [k, v] of Object.entries(m)) if (v === d) next[k] = v;
+    localStorage.setItem(ASKED_KEY, JSON.stringify(next));
+  } catch {
+    /* stockage indisponible : la règle d'une minute s'applique quand même */
+  }
+}
+
 /**
- * Demande la confirmation de réservation UNIQUEMENT quand le joueur revient dans GolFissa
- * après avoir ouvert le site/moteur du club. L'invitation des amis n'est proposée que s'il confirme.
+ * Demande la confirmation de réservation UNIQUEMENT quand le joueur revient dans GolFissa après être resté
+ * au moins une minute sur le site / moteur du club (même règle sur le site web et dans l'app iPhone),
+ * et au plus une fois par golf et par jour. L'invitation des amis n'est proposée que s'il confirme.
  */
 export function BookingReturnPrompt() {
   const { t, locale } = useI18n();
@@ -52,25 +80,29 @@ export function BookingReturnPrompt() {
     const markLeft = () => {
       leftSinceRef.current = Date.now();
     };
-    const onReturn = () => {
+    // since : début de l'absence (départ de l'onglet / de l'app, ou ouverture de la fenêtre Safari intégrée)
+    const onReturn = (since: number | null = leftSinceRef.current) => {
       const cur = readPendingBooking();
-      if (!cur) return;
-      const elapsed = Date.now() - cur.startedAt;
-      if (leftSinceRef.current != null || elapsed >= 1500) {
-        setPending(cur);
-        setVisible(true);
-      }
+      leftSinceRef.current = null;
+      if (!cur || since == null) return;
+      if (Date.now() - since < MIN_AWAY_MS) return; // simple consultation du tarif : pas de question
+      // Déjà demandé aujourd'hui pour ce golf (ou question déjà affichée) : ne rien redemander
+      if (alreadyAskedToday(cur.golfId)) return;
+      markAsked(cur.golfId);
+      setPending(cur);
+      setVisible(true);
     };
 
     const onVis = () => {
       if (document.visibilityState === 'hidden') markLeft();
       else if (document.visibilityState === 'visible') onReturn();
     };
+    const onFocus = () => onReturn();
     window.addEventListener('blur', markLeft);
-    window.addEventListener('focus', onReturn);
+    window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVis);
 
-    let removeNative: (() => void) | undefined;
+    const removers: (() => void)[] = [];
     if (isNative()) {
       import('@capacitor/app')
         .then(({ App }) =>
@@ -79,19 +111,26 @@ export function BookingReturnPrompt() {
             else onReturn();
           }),
         )
-        .then((handle) => {
-          removeNative = () => {
-            void handle.remove();
-          };
-        })
+        .then((handle) => removers.push(() => void handle.remove()))
+        .catch(() => undefined);
+      // iPhone : le site du club s'ouvre dans la fenêtre Safari intégrée, l'app reste active ;
+      // on mesure donc le temps entre l'ouverture du lien et la fermeture de cette fenêtre
+      import('@capacitor/browser')
+        .then(({ Browser }) =>
+          Browser.addListener('browserFinished', () => {
+            const cur = readPendingBooking();
+            if (cur) onReturn(leftSinceRef.current ?? cur.startedAt);
+          }),
+        )
+        .then((handle) => removers.push(() => void handle.remove()))
         .catch(() => undefined);
     }
 
     return () => {
       window.removeEventListener('blur', markLeft);
-      window.removeEventListener('focus', onReturn);
+      window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVis);
-      removeNative?.();
+      for (const r of removers) r();
     };
   }, [pending?.startedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 

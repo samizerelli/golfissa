@@ -109,6 +109,8 @@ mobileRouter.post('/mobile/apple', rateLimit(20, 15 * 60_000), async (req, res) 
       b.givenName || null,
       b.lang,
     );
+    // Invité par un membre ? Il est prévenu, et la demande d'ami attend le nouveau membre
+    await (await import('../routes/social.ts')).linkInvitesForNewMember(uid, id.email, b.givenName || null);
   }
   const refresh = b.authorizationCode ? await exchangeAppleCode(b.authorizationCode) : null;
   await db.run(

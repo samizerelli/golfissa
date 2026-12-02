@@ -64,6 +64,8 @@ accountRouter.post('/account/register', userRateLimit('register', 10, 3600_000),
     await hashPassword(b.password),
     b.lang,
   );
+  // Invité par un membre ? Il est prévenu, et la demande d'ami attend le nouveau membre
+  await (await import('./social.ts')).linkInvitesForNewMember(id, b.email, b.name);
   // E-mail de confirmation : un échec d'envoi n'empêche pas l'inscription (renvoi possible depuis le profil)
   await sendVerification(id).catch((e) => console.error('[verify-email]', (e as Error).message));
   res.status(201).json({ ok: true });

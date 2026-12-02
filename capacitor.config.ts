@@ -34,6 +34,10 @@ const config: CapacitorConfig = {
     StatusBar: {
       overlaysWebView: true,
     },
+    // Notification reçue app ouverte : bannière et son quand même (sinon iOS la masque)
+    PushNotifications: {
+      presentationOptions: ['badge', 'sound', 'alert'],
+    },
   },
 };
 

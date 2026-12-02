@@ -29,6 +29,41 @@ export async function notify(userId: string, type: string, payload: Record<strin
   await emailToUser(userId, type, payload);
 }
 
+/** Empreinte d'un e-mail invité (jamais l'adresse elle-même) */
+const emailHash = (email: string) => crypto.createHash('sha256').update(`golfissa-invite:${email.trim().toLowerCase()}`).digest('hex');
+
+/**
+ * Nouveau membre : s'il avait été invité par e-mail, chaque invitant le retrouve aussitôt — demande d'ami en attente
+ * (le nouveau membre n'a qu'à accepter) et notification « X a rejoint GolFissa ». Ne lève jamais d'erreur.
+ */
+export async function linkInvitesForNewMember(userId: string, email: string | null | undefined, name: string | null | undefined) {
+  if (!email) return;
+  try {
+    const h = emailHash(email);
+    const rows = await db.all<{ inviter_id: string; inviter_name: string | null }>(
+      `SELECT i.inviter_id, u.name AS inviter_name FROM friend_invites i JOIN users u ON u.id = i.inviter_id
+       WHERE i.email_hash = ? AND i.created_at > now() - interval '180 days' AND i.inviter_id != ?`,
+      h,
+      userId,
+    );
+    for (const r of rows) {
+      if (await isBlocked(r.inviter_id, userId)) continue;
+      const [a, c] = pair(r.inviter_id, userId);
+      const ins = await db.run(
+        "INSERT INTO friendships (user_a, user_b, status, requested_by) VALUES (?, ?, 'pending', ?) ON CONFLICT DO NOTHING",
+        a,
+        c,
+        r.inviter_id,
+      );
+      if (ins.changes) await notify(userId, 'friend_request', { userId: r.inviter_id, name: r.inviter_name });
+      await notify(r.inviter_id, 'friend_joined', { userId, name: name ?? null });
+    }
+    await db.run('DELETE FROM friend_invites WHERE email_hash = ?', h);
+  } catch (e) {
+    console.warn('[friend-invites]', (e as Error).message);
+  }
+}
+
 async function areFriends(a: string, b: string) {
   const [x, y] = pair(a, b);
   return !!(await db.get("SELECT 1 FROM friendships WHERE user_a = ? AND user_b = ? AND status = 'accepted'", x, y));
@@ -103,6 +138,20 @@ socialRouter.post('/friends/:id/accept', requireUser, async (req, res) => {
   if (!r.changes) return res.status(404).json({ error: 'not_found' });
   await notify(String(req.params.id), 'friend_accepted', { userId: me, name: req.user!.name });
   res.json({ ok: true });
+});
+
+/**
+ * Invitation d'un contact qui n'est pas encore membre (e-mail, SMS ou WhatsApp envoyé depuis le téléphone) :
+ * seule l'empreinte de son e-mail est gardée, pour prévenir l'invitant quand ce contact rejoint GolFissa.
+ */
+socialRouter.post('/friends/invite-email', requireUser, userRateLimit('friend-invite-email', 60, 3600_000), async (req, res) => {
+  const b = parse(z.object({ email: z.string().trim().email().max(254) }), req.body, res);
+  if (!b) return;
+  const me = req.user!.id;
+  const existing = await db.get<{ id: string }>('SELECT id FROM users WHERE lower(email) = lower(?)', b.email);
+  if (existing) return res.json({ member: true });
+  await db.run('INSERT INTO friend_invites (email_hash, inviter_id) VALUES (?, ?) ON CONFLICT (email_hash, inviter_id) DO UPDATE SET created_at = now()', emailHash(b.email), me);
+  res.json({ member: false });
 });
 
 /** Relancer un ami dont la demande d'amitié est encore en attente (1 rappel max toutes les 12 h par personne). */

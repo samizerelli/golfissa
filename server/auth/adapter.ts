@@ -23,6 +23,8 @@ export function PostgresAdapter(): Adapter {
     async createUser(u) {
       const id = crypto.randomUUID();
       await db.run('INSERT INTO users (id, email, email_verified, name, image) VALUES (?, ?, ?, ?, ?)', id, u.email.toLowerCase(), u.emailVerified ?? null, u.name ?? null, u.image ?? null);
+      // Invité par un membre ? Il est prévenu, et la demande d'ami attend le nouveau membre
+      await (await import('../routes/social.ts')).linkInvitesForNewMember(id, u.email, u.name);
       return toUser(await byId(id))!;
     },
     async getUser(id) {

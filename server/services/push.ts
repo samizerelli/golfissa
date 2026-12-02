@@ -12,7 +12,7 @@ import http2 from 'node:http2';
 import { config } from '../config.ts';
 import { db } from '../db/index.ts';
 
-export const PUSH_TYPES = ['outing_invite', 'outing_response', 'outing_cancelled', 'outing_reminder', 'friend_request', 'friend_accepted'] as const;
+export const PUSH_TYPES = ['outing_invite', 'outing_response', 'outing_cancelled', 'outing_reminder', 'friend_request', 'friend_accepted', 'friend_joined'] as const;
 type PushType = (typeof PUSH_TYPES)[number];
 type Lang = 'fr' | 'en' | 'es';
 
@@ -28,6 +28,7 @@ const TEXTS: Record<Lang, Record<PushType, string> & { yes: string; maybe: strin
     outing_reminder: 'Demain : votre partie au {golf} à {time}',
     friend_request: '{name} vous demande en ami',
     friend_accepted: '{name} a accepté votre demande d’ami',
+    friend_joined: '{name} a rejoint GolFissa grâce à votre invitation',
     yes: 'Partant',
     maybe: 'Peut-être',
     no: 'Absent',
@@ -39,6 +40,7 @@ const TEXTS: Record<Lang, Record<PushType, string> & { yes: string; maybe: strin
     outing_reminder: 'Tomorrow: your round at {golf} at {time}',
     friend_request: '{name} wants to be your friend',
     friend_accepted: '{name} accepted your friend request',
+    friend_joined: '{name} joined GolFissa from your invitation',
     yes: 'I’m in',
     maybe: 'Maybe',
     no: 'Can’t make it',
@@ -50,6 +52,7 @@ const TEXTS: Record<Lang, Record<PushType, string> & { yes: string; maybe: strin
     outing_reminder: 'Mañana: tu partida en {golf} a las {time}',
     friend_request: '{name} quiere ser tu amigo',
     friend_accepted: '{name} ha aceptado tu solicitud de amistad',
+    friend_joined: '{name} se ha unido a GolFissa gracias a tu invitación',
     yes: 'Me apunto',
     maybe: 'Quizás',
     no: 'No viene',

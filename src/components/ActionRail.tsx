@@ -1,13 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, CalendarDays, Check, Heart, Mail, Settings, Users, X } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
-import { api } from '../lib/api';
+import { api, type Notification } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useMediaQuery } from '../lib/useMediaQuery';
-import { ContactBody, FavoritesBody, FriendsBody, NotificationsBody, OutingsBody, AccountBody } from './RailPanels';
+import { ContactBody, FavoritesBody, FriendsBody, NotificationsBody, OutingsBody, AccountBody, notifText } from './RailPanels';
 import { buttonClass, cx, haptic } from './ui';
 
 export type PanelKey = 'account' | 'favorites' | 'outings' | 'friends' | 'notifications' | 'contact';
@@ -130,15 +130,70 @@ function RailPanel({ k, onClose }: { k: PanelKey; onClose: () => void }) {
  * Sur mobile : barre verticale compacte en haut à droite, toujours accessible au pouce.
  */
 export function ActionRail() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { user } = useAuth();
   const { open, setOpen } = useRail();
   const desktop = useMediaQuery('(min-width: 1024px)');
-  const notifs = useQuery({ queryKey: ['notifications'], queryFn: api.notifications, enabled: !!user, refetchInterval: 60_000 });
+  const qc = useQueryClient();
+  // Notifications vérifiées toutes les 20 s (et à chaque retour sur l'app / push reçue) : une demande d'ami ou une
+  // réponse apparaît sans relancer l'app, et les listes Amis / Mes parties se mettent à jour aussitôt
+  const notifs = useQuery({ queryKey: ['notifications'], queryFn: api.notifications, enabled: !!user, refetchInterval: 20_000, staleTime: 0, refetchOnWindowFocus: true });
   const unread = notifs.data?.unread ?? 0;
+  const lastTop = useRef<number | null>(null);
+  const [toast, setToast] = useState<Notification | null>(null);
+  useEffect(() => {
+    const items = notifs.data?.items;
+    if (!items) return;
+    const top = items[0]?.id ?? 0;
+    const prev = lastTop.current;
+    lastTop.current = top;
+    if (prev === null || top <= prev) return;
+    void qc.invalidateQueries({ queryKey: ['friends'] });
+    void qc.invalidateQueries({ queryKey: ['outings'] });
+    const fresh = items.find((i) => !i.readAt && i.id > prev);
+    if (fresh) {
+      haptic(12);
+      setToast(fresh);
+    }
+  }, [notifs.data, qc]);
+  useEffect(() => {
+    if (!user) return;
+    const refresh = () => {
+      void qc.invalidateQueries({ queryKey: ['notifications'] });
+      void qc.invalidateQueries({ queryKey: ['friends'] });
+    };
+    const onVisible = () => document.visibilityState === 'visible' && refresh();
+    window.addEventListener('gf:push', refresh);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.removeEventListener('gf:push', refresh);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [user, qc]);
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 6000);
+    return () => clearTimeout(id);
+  }, [toast]);
 
   return (
     <>
+      {/* Nouvelle notification (demande d'ami, acceptation, réponse à une partie) : bandeau en haut, ouvre le bon panneau */}
+      {toast && (
+        <button
+          type="button"
+          role="status"
+          onClick={() => {
+            haptic();
+            setOpen(toast.type.startsWith('friend_') ? 'friends' : 'outings');
+            setToast(null);
+          }}
+          className="glass fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 z-[1400] flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2 rounded-[18px] px-4 py-3 text-left text-sm font-semibold shadow-lg"
+        >
+          <Bell className="size-4 shrink-0 text-fairway-700 dark:text-fairway-300" aria-hidden />
+          <span className="min-w-0 flex-1">{notifText(toast, t, locale)}</span>
+        </button>
+      )}
       <nav
         aria-label={t('rail.menu')}
         className={cx(

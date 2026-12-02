@@ -22,6 +22,10 @@ export async function initNative() {
     import('@capacitor/push-notifications'),
   ]);
 
+  // Notification reçue app ouverte : l'interface rafraîchit tout de suite amis, parties et notifications
+  void PushNotifications.addListener('pushNotificationReceived', () => window.dispatchEvent(new Event('gf:push')));
+  // Retour au premier plan : même rafraîchissement (une réponse a pu arriver pendant l'absence)
+  void App.addListener('resume', () => window.dispatchEvent(new Event('gf:push')));
   // Notification touchée : panneau « Mes parties » (ou celui indiqué par le serveur)
   void PushNotifications.addListener('pushNotificationActionPerformed', (a) => {
     const panel = (a.notification.data as { panel?: string } | undefined)?.panel;

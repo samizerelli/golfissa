@@ -482,6 +482,7 @@ export const api = {
   // ───── Amis, parties, notifications ─────
   friends: () => request<{ friends: Friend[]; incoming: Friend[]; outgoing: Friend[] }>('/friends'),
   searchUsers: (q: string) => request<Friend[]>(`/users/search?${new URLSearchParams({ q })}`),
+  recordFriendInvite: (email: string) => request<{ member: boolean }>('/friends/invite-email', { method: 'POST', body: JSON.stringify({ email }) }),
   requestFriend: (userId: string) => request<{ status: string }>('/friends/request', { method: 'POST', body: JSON.stringify({ userId }) }),
   acceptFriend: (id: string) => request<{ ok: true }>(`/friends/${id}/accept`, { method: 'POST' }),
   remindFriend: (id: string) => request<{ ok: true }>(`/friends/${encodeURIComponent(id)}/remind`, { method: 'POST' }),

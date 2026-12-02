@@ -403,6 +403,18 @@ CREATE TABLE IF NOT EXISTS user_favorites (
 );
 `,
   },
+  {
+    id: 18,
+    name: 'invitations d’amis par e-mail à des non-membres (empreinte de l’e-mail seulement) : prévenir l’invitant à l’inscription',
+    sql: `
+CREATE TABLE IF NOT EXISTS friend_invites (
+  email_hash TEXT NOT NULL,
+  inviter_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (email_hash, inviter_id)
+);
+`,
+  },
 ];
 
 interface MigDriver {

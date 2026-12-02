@@ -247,7 +247,8 @@ export function OutingsBody() {
 export function FriendsBody() {
   const { t } = useI18n();
   const qc = useQueryClient();
-  const friends = useQuery({ queryKey: ['friends'], queryFn: api.friends });
+  // Liste toujours à jour quand le panneau est ouvert : une demande acceptée apparaît sans relancer l'app
+  const friends = useQuery({ queryKey: ['friends'], queryFn: api.friends, staleTime: 0, refetchInterval: 15_000, refetchOnWindowFocus: true });
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
   useEffect(() => {
@@ -328,6 +329,8 @@ export function FriendsBody() {
           setContactAction({ key: c.key, state: 'sent' });
           return;
         }
+        // Pas encore membre : le serveur garde l'empreinte de l'e-mail pour vous prévenir à son inscription
+        void api.recordFriendInvite(c.email).catch(() => undefined);
       } catch {
         /* fallback to external invite */
       }
@@ -346,6 +349,8 @@ export function FriendsBody() {
 
   return (
     <>
+      {/* App iOS : sans notifications activées, on ne voit une demande ou une acceptation qu'en ouvrant l'app */}
+      {inApp() && <PushCard hint={t('fr.pushHint')} />}
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">{t('fr.add')}</h3>
@@ -424,6 +429,7 @@ export function FriendsBody() {
                     </Button>
                   )}
                 </div>
+                {act === 'invite' && c.email && <p className="pl-1 text-xs text-muted">{t('fr.inviteTracked', { name: c.name || c.email })}</p>}
                 {act === 'invite' && (
                   <div className="flex flex-wrap gap-1.5 pl-1">
                     {c.phone && (
@@ -562,7 +568,7 @@ export function FriendsBody() {
   );
 }
 
-function notifText(n: Notification, t: ReturnType<typeof useI18n>['t'], locale: string) {
+export function notifText(n: Notification, t: ReturnType<typeof useI18n>['t'], locale: string) {
   const p = n.payload;
   const date = typeof p.date === 'string' ? new Date(`${p.date}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) : '';
   const response = typeof p.response === 'string' ? t(`out.${p.response}` as 'out.yes') : '';
@@ -713,7 +719,7 @@ export function NotificationsBody() {
 }
 
 /** App iOS : proposition d'activer les notifications (l'autorisation n'est demandée qu'au clic) */
-export function PushCard({ showOn = false }: { showOn?: boolean }) {
+export function PushCard({ showOn = false, hint }: { showOn?: boolean; hint?: string }) {
   const { t, lang } = useI18n();
   const [state, setState] = useState<PushState | 'busy' | 'error' | 'retrying' | 'retryError' | null>(null);
   useEffect(() => {
@@ -745,7 +751,7 @@ export function PushCard({ showOn = false }: { showOn?: boolean }) {
   }
   return (
     <div className="frost mb-3 space-y-2 rounded-[20px] p-3">
-      <p className="text-sm">{t('push.pitch')}</p>
+      <p className="text-sm">{hint ?? t('push.pitch')}</p>
       {state === 'error' && (
         <p className="text-xs text-red-700 dark:text-red-300">
           {t('push.error')} {lastPushError && <span className="opacity-70">({lastPushError})</span>}

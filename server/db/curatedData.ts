@@ -3638,4 +3638,28 @@ export const CURATED_GOLFS: CuratedGolf[] = [
       { category: 'club_rental', amount: 35, note: 'Location de clubs 18 trous' },
     ],
   },
+
+  // =========================================================================
+  // MAROC — tarifs en dirhams marocains (MAD), la devise affichée par les clubs
+  // =========================================================================
+  // Assoufid Golf Club (Marrakech) : grille officielle valable du 01/10/2026 au 30/09/2027 (assoufid.com/fr/tarifs,
+  // consultée le 02/12/2026 ; la ligne 18 trous y est libellée « 10 holes », coquille du site : 18 trous les périodes précédentes)
+  {
+    id: 'osm-w315073719',
+    name: 'Assoufid Golf Club',
+    lat: 31.5475,
+    lon: -8.0819,
+    holes: 18,
+    phone: '+212 5 24 37 48 00',
+    website: 'https://assoufid.com/',
+    bookingUrl: 'https://assoufid.com/booking/',
+    pricingUrl: 'https://assoufid.com/fr/tarifs/',
+    priceUpdatedAt: '2026-12-02',
+    prices: [
+      { category: 'green_fee_18', amount: 1300, currency: 'MAD', note: 'Green fee 18 trous, toutes taxes comprises, valable du 01/10/2026 au 30/09/2027 (résidents au Maroc : 750 MAD)' },
+      { category: 'green_fee_9', amount: 700, currency: 'MAD', note: 'Green fee 9 trous, toutes taxes comprises, valable du 01/10/2026 au 30/09/2027 (résidents au Maroc : 400 MAD)' },
+      { category: 'buggy', amount: 450, currency: 'MAD', note: 'Voiturette 18 trous' },
+      { category: 'club_rental', amount: 400, currency: 'MAD', note: 'Location de clubs 18 trous' },
+    ],
+  },
 ];

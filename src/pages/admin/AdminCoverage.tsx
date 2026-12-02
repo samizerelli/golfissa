@@ -7,8 +7,19 @@ function flag(code: string) {
   return /^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...[...code].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '🌍';
 }
 
+/** Pourcentage à une décimale, à la française (ex. 98,7 %) */
 function pct(n: number, d: number) {
-  return d ? `${Math.round((n / d) * 100)} %` : '—';
+  if (!d) return '—';
+  const v = (n / d) * 100;
+  return `${(Number.isInteger(Math.round(v * 10) / 10) ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString('fr-FR')} %`;
+}
+
+function Cell({ n, d, strong, last }: { n: number; d: number; strong?: boolean; last?: boolean }) {
+  return (
+    <td className={cx(last ? 'py-2 pl-2' : 'px-2 py-2', 'text-right', strong && 'font-semibold text-fairway-700 dark:text-fairway-300')}>
+      {n} <span className="text-xs text-muted">({pct(n, d)})</span>
+    </td>
+  );
 }
 
 function fmtDate(d: string | null) {
@@ -39,7 +50,12 @@ export function AdminCoverage() {
   const c = q.data;
   if (q.isLoading) return <div className="skeleton h-48 w-full rounded-[24px]" aria-hidden />;
   if (q.error || !c) return <Notice tone="error">Impossible de charger la couverture.</Notice>;
-  const maxGolfs = Math.max(1, ...c.regions.map((r) => r.golfs));
+  const listed = c.regions.filter((r) => r.golfs > 0);
+  const counted = c.regions.filter((r) => r.osmGolfs != null).sort((a, b) => b.withPrice / b.osmGolfs! - a.withPrice / a.osmGolfs! || b.osmGolfs! - a.osmGolfs!);
+  const maxGolfs = Math.max(1, ...listed.map((r) => r.golfs));
+  const manual = c.regions.reduce((s, r) => s + r.manualPrice, 0);
+  const liveOnly = c.totals.withPrice - manual;
+  const noPrice = c.totals.golfs - c.totals.withPrice;
   const engines = Object.keys(ENGINE_LABEL) as (keyof AdminCoverageRegion['engines'])[];
   const engineTotals = engines.map((e) => [e, c.regions.reduce((s, r) => s + r.engines[e], 0)] as const);
 
@@ -65,27 +81,30 @@ export function AdminCoverage() {
       </section>
 
       <section className="glass glass-rounded space-y-3 p-5">
-        <h2 className="flex items-center gap-2 text-lg font-semibold">
-          <MapIcon className="size-4 text-muted" aria-hidden /> Couverture des prix par région
-        </h2>
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-semibold">
+            <MapIcon className="size-4 text-muted" aria-hidden /> Couverture GolFissa au {fmtDate(c.generatedAt.slice(0, 10))}
+          </h2>
+          <p className="mt-1 text-sm">
+            <strong>{c.totals.golfs}</strong> golfs relevés dans <strong>{c.totals.regions}</strong> régions.{' '}
+            <strong>{c.totals.withPrice}</strong> affichent un prix ({pct(c.totals.withPrice, c.totals.golfs)}), et <strong>{c.totals.live}</strong> l’affichent en temps réel (
+            {pct(c.totals.live, c.totals.golfs)}).
+          </p>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="border-b border-line text-left text-xs text-muted">
               <tr>
                 <th className="py-1.5 pr-3">Région</th>
                 <th className="px-2 py-1.5 text-right">Golfs</th>
-                <th className="px-2 py-1.5 text-right">Avec prix</th>
-                <th className="px-2 py-1.5 text-right" title="Grille officielle du club (saisons, horaires)">Grille club</th>
-                <th className="px-2 py-1.5 text-right" title="Prix relevé sur le moteur de réservation du club">Moteur club</th>
-                <th className="px-2 py-1.5 text-right" title="Prix relevé sur une plateforme (greenfee365, Leading Courses…)">Plateformes</th>
-                <th className="px-2 py-1.5 text-right">Lien résa</th>
-                <th className="px-2 py-1.5 text-right">Temps réel</th>
-                <th className="px-2 py-1.5 text-right">À relever</th>
-                <th className="py-1.5 pl-2 text-right">Relevés (du → au)</th>
+                <th className="px-2 py-1.5 text-right">% du total</th>
+                <th className="px-2 py-1.5 text-right">Prix affiché</th>
+                <th className="px-2 py-1.5 text-right">Lien de réservation</th>
+                <th className="py-1.5 pl-2 text-right">Temps réel</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line tabular-nums">
-              {c.regions.map((r) => (
+              {listed.map((r) => (
                 <tr key={r.name}>
                   <td className="py-2 pr-3">
                     <div className="font-medium">
@@ -96,36 +115,99 @@ export function AdminCoverage() {
                     </div>
                   </td>
                   <td className="px-2 py-2 text-right font-semibold">{r.golfs}</td>
-                  <td className="px-2 py-2 text-right">
-                    {r.withPrice} <span className="text-xs text-muted">({pct(r.withPrice, r.golfs)})</span>
-                  </td>
-                  <td className="px-2 py-2 text-right text-muted">{r.officialGrid}</td>
-                  <td className="px-2 py-2 text-right text-muted">{r.clubOnline}</td>
-                  <td className="px-2 py-2 text-right text-muted">{r.platform}</td>
-                  <td className="px-2 py-2 text-right">{r.bookingLink}</td>
-                  <td className={cx('px-2 py-2 text-right font-semibold', r.live ? 'text-fairway-700 dark:text-fairway-300' : 'text-muted')}>{r.live}</td>
-                  <td className={cx('px-2 py-2 text-right', r.stale ? 'font-semibold text-amber-600' : 'text-muted')}>{r.stale}</td>
-                  <td className="py-2 pl-2 text-right text-xs text-muted">
-                    {fmtDate(r.oldestUpdate)} → {fmtDate(r.newestUpdate)}
-                  </td>
+                  <td className="px-2 py-2 text-right text-muted">{pct(r.golfs, c.totals.golfs)}</td>
+                  <Cell n={r.withPrice} d={r.golfs} />
+                  <Cell n={r.bookingLink} d={r.golfs} />
+                  <Cell n={r.live} d={r.golfs} strong={r.live > 0} last />
                 </tr>
               ))}
               <tr className="border-t-2 border-line font-semibold">
-                <td className="py-2 pr-3">Total</td>
+                <td className="py-2 pr-3">TOTAL</td>
                 <td className="px-2 py-2 text-right">{c.totals.golfs}</td>
-                <td className="px-2 py-2 text-right">{c.totals.withPrice}</td>
-                <td className="px-2 py-2 text-right">{c.regions.reduce((s, r) => s + r.officialGrid, 0)}</td>
-                <td className="px-2 py-2 text-right">{c.regions.reduce((s, r) => s + r.clubOnline, 0)}</td>
-                <td className="px-2 py-2 text-right">{c.regions.reduce((s, r) => s + r.platform, 0)}</td>
-                <td className="px-2 py-2 text-right">{c.totals.bookingLink}</td>
-                <td className="px-2 py-2 text-right">{c.totals.live}</td>
-                <td className="px-2 py-2 text-right">{c.totals.stale}</td>
-                <td />
+                <td className="px-2 py-2 text-right">100 %</td>
+                <Cell n={c.totals.withPrice} d={c.totals.golfs} />
+                <Cell n={c.totals.bookingLink} d={c.totals.golfs} />
+                <Cell n={c.totals.live} d={c.totals.golfs} last />
               </tr>
             </tbody>
           </table>
         </div>
       </section>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="glass glass-rounded space-y-3 p-5">
+          <h2 className="text-lg font-semibold">D’où viennent les prix</h2>
+          <table className="w-full text-sm">
+            <thead className="border-b border-line text-left text-xs text-muted">
+              <tr>
+                <th className="py-1.5 pr-3">Source</th>
+                <th className="px-2 py-1.5 text-right">Golfs</th>
+                <th className="py-1.5 pl-2 text-right">% du total</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line tabular-nums">
+              {[
+                ['Prix relevé à la main (grille officielle, moteur du club ou plateforme)', manual],
+                ['Prix uniquement en temps réel', liveOnly],
+                ['Sans prix', noPrice],
+              ].map(([label, n]) => (
+                <tr key={label as string}>
+                  <td className="py-2 pr-3">{label}</td>
+                  <td className="px-2 py-2 text-right font-semibold">{n}</td>
+                  <td className="py-2 pl-2 text-right text-muted">{pct(n as number, c.totals.golfs)}</td>
+                </tr>
+              ))}
+              <tr className="border-t-2 border-line font-semibold">
+                <td className="py-2 pr-3">TOTAL</td>
+                <td className="px-2 py-2 text-right">{c.totals.golfs}</td>
+                <td className="py-2 pl-2 text-right">100 %</td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="text-xs text-muted">
+            Relevés à refaire (plus de 6 mois ou non datés) : <strong className={c.totals.stale ? 'text-amber-600' : ''}>{c.totals.stale}</strong> (
+            {pct(c.totals.stale, c.totals.golfs)}). Ils ont bien un prix, mais ancien : déjà comptés dans « relevé à la main ».
+          </p>
+        </section>
+
+        <section className="glass glass-rounded space-y-3 p-5">
+          <h2 className="text-lg font-semibold">Part des golfs de chaque région déjà relevée</h2>
+          <table className="w-full text-sm">
+            <thead className="border-b border-line text-left text-xs text-muted">
+              <tr>
+                <th className="py-1.5 pr-3">Région</th>
+                <th className="px-2 py-1.5 text-right">Relevés / golfs de la région¹</th>
+                <th className="py-1.5 pl-2 text-right">Couverture²</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line tabular-nums">
+              {counted.map((r) => (
+                <tr key={r.name}>
+                  <td className="py-2 pr-3 font-medium">
+                    {flag(r.country)} {r.name}
+                  </td>
+                  <td className="px-2 py-2 text-right">
+                    {r.withPrice} / {r.osmGolfs}
+                  </td>
+                  <td className={cx('py-2 pl-2 text-right font-semibold', r.withPrice ? 'text-fairway-700 dark:text-fairway-300' : 'text-muted')}>{pct(r.withPrice, r.osmGolfs ?? 0)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="space-y-1.5 border-t border-line pt-2 text-xs text-muted">
+            <p>
+              <strong>¹ Relevés / golfs de la région.</strong> <em>Relevés</em> : golfs de la région présents dans les fiches GolFissa avec un prix (relevé à la main
+              sur une source officielle ou lu en temps réel sur le moteur du club). <em>Golfs de la région</em> : tous les golfs recensés par OpenStreetMap dans la zone
+              au {fmtDate(c.osmSurveyDate)} ; ils apparaissent déjà sur la carte de l’app, mais sans prix.
+            </p>
+            <p>
+              <strong>² Couverture = Relevés ÷ Golfs de la région</strong> : part des golfs de la destination pour lesquels l’utilisateur voit un prix. Ordre de grandeur :
+              OpenStreetMap compte parfois un club plusieurs fois (un objet par parcours) et inclut quelques parcours privés ou practices, donc la couverture réelle est un peu
+              plus élevée. Les régions relevées avant ce comptage (Costa del Sol, Genève, Gand, Austin, Miami, Dubaï, Abu Dhabi) n’ont pas de total OpenStreetMap.
+            </p>
+          </div>
+        </section>
+      </div>
 
       <section className="glass glass-rounded space-y-3 p-5">
         <h2 className="text-lg font-semibold">Moteurs de réservation des golfs relevés</h2>
@@ -143,7 +225,7 @@ export function AdminCoverage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line tabular-nums">
-              {c.regions.map((r) => (
+              {listed.map((r) => (
                 <tr key={r.name}>
                   <td className="py-2 pr-3 font-medium">
                     {flag(r.country)} {r.name}

@@ -266,6 +266,7 @@ export interface AdminCoverageRegion {
   country: string;
   golfs: number;
   withPrice: number;
+  manualPrice: number;
   officialGrid: number;
   clubOnline: number;
   platform: number;
@@ -274,6 +275,7 @@ export interface AdminCoverageRegion {
   engines: Record<'golfmanager' | 'teeone' | 'rioreal' | 'other' | 'none', number>;
   oldestUpdate: string | null;
   newestUpdate: string | null;
+  osmGolfs: number | null;
   stale: number;
 }
 
@@ -281,6 +283,7 @@ export interface AdminCoverage {
   generatedAt: string;
   totals: { golfs: number; withPrice: number; bookingLink: number; live: number; regions: number; stale: number };
   regions: AdminCoverageRegion[];
+  osmSurveyDate: string;
   autoScans: { scanned: number; withPrice: number };
 }
 

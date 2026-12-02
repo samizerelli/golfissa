@@ -11,7 +11,14 @@ interface Zone {
   name: string;
   country: string;
   box: [minLat: number, maxLat: number, minLon: number, maxLon: number];
+  /** Golfs recensés par OpenStreetMap dans la zone (relevé scripts/region-survey.mts du OSM_SURVEY_DATE) */
+  osmGolfs?: number;
+  /** Destination ciblée pas encore (ou peu) relevée : affichée même sans fiche */
+  target?: boolean;
 }
+
+/** Date du comptage OpenStreetMap des zones (osmGolfs) */
+export const OSM_SURVEY_DATE = '2026-12-02';
 
 /** Zones suivies (la première qui contient le golf l'emporte) */
 export const ZONES: Zone[] = [
@@ -22,9 +29,16 @@ export const ZONES: Zone[] = [
   { name: 'Genève / Léman / Annecy', country: 'CH', box: [45.7, 46.8, 5.5, 7.2] },
   { name: 'Gand / Flandres', country: 'BE', box: [50.5, 51.8, 2.5, 4.5] },
   { name: 'Costa del Sol / Andalousie', country: 'ES', box: [36, 37.6, -6.6, -3.3] },
-  { name: 'Majorque', country: 'ES', box: [39.2, 40.0, 2.3, 3.5] },
-  { name: 'Algarve', country: 'PT', box: [36.9, 37.5, -9.0, -7.39] },
-  { name: 'Nord du Maroc', country: 'MA', box: [35, 36, -6.6, -4.5] },
+  { name: 'Majorque', country: 'ES', box: [39.2, 40.0, 2.3, 3.5], osmGolfs: 22, target: true },
+  { name: 'Algarve', country: 'PT', box: [36.9, 37.5, -9.0, -7.39], osmGolfs: 41, target: true },
+  { name: 'Costa Blanca', country: 'ES', box: [37.8, 38.95, -1.2, 0.25], osmGolfs: 35, target: true },
+  { name: 'Belek', country: 'TR', box: [36.7, 37.0, 30.6, 31.5], osmGolfs: 12, target: true },
+  { name: 'Maroc', country: 'MA', box: [27.5, 36.0, -13.5, -1.0], osmGolfs: 40, target: true },
+  { name: 'Irlande (île entière)', country: 'IE', box: [51.4, 55.4, -10.6, -5.4], osmGolfs: 437, target: true },
+  { name: 'Écosse', country: 'GB', box: [54.6, 58.8, -7.7, -1.6], osmGolfs: 689, target: true },
+  { name: 'Floride', country: 'US', box: [24.4, 31.0, -87.7, -80.0], osmGolfs: 922, target: true },
+  { name: 'Arizona', country: 'US', box: [31.3, 37.0, -114.8, -109.0], osmGolfs: 378, target: true },
+  { name: 'Thaïlande', country: 'TH', box: [5.6, 20.5, 97.3, 105.7], osmGolfs: 225, target: true },
 ];
 
 export type LiveEngine = 'golfmanager' | 'teeone' | 'rioreal' | 'other' | 'none';
@@ -53,6 +67,8 @@ export interface CoverageRegion {
   golfs: number;
   /** Prix affiché : relevé (grille officielle, moteur du club, plateforme) ou lu en temps réel */
   withPrice: number;
+  /** Prix relevé à la main (grille, moteur du club ou plateforme), hors temps réel seul */
+  manualPrice: number;
   officialGrid: number;
   clubOnline: number;
   platform: number;
@@ -62,6 +78,8 @@ export interface CoverageRegion {
   engines: Record<LiveEngine, number>;
   oldestUpdate: string | null;
   newestUpdate: string | null;
+  /** Golfs recensés par OpenStreetMap dans la zone (null : zone non comptée) */
+  osmGolfs: number | null;
   /** Fiches dont le dernier relevé date de plus de 6 mois */
   stale: number;
 }
@@ -70,6 +88,7 @@ export interface CoverageReport {
   generatedAt: string;
   totals: { golfs: number; withPrice: number; bookingLink: number; live: number; regions: number; stale: number };
   regions: CoverageRegion[];
+  osmSurveyDate: string;
   /** Relevés automatiques sur les sites officiels (golfs hors fiches relevées) encore en cache */
   autoScans: { scanned: number; withPrice: number };
 }
@@ -84,26 +103,29 @@ export async function coverageReport(): Promise<CoverageReport> {
   );
   const staleBefore = new Date(Date.now() - STALE_DAYS * 86_400_000).toISOString().slice(0, 10);
   const byName = new Map<string, CoverageRegion>();
+  const empty = (z: Zone | null): CoverageRegion => ({
+    name: z?.name ?? 'Autres (hors zones suivies)',
+    country: z?.country ?? '',
+    golfs: 0,
+    withPrice: 0,
+    manualPrice: 0,
+    officialGrid: 0,
+    clubOnline: 0,
+    platform: 0,
+    bookingLink: 0,
+    live: 0,
+    engines: { golfmanager: 0, teeone: 0, rioreal: 0, other: 0, none: 0 },
+    oldestUpdate: null,
+    newestUpdate: null,
+    osmGolfs: z?.osmGolfs ?? null,
+    stale: 0,
+  });
+  // Destinations ciblées : présentes dans le rapport même sans fiche (couverture 0 %)
+  for (const z of ZONES) if (z.target) byName.set(z.name, empty(z));
   for (const g of golfs) {
     const z = zoneOf(g.lat!, g.lon!);
     const name = z?.name ?? 'Autres (hors zones suivies)';
-    const r =
-      byName.get(name) ??
-      ({
-        name,
-        country: z?.country ?? '',
-        golfs: 0,
-        withPrice: 0,
-        officialGrid: 0,
-        clubOnline: 0,
-        platform: 0,
-        bookingLink: 0,
-        live: 0,
-        engines: { golfmanager: 0, teeone: 0, rioreal: 0, other: 0, none: 0 },
-        oldestUpdate: null,
-        newestUpdate: null,
-        stale: 0,
-      } satisfies CoverageRegion);
+    const r = byName.get(name) ?? empty(z);
     byName.set(name, r);
     let offers: { platform?: string; amount?: number | null }[] = [];
     try {
@@ -121,6 +143,7 @@ export async function coverageReport(): Promise<CoverageReport> {
     if (plat) r.platform++;
     // Prix affiché : relevé (grille, moteur du club, plateforme) ou lu en direct sur le moteur du club
     if (grid || online || plat || engine === 'golfmanager') r.withPrice++;
+    if (grid || online || plat) r.manualPrice++;
     if (g.booking_url) r.bookingLink++;
     if (engine === 'golfmanager') r.live++;
     r.engines[engine]++;
@@ -143,7 +166,8 @@ export async function coverageReport(): Promise<CoverageReport> {
 
   return {
     generatedAt: new Date().toISOString(),
-    totals: { golfs: sum('golfs'), withPrice: sum('withPrice'), bookingLink: sum('bookingLink'), live: sum('live'), stale: sum('stale'), regions: regions.filter((r) => r.country).length },
+    totals: { golfs: sum('golfs'), withPrice: sum('withPrice'), bookingLink: sum('bookingLink'), live: sum('live'), stale: sum('stale'), regions: regions.filter((r) => r.country && r.golfs > 0).length },
+    osmSurveyDate: OSM_SURVEY_DATE,
     regions,
     autoScans: { scanned: auto?.scanned ?? 0, withPrice: auto?.priced ?? 0 },
   };

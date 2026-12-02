@@ -41,20 +41,44 @@ export const ZONES: Zone[] = [
   { name: 'Thaïlande', country: 'TH', box: [5.6, 20.5, 97.3, 105.7], osmGolfs: 225, target: true },
 ];
 
-export type LiveEngine = 'golfmanager' | 'teeone' | 'rioreal' | 'other' | 'none';
+/** Moteurs de réservation reconnus d'après l'adresse du lien « Réserver » (le premier qui correspond l'emporte) */
+const ENGINE_DEFS: { id: string; label: string; live?: boolean; match: (host: string) => boolean }[] = [
+  { id: 'golfmanager', label: 'Golfmanager (temps réel)', live: true, match: isLiveGolfmanagerHost },
+  { id: 'golfmanager_eu', label: 'Golfmanager eu./uk. (robots interdits)', match: (h) => h === 'eu.golfmanager.com' || h === 'uk.golfmanager.com' },
+  { id: 'teeone', label: 'TeeOne', match: (h) => h.endsWith('teeone.golf') },
+  { id: 'imaster', label: 'iMaster', match: (h) => h.endsWith('imaster.golf') },
+  { id: 'chronogolf', label: 'Chronogolf (Lightspeed)', match: (h) => /(^|\.)chronogolf\.(com|fr|ca)$/.test(h) },
+  { id: 'teeitup', label: 'TeeItUp', match: (h) => /(^|\.)teeitup\.(com|golf)$/.test(h) },
+  { id: 'golfnow', label: 'GolfNow (moteur)', match: (h) => h.endsWith('golfnow.com') },
+  { id: 'quick18', label: 'Quick18', match: (h) => h.endsWith('quick18.com') },
+  { id: 'ezlinks', label: 'EZLinks', match: (h) => h.endsWith('ezlinks.com') },
+  { id: 'foreup', label: 'foreUP', match: (h) => h.endsWith('foreupsoftware.com') },
+  { id: 'brs', label: 'BRS Golf', match: (h) => h.endsWith('brsgolf.com') },
+  { id: 'cps', label: 'Club Prophet (CPS)', match: (h) => h.endsWith('cps.golf') },
+  { id: 'golfswitch', label: 'GolfSwitch', match: (h) => h.endsWith('golfswitch.com') },
+  { id: 'rioreal', label: 'Río Real (moteur propre)', match: (h) => h === 'reservas-golf.rioreal.com' },
+  { id: 'club_engine', label: 'Moteur propre du club', match: (h) => /^(book|booking|reservas?\d*|tee-?times?)\./.test(h) },
+  { id: 'website', label: 'Site du club (sans moteur)', match: () => true },
+];
+/** Plateformes de réservation dont un prix est relevé dans les fiches */
+const PLATFORM_DEFS = [
+  { id: 'greenfee365', label: 'greenfee365' },
+  { id: 'leadingcourses', label: 'Leading Courses' },
+  { id: 'golfscape', label: 'Golfscape' },
+  { id: 'golfnow', label: 'GolfNow (plateforme)' },
+];
+
+export type LiveEngine = string;
 
 export function engineOf(url: string | null): LiveEngine {
   if (!url) return 'none';
   let host = '';
   try {
-    host = new URL(url).hostname;
+    host = new URL(url).hostname.toLowerCase();
   } catch {
-    return 'other';
+    return 'website';
   }
-  if (isLiveGolfmanagerHost(host)) return 'golfmanager';
-  if (host === 'open.teeone.golf') return 'teeone';
-  if (host === 'reservas-golf.rioreal.com') return 'rioreal';
-  return 'other';
+  return ENGINE_DEFS.find((e) => e.match(host))!.id;
 }
 
 export function zoneOf(lat: number, lon: number): Zone | null {
@@ -75,7 +99,10 @@ export interface CoverageRegion {
   bookingLink: number;
   /** Prix et créneaux du jour lus en direct sur le moteur du club */
   live: number;
-  engines: Record<LiveEngine, number>;
+  /** Golfs par moteur de réservation (identifiant de ENGINE_DEFS, ou « none » sans lien) */
+  engines: Record<string, number>;
+  /** Golfs dont une offre de la plateforme est relevée */
+  platforms: Record<string, number>;
   oldestUpdate: string | null;
   newestUpdate: string | null;
   /** Golfs recensés par OpenStreetMap dans la zone (null : zone non comptée) */
@@ -89,6 +116,8 @@ export interface CoverageReport {
   totals: { golfs: number; withPrice: number; bookingLink: number; live: number; regions: number; stale: number };
   regions: CoverageRegion[];
   osmSurveyDate: string;
+  engineDefs: { id: string; label: string; live: boolean }[];
+  platformDefs: { id: string; label: string }[];
   /** Relevés automatiques sur les sites officiels (golfs hors fiches relevées) encore en cache */
   autoScans: { scanned: number; withPrice: number };
 }
@@ -114,7 +143,8 @@ export async function coverageReport(): Promise<CoverageReport> {
     platform: 0,
     bookingLink: 0,
     live: 0,
-    engines: { golfmanager: 0, teeone: 0, rioreal: 0, other: 0, none: 0 },
+    engines: {},
+    platforms: {},
     oldestUpdate: null,
     newestUpdate: null,
     osmGolfs: z?.osmGolfs ?? null,
@@ -146,7 +176,8 @@ export async function coverageReport(): Promise<CoverageReport> {
     if (grid || online || plat) r.manualPrice++;
     if (g.booking_url) r.bookingLink++;
     if (engine === 'golfmanager') r.live++;
-    r.engines[engine]++;
+    r.engines[engine] = (r.engines[engine] ?? 0) + 1;
+    for (const p of new Set(offers.filter((o) => o.platform && o.platform !== 'club_online').map((o) => o.platform!))) r.platforms[p] = (r.platforms[p] ?? 0) + 1;
     const d = g.price_updated_at?.slice(0, 10) ?? null;
     if (d) {
       if (!r.oldestUpdate || d < r.oldestUpdate) r.oldestUpdate = d;
@@ -168,6 +199,8 @@ export async function coverageReport(): Promise<CoverageReport> {
     generatedAt: new Date().toISOString(),
     totals: { golfs: sum('golfs'), withPrice: sum('withPrice'), bookingLink: sum('bookingLink'), live: sum('live'), stale: sum('stale'), regions: regions.filter((r) => r.country && r.golfs > 0).length },
     osmSurveyDate: OSM_SURVEY_DATE,
+    engineDefs: [...ENGINE_DEFS.map((e) => ({ id: e.id, label: e.label, live: !!e.live })), { id: 'none', label: 'Aucun lien', live: false }],
+    platformDefs: PLATFORM_DEFS,
     regions,
     autoScans: { scanned: auto?.scanned ?? 0, withPrice: auto?.priced ?? 0 },
   };

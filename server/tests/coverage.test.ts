@@ -11,7 +11,12 @@ test('couverture : chaque golf relevé tombe dans une région suivie', () => {
 test('couverture : moteurs de réservation reconnus', () => {
   assert.equal(engineOf('https://cabopino.golfmanager.com/consumer/ebookings'), 'golfmanager');
   assert.equal(engineOf('https://open.teeone.golf/es/arqueros/disponibilidad?rec=54'), 'teeone');
-  assert.equal(engineOf('https://evil.golfmanager.com.example.org/'), 'other');
+  assert.equal(engineOf('https://evil.golfmanager.com.example.org/'), 'website');
+  assert.equal(engineOf('https://eu.golfmanager.com/quintadolago/consumer/book'), 'golfmanager_eu');
+  assert.equal(engineOf('https://open.imaster.golf/es/alcaidesa'), 'imaster');
+  assert.equal(engineOf('https://book.pestanagolf.com/golf'), 'club_engine');
+  assert.equal(engineOf('https://desert-hills-golf-course.book.teeitup.golf/'), 'teeitup');
+  assert.equal(engineOf('https://www.golfgeneve.ch/'), 'website');
   assert.equal(engineOf(null), 'none');
 });
 

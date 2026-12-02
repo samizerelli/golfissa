@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Map as MapIcon, RefreshCw } from 'lucide-react';
 import { Button, cx, Notice } from '../../components/ui';
-import { api, type AdminCoverageRegion } from '../../lib/api';
+import { api } from '../../lib/api';
 
 function flag(code: string) {
   return /^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...[...code].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '🌍';
@@ -32,14 +32,6 @@ function fmtDate(d: string | null) {
   return d ? new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
 }
 
-const ENGINE_LABEL: Record<keyof AdminCoverageRegion['engines'], string> = {
-  golfmanager: 'Golfmanager (temps réel)',
-  teeone: 'TeeOne',
-  rioreal: 'Río Real',
-  other: 'Autre moteur / site du club',
-  none: 'Aucun lien',
-};
-
 function Kpi({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
   return (
     <div className="frost rounded-[20px] p-4">
@@ -66,8 +58,11 @@ export function AdminCoverage() {
   const manual = c.regions.reduce((s, r) => s + r.manualPrice, 0);
   const liveOnly = c.totals.withPrice - manual;
   const noPrice = c.totals.golfs - c.totals.withPrice;
-  const engines = Object.keys(ENGINE_LABEL) as (keyof AdminCoverageRegion['engines'])[];
-  const engineTotals = engines.map((e) => [e, c.regions.reduce((s, r) => s + r.engines[e], 0)] as const);
+  // Moteurs et plateformes présents dans au moins une fiche ; les autres, reconnus mais absents, sont cités sous le tableau
+  const totalOf = (k: 'engines' | 'platforms', id: string) => c.regions.reduce((s, r) => s + (r[k][id] ?? 0), 0);
+  const engines = c.engineDefs.filter((e) => totalOf('engines', e.id) > 0);
+  const platforms = c.platformDefs.filter((p) => totalOf('platforms', p.id) > 0);
+  const absent = [...c.engineDefs.filter((e) => e.id !== 'none' && totalOf('engines', e.id) === 0), ...c.platformDefs.filter((p) => totalOf('platforms', p.id) === 0)].map((e) => e.label);
 
   return (
     <div className="space-y-4">
@@ -207,15 +202,35 @@ export function AdminCoverage() {
 
       <section className="glass glass-rounded space-y-3 p-5">
         <h2 className="text-lg font-semibold">Moteurs de réservation des golfs relevés</h2>
-        <p className="text-xs text-muted">Un moteur relié en direct apporte d’un coup prix et créneaux pour tous ses clubs.</p>
+        <p className="text-xs text-muted">
+          Moteur repéré d’après le lien « Réserver » de chaque fiche, et plateformes dont un prix est relevé. Un moteur relié en direct apporte d’un coup prix et
+          créneaux pour tous ses clubs.
+        </p>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="border-b border-line text-left text-xs text-muted">
-              <tr>
-                <th className="py-1.5 pr-3">Région</th>
+            <thead className="text-left text-xs text-muted">
+              <tr className="border-b border-line/60">
+                <th className="py-1.5 pr-3" rowSpan={2}>
+                  Région
+                </th>
+                <th className="px-2 py-1.5 text-center" colSpan={engines.length}>
+                  Moteur de réservation (lien « Réserver »)
+                </th>
+                {platforms.length > 0 && (
+                  <th className="border-l border-line px-2 py-1.5 text-center" colSpan={platforms.length}>
+                    Plateformes (prix relevé)
+                  </th>
+                )}
+              </tr>
+              <tr className="border-b border-line">
                 {engines.map((e) => (
-                  <th key={e} className="px-2 py-1.5 text-right">
-                    {ENGINE_LABEL[e]}
+                  <th key={e.id} className={cx('px-2 py-1.5 text-right', e.live && 'text-fairway-700 dark:text-fairway-300')}>
+                    {e.label}
+                  </th>
+                ))}
+                {platforms.map((p, i) => (
+                  <th key={p.id} className={cx('px-2 py-1.5 text-right', i === 0 && 'border-l border-line')}>
+                    {p.label}
                   </th>
                 ))}
               </tr>
@@ -223,27 +238,43 @@ export function AdminCoverage() {
             <tbody className="divide-y divide-line tabular-nums">
               {listed.map((r) => (
                 <tr key={r.name}>
-                  <td className="py-2 pr-3 font-medium">
+                  <td className="min-w-44 py-2 pr-3 font-medium">
                     {flag(r.country)} {r.name}
                   </td>
                   {engines.map((e) => (
-                    <td key={e} className={cx('px-2 py-2 text-right', r.engines[e] ? '' : 'text-muted')}>
-                      {r.engines[e] || '·'}
+                    <td key={e.id} className={cx('px-2 py-2 text-right', r.engines[e.id] ? (e.live ? 'font-semibold text-fairway-700 dark:text-fairway-300' : '') : 'text-muted')}>
+                      {r.engines[e.id] || '·'}
+                    </td>
+                  ))}
+                  {platforms.map((p, i) => (
+                    <td key={p.id} className={cx('px-2 py-2 text-right', i === 0 && 'border-l border-line', r.platforms[p.id] ? '' : 'text-muted')}>
+                      {r.platforms[p.id] || '·'}
                     </td>
                   ))}
                 </tr>
               ))}
               <tr className="border-t-2 border-line font-semibold">
                 <td className="py-2 pr-3">Total</td>
-                {engineTotals.map(([e, n]) => (
-                  <td key={e} className="px-2 py-2 text-right">
-                    {n}
+                {engines.map((e) => (
+                  <td key={e.id} className="px-2 py-2 text-right">
+                    {totalOf('engines', e.id)}
+                  </td>
+                ))}
+                {platforms.map((p, i) => (
+                  <td key={p.id} className={cx('px-2 py-2 text-right', i === 0 && 'border-l border-line')}>
+                    {totalOf('platforms', p.id)}
                   </td>
                 ))}
               </tr>
             </tbody>
           </table>
         </div>
+        {absent.length > 0 && (
+          <p className="text-xs text-muted">
+            Aussi reconnus, mais aucun golf relevé pour l’instant : {absent.join(', ')}. « Moteur propre du club » : moteur maison du club (ex. book.pestanagolf.com).
+            « Golfmanager eu./uk. » : clubs hébergés sur une adresse partagée qui interdit les robots, donc jamais interrogés en temps réel.
+          </p>
+        )}
       </section>
     </div>
   );

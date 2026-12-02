@@ -272,7 +272,8 @@ export interface AdminCoverageRegion {
   platform: number;
   bookingLink: number;
   live: number;
-  engines: Record<'golfmanager' | 'teeone' | 'rioreal' | 'other' | 'none', number>;
+  engines: Record<string, number>;
+  platforms: Record<string, number>;
   oldestUpdate: string | null;
   newestUpdate: string | null;
   osmGolfs: number | null;
@@ -284,6 +285,8 @@ export interface AdminCoverage {
   totals: { golfs: number; withPrice: number; bookingLink: number; live: number; regions: number; stale: number };
   regions: AdminCoverageRegion[];
   osmSurveyDate: string;
+  engineDefs: { id: string; label: string; live: boolean }[];
+  platformDefs: { id: string; label: string }[];
   autoScans: { scanned: number; withPrice: number };
 }
 

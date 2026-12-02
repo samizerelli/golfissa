@@ -322,3 +322,11 @@ test('dirham marocain : « DH » sur un site .ma = MAD (jamais converti), « Dhs
   const { CURRENCIES } = await import('../../shared/types.ts');
   assert.ok((CURRENCIES as readonly string[]).includes('MAD'));
 });
+
+test('baht thaïlandais : « 2,500 THB » et « ฿1,800 » lus en THB, jamais convertis', async () => {
+  const { findPrices } = await import('../services/siteExtract.ts');
+  const f = findPrices('Green fee 18 holes: 2,500 THB | Twilight 9 holes: ฿1,200', 'https://www.golf-example.co.th/rates');
+  assert.deepEqual(f.map((x) => [x.amount, x.currency]), [[2500, 'THB'], [1200, 'THB']]);
+  const eur = findPrices('Green fee 18 trous : 45,50 €', 'https://example.test');
+  assert.deepEqual(eur.map((x) => x.amount), [45.5]);
+});

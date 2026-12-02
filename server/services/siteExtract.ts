@@ -75,6 +75,9 @@ const CURRENCY: Record<string, Currency> = {
   aed: 'AED',
   dhs: 'AED',
   mad: 'MAD',
+  thb: 'THB',
+  '฿': 'THB',
+  baht: 'THB',
 };
 
 /** « DH », « Dhs » : dirham marocain sur un site marocain (.ma), dirham émirati ailleurs */
@@ -90,7 +93,7 @@ function dirhamOf(raw: string, sourceUrl: string): Currency | null {
 }
 
 /** Montant plausible pour un green fee dans la devise publiée */
-const RANGE: Partial<Record<Currency, [number, number]>> = { AED: [40, 4000], MAD: [50, 10000] };
+const RANGE: Partial<Record<Currency, [number, number]>> = { AED: [40, 4000], MAD: [50, 10000], THB: [300, 20000] };
 
 
 /** Détecte le nombre de trous principal mentionné sur le site (36, 27, 18 ou 9). */
@@ -164,9 +167,11 @@ function classify(label: string, before: string, near = ''): Pick<PriceFinding, 
 /** Montants avec devise + libellé qui les précède (« Greenfee 18 hoyos + buggy: 139€ »). */
 export function findPrices(text: string, sourceUrl: string): PriceFinding[] {
   const out: PriceFinding[] = [];
-  const re = /(?:(€|£|\$|CHF|EUR|USD|GBP|AED|DHS|MAD)\s?(\d{1,5}(?:[.,]\d{1,2})?))|(?:(\d{1,5}(?:[.,]\d{1,2})?)\s?(€|£|\$|CHF|EUR|USD|GBP|AED|DHS|MAD|DH\b|euros|Fr\.))/gi;
+  const re = /(?:(€|£|\$|฿|CHF|EUR|USD|GBP|AED|DHS|MAD|THB)\s?(\d{1,2},\d{3}|\d{1,5}(?:[.,]\d{1,2})?))|(?:(\d{1,2},\d{3}|\d{1,5}(?:[.,]\d{1,2})?)\s?(€|£|\$|฿|CHF|EUR|USD|GBP|AED|DHS|MAD|THB|baht|DH\b|euros|Fr\.))/gi;
   for (const m of text.matchAll(re)) {
-    const num = (m[2] ?? m[3]).replace(',', '.');
+    // « 2,500 » : séparateur de milliers (bahts…), « 45,50 » : décimales
+    const rawNum = m[2] ?? m[3];
+    const num = /^\d{1,2},\d{3}$/.test(rawNum) ? rawNum.replace(',', '') : rawNum.replace(',', '.');
     const sym = m[1] ?? m[4];
     const dirham = dirhamOf(sym, sourceUrl);
     if (!dirham && /^dh$/i.test(sym)) continue;

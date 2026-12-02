@@ -1,7 +1,7 @@
 // Types partagés entre le serveur et le client.
 
 /** Devises des tarifs, toujours affichés tels que publiés par le club ou la plateforme (jamais convertis) */
-export const CURRENCIES = ['EUR', 'CHF', 'USD', 'GBP', 'AED', 'MAD'] as const;
+export const CURRENCIES = ['EUR', 'CHF', 'USD', 'GBP', 'AED', 'MAD', 'THB'] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
 export const RADII_KM = [10, 25, 50, 100] as const;

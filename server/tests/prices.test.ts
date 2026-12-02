@@ -254,6 +254,7 @@ test('prix en temps réel (Golfmanager) : jamais un tarif junior ni un pack, 18 
       { name: 'PACK 2 GF 18H + BUGGY', tags: ['18holes'], price: 96, min: 2, max: 4, onlyPackage: false },
       { name: 'Green Fee 9H Buggy Incl.', tags: ['9holes'], price: 79, min: 1, max: 4 },
       { name: 'Green Fee 18H', tags: ['18holes'], price: 80, min: 1, max: 4 },
+      { name: '26 GF Jnr 18 Holes - Online', tags: [], price: 27, min: 1, max: 4 },
     ],
   });
   const realFetch = globalThis.fetch;

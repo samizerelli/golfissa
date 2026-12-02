@@ -99,7 +99,7 @@ export function findHoles(text: string): number | null {
  * comme green fee, sinon un « 9 trous junior » à 15 € s'afficherait comme le prix du parcours.
  */
 export const SPECIAL_RATE =
-  /(junior|juvenil|j[oó]venes|jeunes?\b|youth|jugend|kinder|kids?\b|niñ|nino|infantil|menores|enfant|child|cadete|alevin|benjam|jeugd|student|estudiant|étudiant|[eé]tudiant|universit|sub-?\s?\d{2}|under\s?\d{2}|u\s?-?1[0-9]\b|moins de \d{2}|menos de \d{2}|< ?\d{2} ?(?:años|ans|years)|senior|pro\b|profesional|socio|member|lid|abonn|abono|annual|anual|bono|block|ticket|carnet|pack|torneo|tournament|alquiler de taquilla|locker|residen|federad)/;
+  /(junior|\bjn?r\b|juvenil|j[oó]venes|jeunes?\b|youth|jugend|kinder|kids?\b|niñ|nino|infantil|menores|enfant|child|cadete|alevin|benjam|jeugd|student|estudiant|étudiant|[eé]tudiant|universit|sub-?\s?\d{2}|under\s?\d{2}|u\s?-?1[0-9]\b|moins de \d{2}|menos de \d{2}|< ?\d{2} ?(?:años|ans|years)|senior|pro\b|profesional|socio|member|lid|abonn|abono|annual|anual|bono|block|ticket|carnet|pack|torneo|tournament|alquiler de taquilla|locker|residen|federad)/;
 
 /** Fin de la dernière occurrence d'un motif dans un texte (-1 si absent) */
 function lastMatch(re: RegExp, text: string) {

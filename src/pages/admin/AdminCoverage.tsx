@@ -16,8 +16,14 @@ function pct(n: number, d: number) {
 
 function Cell({ n, d, strong, last }: { n: number; d: number; strong?: boolean; last?: boolean }) {
   return (
-    <td className={cx(last ? 'py-2 pl-2' : 'px-2 py-2', 'text-right', strong && 'font-semibold text-fairway-700 dark:text-fairway-300')}>
-      {n} <span className="text-xs text-muted">({pct(n, d)})</span>
+    <td className={cx(last ? 'py-2 pl-2' : 'px-2 py-2', 'text-right whitespace-nowrap', strong && 'font-semibold text-fairway-700 dark:text-fairway-300')}>
+      {d ? (
+        <>
+          {n} <span className="text-xs text-muted">({pct(n, d)})</span>
+        </>
+      ) : (
+        '—'
+      )}
     </td>
   );
 }
@@ -51,7 +57,11 @@ export function AdminCoverage() {
   if (q.isLoading) return <div className="skeleton h-48 w-full rounded-[24px]" aria-hidden />;
   if (q.error || !c) return <Notice tone="error">Impossible de charger la couverture.</Notice>;
   const listed = c.regions.filter((r) => r.golfs > 0);
-  const counted = c.regions.filter((r) => r.osmGolfs != null).sort((a, b) => b.withPrice / b.osmGolfs! - a.withPrice / a.osmGolfs! || b.osmGolfs! - a.osmGolfs!);
+  // Une seule table : régions relevées (par nombre de golfs), puis destinations ciblées pas encore relevées (par taille)
+  const rows = [...listed, ...c.regions.filter((r) => r.golfs === 0 && r.osmGolfs != null).sort((a, b) => b.osmGolfs! - a.osmGolfs!)];
+  const counted = c.regions.filter((r) => r.osmGolfs != null);
+  const countedPriced = counted.reduce((s, r) => s + r.withPrice, 0);
+  const countedOsm = counted.reduce((s, r) => s + r.osmGolfs!, 0);
   const maxGolfs = Math.max(1, ...listed.map((r) => r.golfs));
   const manual = c.regions.reduce((s, r) => s + r.manualPrice, 0);
   const liveOnly = c.totals.withPrice - manual;
@@ -93,20 +103,45 @@ export function AdminCoverage() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="border-b border-line text-left text-xs text-muted">
-              <tr>
-                <th className="py-1.5 pr-3">Région</th>
-                <th className="px-2 py-1.5 text-right">Golfs</th>
-                <th className="px-2 py-1.5 text-right">% du total</th>
-                <th className="px-2 py-1.5 text-right">Prix affiché</th>
-                <th className="px-2 py-1.5 text-right">Lien de réservation</th>
-                <th className="py-1.5 pl-2 text-right">Temps réel</th>
+            <thead className="text-left text-xs text-muted">
+              <tr className="border-b border-line/60">
+                <th className="py-1.5 pr-3" rowSpan={2}>
+                  Région
+                </th>
+                <th className="px-2 py-1.5 text-right" rowSpan={2}>
+                  Golfs relevés
+                </th>
+                <th className="px-2 py-1.5 text-right" rowSpan={2}>
+                  % du total
+                </th>
+                <th className="px-2 py-1.5 text-center" colSpan={2}>
+                  Part de la région déjà relevée
+                </th>
+                <th className="px-2 py-1.5 text-center" colSpan={3}>
+                  D’où viennent les prix
+                </th>
+                <th className="px-2 py-1.5 text-right" rowSpan={2}>
+                  Prix affiché
+                </th>
+                <th className="px-2 py-1.5 text-right" rowSpan={2}>
+                  Lien de réservation
+                </th>
+                <th className="py-1.5 pl-2 text-right" rowSpan={2}>
+                  Temps réel
+                </th>
+              </tr>
+              <tr className="border-b border-line">
+                <th className="px-2 py-1.5 text-right">Relevés / golfs de la région¹</th>
+                <th className="px-2 py-1.5 text-right">Couverture²</th>
+                <th className="px-2 py-1.5 text-right">Relevé à la main³</th>
+                <th className="px-2 py-1.5 text-right">Temps réel seul⁴</th>
+                <th className="px-2 py-1.5 text-right">Sans prix</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line tabular-nums">
-              {listed.map((r) => (
-                <tr key={r.name}>
-                  <td className="py-2 pr-3">
+              {rows.map((r) => (
+                <tr key={r.name} className={cx(r.golfs === 0 && 'text-muted')}>
+                  <td className="min-w-44 py-2 pr-3">
                     <div className="font-medium">
                       {flag(r.country)} {r.name}
                     </div>
@@ -115,7 +150,14 @@ export function AdminCoverage() {
                     </div>
                   </td>
                   <td className="px-2 py-2 text-right font-semibold">{r.golfs}</td>
-                  <td className="px-2 py-2 text-right text-muted">{pct(r.golfs, c.totals.golfs)}</td>
+                  <td className="px-2 py-2 text-right whitespace-nowrap text-muted">{pct(r.golfs, c.totals.golfs)}</td>
+                  <td className="px-2 py-2 text-right whitespace-nowrap">{r.osmGolfs != null ? `${r.withPrice} / ${r.osmGolfs}` : '—'}</td>
+                  <td className={cx('px-2 py-2 text-right font-semibold whitespace-nowrap', r.osmGolfs != null && r.withPrice > 0 && 'text-fairway-700 dark:text-fairway-300')}>
+                    {r.osmGolfs != null ? pct(r.withPrice, r.osmGolfs) : '—'}
+                  </td>
+                  <Cell n={r.manualPrice} d={r.golfs} />
+                  <Cell n={r.withPrice - r.manualPrice} d={r.golfs} />
+                  <Cell n={r.golfs - r.withPrice} d={r.golfs} />
                   <Cell n={r.withPrice} d={r.golfs} />
                   <Cell n={r.bookingLink} d={r.golfs} />
                   <Cell n={r.live} d={r.golfs} strong={r.live > 0} last />
@@ -125,6 +167,13 @@ export function AdminCoverage() {
                 <td className="py-2 pr-3">TOTAL</td>
                 <td className="px-2 py-2 text-right">{c.totals.golfs}</td>
                 <td className="px-2 py-2 text-right">100 %</td>
+                <td className="px-2 py-2 text-right">
+                  {countedPriced} / {countedOsm}
+                </td>
+                <td className="px-2 py-2 text-right">{pct(countedPriced, countedOsm)}</td>
+                <Cell n={manual} d={c.totals.golfs} />
+                <Cell n={liveOnly} d={c.totals.golfs} />
+                <Cell n={noPrice} d={c.totals.golfs} />
                 <Cell n={c.totals.withPrice} d={c.totals.golfs} />
                 <Cell n={c.totals.bookingLink} d={c.totals.golfs} />
                 <Cell n={c.totals.live} d={c.totals.golfs} last />
@@ -132,82 +181,29 @@ export function AdminCoverage() {
             </tbody>
           </table>
         </div>
+        <div className="space-y-1.5 border-t border-line pt-2 text-xs text-muted">
+          <p>
+            <strong>¹ Relevés / golfs de la région.</strong> <em>Relevés</em> : golfs de la région présents dans les fiches GolFissa avec un prix (relevé à la main sur une
+            source officielle ou lu en temps réel sur le moteur du club). <em>Golfs de la région</em> : tous les golfs recensés par OpenStreetMap dans la zone au{' '}
+            {fmtDate(c.osmSurveyDate)} ; ils apparaissent déjà sur la carte de l’app, mais sans prix. Le total ne compte que les régions dont le nombre de golfs est connu.
+          </p>
+          <p>
+            <strong>² Couverture = Relevés ÷ Golfs de la région</strong> : part des golfs de la destination pour lesquels l’utilisateur voit un prix. Ordre de grandeur :
+            OpenStreetMap compte parfois un club plusieurs fois (un objet par parcours) et inclut quelques parcours privés ou practices, donc la couverture réelle est un peu
+            plus élevée. « — » : région relevée avant ce comptage (pas de total OpenStreetMap).
+          </p>
+          <p>
+            <strong>³ Relevé à la main</strong> : grille officielle du club, prix vu sur son moteur de réservation ou sur une plateforme, avec la date du relevé.{' '}
+            <strong>⁴ Temps réel seul</strong> : aucun prix saisi, le tarif du jour est lu sur le moteur du club à chaque recherche. Les pourcentages de ces colonnes et des
+            trois suivantes sont calculés sur les golfs relevés de la région.
+          </p>
+          <p>
+            Relevés à refaire (plus de 6 mois ou non datés) : <strong className={c.totals.stale ? 'text-amber-600' : ''}>{c.totals.stale}</strong> (
+            {pct(c.totals.stale, c.totals.golfs)}) ; ils ont bien un prix, déjà compté dans « relevé à la main ».
+          </p>
+        </div>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section className="glass glass-rounded space-y-3 p-5">
-          <h2 className="text-lg font-semibold">D’où viennent les prix</h2>
-          <table className="w-full text-sm">
-            <thead className="border-b border-line text-left text-xs text-muted">
-              <tr>
-                <th className="py-1.5 pr-3">Source</th>
-                <th className="px-2 py-1.5 text-right">Golfs</th>
-                <th className="py-1.5 pl-2 text-right">% du total</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line tabular-nums">
-              {[
-                ['Prix relevé à la main (grille officielle, moteur du club ou plateforme)', manual],
-                ['Prix uniquement en temps réel', liveOnly],
-                ['Sans prix', noPrice],
-              ].map(([label, n]) => (
-                <tr key={label as string}>
-                  <td className="py-2 pr-3">{label}</td>
-                  <td className="px-2 py-2 text-right font-semibold">{n}</td>
-                  <td className="py-2 pl-2 text-right text-muted">{pct(n as number, c.totals.golfs)}</td>
-                </tr>
-              ))}
-              <tr className="border-t-2 border-line font-semibold">
-                <td className="py-2 pr-3">TOTAL</td>
-                <td className="px-2 py-2 text-right">{c.totals.golfs}</td>
-                <td className="py-2 pl-2 text-right">100 %</td>
-              </tr>
-            </tbody>
-          </table>
-          <p className="text-xs text-muted">
-            Relevés à refaire (plus de 6 mois ou non datés) : <strong className={c.totals.stale ? 'text-amber-600' : ''}>{c.totals.stale}</strong> (
-            {pct(c.totals.stale, c.totals.golfs)}). Ils ont bien un prix, mais ancien : déjà comptés dans « relevé à la main ».
-          </p>
-        </section>
-
-        <section className="glass glass-rounded space-y-3 p-5">
-          <h2 className="text-lg font-semibold">Part des golfs de chaque région déjà relevée</h2>
-          <table className="w-full text-sm">
-            <thead className="border-b border-line text-left text-xs text-muted">
-              <tr>
-                <th className="py-1.5 pr-3">Région</th>
-                <th className="px-2 py-1.5 text-right">Relevés / golfs de la région¹</th>
-                <th className="py-1.5 pl-2 text-right">Couverture²</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line tabular-nums">
-              {counted.map((r) => (
-                <tr key={r.name}>
-                  <td className="py-2 pr-3 font-medium">
-                    {flag(r.country)} {r.name}
-                  </td>
-                  <td className="px-2 py-2 text-right">
-                    {r.withPrice} / {r.osmGolfs}
-                  </td>
-                  <td className={cx('py-2 pl-2 text-right font-semibold', r.withPrice ? 'text-fairway-700 dark:text-fairway-300' : 'text-muted')}>{pct(r.withPrice, r.osmGolfs ?? 0)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="space-y-1.5 border-t border-line pt-2 text-xs text-muted">
-            <p>
-              <strong>¹ Relevés / golfs de la région.</strong> <em>Relevés</em> : golfs de la région présents dans les fiches GolFissa avec un prix (relevé à la main
-              sur une source officielle ou lu en temps réel sur le moteur du club). <em>Golfs de la région</em> : tous les golfs recensés par OpenStreetMap dans la zone
-              au {fmtDate(c.osmSurveyDate)} ; ils apparaissent déjà sur la carte de l’app, mais sans prix.
-            </p>
-            <p>
-              <strong>² Couverture = Relevés ÷ Golfs de la région</strong> : part des golfs de la destination pour lesquels l’utilisateur voit un prix. Ordre de grandeur :
-              OpenStreetMap compte parfois un club plusieurs fois (un objet par parcours) et inclut quelques parcours privés ou practices, donc la couverture réelle est un peu
-              plus élevée. Les régions relevées avant ce comptage (Costa del Sol, Genève, Gand, Austin, Miami, Dubaï, Abu Dhabi) n’ont pas de total OpenStreetMap.
-            </p>
-          </div>
-        </section>
-      </div>
 
       <section className="glass glass-rounded space-y-3 p-5">
         <h2 className="text-lg font-semibold">Moteurs de réservation des golfs relevés</h2>

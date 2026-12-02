@@ -3912,4 +3912,42 @@ export const CURATED_GOLFS: CuratedGolf[] = [
       { category: 'club_rental', amount: 3000, currency: 'MUR', note: 'Clubs Callaway Elyte, 18 trous' },
     ],
   },
+
+  // Thaïlande (région de Bangkok) — Panya Indra Golf Club : tarifs visiteurs (panyagolf.com/rate-en, consultés le 02/12/2026)
+  {
+    id: 'osm-w31135145',
+    name: 'Panya Indra Golf Club',
+    lat: 13.8294393,
+    lon: 100.6862163,
+    phone: '+66 62 821 3333',
+    website: 'https://www.panyagolf.com/en/',
+    bookingUrl: 'https://www.thailandgolfbooking.com/panya/customer-pny.html',
+    pricingUrl: 'https://www.panyagolf.com/rate-en/',
+    priceUpdatedAt: '2026-12-02',
+    openingHours: 'Tu-Fr 05:30-19:30; Sa,Su 05:30-17:30',
+    prices: [
+      { category: 'green_fee_18', amount: 2400, currency: 'THB', dayType: 'weekday', note: 'Visiteur, semaine (caddie 500 THB et voiturette 1 000 THB en plus ; fermé le lundi)' },
+      { category: 'green_fee_18', amount: 4800, currency: 'THB', dayType: 'weekend', note: 'Visiteur, week-end et jours fériés (après 11:00 : 2 200 THB le samedi, 1 600 THB le dimanche)' },
+      { category: 'buggy', amount: 1000, currency: 'THB', note: 'Voiturette (sur les fairways)' },
+      { category: 'club_rental', amount: 1500, currency: 'THB', note: 'Location de clubs, le set' },
+    ],
+  },
+  // Thai Country Club (Bangna-Trad km 35,5) : tarifs visiteurs (thaicountryclub.com, consultés le 02/12/2026)
+  {
+    id: 'osm-w1263440289',
+    name: 'Thai Country Club',
+    lat: 13.585348,
+    lon: 100.9144784,
+    phone: '+66 38 562 700',
+    email: 'inquiry@thaicountryclub.com',
+    website: 'https://www.thaicountryclub.com/',
+    pricingUrl: 'https://www.thaicountryclub.com/',
+    priceUpdatedAt: '2026-12-02',
+    prices: [
+      { category: 'green_fee_18', amount: 6000, currency: 'THB', dayType: 'weekday', fromDate: '11-01', toDate: '03-31', note: 'Visiteur, semaine, haute saison (novembre à mars) ; fermé le lundi' },
+      { category: 'green_fee_18', amount: 7500, currency: 'THB', dayType: 'weekend', fromDate: '11-01', toDate: '03-31', note: 'Visiteur, week-end et jours fériés, haute saison, l’après-midi uniquement' },
+      { category: 'green_fee_18', amount: 5100, currency: 'THB', dayType: 'weekday', fromDate: '04-01', toDate: '10-31', note: 'Visiteur, semaine, basse saison (avril à octobre) ; fermé le lundi' },
+      { category: 'green_fee_18', amount: 6100, currency: 'THB', dayType: 'weekend', fromDate: '04-01', toDate: '10-31', note: 'Visiteur, week-end et jours fériés, basse saison, l’après-midi uniquement' },
+    ],
+  },
 ];

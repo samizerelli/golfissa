@@ -58,8 +58,10 @@ function selectAutoPrices(findings: PriceFinding[]): PriceRow[] {
   for (const f of findings) {
     if (!f.suggested) continue;
     if (f.category !== 'green_fee_18' && f.category !== 'green_fee_9' && f.category !== 'twilight') continue;
-    const min = f.category === 'green_fee_9' ? 10 : 15;
-    const max = f.category === 'green_fee_9' ? 300 : 600;
+    // Bornes en euros, mises à l'échelle pour les dirhams (AED ≈ 4 pour 1 €, MAD ≈ 11 pour 1 €)
+    const scale = f.currency === 'MAD' ? 11 : f.currency === 'AED' ? 4 : 1;
+    const min = (f.category === 'green_fee_9' ? 10 : 15) * scale;
+    const max = (f.category === 'green_fee_9' ? 300 : 600) * scale;
     if (f.amount < min || f.amount > max) continue;
     const key = `${f.category}|${f.dayType}|${f.season}`;
     const existing = buckets.get(key);

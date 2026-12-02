@@ -44,8 +44,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Ctx>(() => {
     const convert = (amount: number, from: Currency, to: Currency = 'EUR') => {
       if (from === to) return amount;
-      if (!rates) return null;
-      return (amount / rates.rates[from]) * rates.rates[to];
+      const rf = rates?.rates[from];
+      const rt = rates?.rates[to];
+      if (!rf || !rt) return null;
+      return (amount / rf) * rt;
     };
     const fmt = (n: number, c: Currency) =>
       new Intl.NumberFormat(locale, { style: 'currency', currency: c, maximumFractionDigits: n % 1 === 0 || n >= 100 ? 0 : 2 }).format(n);

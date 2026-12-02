@@ -5,7 +5,7 @@ import { isValidOpeningHours } from '../server/lib/validate.ts';
 let errors = 0;
 const fail = (id: string, m: string) => (errors++, console.error(`✗ ${id} : ${m}`));
 // Montant plausible dans la devise publiée par le club (le dirham vaut environ 4 fois moins que l'euro)
-const MAX: Record<string, number> = { AED: 4000 };
+const MAX: Record<string, number> = { AED: 4000, MAD: 10000 };
 const plausible = (amount: number, currency = 'EUR') => amount > 0 && amount < (MAX[currency] ?? 1000);
 for (const g of CURATED_GOLFS) {
   if (g.openingHours && !isValidOpeningHours(g.openingHours)) fail(g.id, `horaires invalides « ${g.openingHours} »`);

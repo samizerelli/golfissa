@@ -312,3 +312,13 @@ test('Golfmanager à plusieurs parcours : « #rt=N » choisit le parcours, et le
   const p = { date: '2027-01-10', timeFrom: '09:00', timeTo: '12:00', players: 2 };
   assert.equal(prefilledBookingUrl('https://arabella.golfmanager.com/consumer/ebookings#rt=3', p).url, 'https://arabella.golfmanager.com/consumer/ebookings?date=2027-01-10#rt=3');
 });
+
+test('dirham marocain : « DH » sur un site .ma = MAD (jamais converti), « Dhs » ailleurs = AED', async () => {
+  const { findPrices } = await import('../services/siteExtract.ts');
+  const ma = findPrices('Green fee 18 trous : 900 DH | 9 trous : 550 Dhs', 'https://www.golf-exemple.ma/tarifs');
+  assert.deepEqual(ma.map((x) => [x.amount, x.currency]), [[900, 'MAD'], [550, 'MAD']]);
+  const ae = findPrices('Green fee 18 holes: 650 Dhs', 'https://www.golf-example.ae/rates');
+  assert.deepEqual(ae.map((x) => [x.amount, x.currency]), [[650, 'AED']]);
+  const { CURRENCIES } = await import('../../shared/types.ts');
+  assert.ok((CURRENCIES as readonly string[]).includes('MAD'));
+});

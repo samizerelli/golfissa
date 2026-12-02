@@ -12,7 +12,16 @@ export async function getRates(): Promise<RatesResponse> {
     const { CHF, USD, GBP } = data.rates;
     if (!CHF || !USD || !GBP) throw new Error('Taux incomplets');
     // Dirham (AED) : parité fixe officielle avec le dollar (1 USD = 3,6725 AED), absente des taux BCE
-    return { base: 'EUR' as const, date: data.date, rates: { EUR: 1, CHF, USD, GBP, AED: USD * 3.6725 } };
+    const rates: RatesResponse['rates'] = { EUR: 1, CHF, USD, GBP, AED: USD * 3.6725 };
+    // Dirham marocain (MAD) : absent des taux BCE ; taux de marché quotidien (open.er-api.com), sans clé.
+    // Ne sert qu'à classer les offres entre elles : un prix en MAD reste toujours affiché en MAD.
+    try {
+      const mad = await fetchJson<{ result?: string; rates?: { MAD?: number } }>('https://open.er-api.com/v6/latest/EUR', { timeoutMs: 6000 });
+      if (mad.result === 'success' && mad.rates?.MAD && mad.rates.MAD > 5 && mad.rates.MAD < 20) rates.MAD = mad.rates.MAD;
+    } catch {
+      /* sans taux, les prix en MAD ne sont pas comparés aux autres devises */
+    }
+    return { base: 'EUR' as const, date: data.date, rates };
   });
   return value;
 }

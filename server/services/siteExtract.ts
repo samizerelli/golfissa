@@ -74,7 +74,23 @@ const CURRENCY: Record<string, Currency> = {
   gbp: 'GBP',
   aed: 'AED',
   dhs: 'AED',
+  mad: 'MAD',
 };
+
+/** « DH », « Dhs » : dirham marocain sur un site marocain (.ma), dirham émirati ailleurs */
+function dirhamOf(raw: string, sourceUrl: string): Currency | null {
+  const r = raw.toLowerCase();
+  if (r === 'mad') return 'MAD';
+  if (r !== 'dhs' && r !== 'dh') return null;
+  try {
+    return new URL(sourceUrl).hostname.endsWith('.ma') ? 'MAD' : r === 'dhs' ? 'AED' : null;
+  } catch {
+    return r === 'dhs' ? 'AED' : null;
+  }
+}
+
+/** Montant plausible pour un green fee dans la devise publiée */
+const RANGE: Partial<Record<Currency, [number, number]>> = { AED: [40, 4000], MAD: [50, 10000] };
 
 
 /** Détecte le nombre de trous principal mentionné sur le site (36, 27, 18 ou 9). */
@@ -148,16 +164,20 @@ function classify(label: string, before: string, near = ''): Pick<PriceFinding, 
 /** Montants avec devise + libellé qui les précède (« Greenfee 18 hoyos + buggy: 139€ »). */
 export function findPrices(text: string, sourceUrl: string): PriceFinding[] {
   const out: PriceFinding[] = [];
-  const re = /(?:(€|£|\$|CHF|EUR|USD|GBP|AED|DHS)\s?(\d{1,4}(?:[.,]\d{1,2})?))|(?:(\d{1,4}(?:[.,]\d{1,2})?)\s?(€|£|\$|CHF|EUR|USD|GBP|AED|DHS|euros|Fr\.))/gi;
+  const re = /(?:(€|£|\$|CHF|EUR|USD|GBP|AED|DHS|MAD)\s?(\d{1,5}(?:[.,]\d{1,2})?))|(?:(\d{1,5}(?:[.,]\d{1,2})?)\s?(€|£|\$|CHF|EUR|USD|GBP|AED|DHS|MAD|DH\b|euros|Fr\.))/gi;
   for (const m of text.matchAll(re)) {
     const num = (m[2] ?? m[3]).replace(',', '.');
-    const rawCur = CURRENCY[(m[1] ?? m[4]).toLowerCase()] ?? 'EUR';
+    const sym = m[1] ?? m[4];
+    const dirham = dirhamOf(sym, sourceUrl);
+    if (!dirham && /^dh$/i.test(sym)) continue;
+    const rawCur = dirham ?? CURRENCY[sym.toLowerCase()] ?? 'EUR';
     let amount = Number(num);
     let cur: PriceFinding['currency'];
     // Montant gardé dans la devise publiée par le club (jamais converti)
-    if (rawCur === 'AED') {
-      if (!Number.isFinite(amount) || amount < 40 || amount > 4000) continue;
-      cur = 'AED';
+    const range = RANGE[rawCur];
+    if (range) {
+      if (!Number.isFinite(amount) || amount < range[0] || amount > range[1]) continue;
+      cur = rawCur;
     } else {
       if (!Number.isFinite(amount) || amount < 5 || amount > 2000) continue;
       cur = rawCur;
@@ -246,13 +266,14 @@ function pricesFromJsonLd(nodes: Record<string, unknown>[], sourceUrl: string): 
       const rec = o as Record<string, unknown>;
       const rawVal = rec.price ?? rec.lowPrice;
       const rawCur = String(rec.priceCurrency ?? '').toLowerCase();
-      const mapped = CURRENCY[rawCur];
+      const mapped = rawCur === 'dhs' || rawCur === 'dh' ? dirhamOf(rawCur, sourceUrl) : CURRENCY[rawCur];
       let amount = Number(rawVal);
       if (!mapped || !Number.isFinite(amount)) continue;
       let currency: PriceFinding['currency'];
-      if (mapped === 'AED') {
-        if (amount < 40 || amount > 4000) continue;
-        currency = 'AED';
+      const range = RANGE[mapped];
+      if (range) {
+        if (amount < range[0] || amount > range[1]) continue;
+        currency = mapped;
       } else {
         if (amount < 10 || amount > 1000) continue;
         currency = mapped;

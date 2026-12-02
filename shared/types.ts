@@ -1,7 +1,7 @@
 // Types partagés entre le serveur et le client.
 
 /** Devises des tarifs, toujours affichés tels que publiés par le club ou la plateforme (jamais convertis) */
-export const CURRENCIES = ['EUR', 'CHF', 'USD', 'GBP', 'AED'] as const;
+export const CURRENCIES = ['EUR', 'CHF', 'USD', 'GBP', 'AED', 'MAD'] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
 export const RADII_KM = [10, 25, 50, 100] as const;
@@ -181,7 +181,8 @@ export interface PlaceSuggestion {
 export interface RatesResponse {
   base: 'EUR';
   date: string | null;
-  rates: Record<Currency, number>;
+  /** Une devise sans taux disponible (ex. dirham marocain si la source est injoignable) n'est simplement pas comparée */
+  rates: Partial<Record<Currency, number>>;
 }
 
 /** Données éditables via l'administration */

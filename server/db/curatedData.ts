@@ -3001,4 +3001,48 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     website: 'https://quintadaria.com/quinta-da-ria-golf-course/',
     bookingUrl: 'https://quintadaria.golfmanager.com/consumer/ebookings',
   },
+
+  // =========================================================================
+  // MAJORQUE (Baléares, Espagne) — moteurs Golfmanager en temps réel (prix et créneaux du jour)
+  // Arabella Golf Mallorca : un moteur pour 3 parcours, « #rt=N » choisit le parcours (1 Son Muntaner, 2 Son Vida, 3 Son Quint)
+  // =========================================================================
+  {
+    id: 'osm-w60140256',
+    name: 'Golf de Son Gual',
+    lat: 39.56614,
+    lon: 2.7995,
+    holes: 18,
+    website: 'https://son-gual.com/',
+    bookingUrl: 'https://songual.golfmanager.com/consumer/ebookings',
+  },
+  {
+    id: 'osm-w51852280',
+    name: 'Golf de Son Muntaner',
+    lat: 39.58276,
+    lon: 2.60499,
+    holes: 18,
+    phone: '+34 971 783 030',
+    website: 'http://www.sonmuntanergolf.com',
+    bookingUrl: 'https://arabella.golfmanager.com/consumer/ebookings#rt=1',
+  },
+  {
+    id: 'osm-r1130271',
+    name: 'Golf de Son Vida',
+    lat: 39.58793,
+    lon: 2.59432,
+    holes: 18,
+    phone: '+34 971 791 210',
+    website: 'http://www.sonvidagolf.com/',
+    bookingUrl: 'https://arabella.golfmanager.com/consumer/ebookings#rt=2',
+  },
+  {
+    id: 'osm-r1654444',
+    name: 'Golf de Son Quint',
+    lat: 39.59553,
+    lon: 2.60313,
+    holes: 18,
+    phone: '+34 971 606 175',
+    website: 'http://sonquintgolf.com/',
+    bookingUrl: 'https://arabella.golfmanager.com/consumer/ebookings#rt=3',
+  },
 ];

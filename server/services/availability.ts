@@ -30,11 +30,11 @@ const minutes = (hhmm: string) => {
   return h * 60 + m;
 };
 
-async function golfmanagerDay(host: string, date: string): Promise<GmSlot[]> {
+async function golfmanagerDay(host: string, date: string, resourceType = 1): Promise<GmSlot[]> {
   const { value } = await cached(
-    `avail:gm4:${host}:${date}`,
+    `avail:gm4:${host}:${resourceType}:${date}`,
     async () => {
-      const res = await fetch(`https://${host}/ebookings/searchAvailability.api?idResourceType=1&start=${date}`, {
+      const res = await fetch(`https://${host}/ebookings/searchAvailability.api?idResourceType=${resourceType}&start=${date}`, {
         headers: { 'User-Agent': config.userAgent, Accept: 'application/json' },
         signal: AbortSignal.timeout(6000),
       });
@@ -53,6 +53,15 @@ async function golfmanagerDay(host: string, date: string): Promise<GmSlot[]> {
  */
 export function isLiveGolfmanagerHost(host: string | null | undefined): host is string {
   return !!host && host.endsWith('.golfmanager.com') && host !== 'eu.golfmanager.com' && host !== 'www.golfmanager.com';
+}
+
+/**
+ * Parcours d'un club à plusieurs parcours sur le même moteur Golfmanager (ex. Arabella : Son Vida, Son Muntaner,
+ * Son Quint) : indiqué dans le lien de réservation par « #rt=N » (fragment ignoré par le site, jamais envoyé au moteur).
+ */
+export function golfmanagerResourceType(url: string | null | undefined): number {
+  const m = /[#&]rt=(\d{1,3})\b/.exec(url ?? '');
+  return m ? Number(m[1]) : 1;
 }
 
 /** Fuseau du golf pour les moteurs qui donnent l'heure en UTC (« …T08:00:00Z », ex. clubs portugais) */
@@ -146,7 +155,7 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
         return;
       }
       try {
-        const day = await golfmanagerDay(host, q.date);
+        const day = await golfmanagerDay(host, q.date, golfmanagerResourceType(raw));
         const nowMs = Date.now();
         const fits = day.filter((s) => {
           // Ne jamais proposer un départ déjà passé

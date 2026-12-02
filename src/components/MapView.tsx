@@ -121,11 +121,18 @@ function FitToRadius({
       }
       // Boîte englobant le cercle : diamètre = 2 × rayon
       const bounds = L.latLng(origin.lat, origin.lon).toBounds(radiusKm * 2000);
-      map.flyToBounds(bounds, {
-        paddingTopLeft: [insets.left + 16, insets.top + 16],
-        paddingBottomRight: [(insets.right ?? 0) + 16, insets.bottom + 16],
-        duration: 0.9,
-      });
+      const pad = {
+        paddingTopLeft: [insets.left + 16, insets.top + 16] as [number, number],
+        paddingBottomRight: [(insets.right ?? 0) + 16, insets.bottom + 16] as [number, number],
+      };
+      // Saut lointain (> 500 km, ex. Europe → Bangkok / Maurice) : cadrage immédiat sans animation (évite les vols interrompus sur iOS)
+      const farJump = map.getCenter().distanceTo(L.latLng(origin.lat, origin.lon)) > 500_000;
+      if (farJump) {
+        map.fitBounds(bounds, { ...pad, animate: false });
+        clear();
+        return;
+      }
+      map.flyToBounds(bounds, { ...pad, duration: 0.9 });
     };
     run();
     // Carte masquée au moment du changement : cadrage dès qu'elle retrouve une taille

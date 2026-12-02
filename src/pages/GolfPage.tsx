@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { ArrowLeft, CalendarCheck, CalendarClock, ExternalLink, Lock, Globe, Mail, MapPin, MessageCircle, Navigation, Pencil, Phone, Search } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { isLiveBookingUrl } from '../../shared/engines';
 import type { Currency, GolfDetail } from '../../shared/types';
 import { hasAppHistory } from '../components/BackLink';
 import { choiceChannel } from '../components/BookingButton';
@@ -26,7 +27,7 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
   const { t, tp, locale, lang } = useI18n();
   const { money, convert } = useSettings();
   const { criteria } = useSearch();
-  const hasLiveEngine = Boolean(golf.bookingUrl && /\.golfmanager\.com\b/i.test(golf.bookingUrl));
+  const hasLiveEngine = isLiveBookingUrl(golf.bookingUrl);
   const liveQ = useQuery({
     queryKey: ['availability', golf.id, criteria.date, criteria.timeFrom, criteria.timeTo, criteria.players, criteria.holes],
     queryFn: ({ signal }) => api.availability([golf.id], criteria.date, criteria.timeFrom, criteria.timeTo, criteria.players, signal, criteria.holes),

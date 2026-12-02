@@ -67,8 +67,8 @@ export default function App() {
   }, [user, lang]);
   // Intro « I wanna play » : visiteur non connecté, à l'arrivée sur l'accueil, une fois par session
   const [introOpen, setIntroOpen] = useState(() => !introSeen());
-  // Site web : écran de démarrage identique à l'app (une fois par session), la géolocalisation se fait derrière
-  const [splashOpen, setSplashOpen] = useState(() => !isNative() && !splashSeen());
+  // Site web : écran de démarrage uniquement sur l'accueil « / » (jamais sur un lien partagé, une fiche golf ou /admin)
+  const [splashOpen, setSplashOpen] = useState(() => !isNative() && pathname === '/' && !splashSeen());
   const closeSplash = useCallback(() => setSplashOpen(false), []);
   // Intro « I wanna play » : affichée dans l'app iOS native ; sur le web, accès immédiat à la carte et aux parcours
   const showIntro = isNative() && introOpen && !user && pathname === '/' && !(loading && hadAccount());
@@ -88,7 +88,7 @@ export default function App() {
       <GlassFx />
       <OfflineBanner />
       {showIntro && <Intro onClose={() => setIntroOpen(false)} />}
-      {splashOpen && <WebSplash onDone={closeSplash} />}
+      {splashOpen && pathname === '/' && <WebSplash onDone={closeSplash} />}
       <a
         href="#main"
         className="sr-only z-[2000] rounded-full bg-fairway-700 px-4 py-2 text-white focus:not-sr-only focus:fixed focus:top-2 focus:left-2"

@@ -50,6 +50,11 @@ export function prefilledBookingUrl(raw: string, p: BookingPrefill): PrefilledLi
     return { url: u.href, filled: { date: true, players: false, halfDay: false } };
   }
 
+  if (/\.book(?:-v2)?\.teeitup\.(?:golf|com)$/i.test(u.hostname)) {
+    u.searchParams.set('date', p.date);
+    return { url: u.href, filled: { date: true, players: false, halfDay: false } };
+  }
+
   if (u.hostname === 'reservas-golf.rioreal.com' && u.pathname.startsWith('/reserva')) {
     u.pathname = `/reserva/fecha:${p.date}`;
     return { url: u.href, filled: { date: true, players: false, halfDay: false } };
@@ -103,11 +108,12 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
   const club = golf.bookingUrl ? prefilledBookingUrl(golf.bookingUrl, prefill) : golf.website ? { url: golf.website, filled: { date: false, players: false, halfDay: false } } : null;
   const list: BookingChoice[] = [];
   const liveMin = liveAvail?.status === 'available' && liveAvail.minPrice != null ? liveAvail.minPrice : null;
+  const liveCurrency: Currency = liveAvail?.status === 'available' && liveAvail.currency ? liveAvail.currency : 'EUR';
   if (club) {
     const p = pricePerPerson(golf, c);
     const fallback = !p && liveMin == null ? cheapestGreenFee(golf, (a) => a) : null;
     const amount = liveMin ?? p?.amount ?? fallback?.amount ?? null;
-    const currency: Currency = liveMin != null ? 'EUR' : (p?.currency ?? fallback?.currency ?? 'EUR');
+    const currency: Currency = liveMin != null ? liveCurrency : (p?.currency ?? fallback?.currency ?? 'EUR');
     const basis: BookingChoice['basis'] = liveMin != null || p ? 'date' : fallback ? 'observed' : 'none';
     // Ligne « Voir le prix » seulement quand elle apporte quelque chose : jamais à côté d'un prix relevé sur le
     // moteur du club (doublon), ni pour un simple site vitrine sans tarif (le bouton « Site web » de la fiche suffit)

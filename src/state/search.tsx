@@ -162,6 +162,9 @@ interface Ctx {
   /** Golf survolé dans la liste : simple surbrillance sur la carte, sans déplacer la carte */
   hoverId: string | null;
   setHoverId: (id: string | null) => void;
+  /** Tri des résultats dans chaque section (distance, prix croissant ou meilleure note) */
+  sort: SortKey;
+  setSort: (s: SortKey) => void;
 }
 
 const SearchContext = createContext<Ctx | null>(null);
@@ -178,6 +181,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   const [viewport, setViewportState] = useState<MapViewport | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
+  const [sort, setSort] = useState<SortKey>('distance');
   const [draft, setDraft] = useState<Criteria>(initial.criteria);
   const [criteria, setApplied] = useState<Criteria>(initial.criteria);
   const [mapHint, setMapHint] = useState<{ lat: number; lon: number } | null>(null);
@@ -294,8 +298,10 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       setSelectedId,
       hoverId,
       setHoverId,
+      sort,
+      setSort,
     };
-  }, [hoverId, origin, radius, fitTrigger, viewport, selectedId, now, criteria, draft, slotTouched, mapHint]);
+  }, [hoverId, origin, radius, fitTrigger, viewport, selectedId, now, criteria, draft, slotTouched, mapHint, sort]);
 
   return <SearchContext.Provider value={value}>{children}</SearchContext.Provider>;
 }

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
+import { isLiveBookingUrl } from '../../shared/engines';
 import type { Availability, GolfSummary, TravelInfo } from '../../shared/types';
 import { useSearch, type Criteria } from '../state/search';
 import { trackSearch } from './analytics';
@@ -9,6 +10,7 @@ import { api } from './api';
 import { useFavorites } from './favorites';
 import { haversineKm } from './geo';
 import { useHoursLib } from './hours';
+import { useSettings } from './settings';
 
 /** Un club est réservable en ligne s'il dispose d'un moteur de réservation ou d'au moins une plateforme partenaire. */
 export function hasOnlineBooking(g: GolfSummary) {
@@ -59,8 +61,9 @@ export function hasDisplayPrice(g: GolfSummary, criteria: Criteria, avail?: Avai
 const snapCoord = (v: number) => Math.round(v * 50) / 50; // ~2 km pour maximiser les hits de cache lors d'un déplacement carte
 
 export function useResults() {
-  const { origin, radius, viewport, criteria, draft } = useSearch();
+  const { origin, radius, viewport, criteria, draft, sort } = useSearch();
   const { isFavorite, favorites } = useFavorites();
+  const { convert } = useSettings();
   const hoursReady = useHoursLib();
 
   // Si l'utilisateur explore la carte (zoom / déplacement), on charge autour du centre visible avec le rayon couvrant l'écran
@@ -129,7 +132,7 @@ export function useResults() {
 
   // Départs libres (jour, créneau, joueurs) pour les golfs dont le moteur de réservation le publie
   const ids = useMemo(
-    () => all.filter((g) => g.curated || Boolean(g.bookingUrl && /\.golfmanager\.com\b/i.test(g.bookingUrl))).map((g) => g.id).slice(0, 60),
+    () => all.filter((g) => g.curated || isLiveBookingUrl(g.bookingUrl)).map((g) => g.id).slice(0, 60),
     [all],
   );
   const availQ = useQuery({
@@ -152,16 +155,33 @@ export function useResults() {
     // Tout golf identifié (nommé ou joignable) reste visible : ne pas masquer des parcours réels d'OSM dont
     // le téléphone ou le site web n'a pas encore été renseigné (ex. Torrequebrada, Estepona, Sotogrande…).
     const reachable = (g: (typeof all)[number]) => !!(g.name?.trim() || g.phone || g.website || g.bookingUrl || g.offers?.length);
-    // Réservables avec tarif d'abord, puis en grisé : sans tarif, complets, sans résa en ligne, clubs privés
-    // (chaque groupe trié du plus proche au plus éloigné)
+    // Réservables avec tarif d'abord, puis en grisé : complets, sans tarif, sans résa en ligne, sans infos, clubs privés.
+    // À l'intérieur de chaque section : tri choisi (distance, prix croissant converti en EUR pour comparer, ou note).
     const section = (g: GolfSummary) => (isListedFirst(g, criteria, avail?.[g.id]) ? 0 : STATUS_ORDER[golfStatus(g, criteria, avail?.[g.id])]);
+    const minPriceEur = (g: GolfSummary): number => {
+      const a = avail?.[g.id];
+      const vals: number[] = [];
+      if (a?.status === 'available' && a.minPrice != null) vals.push(convert(a.minPrice, a.currency ?? 'EUR') ?? a.minPrice);
+      const p = pricePerPerson(g, criteria);
+      if (p) vals.push(convert(p.amount, p.currency) ?? p.amount);
+      for (const ch of bookingChoices(g, criteria, a)) {
+        if (ch.amount != null) vals.push(convert(ch.amount, ch.currency) ?? ch.amount);
+      }
+      return vals.length ? Math.min(...vals) : Infinity;
+    };
+    const byDist = (a: GolfSummary, b: GolfSummary) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity);
+    const bySort = (a: GolfSummary, b: GolfSummary) => {
+      if (sort === 'price') return minPriceEur(a) - minPriceEur(b) || byDist(a, b);
+      if (sort === 'rating') return (b.rating?.average ?? -1) - (a.rating?.average ?? -1) || byDist(a, b);
+      return byDist(a, b);
+    };
     const visible = all
       .filter((g) => reachable(g) && passes(matches.get(g.id)!, criteria) && (!criteria.onlyFavorites || isFavorite(g.id)))
-      .sort((a, b) => section(a) - section(b) || (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
+      .sort((a, b) => section(a) - section(b) || bySort(a, b));
     return { visible, matches };
     // hoursReady : on recalcule quand la bibliothèque d'horaires est chargée
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all, criteria, hoursReady, avail, favorites]);
+  }, [all, criteria, hoursReady, avail, favorites, sort, convert]);
 
   // Clubs complets : désormais affichés en grisé en fin de liste (plus masqués en silence)
   const hiddenFull: string[] = [];

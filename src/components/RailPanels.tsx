@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, BookUser, CalendarPlus, Check, ChevronRight, Copy, FileText, Flag, LifeBuoy, Lock, Mail, MessageCircle, MoreHorizontal, Search, Share2, ShieldCheck, Smartphone, UserPlus, Wrench, X } from 'lucide-react';
+import { Bell, BookUser, CalendarPlus, Check, ChevronRight, Copy, FileText, Flag, LifeBuoy, Lock, Mail, MessageCircle, MoreHorizontal, QrCode as QrCodeIcon, Search, Share2, ShieldCheck, Smartphone, UserPlus, Wrench, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { downloadIcs } from '../lib/calendar';
@@ -15,6 +15,7 @@ import { FavSyncNote } from './FavSyncNote';
 import { useFavorites } from '../lib/favorites';
 import { useSettings, type Theme } from '../lib/settings';
 import { AccountPanel, Avatar } from './AccountPanel';
+import { QrCode } from './QrCode';
 import { Badge, Button, buttonClass, cx, haptic, Notice, Segmented } from './ui';
 import { useRail } from './ActionRail';
 import { todayStr } from '../state/search';
@@ -319,6 +320,8 @@ export function FriendsBody() {
   const inviteUrl = inviteCode.data?.code ? `${PUBLIC_ORIGIN}/rejoindre/${inviteCode.data.code}` : PUBLIC_ORIGIN;
   const appInviteText = t('fr.inviteText', { url: inviteUrl });
   const appInviteSubject = t('fr.inviteSubject');
+  const [qrOpen, setQrOpen] = useState(false);
+  const [codeCopied, setCodeCopied] = useState(false);
 
   const handleAddContact = async (c: ExternalGuest) => {
     haptic();
@@ -368,19 +371,60 @@ export function FriendsBody() {
           )}
         </div>
         {inviteCode.data?.code && (
-          <button
-            type="button"
-            onClick={() => {
-              haptic();
-              trackEvent({ type: 'contact_invite', meta: { channel: 'link' } });
-              void shareLink({ title: 'GolFissa', text: appInviteText, url: inviteUrl }).then(async (r) => {
-                if (r === 'unsupported') await navigator.clipboard.writeText(`${appInviteText}`).catch(() => undefined);
-              });
-            }}
-            className={buttonClass('secondary', 'sm')}
-          >
-            <Share2 className="size-3.5" aria-hidden /> {t('fr.shareLink')}
-          </button>
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  haptic();
+                  trackEvent({ type: 'contact_invite', meta: { channel: 'link' } });
+                  void shareLink({ title: 'GolFissa', text: appInviteText, url: inviteUrl }).then(async (r) => {
+                    if (r === 'unsupported') await navigator.clipboard.writeText(`${appInviteText}`).catch(() => undefined);
+                  });
+                }}
+                className={buttonClass('secondary', 'sm')}
+              >
+                <Share2 className="size-3.5" aria-hidden /> {t('fr.shareLink')}
+              </button>
+              <button
+                type="button"
+                aria-expanded={qrOpen}
+                onClick={() => {
+                  haptic();
+                  if (!qrOpen) trackEvent({ type: 'contact_invite', meta: { channel: 'qr' } });
+                  setQrOpen((o) => !o);
+                }}
+                className={cx(
+                  buttonClass(qrOpen ? 'primary' : 'secondary', 'sm'),
+                )}
+              >
+                <QrCodeIcon className="size-3.5" aria-hidden /> {t('fr.qrButton')}
+              </button>
+            </div>
+            {qrOpen && (
+              <div className="frost animate-rise flex flex-col items-center gap-2.5 rounded-[22px] p-4 text-center">
+                <p className="text-sm font-semibold">{t('fr.qrTitle')}</p>
+                <QrCode value={inviteUrl} size={176} label={t('fr.qrTitle')} />
+                <p className="max-w-[260px] text-xs text-muted">{t('fr.qrHint')}</p>
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="rounded-full bg-card-2 px-3 py-1 font-mono font-semibold select-all">{inviteCode.data.code}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptic();
+                      void navigator.clipboard?.writeText(inviteCode.data!.code!).catch(() => undefined);
+                      setCodeCopied(true);
+                      setTimeout(() => setCodeCopied(false), 2000);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full bg-card-2 px-2.5 py-1 font-semibold hover:opacity-80"
+                  >
+                    {codeCopied ? <Check className="size-3.5 text-fairway-700" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+                    {codeCopied ? t('join.codeCopied') : t('join.copyCode')}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         )}
         <label className="frost flex h-12 items-center gap-2 rounded-full px-4">
           <Search className="size-4 text-muted" aria-hidden />

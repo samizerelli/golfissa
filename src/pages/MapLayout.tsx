@@ -135,7 +135,7 @@ export function MapLayout() {
     (g: GolfSummary) => {
       const list: { amount: number; currency: Currency }[] = [];
       const a = avail?.[g.id];
-      if (a?.status === 'available' && a.minPrice != null) list.push({ amount: a.minPrice, currency: 'EUR' });
+      if (a?.status === 'available' && a.minPrice != null) list.push({ amount: a.minPrice, currency: a.currency ?? 'EUR' });
       const p = cheapestGreenFee(g, convert);
       if (p) list.push({ amount: p.amount, currency: p.currency });
       for (const o of g.offers ?? []) {

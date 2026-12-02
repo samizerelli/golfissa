@@ -171,7 +171,7 @@ export function Intro({ onClose }: { onClose: () => void }) {
 }
 
 const SPLASH_KEY = 'gf.splashSeen';
-const SPLASH_MS = 3800;
+const SPLASH_MS = 1400;
 
 /** Écran de démarrage du site : affiché une fois par session (l'app iOS a son écran natif). */
 export function splashSeen() {

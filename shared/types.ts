@@ -66,9 +66,10 @@ export interface BookingOffer {
  * Disponibilité des départs pour le jour, le créneau et le nombre de joueurs choisis.
  * unknown = le moteur de réservation du golf ne la publie pas (le golf reste proposé).
  */
+export type AvailabilitySource = 'golfmanager' | 'teeitup' | 'brsgolf';
 export type Availability =
-  | { status: 'available'; source: 'golfmanager'; count: number; first: string; minPrice: number | null }
-  | { status: 'full'; source: 'golfmanager'; count: number }
+  | { status: 'available'; source: AvailabilitySource; count: number; first: string; minPrice: number | null; currency?: Currency }
+  | { status: 'full'; source: AvailabilitySource; count: number }
   | { status: 'unknown'; source: null };
 
 export const SERVICE_KEYS = ['clubRental', 'drivingRange', 'restaurant', 'buggy', 'proShop', 'lessons'] as const;

@@ -1,3 +1,4 @@
+import { isLiveBookingUrl } from '../../shared/engines.ts';
 import type {
   GolfDetail,
   GolfEditable,
@@ -104,12 +105,28 @@ async function cachedAutoByIds(ids: string[]): Promise<Map<string, AutoSiteCache
 
 const autoInflight = new Map<string, Promise<AutoSiteCache>>();
 
+/** Vrai si le club a déjà un moteur temps réel (Golfmanager, TeeItUp, BRS Golf). */
+const isLiveGolfmanagerUrl = isLiveBookingUrl;
+
 async function autoExtractOne(id: string, website: string, budgetMs: number): Promise<AutoSiteCache> {
   const existing = autoInflight.get(id);
   if (existing) return existing;
   const p = (async (): Promise<AutoSiteCache> => {
+    const empty = (): AutoSiteCache => ({
+      prices: [],
+      holes: null,
+      openingHours: null,
+      phone: null,
+      email: null,
+      pricingUrl: null,
+      bookingUrl: null,
+      scannedAt: new Date().toISOString(),
+    });
     try {
-      const ex = await extractFromSite(website, budgetMs);
+      const ex = await Promise.race([
+        extractFromSite(website, Math.max(1200, budgetMs - 300)),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), budgetMs)),
+      ]);
       const entry: AutoSiteCache = {
         prices: selectAutoPrices(ex.prices),
         holes: ex.holes,
@@ -123,9 +140,9 @@ async function autoExtractOne(id: string, website: string, budgetMs: number): Pr
       await cacheSet(autoKey(id), entry, AUTO_EXTRACT_TTL_MS);
       return entry;
     } catch {
-      const empty: AutoSiteCache = { prices: [], holes: null, openingHours: null, phone: null, email: null, pricingUrl: null, bookingUrl: null, scannedAt: new Date().toISOString() };
-      await cacheSet(autoKey(id), empty, AUTO_EXTRACT_ERROR_TTL_MS).catch(() => {});
-      return empty;
+      const e = empty();
+      await cacheSet(autoKey(id), e, AUTO_EXTRACT_ERROR_TTL_MS).catch(() => {});
+      return e;
     }
   })().finally(() => autoInflight.delete(id));
   autoInflight.set(id, p);
@@ -395,20 +412,27 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
     golfs = deduped;
   }
 
-  // Enrichissement automatique en cache (14 j) sur les sites officiels des parcours sans tarif ni moteur (budget strict 3,5 s)
+  // Enrichissement automatique en cache (14 j) sur les sites officiels des parcours sans tarif ni moteur temps réel.
+  // Les clubs privés, ceux déjà tarifés (grille ou offre) et ceux reliés en temps réel (Golfmanager) ne sont jamais rescrapés.
+  // Chaque site expire en 2,4 s avec mise en cache négative garantie avant la fin de la fonction serverless.
   if (config.databasePath !== ':memory:') {
     const candidates = golfs
-      .filter((g) => g.website && (g.prices.length === 0 || !g.bookingUrl) && !autoMap.has(g.id))
-      .slice(0, 8);
+      .filter((g) => {
+        if (!g.website || autoMap.has(g.id) || g.access === 'members') return false;
+        if (isLiveGolfmanagerUrl(g.bookingUrl)) return false;
+        const hasPrice = g.prices.length > 0 || g.offers.some((o) => o.amount != null);
+        return !hasPrice || !g.bookingUrl;
+      })
+      .slice(0, 5);
     if (candidates.length) {
       await Promise.race([
         Promise.all(
           candidates.map(async (g) => {
-            const entry = await autoExtractOne(g.id, g.website!, 3800);
+            const entry = await autoExtractOne(g.id, g.website!, 2400);
             autoMap.set(g.id, entry);
           }),
         ),
-        new Promise((r) => setTimeout(r, 3500)),
+        new Promise((r) => setTimeout(r, 2800)),
       ]);
     }
   }

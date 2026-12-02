@@ -5,7 +5,7 @@
  */
 import { db } from '../db/index.ts';
 import { AUTO_KEY_PREFIX } from './golfs.ts';
-import { isLiveGolfmanagerHost } from './availability.ts';
+import { isLiveBookingUrl, isLiveGolfmanagerHost } from './availability.ts';
 
 interface Zone {
   name: string;
@@ -49,12 +49,12 @@ const ENGINE_DEFS: { id: string; label: string; live?: boolean; match: (host: st
   { id: 'teeone', label: 'TeeOne', match: (h) => h.endsWith('teeone.golf') },
   { id: 'imaster', label: 'iMaster', match: (h) => h.endsWith('imaster.golf') },
   { id: 'chronogolf', label: 'Chronogolf (Lightspeed)', match: (h) => /(^|\.)chronogolf\.(com|fr|ca)$/.test(h) },
-  { id: 'teeitup', label: 'TeeItUp', match: (h) => /(^|\.)teeitup\.(com|golf)$/.test(h) },
+  { id: 'teeitup', label: 'TeeItUp (temps réel)', live: true, match: (h) => /(^|\.)teeitup\.(com|golf)$/.test(h) },
   { id: 'golfnow', label: 'GolfNow (moteur)', match: (h) => h.endsWith('golfnow.com') },
   { id: 'quick18', label: 'Quick18', match: (h) => h.endsWith('quick18.com') },
   { id: 'ezlinks', label: 'EZLinks', match: (h) => h.endsWith('ezlinks.com') },
   { id: 'foreup', label: 'foreUP', match: (h) => h.endsWith('foreupsoftware.com') },
-  { id: 'brs', label: 'BRS Golf', match: (h) => h.endsWith('brsgolf.com') },
+  { id: 'brs', label: 'BRS Golf (temps réel)', live: true, match: (h) => h.endsWith('brsgolf.com') },
   { id: 'cps', label: 'Club Prophet (CPS)', match: (h) => h.endsWith('cps.golf') },
   { id: 'golfswitch', label: 'GolfSwitch', match: (h) => h.endsWith('golfswitch.com') },
   { id: 'rioreal', label: 'Río Real (moteur propre)', match: (h) => h === 'reservas-golf.rioreal.com' },
@@ -168,15 +168,16 @@ export async function coverageReport(): Promise<CoverageReport> {
     const online = offers.some((o) => o.platform === 'club_online' && o.amount != null);
     const plat = offers.some((o) => o.platform !== 'club_online' && o.amount != null);
     const engine = engineOf(g.booking_url);
+    const isLive = isLiveBookingUrl(g.booking_url);
     r.golfs++;
     if (grid) r.officialGrid++;
     if (online) r.clubOnline++;
     if (plat) r.platform++;
     // Prix affiché : relevé (grille, moteur du club, plateforme) ou lu en direct sur le moteur du club
-    if (grid || online || plat || engine === 'golfmanager') r.withPrice++;
+    if (grid || online || plat || isLive) r.withPrice++;
     if (grid || online || plat) r.manualPrice++;
     if (g.booking_url) r.bookingLink++;
-    if (engine === 'golfmanager') r.live++;
+    if (isLive) r.live++;
     r.engines[engine] = (r.engines[engine] ?? 0) + 1;
     for (const p of new Set(offers.filter((o) => o.platform && o.platform !== 'club_online').map((o) => o.platform!))) r.platforms[p] = (r.platforms[p] ?? 0) + 1;
     const d = g.price_updated_at?.slice(0, 10) ?? null;

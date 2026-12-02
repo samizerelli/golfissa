@@ -136,9 +136,16 @@ export function ActionRail() {
   const { open, setOpen } = useRail();
   const desktop = useMediaQuery('(min-width: 1024px)');
   const qc = useQueryClient();
-  // Notifications vérifiées toutes les 20 s (et à chaque retour sur l'app / push reçue) : une demande d'ami ou une
-  // réponse apparaît sans relancer l'app, et les listes Amis / Mes parties se mettent à jour aussitôt
-  const notifs = useQuery({ queryKey: ['notifications'], queryFn: api.notifications, enabled: !!user, refetchInterval: 20_000, staleTime: 0, refetchOnWindowFocus: true });
+  // Notifications vérifiées toutes les 60 s quand l'onglet est actif (et en instantané au retour sur l'app ou sur push APNs)
+  const notifs = useQuery({
+    queryKey: ['notifications'],
+    queryFn: api.notifications,
+    enabled: !!user,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    staleTime: 10_000,
+    refetchOnWindowFocus: true,
+  });
   const unread = notifs.data?.unread ?? 0;
   const lastTop = useRef<number | null>(null);
   const [toast, setToast] = useState<Notification | null>(null);

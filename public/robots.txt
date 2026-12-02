@@ -5,6 +5,7 @@ Disallow: /profil
 Disallow: /connexion
 Disallow: /invitation/
 Disallow: /inviter/
+Disallow: /rejoindre/
 Disallow: /api/
 
 Sitemap: https://www.golfissa.com/sitemap.xml

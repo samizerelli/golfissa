@@ -1,20 +1,25 @@
 /**
  * Disponibilité réelle des départs (jour, créneau, nombre de joueurs) quand le moteur de réservation du golf
- * la publie sans connexion.
+ * la publie sans connexion et dans le respect de robots.txt :
  *
- * - Golfmanager (*.golfmanager.com) : la page publique de réservation charge /ebookings/searchAvailability.api
- *   (départs libres et places restantes). Pas de robots.txt ; interrogé seulement lors d'une recherche,
- *   mis en cache 10 minutes par golf et par jour, avec un User-Agent identifiable.
- * - Les autres moteurs (TeeOne, iMaster…) n'ouvrent pas cet accès : statut « unknown », le golf reste proposé.
+ * - Golfmanager (*.golfmanager.com, hors eu./uk.) : /ebookings/searchAvailability.api
+ * - TeeItUp (*.book.teeitup.golf / .com, *.book-v2.teeitup.golf / .com) : phx-api-be-east-1b.kenna.io
+ *   (robots.txt : Allow: /, Content-Signal: search=yes)
+ * - BRS Golf (visitors.brsgolf.com/<club>) : /api/casualBooking/teesheet
+ *   (robots.txt : Allow: /, Content-Signal: search=yes)
+ * - Les autres moteurs (TeeOne, iMaster, Chronogolf…) n'ouvrent pas cet accès : statut « unknown », le golf reste proposé.
  *
- * Règle : seul un golf dont l'indisponibilité est connue est écarté des résultats.
+ * Règle : seul un golf dont l'indisponibilité est connue est écarté / marqué complet.
  */
-import type { Availability } from '../../shared/types.ts';
+import { brsTarget, isLiveBookingUrl, isLiveGolfmanagerHost, teeitupAlias, teeitupFacilityId } from '../../shared/engines.ts';
+import { CURRENCIES, type Availability, type Currency } from '../../shared/types.ts';
 import { config } from '../config.ts';
 import { db } from '../db/index.ts';
 import { cached } from '../lib/cache.ts';
 import { AUTO_KEY_PREFIX } from './golfs.ts';
 import { SPECIAL_RATE } from './siteExtract.ts';
+
+export { brsTarget, isLiveBookingUrl, isLiveGolfmanagerHost, teeitupAlias, teeitupFacilityId };
 
 type GmType = NonNullable<GmSlot['types']>[number];
 
@@ -24,11 +29,86 @@ interface GmSlot {
   types?: { name?: string; tags?: string[]; price?: number; onlyMembers?: boolean; onlyPackage?: boolean; min?: number; max?: number }[];
 }
 
+interface TiuFacility {
+  id: number;
+  name?: string;
+  timeZone?: string;
+  currency?: string;
+  isSimulator?: boolean;
+}
+
+interface TiuRate {
+  name?: string;
+  holes?: number;
+  allowedPlayers?: number[];
+  isSimulator?: boolean;
+  greenFeeWalking?: number;
+  greenFeeCart?: number;
+  promotion?: { greenFeeWalking?: number; greenFeeCart?: number } | null;
+}
+
+interface TiuSlot {
+  teetime: string;
+  minPlayers?: number;
+  maxPlayers?: number;
+  rates?: TiuRate[];
+}
+
+interface BrsFee {
+  green_fee1_ball?: string | number | null;
+  green_fee2_ball?: string | number | null;
+  green_fee3_ball?: string | number | null;
+  green_fee4_ball?: string | number | null;
+  num_holes?: string | number | null;
+  package_name?: string | null;
+}
+
+interface BrsSlot {
+  time: string;
+  open: number;
+  fees: BrsFee[];
+}
+
+interface BrsDay {
+  currencyCode?: string | null;
+  teeTimes: BrsSlot[];
+}
+
 const TTL = 10 * 60_000;
+const FACILITY_TTL = 24 * 3600_000;
+const KNOWN_CURRENCIES = new Set<Currency>(CURRENCIES);
+const brsSessions = new Map<string, { cookie: string; exp: number }>();
+
 const minutes = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number);
   return h * 60 + m;
 };
+
+function toCurrency(raw: string | null | undefined): Currency | undefined {
+  const c = raw?.trim().toUpperCase() as Currency | undefined;
+  return c && KNOWN_CURRENCIES.has(c) ? c : undefined;
+}
+
+function localNow(zone: string | null): { date: string; minutes: number } | null {
+  if (!zone) return null;
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: zone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(new Date());
+    const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
+    return { date: `${get('year')}-${get('month')}-${get('day')}`, minutes: Number(get('hour')) * 60 + Number(get('minute')) };
+  } catch {
+    return null;
+  }
+}
+
+// ───────────── Golfmanager ─────────────
 
 async function golfmanagerDay(host: string, date: string, resourceType = 1): Promise<GmSlot[]> {
   const { value } = await cached(
@@ -42,19 +122,15 @@ async function golfmanagerDay(host: string, date: string, resourceType = 1): Pro
       const data = (await res.json()) as { availability?: GmSlot[] | { nextDate?: string }; error?: string };
       // « Parcours non disponible » ou réservations pas encore ouvertes ce jour-là : on ne sait pas, le golf reste proposé
       if (data.error || !Array.isArray(data.availability)) throw new Error(data.error ?? 'pas de créneaux publiés');
-      return data.availability.map((s) => ({ date: s.date, slots: s.slots, types: (s.types ?? []).map((t) => ({ name: t.name, tags: t.tags, price: t.price, onlyMembers: t.onlyMembers, onlyPackage: t.onlyPackage, min: t.min, max: t.max })) }));
+      return data.availability.map((s) => ({
+        date: s.date,
+        slots: s.slots,
+        types: (s.types ?? []).map((t) => ({ name: t.name, tags: t.tags, price: t.price, onlyMembers: t.onlyMembers, onlyPackage: t.onlyPackage, min: t.min, max: t.max })),
+      }));
     },
     TTL,
   );
   return value;
-}
-
-/**
- * Moteurs Golfmanager interrogeables : sous-domaine propre au club (ex. benamor.golfmanager.com).
- * eu.golfmanager.com (clubs hébergés sous un chemin, ex. /quintadolago) interdit tout accès aux robots (robots.txt).
- */
-export function isLiveGolfmanagerHost(host: string | null | undefined): host is string {
-  return !!host && host.endsWith('.golfmanager.com') && host !== 'eu.golfmanager.com' && host !== 'www.golfmanager.com';
 }
 
 /**
@@ -66,11 +142,159 @@ export function golfmanagerResourceType(url: string | null | undefined): number 
   return m ? Number(m[1]) : 1;
 }
 
-/** Fuseau du golf pour les moteurs qui donnent l'heure en UTC (« …T08:00:00Z », ex. clubs portugais) */
+// ───────────── TeeItUp (Kenna) ─────────────
+
+const KENNA_BASE = 'https://phx-api-be-east-1b.kenna.io';
+
+async function teeitupFacilities(alias: string): Promise<TiuFacility[]> {
+  const { value } = await cached(
+    `avail:tiu-fac:${alias}`,
+    async () => {
+      const res = await fetch(`${KENNA_BASE}/facilities`, {
+        headers: { 'User-Agent': config.userAgent, Accept: 'application/json', 'x-be-alias': alias },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = (await res.json()) as TiuFacility[] | { error?: string };
+      if (!Array.isArray(data) || !data.length) throw new Error('facility introuvable');
+      return data.map((f) => ({ id: f.id, name: f.name, timeZone: f.timeZone, currency: f.currency, isSimulator: f.isSimulator }));
+    },
+    FACILITY_TTL,
+  );
+  return value;
+}
+
+async function teeitupDay(alias: string, facilityId: number, date: string): Promise<TiuSlot[]> {
+  const { value } = await cached(
+    `avail:tiu1:${alias}:${facilityId}:${date}`,
+    async () => {
+      const res = await fetch(`${KENNA_BASE}/v2/tee-times?date=${encodeURIComponent(date)}&facilityIds=${facilityId}`, {
+        headers: { 'User-Agent': config.userAgent, Accept: 'application/json', 'x-be-alias': alias },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = (await res.json()) as { teetimes?: TiuSlot[] }[];
+      if (!Array.isArray(data)) throw new Error('réponse TeeItUp invalide');
+      const list = data.flatMap((d) => (Array.isArray(d.teetimes) ? d.teetimes : []));
+      return list.map((t) => ({
+        teetime: t.teetime,
+        minPlayers: t.minPlayers,
+        maxPlayers: t.maxPlayers,
+        rates: (t.rates ?? []).map((r) => ({
+          name: r.name,
+          holes: r.holes,
+          allowedPlayers: r.allowedPlayers,
+          isSimulator: r.isSimulator,
+          greenFeeWalking: r.greenFeeWalking,
+          greenFeeCart: r.greenFeeCart,
+          promotion: r.promotion ? { greenFeeWalking: r.promotion.greenFeeWalking, greenFeeCart: r.promotion.greenFeeCart } : null,
+        })),
+      }));
+    },
+    TTL,
+  );
+  return value;
+}
+
+export function teeitupRatePrice(r: TiuRate): number | null {
+  const promo = [r.promotion?.greenFeeWalking, r.promotion?.greenFeeCart].filter((v): v is number => typeof v === 'number' && v > 0);
+  const std = [r.greenFeeWalking, r.greenFeeCart].filter((v): v is number => typeof v === 'number' && v > 0);
+  const cents = promo.length ? Math.min(...promo) : std.length ? Math.min(...std) : null;
+  return cents != null ? Math.round(cents) / 100 : null;
+}
+
+// ───────────── BRS Golf (visitors.brsgolf.com) ─────────────
+
+async function brsCookie(slug: string, force = false): Promise<string> {
+  const hit = brsSessions.get(slug);
+  if (!force && hit && hit.exp > Date.now()) return hit.cookie;
+  const res = await fetch(`https://visitors.brsgolf.com/${encodeURIComponent(slug)}`, {
+    method: 'HEAD',
+    headers: { 'User-Agent': config.userAgent },
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const rawList = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : res.headers.get('set-cookie') ? [res.headers.get('set-cookie')!] : [];
+  const cookie = rawList
+    .map((c) => c.split(';')[0]?.trim())
+    .filter(Boolean)
+    .join('; ');
+  if (!cookie) throw new Error('session BRS absente');
+  brsSessions.set(slug, { cookie, exp: Date.now() + TTL });
+  return cookie;
+}
+
+async function fetchBrsRaw(slug: string, courseId: number, date: string, forceCookie = false): Promise<BrsDay> {
+  const cookie = await brsCookie(slug, forceCookie);
+  const res = await fetch(`https://visitors.brsgolf.com/api/casualBooking/teesheet?date=${encodeURIComponent(date)}&course_id=${courseId}`, {
+    headers: {
+      'User-Agent': config.userAgent,
+      Accept: 'application/json',
+      Cookie: cookie,
+      Referer: `https://visitors.brsgolf.com/${encodeURIComponent(slug)}`,
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = (await res.json()) as {
+    data?: {
+      currency_code?: string | null;
+      tee_times?: {
+        time?: string;
+        slots?: Record<string, { status?: string } | null>;
+        green_fees?: BrsFee[];
+      }[];
+    };
+    code?: number;
+    message?: string;
+  };
+  if (!json.data || !Array.isArray(json.data.tee_times)) {
+    if (!forceCookie) return fetchBrsRaw(slug, courseId, date, true);
+    throw new Error(json.message ?? 'teesheet BRS indisponible');
+  }
+  return {
+    currencyCode: json.data.currency_code ?? null,
+    teeTimes: json.data.tee_times
+      .filter((t): t is NonNullable<typeof t> & { time: string } => typeof t.time === 'string' && /^\d\d:\d\d/.test(t.time))
+      .map((t) => ({
+        time: t.time.slice(0, 5),
+        open: Object.values(t.slots ?? {}).filter((s) => s?.status === 'Available').length,
+        fees: (t.green_fees ?? []).map((f) => ({
+          green_fee1_ball: f.green_fee1_ball,
+          green_fee2_ball: f.green_fee2_ball,
+          green_fee3_ball: f.green_fee3_ball,
+          green_fee4_ball: f.green_fee4_ball,
+          num_holes: f.num_holes,
+          package_name: f.package_name,
+        })),
+      })),
+  };
+}
+
+async function brsDay(slug: string, courseId: number, date: string): Promise<BrsDay> {
+  const { value } = await cached(`avail:brs1:${slug}:${courseId}:${date}`, () => fetchBrsRaw(slug, courseId, date), TTL);
+  return value;
+}
+
+export function brsFeePerPlayer(f: BrsFee, players: number): number | null {
+  const key = `green_fee${Math.min(4, Math.max(1, players))}_ball` as keyof BrsFee;
+  const raw = f[key];
+  if (raw == null || raw === '') return null;
+  const total = Number(raw);
+  if (!Number.isFinite(total) || total <= 0) return null;
+  return Math.round((total / players) * 100) / 100;
+}
+
+// ───────────── Fuseaux horaires ─────────────
+
+/** Fuseau du golf pour les moteurs qui donnent l'heure en UTC (« …T08:00:00Z », ex. clubs portugais) ou heure locale BRS */
 export function timeZoneAt(lat: number, lon: number): string | null {
   if (lat > 27 && lat < 29.6 && lon > -18.5 && lon < -13) return 'Atlantic/Canary';
   if (lat > 36.8 && lat < 42.2 && lon > -9.6 && lon < -6.19) return 'Europe/Lisbon';
   if (lat > 35.9 && lat < 43.9 && lon >= -9.4 && lon < 4.4) return 'Europe/Madrid';
+  if (lat >= 51.3 && lat <= 55.5 && lon >= -10.7 && lon <= -5.3) return 'Europe/Dublin';
+  if (lat >= 49.8 && lat <= 61.0 && lon >= -8.0 && lon <= 2.0) return 'Europe/London';
   return null;
 }
 
@@ -81,6 +305,8 @@ export function localTime(iso: string, zone: string | null): string {
   if (Number.isNaN(d.getTime())) return iso.slice(11, 16);
   return new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
 }
+
+// ───────────── Point d'entrée principal ─────────────
 
 export interface AvailabilityQuery {
   ids: string[];
@@ -121,62 +347,151 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
   // Un départ accueille 4 joueurs : au-delà, il faut plusieurs départs libres dans le créneau
   const perTee = Math.min(4, q.players);
   const teesNeeded = Math.ceil(q.players / 4);
-  // Un tarif n'est réservable que pour un nombre de joueurs compris entre son min et son max (hors packs multi-parcours)
-  // Tarif public pour un adulte : jamais junior, étudiant, senior, membre, pack… (ex. « Green Fee 9H Junior » à 30 €)
-  const fitsGroup = (x: GmType) =>
+  const wantedHoles = q.holes ?? 18;
+  const a = minutes(q.from);
+  const b = minutes(q.to);
+
+  // Golfmanager helpers
+  const fitsGmGroup = (x: GmType) =>
     !x.onlyMembers && !x.onlyPackage && !SPECIAL_RATE.test((x.name ?? '').toLowerCase()) && (x.min ?? 1) <= perTee && (x.max ?? 4) >= perTee;
-  const holesOf = (x: GmType): 9 | 18 | null => {
+  const gmHolesOf = (x: GmType): 9 | 18 | null => {
     const n = (x.name ?? '').toLowerCase();
-    // « GF 18 Holes », « GF18 Junior », « 18H », « GF 09 Internet », « 9 hoyos »…
     if (/(^|[^\d])18(?![\d:])/.test(n)) return 18;
     if (/(^|[^\d])0?9(?![\d:])/.test(n) || /twilight|crepuscul/.test(n)) return 9;
     if (x.tags?.includes('9holes')) return 9;
     if (x.tags?.includes('18holes')) return 18;
     return null;
   };
-  // Prix affiché : celui du parcours demandé, sinon le 18 trous s'il existe (le prix « dès » d'un 18 trous n'est pas un 9 trous)
-  const priceFor = (types: GmType[]) => {
-    const wanted = q.holes ?? 18;
-    const same = types.filter((x) => holesOf(x) === wanted || holesOf(x) === null);
+  const gmPriceFor = (types: GmType[]) => {
+    const same = types.filter((x) => gmHolesOf(x) === wantedHoles || gmHolesOf(x) === null);
     return (same.length ? same : types).map((x) => x.price!);
   };
-  const a = minutes(q.from);
-  const b = minutes(q.to);
 
   await Promise.all(
     q.ids.map(async (id) => {
       const raw = urls.get(id);
-      let host: string | null = null;
-      try {
-        host = raw ? new URL(raw).hostname : null;
-      } catch {
-        host = null;
-      }
-      if (!isLiveGolfmanagerHost(host)) {
+      if (!raw) {
         out[id] = { status: 'unknown', source: null };
         return;
       }
+
+      // 1. Golfmanager (*.golfmanager.com, hors eu./uk.)
+      let host: string | null = null;
       try {
-        const day = await golfmanagerDay(host, q.date, golfmanagerResourceType(raw));
-        const nowMs = Date.now();
-        const fits = day.filter((s) => {
-          // Ne jamais proposer un départ déjà passé
-          const ts = Date.parse(s.date);
-          if (Number.isFinite(ts) && ts < nowMs) return false;
-          // Heure locale du golf : « 2026-10-23T08:00:00+02:00 » → 08:00
-          const local = localTime(s.date, zones.get(id) ?? null);
-          const m = /^\d\d:\d\d$/.test(local) ? minutes(local) : -1;
-          return m >= a && m < b && s.slots >= perTee && (s.types ?? []).some(fitsGroup);
-        });
-        const prices = priceFor(fits.flatMap((s) => (s.types ?? []).filter((x) => fitsGroup(x) && typeof x.price === 'number')));
-        out[id] =
-          fits.length >= teesNeeded
-            ? { status: 'available', source: 'golfmanager', count: fits.length, first: localTime(fits[0].date, zones.get(id) ?? null), minPrice: prices.length ? Math.min(...prices) : null }
-            : { status: 'full', source: 'golfmanager', count: fits.length };
+        host = new URL(raw).hostname;
       } catch {
-        // Moteur injoignable : on ne sait pas, le golf reste proposé
-        out[id] = { status: 'unknown', source: null };
+        host = null;
       }
+      if (isLiveGolfmanagerHost(host)) {
+        try {
+          const day = await golfmanagerDay(host, q.date, golfmanagerResourceType(raw));
+          const nowMs = Date.now();
+          const fits = day.filter((s) => {
+            const ts = Date.parse(s.date);
+            if (Number.isFinite(ts) && ts < nowMs) return false;
+            const local = localTime(s.date, zones.get(id) ?? null);
+            const m = /^\d\d:\d\d$/.test(local) ? minutes(local) : -1;
+            return m >= a && m < b && s.slots >= perTee && (s.types ?? []).some(fitsGmGroup);
+          });
+          const prices = gmPriceFor(fits.flatMap((s) => (s.types ?? []).filter((x) => fitsGmGroup(x) && typeof x.price === 'number')));
+          out[id] =
+            fits.length >= teesNeeded
+              ? { status: 'available', source: 'golfmanager', count: fits.length, first: localTime(fits[0].date, zones.get(id) ?? null), minPrice: prices.length ? Math.min(...prices) : null }
+              : { status: 'full', source: 'golfmanager', count: fits.length };
+        } catch {
+          out[id] = { status: 'unknown', source: null };
+        }
+        return;
+      }
+
+      // 2. TeeItUp (*.book.teeitup.golf / .com, *.book-v2.teeitup.golf / .com)
+      const alias = teeitupAlias(raw);
+      if (alias) {
+        try {
+          const facilities = await teeitupFacilities(alias);
+          const prefId = teeitupFacilityId(raw);
+          const fac = (prefId != null ? facilities.find((f) => f.id === prefId) : null) ?? facilities.find((f) => !f.isSimulator) ?? facilities[0];
+          const day = await teeitupDay(alias, fac.id, q.date);
+          if (!day.length) {
+            out[id] = { status: 'unknown', source: null };
+            return;
+          }
+          const tz = fac.timeZone ?? zones.get(id) ?? null;
+          const currency = toCurrency(fac.currency);
+          const nowMs = Date.now();
+          const fitsRate = (tt: TiuSlot, r: TiuRate) => {
+            if (r.isSimulator || SPECIAL_RATE.test((r.name ?? '').toLowerCase())) return false;
+            if (Array.isArray(r.allowedPlayers) && r.allowedPlayers.length > 0) return r.allowedPlayers.includes(perTee);
+            return (tt.minPlayers ?? 1) <= perTee && (tt.maxPlayers ?? 4) >= perTee;
+          };
+          const fits = day.filter((tt) => {
+            const ts = Date.parse(tt.teetime);
+            if (Number.isFinite(ts) && ts < nowMs) return false;
+            const local = localTime(tt.teetime, tz);
+            const m = /^\d\d:\d\d$/.test(local) ? minutes(local) : -1;
+            return m >= a && m < b && (tt.rates ?? []).some((r) => fitsRate(tt, r));
+          });
+          const rates = fits.flatMap((tt) => (tt.rates ?? []).filter((r) => fitsRate(tt, r)));
+          const matchedHoles = rates.filter((r) => r.holes === wantedHoles || r.holes == null);
+          const prices = (matchedHoles.length ? matchedHoles : rates).map(teeitupRatePrice).filter((p): p is number => p != null);
+          out[id] =
+            fits.length >= teesNeeded
+              ? {
+                  status: 'available',
+                  source: 'teeitup',
+                  count: fits.length,
+                  first: localTime(fits[0].teetime, tz),
+                  minPrice: prices.length ? Math.min(...prices) : null,
+                  ...(currency ? { currency } : {}),
+                }
+              : { status: 'full', source: 'teeitup', count: fits.length };
+        } catch {
+          out[id] = { status: 'unknown', source: null };
+        }
+        return;
+      }
+
+      // 3. BRS Golf (visitors.brsgolf.com/<slug>)
+      const brs = brsTarget(raw);
+      if (brs) {
+        try {
+          const day = await brsDay(brs.slug, brs.courseId, q.date);
+          if (!day.teeTimes.length) {
+            out[id] = { status: 'unknown', source: null };
+            return;
+          }
+          const tz = zones.get(id) ?? (day.currencyCode?.toUpperCase() === 'EUR' ? 'Europe/Dublin' : 'Europe/London');
+          const now = localNow(tz);
+          const currency = toCurrency(day.currencyCode);
+          const validFees = (slot: BrsSlot) =>
+            slot.fees.filter((f) => !SPECIAL_RATE.test((f.package_name ?? '').toLowerCase()) && brsFeePerPlayer(f, perTee) != null);
+          const fits = day.teeTimes.filter((s) => {
+            const m = minutes(s.time);
+            if (now && q.date === now.date && m < now.minutes) return false;
+            return m >= a && m < b && s.open >= perTee && validFees(s).length > 0;
+          });
+          const fees = fits.flatMap(validFees);
+          const feeHoles = (f: BrsFee): 9 | 18 | null => (String(f.num_holes ?? '') === '9' ? 9 : String(f.num_holes ?? '') === '18' ? 18 : null);
+          const matched = fees.filter((f) => feeHoles(f) === wantedHoles || feeHoles(f) === null);
+          const prices = (matched.length ? matched : fees).map((f) => brsFeePerPlayer(f, perTee)).filter((p): p is number => p != null);
+          out[id] =
+            fits.length >= teesNeeded
+              ? {
+                  status: 'available',
+                  source: 'brsgolf',
+                  count: fits.length,
+                  first: fits[0].time,
+                  minPrice: prices.length ? Math.min(...prices) : null,
+                  ...(currency ? { currency } : {}),
+                }
+              : { status: 'full', source: 'brsgolf', count: fits.length };
+        } catch {
+          out[id] = { status: 'unknown', source: null };
+        }
+        return;
+      }
+
+      out[id] = { status: 'unknown', source: null };
     }),
   );
   return out;

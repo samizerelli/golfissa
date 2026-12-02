@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Smartphone, UserPlus, Users } from 'lucide-react';
+import { Check, Copy, Smartphone, UserPlus, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useRail } from '../components/ActionRail';
@@ -26,6 +26,7 @@ export function JoinPage() {
   const { setOpen } = useRail();
   const info = useQuery({ queryKey: ['invite-info', code], queryFn: () => api.inviteInfo(code), retry: false });
   const [joined, setJoined] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const name = info.data?.name ?? '';
 
   // Code gardé sur l'appareil : il sera utilisé juste après l'inscription (site ou app)
@@ -69,11 +70,30 @@ export function JoinPage() {
           <h1 className="text-2xl font-semibold">{name ? t('join.title', { name }) : t('join.titleAnon')}</h1>
           <p className="text-sm text-muted">{t('join.pitch')}</p>
           {!isNative() && (
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <a href={APP_STORE_URL} className={buttonClass('primary')} target="_blank" rel="noopener noreferrer">
                 <Smartphone className="size-4" aria-hidden /> {t('join.app')}
               </a>
               {name && <p className="text-xs text-muted">{t('join.appHint', { name })}</p>}
+              {code && (
+                <div className="frost flex items-center justify-between gap-2 rounded-[14px] px-3 py-2 text-xs">
+                  <span className="text-muted">
+                    {t('join.codeLabel')} <strong className="font-mono text-ink select-all">{code}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(code).catch(() => undefined);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full bg-card-2 px-2.5 py-1 font-semibold text-ink hover:opacity-80"
+                  >
+                    {copied ? <Check className="size-3.5 text-fairway-700" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+                    {copied ? t('join.codeCopied') : t('join.copyCode')}
+                  </button>
+                </div>
+              )}
             </div>
           )}
           <div className="flex flex-wrap gap-2">

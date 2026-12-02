@@ -9,6 +9,7 @@ import { useI18n } from '../i18n';
 import type { DictKey } from '../i18n/fr';
 import { api, ApiError, auth } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { clearJoinCode, pendingJoinCode, rememberJoinCode } from '../lib/joinCode';
 import { isNative } from '../lib/platform';
 
 type Mode = 'login' | 'register' | 'forgot';
@@ -35,6 +36,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
+  const [inviteCode, setInviteCode] = useState(() => pendingJoinCode() ?? '');
   const [terms, setTerms] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(params.get('error'));
@@ -61,10 +63,19 @@ export function LoginPage() {
         else setSent(true);
         return;
       }
-      if (mode === 'register') await api.register({ email, password, name, lang, terms: true });
+      if (mode === 'register') {
+        const cleanCode = inviteCode.trim();
+        if (cleanCode) rememberJoinCode(cleanCode);
+        await api.register({ email, password, name, lang, terms: true });
+      }
       const r = await auth.signInPassword(email, password);
       if (!r.ok) return setError(r.error ?? 'generic');
       await refresh();
+      const pending = pendingJoinCode();
+      if (pending) {
+        clearJoinCode();
+        await api.joinByCode(pending).catch(() => undefined);
+      }
       // Nouveau compte : direction le profil, où s'affiche le rappel « Confirmez votre adresse e-mail »
       navigate(mode === 'register' && after === '/' ? '/profil' : after, { replace: true });
     } catch (err) {
@@ -157,6 +168,21 @@ export function LoginPage() {
                     </button>
                   </span>
                   {mode === 'register' && <span className="mt-1 block text-xs font-normal text-muted">{t('auth.passwordHint')}</span>}
+                </label>
+              )}
+              {mode === 'register' && (
+                <label className="block text-sm font-medium">
+                  {t('join.codeOptional')}
+                  <input
+                    className={input}
+                    maxLength={32}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    placeholder={t('join.codePlaceholder')}
+                    value={inviteCode}
+                    onChange={(e) => setInviteCode(e.target.value)}
+                  />
                 </label>
               )}
               {mode === 'register' && (

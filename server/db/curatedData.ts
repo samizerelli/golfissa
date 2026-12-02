@@ -3045,4 +3045,16 @@ export const CURATED_GOLFS: CuratedGolf[] = [
     website: 'http://sonquintgolf.com/',
     bookingUrl: 'https://arabella.golfmanager.com/consumer/ebookings#rt=3',
   },
+
+  // Costa del Sol (complément) — Azata Golf (Estepona) : moteur Golfmanager en temps réel
+  {
+    id: 'osm-w1155438104',
+    name: 'Azata Golf',
+    lat: 36.417328,
+    lon: -5.198624,
+    holes: 18,
+    phone: '+34 952 11 83 73',
+    website: 'https://azatagolf.com/',
+    bookingUrl: 'https://azata.golfmanager.com/consumer/ebookings',
+  },
 ];

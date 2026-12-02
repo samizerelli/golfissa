@@ -47,6 +47,30 @@ async function golfmanagerDay(host: string, date: string): Promise<GmSlot[]> {
   return value;
 }
 
+/**
+ * Moteurs Golfmanager interrogeables : sous-domaine propre au club (ex. benamor.golfmanager.com).
+ * eu.golfmanager.com (clubs hébergés sous un chemin, ex. /quintadolago) interdit tout accès aux robots (robots.txt).
+ */
+export function isLiveGolfmanagerHost(host: string | null | undefined): host is string {
+  return !!host && host.endsWith('.golfmanager.com') && host !== 'eu.golfmanager.com' && host !== 'www.golfmanager.com';
+}
+
+/** Fuseau du golf pour les moteurs qui donnent l'heure en UTC (« …T08:00:00Z », ex. clubs portugais) */
+export function timeZoneAt(lat: number, lon: number): string | null {
+  if (lat > 27 && lat < 29.6 && lon > -18.5 && lon < -13) return 'Atlantic/Canary';
+  if (lat > 36.8 && lat < 42.2 && lon > -9.6 && lon < -6.19) return 'Europe/Lisbon';
+  if (lat > 35.9 && lat < 43.9 && lon >= -9.4 && lon < 4.4) return 'Europe/Madrid';
+  return null;
+}
+
+/** Heure locale « HH:MM » d'un départ : l'heure écrite si elle porte son décalage, sinon convertie depuis l'UTC */
+export function localTime(iso: string, zone: string | null): string {
+  if (!/Z$/.test(iso) || !zone) return iso.slice(11, 16);
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(11, 16);
+  return new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+}
+
 export interface AvailabilityQuery {
   ids: string[];
   date: string;
@@ -62,7 +86,7 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
   if (!q.ids.length) return out;
   const placeholders = q.ids.map(() => '?').join(',');
   const [rows, autoRows] = await Promise.all([
-    db.all<{ id: string; booking_url: string | null }>(`SELECT id, booking_url FROM golfs WHERE id IN (${placeholders})`, ...q.ids),
+    db.all<{ id: string; booking_url: string | null; lat: number | null; lon: number | null }>(`SELECT id, booking_url, lat, lon FROM golfs WHERE id IN (${placeholders})`, ...q.ids),
     db.all<{ key: string; value: string }>(
       `SELECT key, value FROM api_cache WHERE key IN (${placeholders}) AND expires_at > ?`,
       ...q.ids.map((id) => `${AUTO_KEY_PREFIX}${id}`),
@@ -78,8 +102,10 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
       /* ignore corrupt cache */
     }
   }
+  const zones = new Map<string, string | null>();
   for (const r of rows) {
     if (r.booking_url) urls.set(r.id, r.booking_url);
+    zones.set(r.id, r.lat != null && r.lon != null ? timeZoneAt(r.lat, r.lon) : null);
   }
   // Un départ accueille 4 joueurs : au-delà, il faut plusieurs départs libres dans le créneau
   const perTee = Math.min(4, q.players);
@@ -90,8 +116,9 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
     !x.onlyMembers && !x.onlyPackage && !SPECIAL_RATE.test((x.name ?? '').toLowerCase()) && (x.min ?? 1) <= perTee && (x.max ?? 4) >= perTee;
   const holesOf = (x: GmType): 9 | 18 | null => {
     const n = (x.name ?? '').toLowerCase();
-    if (/\b9\s?(h|hoyos|holes|trous)\b/.test(n) || /twilight|crepuscul/.test(n)) return 9;
-    if (/\b18\s?(h|hoyos|holes|trous)\b/.test(n)) return 18;
+    // « GF 18 Holes », « GF18 Junior », « 18H », « GF 09 Internet », « 9 hoyos »…
+    if (/(^|[^\d])18(?![\d:])/.test(n)) return 18;
+    if (/(^|[^\d])0?9(?![\d:])/.test(n) || /twilight|crepuscul/.test(n)) return 9;
     if (x.tags?.includes('9holes')) return 9;
     if (x.tags?.includes('18holes')) return 18;
     return null;
@@ -114,7 +141,7 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
       } catch {
         host = null;
       }
-      if (!host?.endsWith('.golfmanager.com')) {
+      if (!isLiveGolfmanagerHost(host)) {
         out[id] = { status: 'unknown', source: null };
         return;
       }
@@ -126,14 +153,14 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
           const ts = Date.parse(s.date);
           if (Number.isFinite(ts) && ts < nowMs) return false;
           // Heure locale du golf : « 2026-10-23T08:00:00+02:00 » → 08:00
-          const local = s.date.slice(11, 16);
+          const local = localTime(s.date, zones.get(id) ?? null);
           const m = /^\d\d:\d\d$/.test(local) ? minutes(local) : -1;
           return m >= a && m < b && s.slots >= perTee && (s.types ?? []).some(fitsGroup);
         });
         const prices = priceFor(fits.flatMap((s) => (s.types ?? []).filter((x) => fitsGroup(x) && typeof x.price === 'number')));
         out[id] =
           fits.length >= teesNeeded
-            ? { status: 'available', source: 'golfmanager', count: fits.length, first: fits[0].date.slice(11, 16), minPrice: prices.length ? Math.min(...prices) : null }
+            ? { status: 'available', source: 'golfmanager', count: fits.length, first: localTime(fits[0].date, zones.get(id) ?? null), minPrice: prices.length ? Math.min(...prices) : null }
             : { status: 'full', source: 'golfmanager', count: fits.length };
       } catch {
         // Moteur injoignable : on ne sait pas, le golf reste proposé

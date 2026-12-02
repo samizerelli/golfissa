@@ -2957,4 +2957,48 @@ export const CURATED_GOLFS: CuratedGolf[] = [
       { category: 'green_fee_9', dayType: 'weekend', amount: 50, currency: 'EUR', note: '9 trous week-end — Edegem' },
     ],
   },
+
+  // =========================================================================
+  // ALGARVE (Portugal) — clubs dont le moteur Golfmanager publie prix et créneaux en temps réel
+  // (aucun prix saisi : le tarif du jour est lu sur le moteur du club au moment de la recherche)
+  // =========================================================================
+  {
+    id: 'osm-r3240373',
+    name: 'Pine Cliffs Golf Course',
+    lat: 37.092666,
+    lon: -8.174354,
+    holes: 9,
+    phone: '+351 289 500 100',
+    website: 'https://www.pinecliffs.com/en/golf-sports/golf/',
+    bookingUrl: 'https://pinecliffs.golfmanager.com/consumer/ebookings',
+  },
+  {
+    id: 'osm-w435219010',
+    name: 'Benamor Golf',
+    lat: 37.151537,
+    lon: -7.608633,
+    holes: 18,
+    phone: '+351 281 320 880',
+    website: 'http://www.benamorgolf.com/',
+    bookingUrl: 'https://benamor.golfmanager.com/consumer/ebookings',
+  },
+  {
+    id: 'osm-w107214899',
+    name: 'Castro Marim Golf & Country Club',
+    lat: 37.238203,
+    lon: -7.466995,
+    holes: 18,
+    phone: '+351 281 510 340',
+    website: 'https://www.castromarimresort.com/golf',
+    bookingUrl: 'https://castromarim.golfmanager.com/consumer/ebookings',
+  },
+  {
+    id: 'osm-w663038258',
+    name: 'Quinta da Ria Golf Course',
+    lat: 37.154967,
+    lon: -7.5657,
+    holes: 18,
+    website: 'https://quintadaria.com/quinta-da-ria-golf-course/',
+    bookingUrl: 'https://quintadaria.golfmanager.com/consumer/ebookings',
+  },
 ];

@@ -151,7 +151,8 @@ async function curatedSummaries() {
 test('club avec moteur de réservation en ligne : jamais « Voir le prix » quand le moteur affiche ses tarifs', async () => {
   const { bookingChoices } = await import('../../src/lib/booking.ts');
   // Seuls les moteurs interrogés en temps réel (Golfmanager) peuvent se passer d'un relevé
-  const live = (u: string) => new URL(u).hostname.endsWith('.golfmanager.com');
+  const { isLiveGolfmanagerHost } = await import('../services/availability.ts');
+  const live = (u: string) => isLiveGolfmanagerHost(new URL(u).hostname);
   const missing: string[] = [];
   for (const g of await curatedSummaries()) {
     if (!g.bookingUrl || live(g.bookingUrl)) continue;
@@ -263,6 +264,40 @@ test('prix en temps réel (Golfmanager) : jamais un tarif junior ni un pack, 18 
     assert.equal((r['osm-w999000111'] as { minPrice: number }).minPrice, 80);
     const r9 = await availability({ ids: ['osm-w999000111'], date: '2099-01-10', from: '08:00', to: '12:00', players: 2, holes: 9 });
     assert.equal((r9['osm-w999000111'] as { minPrice: number }).minPrice, 79);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('temps réel Golfmanager : « GF 09 Internet » est un 9 trous, heures UTC des clubs portugais converties, eu.golfmanager.com jamais interrogé', async () => {
+  const { availability, isLiveGolfmanagerHost, localTime, timeZoneAt } = await import('../services/availability.ts');
+  const { db } = await import('../db/index.ts');
+  assert.equal(isLiveGolfmanagerHost('benamor.golfmanager.com'), true);
+  assert.equal(isLiveGolfmanagerHost('eu.golfmanager.com'), false, 'robots.txt : Disallow /');
+  assert.equal(timeZoneAt(37.05, -8.0), 'Europe/Lisbon');
+  assert.equal(timeZoneAt(36.5, -4.9), 'Europe/Madrid');
+  assert.equal(localTime('2027-07-10T08:00:00Z', 'Europe/Lisbon'), '09:00');
+  assert.equal(localTime('2027-01-10T08:00:00Z', 'Europe/Lisbon'), '08:00');
+  assert.equal(localTime('2027-07-10T08:00:00+02:00', 'Europe/Madrid'), '08:00');
+  await db.run(
+    `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999000222', 'Test PT', 37.13, -7.64, 'https://testpt.golfmanager.com/consumer/ebookings') ON CONFLICT (id) DO NOTHING`,
+  );
+  await db.run(
+    `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999000333', 'Test EU', 37.03, -8.03, 'https://eu.golfmanager.com/testeu/consumer/book') ON CONFLICT (id) DO NOTHING`,
+  );
+  const calls: string[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (u: string | URL) => {
+    calls.push(String(u));
+    // Été : 08:00 UTC = 09:00 à Lisbonne (dans le créneau 09:00–12:00) ; 07:00 UTC = 08:00 (hors créneau)
+    const slot = (time: string) => ({ date: `2099-07-10T${time}:00Z`, slots: 4, types: [{ name: 'GF 09 Internet', price: 41, min: 1, max: 4 }, { name: 'GF 18 Internet', price: 73, min: 1, max: 4 }] });
+    return new Response(JSON.stringify({ availability: [slot('07:00'), slot('08:00')] }));
+  }) as typeof fetch;
+  try {
+    const r = await availability({ ids: ['osm-w999000222', 'osm-w999000333'], date: '2099-07-10', from: '09:00', to: '12:00', players: 2 });
+    assert.deepEqual(r['osm-w999000222'], { status: 'available', source: 'golfmanager', count: 1, first: '09:00', minPrice: 73 });
+    assert.equal(r['osm-w999000333'].status, 'unknown');
+    assert.ok(calls.every((u) => !u.includes('eu.golfmanager.com')));
   } finally {
     globalThis.fetch = realFetch;
   }

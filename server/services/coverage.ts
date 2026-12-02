@@ -5,6 +5,7 @@
  */
 import { db } from '../db/index.ts';
 import { AUTO_KEY_PREFIX } from './golfs.ts';
+import { isLiveGolfmanagerHost } from './availability.ts';
 
 interface Zone {
   name: string;
@@ -21,6 +22,7 @@ export const ZONES: Zone[] = [
   { name: 'Genève / Léman / Annecy', country: 'CH', box: [45.7, 46.8, 5.5, 7.2] },
   { name: 'Gand / Flandres', country: 'BE', box: [50.5, 51.8, 2.5, 4.5] },
   { name: 'Costa del Sol / Andalousie', country: 'ES', box: [36, 37.6, -6.6, -3.3] },
+  { name: 'Algarve', country: 'PT', box: [36.9, 37.5, -9.0, -7.39] },
   { name: 'Nord du Maroc', country: 'MA', box: [35, 36, -6.6, -4.5] },
 ];
 
@@ -34,7 +36,7 @@ export function engineOf(url: string | null): LiveEngine {
   } catch {
     return 'other';
   }
-  if (host.endsWith('.golfmanager.com')) return 'golfmanager';
+  if (isLiveGolfmanagerHost(host)) return 'golfmanager';
   if (host === 'open.teeone.golf') return 'teeone';
   if (host === 'reservas-golf.rioreal.com') return 'rioreal';
   return 'other';

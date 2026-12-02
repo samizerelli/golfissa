@@ -3832,4 +3832,61 @@ export const CURATED_GOLFS: CuratedGolf[] = [
       { category: 'club_rental', amount: 20, currency: 'USD', note: 'Location de clubs' },
     ],
   },
+
+  // =========================================================================
+  // THAÏLANDE — tarifs en bahts (THB), la devise affichée par les clubs (consultés le 02/12/2026)
+  // =========================================================================
+  // Phoenix Gold Golf (Pattaya) : phoenixgoldgolf.com/price-and-promo
+  {
+    id: 'osm-w306658078',
+    name: 'Phoenix Gold Golf & Country Club',
+    lat: 12.818073,
+    lon: 100.952679,
+    phone: '+66 84 873 5363',
+    website: 'https://www.phoenixgoldgolf.com/',
+    pricingUrl: 'https://www.phoenixgoldgolf.com/price-and-promo',
+    priceUpdatedAt: '2026-12-02',
+    prices: [
+      { category: 'green_fee_18', amount: 3000, currency: 'THB', dayType: 'weekday', note: 'Green fee normal, semaine (caddie 400 THB et voiturette 700 THB en plus)' },
+      { category: 'green_fee_18', amount: 3500, currency: 'THB', dayType: 'weekend', note: 'Green fee normal, week-end (caddie 400 THB et voiturette 700 THB en plus)' },
+      { category: 'twilight', amount: 700, currency: 'THB', fromTime: '15:00', toTime: '16:00', note: 'Twilight après 15:00 (caddie et voiturette en plus)' },
+      { category: 'twilight', amount: 500, currency: 'THB', fromTime: '16:00', note: 'Après 16:00 (caddie 50 THB par trou, voiturette en plus)' },
+      { category: 'buggy', amount: 700, currency: 'THB', note: 'Voiturette 18 trous' },
+    ],
+  },
+  // Black Mountain Golf Club (Hua Hin) : blackmountainhuahin.com/rates
+  {
+    id: 'osm-w199606412',
+    name: 'Black Mountain Golf Club',
+    lat: 12.618177,
+    lon: 99.896459,
+    holes: 18,
+    website: 'https://blackmountainhuahin.com/',
+    pricingUrl: 'https://blackmountainhuahin.com/rates',
+    priceUpdatedAt: '2026-12-02',
+    prices: [
+      { category: 'green_fee_18', amount: 4500, currency: 'THB', note: 'Green fee 18 trous (caddie 400 THB et voiturette obligatoire 750 THB en plus)' },
+      { category: 'buggy', amount: 750, currency: 'THB', note: 'Voiturette obligatoire, 18 trous' },
+      { category: 'club_rental', amount: 1500, currency: 'THB', note: 'Location de clubs, 18 trous' },
+    ],
+  },
+  // Wangjuntr Golf Park (Rayong) : wangjuntrgolf.com/tariff.html — Valley Course et Highland Course
+  {
+    id: 'osm-w168181608',
+    name: 'Wangjuntr Golf Park',
+    lat: 13.010861,
+    lon: 101.41599,
+    phone: '+66 2 276 9073',
+    email: 'golfwj@gmail.com',
+    website: 'https://www.wangjuntrgolf.com/',
+    pricingUrl: 'https://www.wangjuntrgolf.com/tariff.html',
+    priceUpdatedAt: '2026-12-02',
+    prices: [
+      { category: 'green_fee_18', amount: 2800, currency: 'THB', dayType: 'weekday', note: 'Valley Course, semaine (caddie 350 THB en plus ; voiturette facultative)' },
+      { category: 'green_fee_18', amount: 4200, currency: 'THB', dayType: 'weekend', note: 'Valley Course, week-end et jours fériés (caddie 350 THB en plus)' },
+      { category: 'green_fee_18', amount: 4200, currency: 'THB', dayType: 'weekday', note: 'Highland Course, semaine (caddie 350 THB et voiturette obligatoire en plus)' },
+      { category: 'green_fee_18', amount: 5250, currency: 'THB', dayType: 'weekend', note: 'Highland Course, week-end et jours fériés (caddie 350 THB et voiturette obligatoire en plus)' },
+      { category: 'buggy', amount: 1200, currency: 'THB', note: 'Voiturette 18 trous, 2 joueurs (800 THB pour 1 joueur)' },
+    ],
+  },
 ];

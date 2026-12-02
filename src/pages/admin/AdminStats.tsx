@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { Activity, ArrowLeft, BarChart3, Download, Flag, Globe, MapPin, RefreshCw, Smartphone, Ticket, Users } from 'lucide-react';
+import { Activity, ArrowLeft, Map as MapIcon, BarChart3, Download, Flag, Globe, MapPin, RefreshCw, Smartphone, Ticket, Users } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Badge, Button, buttonClass, cx, Notice } from '../../components/ui';
+import { AdminCoverage } from './AdminCoverage';
 import { api, type StatsPeriod, type StatsPlatform } from '../../lib/api';
 
 const CHANNEL_LABEL: Record<string, string> = {
@@ -58,11 +59,12 @@ const PLATFORMS: { value: StatsPlatform; label: string }[] = [
   { value: 'ios', label: 'iOS' },
 ];
 
-type TabKey = 'overview' | 'geo' | 'clubs' | 'bookings' | 'live';
+type TabKey = 'overview' | 'geo' | 'coverage' | 'clubs' | 'bookings' | 'live';
 
 const TABS: { id: TabKey; label: string; icon: typeof BarChart3 }[] = [
   { id: 'overview', label: 'Vue globale', icon: BarChart3 },
   { id: 'geo', label: 'Monde & Régions', icon: Globe },
+  { id: 'coverage', label: 'Couverture prix', icon: MapIcon },
   { id: 'clubs', label: 'Clubs', icon: Flag },
   { id: 'bookings', label: 'Réservations', icon: Ticket },
   { id: 'live', label: 'Flux en direct', icon: Activity },
@@ -98,7 +100,10 @@ function Kpi({ label, value, sub }: { label: string; value: string | number; sub
 export function AdminStats() {
   const [days, setDays] = useState<StatsPeriod>('30');
   const [platform, setPlatform] = useState<StatsPlatform>('all');
-  const [tab, setTab] = useState<TabKey>('overview');
+  const [params, setParams] = useSearchParams();
+  const tabParam = params.get('onglet');
+  const tab: TabKey = TABS.some((x) => x.id === tabParam) ? (tabParam as TabKey) : 'overview';
+  const setTab = (t: TabKey) => setParams(t === 'overview' ? {} : { onglet: t }, { replace: true });
 
   const ovQ = useQuery({
     queryKey: ['admin-analytics-overview', days, platform],
@@ -204,8 +209,10 @@ export function AdminStats() {
         ))}
       </nav>
 
-      {(ovQ.isLoading || bkQ.isLoading) && <div className="skeleton h-48 w-full rounded-[24px]" aria-hidden />}
-      {(ovQ.error || bkQ.error) && <Notice tone="error">Impossible de charger les statistiques.</Notice>}
+      {tab === 'coverage' && <AdminCoverage />}
+
+      {tab !== 'coverage' && (ovQ.isLoading || bkQ.isLoading) && <div className="skeleton h-48 w-full rounded-[24px]" aria-hidden />}
+      {tab !== 'coverage' && (ovQ.error || bkQ.error) && <Notice tone="error">Impossible de charger les statistiques.</Notice>}
 
       {/* ───────── ONGLET 1 : VUE GLOBALE ───────── */}
       {tab === 'overview' && ov && (

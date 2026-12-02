@@ -8,6 +8,7 @@ import { isValidOpeningHours, sanitizeGolf } from '../lib/validate.ts';
 import { deleteGolf, deleteReview, getEditable, getGolf, getReviews, listCurated, saveGolf } from '../services/golfs.ts';
 import { extractFromSite } from '../services/siteExtract.ts';
 import { pushTest } from '../services/push.ts';
+import { coverageReport } from '../services/coverage.ts';
 
 export const adminRouter = Router();
 
@@ -222,6 +223,8 @@ function buildFilter(alias: string, since: string | null, platform: 'web' | 'ios
   }
   return { where: conds.length ? `WHERE ${conds.join(' AND ')}` : '', args };
 }
+
+adminRouter.get('/stats/coverage', async (_req, res) => res.json(await coverageReport()));
 
 adminRouter.get('/stats/overview', async (req, res) => {
   const since = statsSince(req.query.days);

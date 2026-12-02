@@ -261,6 +261,29 @@ export interface BookingEvent {
   userEmail?: string | null;
 }
 
+export interface AdminCoverageRegion {
+  name: string;
+  country: string;
+  golfs: number;
+  withPrice: number;
+  officialGrid: number;
+  clubOnline: number;
+  platform: number;
+  bookingLink: number;
+  live: number;
+  engines: Record<'golfmanager' | 'teeone' | 'rioreal' | 'other' | 'none', number>;
+  oldestUpdate: string | null;
+  newestUpdate: string | null;
+  stale: number;
+}
+
+export interface AdminCoverage {
+  generatedAt: string;
+  totals: { golfs: number; withPrice: number; bookingLink: number; live: number; regions: number; stale: number };
+  regions: AdminCoverageRegion[];
+  autoScans: { scanned: number; withPrice: number };
+}
+
 export interface AdminBookingStats {
   summary: {
     totalAttempts: number;
@@ -521,6 +544,7 @@ export const api = {
       `${BASE}/admin/stats/events.csv?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`,
     bookingStats: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
       request<AdminBookingStats>(`/admin/stats/bookings?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`),
+    coverage: () => request<AdminCoverage>('/admin/stats/coverage'),
     bookingStatsCsvUrl: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
       `${BASE}/admin/stats/bookings.csv?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`,
   },

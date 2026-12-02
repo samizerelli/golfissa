@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { engineOf, zoneOf } from '../services/coverage.ts';
+import { CURATED_GOLFS } from '../db/curatedData.ts';
+
+test('couverture : chaque golf relevé tombe dans une région suivie', () => {
+  const missing = CURATED_GOLFS.filter((g) => !zoneOf(g.lat, g.lon)).map((g) => g.name);
+  assert.deepEqual(missing, []);
+});
+
+test('couverture : moteurs de réservation reconnus', () => {
+  assert.equal(engineOf('https://cabopino.golfmanager.com/consumer/ebookings'), 'golfmanager');
+  assert.equal(engineOf('https://open.teeone.golf/es/arqueros/disponibilidad?rec=54'), 'teeone');
+  assert.equal(engineOf('https://evil.golfmanager.com.example.org/'), 'other');
+  assert.equal(engineOf(null), 'none');
+});
+
+test('couverture : rapport calculé sur la base (fiches relevées importées)', async () => {
+  process.env.AUTH_SECRET ??= 'secret-de-test-uniquement-0123456789';
+  const { createApp } = await import('../app.ts');
+  const { importCurated } = await import('../db/curated.ts');
+  const { coverageReport } = await import('../services/coverage.ts');
+  createApp();
+  await importCurated();
+  const r = await coverageReport();
+  assert.equal(r.totals.golfs, CURATED_GOLFS.length);
+  assert.equal(r.regions.find((x) => !x.country), undefined);
+  assert.ok(r.totals.live >= 1);
+  assert.ok(r.totals.withPrice <= r.totals.golfs);
+});

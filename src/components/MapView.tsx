@@ -130,7 +130,18 @@ function FitToRadius({
     run();
     // Carte masquée au moment du changement : cadrage dès qu'elle retrouve une taille
     map.on('resize', run);
+    // Sécurité (app iOS) : un vol interrompu (redimensionnement, geste, retour d'arrière-plan) peut laisser la carte
+    // ailleurs, par exemple sur l'Europe après le choix de Bangkok. Si le lieu choisi n'est toujours pas visible et que
+    // l'utilisateur n'explore pas la carte, on recadre.
+    const verify = setTimeout(() => {
+      if (!origin || hasViewport || !hasSize(map)) return;
+      if (!map.getBounds().contains([origin.lat, origin.lon])) {
+        last.current = '';
+        run();
+      }
+    }, 2600);
     return () => {
+      clearTimeout(verify);
       map.off('resize', run);
       if (fallback) clearTimeout(fallback);
       map.off('moveend', onEnd);

@@ -50,7 +50,7 @@ export function AdminCoverage() {
   if (q.error || !c) return <Notice tone="error">Impossible de charger la couverture.</Notice>;
   const listed = c.regions.filter((r) => r.golfs > 0);
   // Une seule table : régions relevées (par nombre de golfs), puis destinations ciblées pas encore relevées (par taille)
-  const rows = [...listed, ...c.regions.filter((r) => r.golfs === 0 && r.osmGolfs != null).sort((a, b) => b.osmGolfs! - a.osmGolfs!)];
+  const rows = [...listed, ...c.regions.filter((r) => r.golfs === 0).sort((a, b) => (b.osmGolfs ?? 0) - (a.osmGolfs ?? 0))];
   const counted = c.regions.filter((r) => r.osmGolfs != null);
   const countedPriced = counted.reduce((s, r) => s + r.withPrice, 0);
   const countedOsm = counted.reduce((s, r) => s + r.osmGolfs!, 0);
@@ -104,13 +104,16 @@ export function AdminCoverage() {
                   Région
                 </th>
                 <th className="px-2 py-1.5 text-right" rowSpan={2}>
+                  Golfs de la région (total)¹
+                </th>
+                <th className="px-2 py-1.5 text-right" rowSpan={2}>
                   Golfs relevés
                 </th>
                 <th className="px-2 py-1.5 text-right" rowSpan={2}>
                   % du total
                 </th>
-                <th className="px-2 py-1.5 text-center" colSpan={2}>
-                  Part de la région déjà relevée
+                <th className="px-2 py-1.5 text-right" rowSpan={2}>
+                  Couverture²
                 </th>
                 <th className="px-2 py-1.5 text-center" colSpan={3}>
                   D’où viennent les prix
@@ -126,8 +129,6 @@ export function AdminCoverage() {
                 </th>
               </tr>
               <tr className="border-b border-line">
-                <th className="px-2 py-1.5 text-right">Relevés / golfs de la région¹</th>
-                <th className="px-2 py-1.5 text-right">Couverture²</th>
                 <th className="px-2 py-1.5 text-right">Relevé à la main³</th>
                 <th className="px-2 py-1.5 text-right">Temps réel seul⁴</th>
                 <th className="px-2 py-1.5 text-right">Sans prix</th>
@@ -144,9 +145,9 @@ export function AdminCoverage() {
                       <div className="h-1.5 rounded-full bg-fairway-600" style={{ width: `${(r.golfs / maxGolfs) * 100}%` }} />
                     </div>
                   </td>
+                  <td className="px-2 py-2 text-right">{r.osmGolfs ?? '—'}</td>
                   <td className="px-2 py-2 text-right font-semibold">{r.golfs}</td>
                   <td className="px-2 py-2 text-right whitespace-nowrap text-muted">{pct(r.golfs, c.totals.golfs)}</td>
-                  <td className="px-2 py-2 text-right whitespace-nowrap">{r.osmGolfs != null ? `${r.withPrice} / ${r.osmGolfs}` : '—'}</td>
                   <td className={cx('px-2 py-2 text-right font-semibold whitespace-nowrap', r.osmGolfs != null && r.withPrice > 0 && 'text-fairway-700 dark:text-fairway-300')}>
                     {r.osmGolfs != null ? pct(r.withPrice, r.osmGolfs) : '—'}
                   </td>
@@ -160,11 +161,9 @@ export function AdminCoverage() {
               ))}
               <tr className="border-t-2 border-line font-semibold">
                 <td className="py-2 pr-3">TOTAL</td>
+                <td className="px-2 py-2 text-right">{countedOsm}</td>
                 <td className="px-2 py-2 text-right">{c.totals.golfs}</td>
                 <td className="px-2 py-2 text-right">100 %</td>
-                <td className="px-2 py-2 text-right">
-                  {countedPriced} / {countedOsm}
-                </td>
                 <td className="px-2 py-2 text-right">{pct(countedPriced, countedOsm)}</td>
                 <Cell n={manual} d={c.totals.golfs} />
                 <Cell n={liveOnly} d={c.totals.golfs} />
@@ -178,14 +177,13 @@ export function AdminCoverage() {
         </div>
         <div className="space-y-1.5 border-t border-line pt-2 text-xs text-muted">
           <p>
-            <strong>¹ Relevés / golfs de la région.</strong> <em>Relevés</em> : golfs de la région présents dans les fiches GolFissa avec un prix (relevé à la main sur une
-            source officielle ou lu en temps réel sur le moteur du club). <em>Golfs de la région</em> : tous les golfs recensés par OpenStreetMap dans la zone au{' '}
-            {fmtDate(c.osmSurveyDate)} ; ils apparaissent déjà sur la carte de l’app, mais sans prix. Le total ne compte que les régions dont le nombre de golfs est connu.
+            <strong>¹ Golfs de la région (total)</strong> : tous les golfs recensés par OpenStreetMap dans la zone au {fmtDate(c.osmSurveyDate)} (practices et
+            mini-golfs exclus ; un golf n’est compté que dans une seule zone). Ils apparaissent tous sur la carte de l’app ; seuls les « golfs relevés » ont un prix.
           </p>
           <p>
-            <strong>² Couverture = Relevés ÷ Golfs de la région</strong> : part des golfs de la destination pour lesquels l’utilisateur voit un prix. Ordre de grandeur :
-            OpenStreetMap compte parfois un club plusieurs fois (un objet par parcours) et inclut quelques parcours privés ou practices, donc la couverture réelle est un peu
-            plus élevée. « — » : région relevée avant ce comptage (pas de total OpenStreetMap).
+            <strong>² Couverture = golfs relevés avec prix ÷ golfs de la région</strong> : part des golfs de la destination pour lesquels l’utilisateur voit un prix.
+            Ordre de grandeur : OpenStreetMap compte parfois un club plusieurs fois (un objet par parcours) et inclut quelques parcours privés, donc la couverture réelle
+            est un peu plus élevée.
           </p>
           <p>
             <strong>³ Relevé à la main</strong> : grille officielle du club, prix vu sur son moteur de réservation ou sur une plateforme, avec la date du relevé.{' '}

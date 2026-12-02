@@ -11,7 +11,7 @@ interface Zone {
   name: string;
   country: string;
   box: [minLat: number, maxLat: number, minLon: number, maxLon: number];
-  /** Golfs recensés par OpenStreetMap dans la zone (relevé scripts/region-survey.mts du OSM_SURVEY_DATE) */
+  /** Golfs recensés par OpenStreetMap dans la zone (scripts/zone-count.mts, comptés au OSM_SURVEY_DATE ; un golf compte dans la première zone qui le contient) */
   osmGolfs?: number;
   /** Destination ciblée pas encore (ou peu) relevée : affichée même sans fiche */
   target?: boolean;
@@ -22,21 +22,21 @@ export const OSM_SURVEY_DATE = '2026-12-02';
 
 /** Zones suivies (la première qui contient le golf l'emporte) */
 export const ZONES: Zone[] = [
-  { name: 'Abu Dhabi', country: 'AE', box: [23.5, 25.2, 51.5, 54.9] },
-  { name: 'Dubaï / Sharjah', country: 'AE', box: [24.6, 25.8, 54.9, 56.5] },
-  { name: 'Miami', country: 'US', box: [25, 27, -81, -79] },
-  { name: 'Austin', country: 'US', box: [29, 31.5, -99, -97] },
-  { name: 'Genève / Léman / Annecy', country: 'CH', box: [45.7, 46.8, 5.5, 7.2] },
-  { name: 'Gand / Flandres', country: 'BE', box: [50.5, 51.8, 2.5, 4.5] },
-  { name: 'Costa del Sol / Andalousie', country: 'ES', box: [36, 37.6, -6.6, -3.3] },
+  { name: 'Abu Dhabi', country: 'AE', box: [23.5, 25.2, 51.5, 54.9], osmGolfs: 7 },
+  { name: 'Dubaï / Sharjah', country: 'AE', box: [24.6, 25.8, 54.9, 56.5], osmGolfs: 21 },
+  { name: 'Miami', country: 'US', box: [25, 27, -81, -79], osmGolfs: 182 },
+  { name: 'Austin', country: 'US', box: [29, 31.5, -99, -97], osmGolfs: 126 },
+  { name: 'Genève / Léman / Annecy', country: 'CH', box: [45.7, 46.8, 5.5, 7.2], osmGolfs: 47 },
+  { name: 'Gand / Flandres', country: 'BE', box: [50.5, 51.8, 2.5, 4.5], osmGolfs: 66 },
+  { name: 'Costa del Sol / Andalousie', country: 'ES', box: [36, 37.6, -6.6, -3.3], osmGolfs: 99 },
   { name: 'Majorque', country: 'ES', box: [39.2, 40.0, 2.3, 3.5], osmGolfs: 22, target: true },
-  { name: 'Algarve', country: 'PT', box: [36.9, 37.5, -9.0, -7.39], osmGolfs: 41, target: true },
+  { name: 'Algarve', country: 'PT', box: [36.9, 37.5, -9.0, -7.39], osmGolfs: 43, target: true },
   { name: 'Costa Blanca', country: 'ES', box: [37.8, 38.95, -1.2, 0.25], osmGolfs: 35, target: true },
   { name: 'Belek', country: 'TR', box: [36.7, 37.0, 30.6, 31.5], osmGolfs: 12, target: true },
   { name: 'Maroc', country: 'MA', box: [27.5, 36.0, -13.5, -1.0], osmGolfs: 40, target: true },
   { name: 'Irlande (île entière)', country: 'IE', box: [51.4, 55.4, -10.6, -5.4], osmGolfs: 437, target: true },
-  { name: 'Écosse', country: 'GB', box: [54.6, 58.8, -7.7, -1.6], osmGolfs: 689, target: true },
-  { name: 'Floride', country: 'US', box: [24.4, 31.0, -87.7, -80.0], osmGolfs: 922, target: true },
+  { name: 'Écosse', country: 'GB', box: [54.6, 58.8, -7.7, -1.6], osmGolfs: 625, target: true },
+  { name: 'Floride', country: 'US', box: [24.4, 31.0, -87.7, -80.0], osmGolfs: 735, target: true },
   { name: 'Arizona', country: 'US', box: [31.3, 37.0, -114.8, -109.0], osmGolfs: 378, target: true },
   { name: 'Thaïlande', country: 'TH', box: [5.6, 20.5, 97.3, 105.7], osmGolfs: 225, target: true },
 ];

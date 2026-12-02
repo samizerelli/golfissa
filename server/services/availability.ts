@@ -39,8 +39,10 @@ async function golfmanagerDay(host: string, date: string, resourceType = 1): Pro
         signal: AbortSignal.timeout(6000),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as { availability?: GmSlot[] };
-      return (data.availability ?? []).map((s) => ({ date: s.date, slots: s.slots, types: (s.types ?? []).map((t) => ({ name: t.name, tags: t.tags, price: t.price, onlyMembers: t.onlyMembers, onlyPackage: t.onlyPackage, min: t.min, max: t.max })) }));
+      const data = (await res.json()) as { availability?: GmSlot[] | { nextDate?: string }; error?: string };
+      // « Parcours non disponible » ou réservations pas encore ouvertes ce jour-là : on ne sait pas, le golf reste proposé
+      if (data.error || !Array.isArray(data.availability)) throw new Error(data.error ?? 'pas de créneaux publiés');
+      return data.availability.map((s) => ({ date: s.date, slots: s.slots, types: (s.types ?? []).map((t) => ({ name: t.name, tags: t.tags, price: t.price, onlyMembers: t.onlyMembers, onlyPackage: t.onlyPackage, min: t.min, max: t.max })) }));
     },
     TTL,
   );

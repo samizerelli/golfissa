@@ -31,9 +31,10 @@ for (const line of lines) {
   if (!site || site === 'None') continue;
   let report = `# ${name} (${id})\nSITE ${site}\n`;
   const seen = new Set<string>();
-  const queue: string[] = [site];
+  // Adresse OSM parfois périmée : la page d'accueil du site sert aussi de point de départ
+  const queue: string[] = [site, ...(new URL(site).pathname.length > 1 ? [new URL(site).origin + '/'] : [])];
   let pages = 0;
-  while (queue.length && pages < 7) {
+  while (queue.length && pages < 9) {
     const url = queue.shift()!;
     const key = url.replace(/[#?].*$/, '').replace(/\/$/, '');
     if (seen.has(key)) continue;

@@ -51,7 +51,7 @@ export interface CoverageRegion {
   name: string;
   country: string;
   golfs: number;
-  /** Au moins un prix (grille officielle, moteur du club ou plateforme) */
+  /** Prix affiché : relevé (grille officielle, moteur du club, plateforme) ou lu en temps réel */
   withPrice: number;
   officialGrid: number;
   clubOnline: number;
@@ -119,7 +119,8 @@ export async function coverageReport(): Promise<CoverageReport> {
     if (grid) r.officialGrid++;
     if (online) r.clubOnline++;
     if (plat) r.platform++;
-    if (grid || online || plat) r.withPrice++;
+    // Prix affiché : relevé (grille, moteur du club, plateforme) ou lu en direct sur le moteur du club
+    if (grid || online || plat || engine === 'golfmanager') r.withPrice++;
     if (g.booking_url) r.bookingLink++;
     if (engine === 'golfmanager') r.live++;
     r.engines[engine]++;

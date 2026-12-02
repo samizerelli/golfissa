@@ -7,6 +7,7 @@ import { useI18n } from '../i18n';
 import { api, type Notification } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useMediaQuery } from '../lib/useMediaQuery';
+import { clearJoinCode, pendingJoinCode } from '../lib/joinCode';
 import { ContactBody, FavoritesBody, FriendsBody, NotificationsBody, OutingsBody, AccountBody, notifText } from './RailPanels';
 import { buttonClass, cx, haptic } from './ui';
 
@@ -169,6 +170,16 @@ export function ActionRail() {
       window.removeEventListener('gf:push', refresh);
       document.removeEventListener('visibilitychange', onVisible);
     };
+  }, [user, qc]);
+  // Inscrit après avoir ouvert un lien d'invitation (site ou app) : on relie le nouveau membre à son invitant
+  useEffect(() => {
+    const code = user ? pendingJoinCode() : null;
+    if (!code) return;
+    clearJoinCode();
+    void api
+      .joinByCode(code)
+      .then(() => qc.invalidateQueries({ queryKey: ['friends'] }))
+      .catch(() => undefined);
   }, [user, qc]);
   useEffect(() => {
     if (!toast) return;

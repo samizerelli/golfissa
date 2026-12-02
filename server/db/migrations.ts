@@ -415,6 +415,14 @@ CREATE TABLE IF NOT EXISTS friend_invites (
 );
 `,
   },
+  {
+    id: 19,
+    name: 'lien d’invitation personnel (golfissa.com/rejoindre/<code>) : le nouveau membre devient ami de l’invitant',
+    sql: `
+ALTER TABLE users ADD COLUMN IF NOT EXISTS invite_code TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS users_invite_code ON users(invite_code) WHERE invite_code IS NOT NULL;
+`,
+  },
 ];
 
 interface MigDriver {

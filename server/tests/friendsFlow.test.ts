@@ -74,3 +74,25 @@ test('contact invité par e-mail : à son inscription, l’invitant est prévenu
   const again = await sami<{ member: boolean }>('/friends/invite-email', { method: 'POST', body: JSON.stringify({ email: 'nouveau.membre@example.com' }) });
   assert.equal(again.member, true);
 });
+
+test('lien d’invitation personnel : page publique avec le prénom, inscription → amis et invitant prévenu', async () => {
+  const sami = await member('sami.lien@example.com', 'Sami Zerelli');
+  const { code } = await sami<{ code: string }>('/me/invite-code');
+  assert.ok(code && code.length >= 6);
+  assert.equal((await sami<{ code: string }>('/me/invite-code')).code, code, 'le code reste le même');
+
+  const info = await fetch(`${base}/invites/${code}`);
+  assert.deepEqual(await info.json(), { name: 'Sami' });
+  assert.equal((await fetch(`${base}/invites/inconnu123`)).status, 404);
+
+  const hayet = await member('hayet.lien@example.com', 'Hayet');
+  const r = await hayet<{ status: string; name: string }>('/friends/join', { method: 'POST', body: JSON.stringify({ code }) });
+  assert.equal(r.status, 'joined');
+  const sf = await sami<Friends>('/friends');
+  assert.deepEqual(sf.friends.map((f) => f.name), ['Hayet']);
+  const sn = await sami<Notifs>('/notifications');
+  assert.equal(sn.items[0].type, 'friend_joined');
+  assert.equal(sn.items[0].payload.name, 'Hayet');
+  // Deuxième passage : rien de neuf
+  assert.equal((await hayet<{ status: string }>('/friends/join', { method: 'POST', body: JSON.stringify({ code }) })).status, 'already');
+});

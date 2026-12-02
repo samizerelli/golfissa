@@ -59,7 +59,7 @@ export function appleAppSiteAssociation(_req: import('express').Request, res: im
       details: [
         {
           appIDs: [`${config.apns.teamId}.${config.apns.bundleId}`],
-          components: [{ '/': '/invitation/*' }, { '/': '/golf/*' }],
+          components: [{ '/': '/invitation/*' }, { '/': '/golf/*' }, { '/': '/rejoindre/*' }],
         },
       ],
     },

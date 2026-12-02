@@ -154,6 +154,48 @@ socialRouter.post('/friends/invite-email', requireUser, userRateLimit('friend-in
   res.json({ member: false });
 });
 
+// ───────── Lien d'invitation personnel ─────────
+
+/** Code d'invitation du membre (créé à la première demande), pour le lien golfissa.com/rejoindre/<code> */
+socialRouter.get('/me/invite-code', requireUser, async (req, res) => {
+  const me = req.user!.id;
+  let code = (await db.get<{ invite_code: string | null }>('SELECT invite_code FROM users WHERE id = ?', me))?.invite_code ?? null;
+  for (let i = 0; !code && i < 5; i++) {
+    const candidate = crypto.randomBytes(6).toString('base64url');
+    const r = await db.run('UPDATE users SET invite_code = ? WHERE id = ? AND invite_code IS NULL AND NOT EXISTS (SELECT 1 FROM users WHERE invite_code = ?)', candidate, me, candidate);
+    if (r.changes) code = candidate;
+  }
+  res.json({ code });
+});
+
+/** Page publique « X vous invite » : seulement le prénom de l'invitant */
+socialRouter.get('/invites/:code', userRateLimit('invite-info', 60, 60_000), async (req, res) => {
+  const u = await db.get<{ name: string | null }>('SELECT name FROM users WHERE invite_code = ?', String(req.params.code));
+  if (!u) return res.status(404).json({ error: 'not_found' });
+  res.json({ name: (u.name ?? '').split(/\s+/)[0] || null });
+});
+
+/**
+ * Le nouveau membre a suivi le lien d'invitation : il devient ami de l'invitant (il l'a choisi en ouvrant son lien),
+ * et l'invitant est prévenu aussitôt (app, iPhone).
+ */
+socialRouter.post('/friends/join', requireUser, userRateLimit('friend-join', 20, 3600_000), async (req, res) => {
+  const b = parse(z.object({ code: z.string().min(4).max(32) }), req.body, res);
+  if (!b) return;
+  const me = req.user!.id;
+  const inviter = await db.get<{ id: string; name: string | null }>('SELECT id, name FROM users WHERE invite_code = ?', b.code);
+  if (!inviter) return res.status(404).json({ error: 'not_found' });
+  if (inviter.id === me) return res.json({ status: 'self' });
+  if (await isBlocked(me, inviter.id)) return res.json({ status: 'ok', name: inviter.name });
+  const [a, c] = pair(me, inviter.id);
+  const ex = await db.get<{ status: string }>('SELECT status FROM friendships WHERE user_a = ? AND user_b = ?', a, c);
+  if (ex?.status === 'accepted') return res.json({ status: 'already', name: inviter.name });
+  if (ex) await db.run("UPDATE friendships SET status = 'accepted' WHERE user_a = ? AND user_b = ?", a, c);
+  else await db.run("INSERT INTO friendships (user_a, user_b, status, requested_by) VALUES (?, ?, 'accepted', ?)", a, c, inviter.id);
+  await notify(inviter.id, 'friend_joined', { userId: me, name: req.user!.name });
+  res.json({ status: 'joined', name: inviter.name });
+});
+
 /** Relancer un ami dont la demande d'amitié est encore en attente (1 rappel max toutes les 12 h par personne). */
 socialRouter.post('/friends/:id/remind', requireUser, userRateLimit('friend-remind', 20, 3600_000), async (req, res) => {
   const me = req.user!.id;

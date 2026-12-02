@@ -314,7 +314,10 @@ export function FriendsBody() {
     return matched;
   }, [deviceContacts, q, pickedContact]);
 
-  const appInviteText = t('fr.inviteText', { url: PUBLIC_ORIGIN });
+  // Lien d'invitation personnel : la page propose l'app iPhone ou la création de compte, et vous prévient à l'inscription
+  const inviteCode = useQuery({ queryKey: ['invite-code'], queryFn: api.myInviteCode, staleTime: Infinity });
+  const inviteUrl = inviteCode.data?.code ? `${PUBLIC_ORIGIN}/rejoindre/${inviteCode.data.code}` : PUBLIC_ORIGIN;
+  const appInviteText = t('fr.inviteText', { url: inviteUrl });
   const appInviteSubject = t('fr.inviteSubject');
 
   const handleAddContact = async (c: ExternalGuest) => {
@@ -364,6 +367,21 @@ export function FriendsBody() {
             </button>
           )}
         </div>
+        {inviteCode.data?.code && (
+          <button
+            type="button"
+            onClick={() => {
+              haptic();
+              trackEvent({ type: 'contact_invite', meta: { channel: 'link' } });
+              void shareLink({ title: 'GolFissa', text: appInviteText, url: inviteUrl }).then(async (r) => {
+                if (r === 'unsupported') await navigator.clipboard.writeText(`${appInviteText}`).catch(() => undefined);
+              });
+            }}
+            className={buttonClass('secondary', 'sm')}
+          >
+            <Share2 className="size-3.5" aria-hidden /> {t('fr.shareLink')}
+          </button>
+        )}
         <label className="frost flex h-12 items-center gap-2 rounded-full px-4">
           <Search className="size-4 text-muted" aria-hidden />
           <span className="sr-only">{t('fr.add')}</span>
@@ -466,7 +484,7 @@ export function FriendsBody() {
                         type="button"
                         onClick={() => {
                           trackEvent({ type: 'contact_invite', meta: { channel: 'share' } });
-                          void shareLink({ title: 'GolFissa', text: appInviteText, url: PUBLIC_ORIGIN });
+                          void shareLink({ title: 'GolFissa', text: appInviteText, url: inviteUrl });
                         }}
                         className={buttonClass('primary', 'sm')}
                       >

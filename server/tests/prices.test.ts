@@ -270,6 +270,46 @@ test('prix en temps réel (Golfmanager) : jamais un tarif junior ni un pack, 18 
   }
 });
 
+test('temps réel Golfmanager : un départ ne compte que si un tarif correspond au nombre de trous (El Higueral 9 trous)', async () => {
+  const { availability } = await import('../services/availability.ts');
+  const { db } = await import('../db/index.ts');
+  await db.run(
+    `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999000444', 'Test 9H', 36.6, -4.7, 'https://test9h.golfmanager.com/consumer/ebookings') ON CONFLICT (id) DO NOTHING`,
+  );
+  const slot = (time: string, types: { name: string; price: number }[]) => ({
+    date: `2099-01-10T${time}:00+01:00`,
+    slots: 4,
+    types: types.map((t) => ({ ...t, min: 1, max: 4 })),
+  });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        availability: [
+          slot('09:00', [{ name: 'GF 9H ONLINE', price: 35 }]),
+          slot('10:00', [{ name: 'Green fee 9 hoyos', price: 35 }]),
+          slot('11:00', [{ name: 'Twilight', price: 50 }, { name: 'GF 9H ONLINE', price: 35 }]),
+        ],
+      }),
+    )) as typeof fetch;
+  try {
+    const at = (holes: 9 | 18 | null) => availability({ ids: ['osm-w999000444'], date: '2099-01-10', from: '08:00', to: '12:00', players: 2, holes });
+    // 18 trous : seul le départ de 11:00 a un tarif sans nombre de trous (Twilight) → 1 départ, jamais un tarif 9 trous
+    assert.deepEqual((await at(18))['osm-w999000444'], { status: 'available', source: 'golfmanager', count: 1, first: '11:00', minPrice: 50 });
+    assert.equal(((await at(9))['osm-w999000444'] as { count: number }).count, 3);
+    assert.equal(((await at(null))['osm-w999000444'] as { count: number }).count, 3);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  globalThis.fetch = (async () => new Response(JSON.stringify({ availability: [slot('09:00', [{ name: 'GF 9H ONLINE', price: 35 }])] }))) as typeof fetch;
+  try {
+    const r = await availability({ ids: ['osm-w999000444'], date: '2099-01-11', from: '08:00', to: '12:00', players: 2, holes: 18 });
+    assert.equal(r['osm-w999000444'].status, 'full');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 test('temps réel Golfmanager : « GF 09 Internet » est un 9 trous, heures UTC des clubs portugais converties, eu.golfmanager.com jamais interrogé', async () => {
   const { availability, isLiveGolfmanagerHost, localTime, timeZoneAt } = await import('../services/availability.ts');
   const { db } = await import('../db/index.ts');

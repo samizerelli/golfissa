@@ -88,7 +88,7 @@ export interface AvailabilityQuery {
   from: string;
   to: string;
   players: number;
-  /** 9 ou 18 trous (facultatif) : seul le tarif correspondant sert de prix affiché */
+  /** 9 ou 18 trous (facultatif) : un départ ne compte que si un tarif correspond, et seul ce tarif sert de prix affiché */
   holes?: 9 | 18 | null;
 }
 
@@ -125,15 +125,20 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
   // Tarif public pour un adulte : jamais junior, étudiant, senior, membre, pack… (ex. « Green Fee 9H Junior » à 30 €)
   const fitsGroup = (x: GmType) =>
     !x.onlyMembers && !x.onlyPackage && !SPECIAL_RATE.test((x.name ?? '').toLowerCase()) && (x.min ?? 1) <= perTee && (x.max ?? 4) >= perTee;
-  const holesOf = (x: GmType): 9 | 18 | null => {
+  // Nombre de trous écrit dans le nom du tarif ou ses étiquettes : « GF 18 Holes », « GF18 Junior », « 18H », « GF 09 Internet », « 9 hoyos »…
+  const holesNamed = (x: GmType): 9 | 18 | null => {
     const n = (x.name ?? '').toLowerCase();
-    // « GF 18 Holes », « GF18 Junior », « 18H », « GF 09 Internet », « 9 hoyos »…
     if (/(^|[^\d])18(?![\d:])/.test(n)) return 18;
-    if (/(^|[^\d])0?9(?![\d:])/.test(n) || /twilight|crepuscul/.test(n)) return 9;
+    if (/(^|[^\d])0?9(?![\d:])/.test(n)) return 9;
     if (x.tags?.includes('9holes')) return 9;
     if (x.tags?.includes('18holes')) return 18;
     return null;
   };
+  // Pour le prix, un tarif « twilight » sans nombre de trous compte comme un 9 trous (jamais le prix « dès » d'un 18 trous)
+  const holesOf = (x: GmType): 9 | 18 | null => holesNamed(x) ?? (/twilight|crepuscul/.test((x.name ?? '').toLowerCase()) ? 9 : null);
+  // Un départ ne compte que si un tarif correspond au parcours demandé : un golf qui ne vend que du 9 trous à cette heure
+  // (ex. El Higueral) n'est pas disponible pour une partie de 18 trous, et inversement. Tarif sans nombre de trous = accepté.
+  const holesOk = (x: GmType) => !q.holes || (holesNamed(x) ?? q.holes) === q.holes;
   // Prix affiché : celui du parcours demandé, sinon le 18 trous s'il existe (le prix « dès » d'un 18 trous n'est pas un 9 trous)
   const priceFor = (types: GmType[]) => {
     const wanted = q.holes ?? 18;
@@ -166,9 +171,9 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
           // Heure locale du golf : « 2026-10-23T08:00:00+02:00 » → 08:00
           const local = localTime(s.date, zones.get(id) ?? null);
           const m = /^\d\d:\d\d$/.test(local) ? minutes(local) : -1;
-          return m >= a && m < b && s.slots >= perTee && (s.types ?? []).some(fitsGroup);
+          return m >= a && m < b && s.slots >= perTee && (s.types ?? []).some((x) => fitsGroup(x) && holesOk(x));
         });
-        const prices = priceFor(fits.flatMap((s) => (s.types ?? []).filter((x) => fitsGroup(x) && typeof x.price === 'number')));
+        const prices = priceFor(fits.flatMap((s) => (s.types ?? []).filter((x) => fitsGroup(x) && holesOk(x) && typeof x.price === 'number')));
         out[id] =
           fits.length >= teesNeeded
             ? { status: 'available', source: 'golfmanager', count: fits.length, first: localTime(fits[0].date, zones.get(id) ?? null), minPrice: prices.length ? Math.min(...prices) : null }

@@ -59,7 +59,7 @@ function selectAutoPrices(findings: PriceFinding[]): PriceRow[] {
     if (!f.suggested) continue;
     if (f.category !== 'green_fee_18' && f.category !== 'green_fee_9' && f.category !== 'twilight') continue;
     // Bornes en euros, mises à l'échelle (AED ≈ 4, MAD ≈ 11, THB ≈ 35 pour 1 €)
-    const scale = f.currency === 'THB' ? 35 : f.currency === 'MAD' ? 11 : f.currency === 'AED' ? 4 : 1;
+    const scale = f.currency === 'MUR' ? 50 : f.currency === 'THB' ? 35 : f.currency === 'MAD' ? 11 : f.currency === 'AED' ? 4 : 1;
     const min = (f.category === 'green_fee_9' ? 10 : 15) * scale;
     const max = (f.category === 'green_fee_9' ? 300 : 600) * scale;
     if (f.amount < min || f.amount > max) continue;

@@ -3889,4 +3889,27 @@ export const CURATED_GOLFS: CuratedGolf[] = [
       { category: 'buggy', amount: 1200, currency: 'THB', note: 'Voiturette 18 trous, 2 joueurs (800 THB pour 1 joueur)' },
     ],
   },
+
+  // =========================================================================
+  // ÎLE MAURICE — tarifs en roupies mauriciennes (MUR), la devise affichée par les clubs
+  // =========================================================================
+  // Île aux Cerfs Golf Club : « Rates 2026-2027 » (ileauxcerfsgolfclub.com/green-fees, consultés le 02/12/2026)
+  {
+    id: 'osm-w1579864664',
+    name: 'Île aux Cerfs Golf Club',
+    lat: -20.2735,
+    lon: 57.8026,
+    holes: 18,
+    phone: '+230 402 7720',
+    email: 'reservations@iacgolf.mu',
+    website: 'https://www.ileauxcerfsgolfclub.com/',
+    bookingUrl: 'https://www.ileauxcerfsgolfclub.com/book-a-game',
+    pricingUrl: 'https://www.ileauxcerfsgolfclub.com/green-fees',
+    priceUpdatedAt: '2026-12-02',
+    prices: [
+      { category: 'green_fee_18', amount: 10600, currency: 'MUR', note: 'Green fee international, TVA incluse, tarifs 2026-2027 (+ taxe d’accès à l’île 100 MUR)' },
+      { category: 'buggy', amount: 1550, currency: 'MUR', note: 'Voiturette, obligatoire en haute saison' },
+      { category: 'club_rental', amount: 3000, currency: 'MUR', note: 'Clubs Callaway Elyte, 18 trous' },
+    ],
+  },
 ];

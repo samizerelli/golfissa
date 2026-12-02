@@ -38,6 +38,7 @@ export const ZONES: Zone[] = [
   { name: 'Écosse', country: 'GB', box: [54.6, 58.8, -7.7, -1.6], osmGolfs: 625, target: true },
   { name: 'Floride', country: 'US', box: [24.4, 31.0, -87.7, -80.0], osmGolfs: 735, target: true },
   { name: 'Arizona', country: 'US', box: [31.3, 37.0, -114.8, -109.0], osmGolfs: 378, target: true },
+  { name: 'Île Maurice', country: 'MU', box: [-20.6, -19.9, 57.2, 57.9], osmGolfs: 18, target: true },
   { name: 'Thaïlande', country: 'TH', box: [5.6, 20.5, 97.3, 105.7], osmGolfs: 225, target: true },
 ];
 

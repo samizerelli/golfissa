@@ -89,6 +89,11 @@
   to = "/index.html"
   status = 200
 
+[[redirects]]
+  from = "/gerer/*"
+  to = "/index.html"
+  status = 200
+
 # Toute autre adresse : la même page (l'app renvoie vers l'accueil) mais avec un vrai code 404 pour les moteurs de recherche
 [[redirects]]
   from = "/*"

@@ -1,5 +1,6 @@
 import { isLiveBookingUrl } from '../../shared/engines.ts';
 import type {
+  CommunityPrice,
   GolfDetail,
   GolfEditable,
   GolfSummary,
@@ -15,6 +16,7 @@ import { haversineKm, round } from '../lib/geo.ts';
 import { toLatinName } from '../lib/latin.ts';
 import { googleGolfsAround, hasLatin, matchGooglePlace, type GoogleGolfPlace } from './googlePlaces.ts';
 import { golfById, golfsAround, isNonGolfVenue, parseOsmId, type OsmGolf } from './osm.ts';
+import { latestCommunityPrices } from './paidPrices.ts';
 import { extractFromSite, type PriceFinding } from './siteExtract.ts';
 
 interface AutoSiteCache {
@@ -275,7 +277,13 @@ async function ratingsByIds(ids: string[]): Promise<Map<string, Rating>> {
 }
 
 /** Les champs saisis dans la base locale l'emportent sur ceux d'OpenStreetMap. */
-function merge(osm: OsmGolf | null, row: GolfRow | undefined, prices: PriceRow[], rating: Rating | null): GolfSummary {
+function merge(
+  osm: OsmGolf | null,
+  row: GolfRow | undefined,
+  prices: PriceRow[],
+  rating: Rating | null,
+  communityPrice: CommunityPrice | null = null,
+): GolfSummary {
   const pick = <T>(a: T | null | undefined, b: T | null | undefined) => (a ?? b ?? null) as T | null;
   const photos = json<string[]>(row?.photos, []);
   return {
@@ -304,6 +312,7 @@ function merge(osm: OsmGolf | null, row: GolfRow | undefined, prices: PriceRow[]
     curated: !!row,
     access: row?.access === 'members' ? 'members' : null,
     accessSource: row?.access === 'members' ? (row.access_source ?? null) : null,
+    communityPrice,
   };
 }
 
@@ -363,18 +372,19 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
     .filter((r) => haversineKm(lat, lon, r.lat!, r.lon!) <= radiusKm);
 
   const ids = [...osm.map((g) => g.id), ...manual.map((r) => r.id)];
-  const [rows, prices, ratings, autoMap, gPlaces] = await Promise.all([
+  const [rows, prices, ratings, autoMap, communityMap, gPlaces] = await Promise.all([
     rowsByIds(osm.map((g) => g.id)),
     pricesByIds(ids),
     ratingsByIds(ids),
     cachedAutoByIds(ids),
+    latestCommunityPrices(ids),
     googleGolfsAround(lat, lon, radiusKm),
   ]);
   for (const m of manual) rows.set(m.id, m);
 
   let golfs = [
-    ...osm.map((g) => merge(g, rows.get(g.id), prices.get(g.id) ?? [], ratings.get(g.id) ?? null)),
-    ...manual.map((r) => merge(null, r, prices.get(r.id) ?? [], ratings.get(r.id) ?? null)),
+    ...osm.map((g) => merge(g, rows.get(g.id), prices.get(g.id) ?? [], ratings.get(g.id) ?? null, communityMap.get(g.id) ?? null)),
+    ...manual.map((r) => merge(null, r, prices.get(r.id) ?? [], ratings.get(r.id) ?? null, communityMap.get(r.id) ?? null)),
   ]
     .map((g) => applyGooglePlace(g, matchGooglePlace(g, gPlaces)))
     // Dernier recours : nom toujours en caractères latins (après le nom anglais d'OSM et celui de Google)
@@ -405,6 +415,7 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
         website: keep.website ?? other.website,
         phone: keep.phone ?? other.phone,
         holes: keep.holes ?? other.holes,
+        communityPrice: keep.communityPrice ?? other.communityPrice ?? null,
         distanceKm: Math.min(keep.distanceKm, other.distanceKm),
         offers: [...keep.offers, ...other.offers.filter((o) => !seen.has(offerKey(o)))],
       };
@@ -462,8 +473,14 @@ export async function getGolf(id: string): Promise<GolfDetail | null> {
     }
   }
   if (!osm && (!row || row.lat == null)) return null;
-  const [prices, ratings, reviews, autoMap] = await Promise.all([pricesByIds([id]), ratingsByIds([id]), getReviews(id), cachedAutoByIds([id])]);
-  let base = merge(osm, row, prices.get(id) ?? [], ratings.get(id) ?? null);
+  const [prices, ratings, reviews, autoMap, communityMap] = await Promise.all([
+    pricesByIds([id]),
+    ratingsByIds([id]),
+    getReviews(id),
+    cachedAutoByIds([id]),
+    latestCommunityPrices([id]),
+  ]);
+  let base = merge(osm, row, prices.get(id) ?? [], ratings.get(id) ?? null, communityMap.get(id) ?? null);
   const gPlaces = await googleGolfsAround(base.lat, base.lon, 25);
   base = applyGooglePlace(base, matchGooglePlace(base, gPlaces));
   if (base.name) base = { ...base, name: toLatinName(base.name) };

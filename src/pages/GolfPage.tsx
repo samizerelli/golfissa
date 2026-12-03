@@ -1,9 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
-import { ArrowLeft, CalendarCheck, CalendarClock, ExternalLink, Lock, Globe, Mail, MapPin, MessageCircle, Navigation, Pencil, Phone, Search } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, Building2, CalendarCheck, CalendarClock, Check, ExternalLink, Lock, Globe, Mail, MapPin, MessageCircle, Navigation, Pencil, Phone, Search, Tag } from 'lucide-react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { isLiveBookingUrl } from '../../shared/engines';
-import type { Currency, GolfDetail } from '../../shared/types';
+import { CURRENCIES, type Currency, type GolfDetail } from '../../shared/types';
 import { hasAppHistory } from '../components/BackLink';
 import { choiceChannel } from '../components/BookingButton';
 import { GlassButton, GlassCard } from '../components/glass';
@@ -230,8 +230,168 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
   );
 }
 
+/** Bloc « Prix payé par les golfeurs » : affiche le dernier tarif partagé (daté) et permet d'en partager un en 10 s. */
+function CommunityPriceSection({ golf, autoOpen }: { golf: GolfDetail; autoOpen: boolean }) {
+  const { t, locale } = useI18n();
+  const { money } = useSettings();
+  const qc = useQueryClient();
+  const defaultCurrency: Currency = golf.communityPrice?.currency ?? golf.prices[0]?.currency ?? golf.offers[0]?.currency ?? 'EUR';
+  const [open, setOpen] = useState(autoOpen);
+  const [amount, setAmount] = useState('');
+  const [currency, setCurrency] = useState<Currency>(defaultCurrency);
+  const [holes, setHoles] = useState<9 | 18>(golf.holes === 9 ? 9 : 18);
+  const [playedOn, setPlayedOn] = useState(() => new Date().toISOString().slice(0, 10));
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (autoOpen) setOpen(true);
+  }, [autoOpen]);
+
+  if (golf.access === 'members') return null;
+
+  const cp = golf.communityPrice;
+  const formattedDate = cp
+    ? new Date(`${cp.playedOn}T12:00:00`).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })
+    : null;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const n = Number(amount.replace(',', '.').trim());
+    if (!Number.isFinite(n) || n <= 0) {
+      setErr(t('paid.errorImplausible'));
+      return;
+    }
+    setSaving(true);
+    setErr(null);
+    try {
+      await api.reportPaidPrice(golf.id, { amount: n, currency, holes, playedOn });
+      haptic(15);
+      setSaved(true);
+      setAmount('');
+      qc.invalidateQueries({ queryKey: ['golf', golf.id] });
+      qc.invalidateQueries({ queryKey: ['golfs'] });
+    } catch (e2) {
+      setErr(e2 instanceof ApiError && e2.code === 'implausible_price' ? t('paid.errorImplausible') : t('paid.errorGeneric'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <GlassCard className="space-y-3 p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Tag className="size-4 shrink-0 text-fairway-700 dark:text-fairway-300" aria-hidden />
+          {cp && formattedDate ? (
+            <p className="text-sm font-medium text-ink">
+              {cp.reports >= 3
+                ? t('paid.bannerMulti', { price: money(cp.amount, cp.currency).text, holes: cp.holes, n: cp.reports, date: formattedDate })
+                : t('paid.bannerSingle', { price: money(cp.amount, cp.currency).text, date: formattedDate, holes: cp.holes })}
+            </p>
+          ) : (
+            <p className="text-sm text-muted">{t('paid.promptSub')}</p>
+          )}
+        </div>
+        {!open && !saved && (
+          <button
+            type="button"
+            onClick={() => {
+              haptic();
+              setOpen(true);
+            }}
+            className={buttonClass('secondary', 'sm')}
+          >
+            {t('paid.shareCta')}
+          </button>
+        )}
+      </div>
+
+      {saved && (
+        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-fairway-700 dark:text-fairway-300">
+          <Check className="size-4" aria-hidden /> {t('paid.saved')}
+        </p>
+      )}
+
+      {open && !saved && (
+        <form onSubmit={(e) => void submit(e)} className="space-y-2.5 border-t border-[var(--line)] pt-3">
+          <p className="text-xs font-semibold text-ink">{t('paid.promptTitle')}</p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <label className="space-y-1 text-xs text-muted">
+              <span>{t('paid.amount')}</span>
+              <input
+                type="number"
+                inputMode="decimal"
+                min="1"
+                step="1"
+                required
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="95"
+                className="h-10 w-full rounded-xl border border-[var(--line)] bg-white px-3 text-sm font-semibold text-ink tabular-nums dark:bg-white/10"
+              />
+            </label>
+            <label className="space-y-1 text-xs text-muted">
+              <span>{t('paid.currency')}</span>
+              <select
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value as Currency)}
+                className="h-10 w-full rounded-xl border border-[var(--line)] bg-white px-2.5 text-sm font-semibold text-ink dark:bg-white/10"
+              >
+                {CURRENCIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+            <div className="space-y-1 text-xs text-muted">
+              <span>{t('paid.holes')}</span>
+              <div className="grid h-10 grid-cols-2 rounded-xl border border-[var(--line)] bg-white p-0.5 dark:bg-white/10">
+                {([18, 9] as const).map((h) => (
+                  <button
+                    key={h}
+                    type="button"
+                    onClick={() => setHoles(h)}
+                    className={cx(
+                      'rounded-lg text-xs font-semibold transition-colors',
+                      holes === h ? 'bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950' : 'text-muted',
+                    )}
+                  >
+                    {h}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="space-y-1 text-xs text-muted">
+              <span>{t('paid.date')}</span>
+              <input
+                type="date"
+                value={playedOn}
+                max={new Date().toISOString().slice(0, 10)}
+                onChange={(e) => setPlayedOn(e.target.value)}
+                className="h-10 w-full rounded-xl border border-[var(--line)] bg-white px-2.5 text-xs font-medium text-ink dark:bg-white/10"
+              />
+            </label>
+          </div>
+          {err && <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{err}</p>}
+          <div className="flex items-center gap-2 pt-0.5">
+            <Button type="submit" variant="primary" size="sm" disabled={saving || !amount.trim()}>
+              {t('paid.submit')}
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
+              {t('common.cancel')}
+            </Button>
+          </div>
+        </form>
+      )}
+    </GlassCard>
+  );
+}
+
 export function GolfPage() {
   const { id = '' } = useParams();
+  const [searchParams] = useSearchParams();
+  const reportPriceParam = searchParams.get('reportPrice') === '1';
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const { origin } = useSearch();
@@ -373,13 +533,18 @@ export function GolfPage() {
 
         <BookPricesSection golf={g} />
 
-        {session.data?.admin && (
-          <div className="pt-1">
+        <CommunityPriceSection golf={g} autoOpen={reportPriceParam} />
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <Link to={`/gerer/${encodeURIComponent(g.id)}`} className={buttonClass('ghost', 'sm')}>
+            <Building2 className="size-4" aria-hidden /> {t('clubPortal.manageCta')}
+          </Link>
+          {session.data?.admin && (
             <Link to={`/admin/golf/${encodeURIComponent(g.id)}`} className={buttonClass('secondary', 'sm')}>
               <Pencil className="size-4" aria-hidden /> {t('detail.edit')}
             </Link>
-          </div>
-        )}
+          )}
+        </div>
       </article>
     </div>
   );

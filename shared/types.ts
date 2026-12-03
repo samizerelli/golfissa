@@ -100,6 +100,17 @@ export interface Rating {
   source?: string | null;
 }
 
+/** Prix payé partagé par un ou plusieurs golfeurs (daté et sourcé, utilisé uniquement en complément sans tarif officiel). */
+export interface CommunityPrice {
+  amount: number;
+  currency: Currency;
+  holes: 9 | 18;
+  /** Date de la partie (YYYY-MM-DD) */
+  playedOn: string;
+  /** Nombre de retours récents agrégés (médiane dès 3 retours) */
+  reports: number;
+}
+
 export interface GolfSummary {
   id: string;
   name: string;
@@ -134,6 +145,8 @@ export interface GolfSummary {
   access?: GolfAccess | null;
   /** Page du site officiel du club qui l'indique */
   accessSource?: string | null;
+  /** Prix payé récemment partagé par un ou plusieurs golfeurs (daté, sans valeur officielle) */
+  communityPrice?: CommunityPrice | null;
 }
 
 export type GolfAccess = 'members';

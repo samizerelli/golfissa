@@ -50,7 +50,7 @@ export function prefilledBookingUrl(raw: string, p: BookingPrefill): PrefilledLi
     return { url: u.href, filled: { date: true, players: false, halfDay: false } };
   }
 
-  if (/\.book(?:-v2)?\.teeitup\.(?:golf|com)$/i.test(u.hostname)) {
+  if (/\.(?:book(?:-v2)?|play)\.teeitup\.(?:golf|com)$/i.test(u.hostname)) {
     u.searchParams.set('date', p.date);
     return { url: u.href, filled: { date: true, players: false, halfDay: false } };
   }

@@ -851,7 +851,7 @@ function AdminMessages() {
   const qc = useQueryClient();
   const msgs = useQuery({ queryKey: ['admin-messages'], queryFn: api.admin.messages });
   const done = useMutation({ mutationFn: api.admin.messageHandled, onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-messages'] }) });
-  const topic: Record<string, string> = { question: 'Question', bug: 'Bug', account: 'Compte', content: 'Contenu inapproprié', privacy: 'Données personnelles', other: 'Autre' };
+  const topic: Record<string, string> = { question: 'Question', bug: 'Bug', account: 'Compte', content: 'Contenu inapproprié', privacy: 'Données personnelles', club_portal: 'Portail Club', other: 'Autre' };
   return (
     <div className="mx-auto w-full max-w-4xl space-y-4 p-4">
       <Link to="/admin" className="text-sm text-muted underline underline-offset-2">

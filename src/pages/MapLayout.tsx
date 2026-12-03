@@ -141,7 +141,10 @@ export function MapLayout() {
       for (const o of g.offers ?? []) {
         if (o.amount != null) list.push({ amount: o.amount, currency: o.currency });
       }
-      if (!list.length) return null;
+      if (!list.length) {
+        if (g.communityPrice) return money(g.communityPrice.amount, g.communityPrice.currency).text;
+        return null;
+      }
       let best = list[0];
       let bestVal = convert(best.amount, best.currency) ?? best.amount;
       for (let i = 1; i < list.length; i++) {

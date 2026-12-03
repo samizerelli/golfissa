@@ -6,6 +6,7 @@ import { attachUser, csrfGuard } from './auth/session.ts';
 import { config } from './config.ts';
 import { accountRouter } from './routes/account.ts';
 import { adminRouter } from './routes/admin.ts';
+import { clubPortalRouter } from './routes/clubPortal.ts';
 import { publicRouter } from './routes/public.ts';
 import { socialRouter } from './routes/social.ts';
 import { appleAppSiteAssociation, pushRouter } from './routes/push.ts';
@@ -69,6 +70,7 @@ export function createApp(extra?: (app: express.Express) => void) {
   app.use('/api', socialRouter);
   app.use('/api', pushRouter);
   app.use('/api', moderationRouter);
+  app.use('/api', clubPortalRouter);
   app.use('/api', publicRouter);
   app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }));
 

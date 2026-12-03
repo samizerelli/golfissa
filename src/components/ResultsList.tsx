@@ -1,7 +1,7 @@
 import { CalendarClock, Car, ChevronRight, CircleHelp, Compass, Heart, Lock, Mail, MapPin, MessageCircle, Phone, PhoneCall, Search, Star, X } from 'lucide-react';
 import { Fragment, forwardRef, useRef, useState, type CSSProperties, type MouseEvent, type MutableRefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { RADII_KM, type Availability, type Currency, type GolfSummary, type RadiusKm, type TravelInfo } from '../../shared/types';
+import { RADII_KM, type Availability, type CommunityPrice, type Currency, type GolfSummary, type RadiusKm, type TravelInfo } from '../../shared/types';
 import { useI18n } from '../i18n';
 import type { ApiError } from '../lib/api';
 import { bookingChoices, cheaperElsewhere } from '../lib/booking';
@@ -76,7 +76,7 @@ function lowestCardPrice(
   criteria: Criteria,
   avail: Availability | undefined,
   convert: (amount: number, from: Currency) => number | null,
-): { amount: number; currency: Currency } | null {
+): { amount: number; currency: Currency; community?: CommunityPrice } | null {
   const list: { amount: number; currency: Currency }[] = [];
   if (avail?.status === 'available' && avail.minPrice != null) list.push({ amount: avail.minPrice, currency: avail.currency ?? 'EUR' });
   const p = pricePerPerson(golf, criteria);
@@ -84,7 +84,12 @@ function lowestCardPrice(
   for (const c of bookingChoices(golf, criteria, avail, convert)) {
     if (c.amount != null) list.push({ amount: c.amount, currency: c.currency });
   }
-  if (!list.length) return null;
+  if (!list.length) {
+    if (golf.communityPrice && (criteria.holes === 'any' || String(golf.communityPrice.holes) === criteria.holes)) {
+      return { amount: golf.communityPrice.amount, currency: golf.communityPrice.currency, community: golf.communityPrice };
+    }
+    return null;
+  }
   let best = list[0];
   let bestVal = convert(best.amount, best.currency) ?? best.amount;
   for (let i = 1; i < list.length; i++) {
@@ -97,9 +102,15 @@ function lowestCardPrice(
   return best;
 }
 
+function shortDayMonth(isoDate: string, locale: string): string {
+  const d = new Date(`${isoDate}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return isoDate;
+  return d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
+}
+
 /** Prix par personne pour la date et le créneau choisis (toujours le prix le plus bas sur les cartes). */
 export function PricePerPerson({ golf, criteria, avail, large = false, inCard = false }: { golf: GolfSummary; criteria: Criteria; avail?: Availability; large?: boolean; inCard?: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { money, convert } = useSettings();
   if (inCard) {
     const best = lowestCardPrice(golf, criteria, avail, convert);
@@ -107,6 +118,15 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
       return <NoPriceLabel golf={golf} />;
     }
     const v = money(best.amount, best.currency);
+    if (best.community) {
+      const dateStr = shortDayMonth(best.community.playedOn, locale);
+      return (
+        <span className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap" title={t('paid.cardTitle', { date: dateStr, holes: best.community.holes })}>
+          <span className="text-lg font-semibold tracking-tight tabular-nums">{v.text}</span>
+          <span className="block text-[10px] font-medium text-muted">{t('paid.cardTag', { date: dateStr })}</span>
+        </span>
+      );
+    }
     return (
       <span className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap">
         <span className="text-xs text-muted">{t('s2.from')} </span>
@@ -227,12 +247,21 @@ export function SlotStatus({ golf, match, date, hideUnknown = false }: { golf: G
 
 /** Prix de la version compacte : toujours le tarif le plus bas toutes sources confondues, ou « Tarif non communiqué ». */
 function CompactPrice({ golf, criteria, avail }: { golf: GolfSummary; criteria: Criteria; avail?: Availability }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { money, convert } = useSettings();
   const shown = lowestCardPrice(golf, criteria, avail, convert);
   if (!shown) {
     // Aucun tarif publié : on le dit clairement (jamais de faux prix ni de « €--.-- »)
     return <NoPriceLabel golf={golf} compact />;
+  }
+  if (shown.community) {
+    const dateStr = shortDayMonth(shown.community.playedOn, locale);
+    return (
+      <span className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap" title={t('paid.cardTitle', { date: dateStr, holes: shown.community.holes })}>
+        <span className="text-[15px] font-semibold tracking-tight tabular-nums">{money(shown.amount, shown.currency).text}</span>
+        <span className="block text-[9px] font-medium text-muted">{t('paid.cardTag', { date: dateStr })}</span>
+      </span>
+    );
   }
   return (
     <span className="ml-auto shrink-0 text-right leading-none whitespace-nowrap">
@@ -434,6 +463,7 @@ const COVERED_DESTINATIONS: { label: string; lat: number; lon: number }[] = [
   { label: 'Marrakech', lat: 31.63, lon: -8.0 },
   { label: 'Belek', lat: 36.86, lon: 31.05 },
   { label: 'Miami', lat: 25.7617, lon: -80.1918 },
+  { label: 'Orlando', lat: 28.5383, lon: -81.3792 },
   { label: 'Scottsdale', lat: 33.4942, lon: -111.9261 },
   { label: 'Bangkok', lat: 13.7563, lon: 100.5018 },
   { label: 'Île Maurice', lat: -20.27, lon: 57.58 },

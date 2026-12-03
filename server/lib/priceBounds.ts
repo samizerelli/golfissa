@@ -1,0 +1,36 @@
+import type { Currency, PriceCategory } from '../../shared/types.ts';
+
+/**
+ * Plafonds de vraisemblance par devise (identiques à scripts/check-curated.mts).
+ * Empêche les saisies aberrantes côté golfeurs (« prix payé ») et portail club.
+ */
+export const MAX_PRICE_BY_CURRENCY: Record<Currency, number> = {
+  EUR: 1000,
+  CHF: 1000,
+  USD: 1000,
+  GBP: 1000,
+  AED: 4000,
+  MAD: 10000,
+  THB: 20000,
+  MUR: 40000,
+};
+
+/** Plancher minimal pour un green fee (9 ou 18 trous), par devise. */
+export const MIN_GREEN_FEE_BY_CURRENCY: Record<Currency, number> = {
+  EUR: 5,
+  CHF: 5,
+  USD: 5,
+  GBP: 5,
+  AED: 20,
+  MAD: 50,
+  THB: 150,
+  MUR: 200,
+};
+
+export function isPlausiblePrice(amount: number, currency: Currency, category: PriceCategory = 'green_fee_18'): boolean {
+  if (!Number.isFinite(amount)) return false;
+  const max = MAX_PRICE_BY_CURRENCY[currency] ?? 1000;
+  const isGreenFee = category === 'green_fee_18' || category === 'green_fee_9' || category === 'twilight';
+  const min = isGreenFee ? (MIN_GREEN_FEE_BY_CURRENCY[currency] ?? 5) : 1;
+  return amount >= min && amount <= max;
+}

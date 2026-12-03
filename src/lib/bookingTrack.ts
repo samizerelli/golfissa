@@ -15,6 +15,7 @@ export interface PendingBooking {
   playDate: string | null;
   timeFrom: string | null;
   players: number | null;
+  currency: Currency | null;
   startedAt: number;
 }
 
@@ -91,6 +92,7 @@ export function startBookingAttempt(input: {
     playDate: input.playDate ?? null,
     timeFrom: input.timeFrom ?? null,
     players: input.players ?? null,
+    currency: input.currency ?? null,
     startedAt,
   };
   writePending(pending);

@@ -384,8 +384,10 @@ test('temps réel TeeItUp : devise native (CHF/USD), promotion prioritaire sur r
 });
 
 test('temps réel BRS Golf : tarif par joueur (total / N), places libres, devise GBP/EUR et #/course/N', async () => {
-  const { availability, brsFeePerPlayer, brsTarget } = await import('../services/availability.ts');
+  const { availability, brsFeePerPlayer, brsTarget, teeitupAlias } = await import('../services/availability.ts');
   const { db } = await import('../db/index.ts');
+  assert.equal(teeitupAlias('https://lakeview-golf-club.play.teeitup.com/'), 'lakeview-golf-club');
+  assert.equal(teeitupAlias('https://delray-beach-golf-club.book-v2.teeitup.golf/'), 'delray-beach-golf-club');
   assert.deepEqual(brsTarget('https://visitors.brsgolf.com/musselburgh#/course/2'), { slug: 'musselburgh', courseId: 2 });
   assert.deepEqual(brsTarget('https://visitors.brsgolf.com/portmarnock'), { slug: 'portmarnock', courseId: 1 });
   assert.equal(brsTarget('https://members.brsgolf.com/portmarnock'), null);

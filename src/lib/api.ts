@@ -1,10 +1,12 @@
 import type {
   Availability,
+  CommunityPrice,
   Currency,
   GolfDetail,
   GolfEditable,
   GolfsResponse,
   PlaceSuggestion,
+  PriceRow,
   RadiusKm,
   RatesResponse,
   Review,
@@ -413,6 +415,48 @@ export const api = {
   geoip: () => request<{ lat: number; lon: number; city: string | null; country: string | null }>('/geoip'),
   addReview: (id: string, body: { author: string; rating: number; comment: string }) =>
     request<{ id: number }>(`/golfs/${encodeURIComponent(id)}/reviews`, { method: 'POST', body: JSON.stringify(body) }),
+  reportPaidPrice: (id: string, body: { amount: number; currency: Currency; holes: 9 | 18; playedOn?: string }) =>
+    request<{ ok: true; communityPrice: CommunityPrice | null }>(`/golfs/${encodeURIComponent(id)}/paid-price`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  clubPortalInfo: (id: string) =>
+    request<{ id: string; name: string; website: string | null; expectedDomains: string[]; hasOfficialDomain: boolean; mailConfigured: boolean }>(
+      `/club-portal/info/${encodeURIComponent(id)}`,
+    ),
+  clubPortalRequest: (body: { golfId: string; email: string; lang: string }) =>
+    request<{ ok: true; domain: string }>('/club-portal/request', { method: 'POST', body: JSON.stringify(body) }),
+  clubPortalSession: (token: string) =>
+    request<{
+      golf: {
+        id: string;
+        name: string;
+        website: string | null;
+        bookingUrl: string | null;
+        pricingUrl: string | null;
+        phone: string | null;
+        email: string | null;
+        openingHours: string | null;
+        holes: number | null;
+        access: 'members' | null;
+        prices: PriceRow[];
+        priceUpdatedAt: string | null;
+      };
+      email: string;
+      domain: string;
+      expiresAt: string;
+    }>(`/club-portal/session?${new URLSearchParams({ token })}`),
+  clubPortalSave: (body: {
+    token: string;
+    bookingUrl?: string | null;
+    pricingUrl?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    openingHours?: string | null;
+    holes?: number | null;
+    access?: 'members' | null;
+    prices: PriceRow[];
+  }) => request<{ ok: true; golfId: string }>('/club-portal/save', { method: 'POST', body: JSON.stringify(body) }),
   bookingAttempt: (body: {
     golfId: string;
     golfName: string;

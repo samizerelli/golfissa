@@ -30,6 +30,10 @@ export const SWISS_HUBS = [
   { name: 'Gand', lat: 51.05, lon: 3.72, radiusKm: 50 },
   { name: 'Dublin', lat: 53.3498, lon: -6.2603, radiusKm: 50 },
   { name: 'Édimbourg', lat: 55.9533, lon: -3.1883, radiusKm: 50 },
+  { name: 'Glasgow', lat: 55.8642, lon: -4.2518, radiusKm: 50 },
+  { name: 'Miami', lat: 25.7617, lon: -80.1918, radiusKm: 50 },
+  { name: 'Orlando', lat: 28.5383, lon: -81.3792, radiusKm: 50 },
+  { name: 'Scottsdale', lat: 33.4942, lon: -111.9261, radiusKm: 50 },
   { name: 'Bangkok', lat: 13.7563, lon: 100.5018, radiusKm: 50 },
   { name: 'Île Maurice', lat: -20.27, lon: 57.58, radiusKm: 50 },
 ] as const;

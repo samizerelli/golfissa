@@ -10,6 +10,7 @@ import { rateLimit } from '../lib/rateLimit.ts';
 import { autocomplete, reverse } from '../services/geocode.ts';
 import { geoip } from '../services/geoip.ts';
 import { addReview, getGolf, getReviews, searchGolfs } from '../services/golfs.ts';
+import { recordPaidPrice } from '../services/paidPrices.ts';
 import { getRates } from '../services/rates.ts';
 import { travelTimes } from '../services/travel.ts';
 import { availability } from '../services/availability.ts';
@@ -217,6 +218,35 @@ publicRouter.get('/me/bookings', requireUser, async (req, res) => {
     req.user!.id,
   );
   res.set('Cache-Control', 'no-store').json(rows);
+});
+
+const paidPriceInput = z.object({
+  amount: z.number().positive(),
+  currency: z.enum(CURRENCIES),
+  holes: z.union([z.literal(9), z.literal(18)]).default(18),
+  playedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+});
+
+// Prix payé partagé par un golfeur (anonyme, borné par devise, médiane dès 3 retours)
+publicRouter.post('/golfs/:id/paid-price', rateLimit(10, 3600_000), async (req, res) => {
+  const golfId = String(req.params.id);
+  if (!/^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+|curated-[\w-]+)$/.test(golfId)) {
+    return res.status(400).json({ error: 'invalid_id' });
+  }
+  const b = parse(paidPriceInput, req.body, res);
+  if (!b) return;
+  const rawReporter = req.user?.id ? `u:${req.user.id}` : `a:${req.ip ?? 'x'}|${req.get('user-agent') ?? ''}`;
+  const reporterHash = crypto.createHash('sha256').update(rawReporter).digest('hex').slice(0, 32);
+  const result = await recordPaidPrice({
+    golfId,
+    amount: b.amount,
+    currency: b.currency,
+    holes: b.holes,
+    playedOn: b.playedOn,
+    reporterHash,
+  });
+  if (!result.ok) return res.status(400).json({ error: result.error });
+  res.status(201).json({ ok: true, communityPrice: result.communityPrice });
 });
 
 // Notation en 1 clic depuis l'e-mail post-partie (+5 h après le tee time) : aucune connexion requise

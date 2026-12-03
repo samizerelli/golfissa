@@ -1,7 +1,7 @@
 /**
  * Moteurs de réservation interrogés en temps réel (partagé serveur + client) :
  * - Golfmanager (*.golfmanager.com, hors eu./uk./www. dont robots.txt interdit l'accès)
- * - TeeItUp (*.book.teeitup.golf, *.book-v2.teeitup.golf, *.book.teeitup.com, *.book-v2.teeitup.com)
+ * - TeeItUp (*.book.teeitup.golf, *.book-v2.teeitup.golf, *.book.teeitup.com, *.play.teeitup.com)
  * - BRS Golf (visitors.brsgolf.com/<club>)
  */
 
@@ -11,7 +11,7 @@ export function isLiveGolfmanagerHost(host: string | null | undefined): host is 
   return h.endsWith('.golfmanager.com') && h !== 'eu.golfmanager.com' && h !== 'uk.golfmanager.com' && h !== 'www.golfmanager.com';
 }
 
-const TEEITUP_HOST_RE = /^([a-z0-9][a-z0-9-]*)\.book(?:-v2)?\.teeitup\.(?:golf|com)$/i;
+const TEEITUP_HOST_RE = /^([a-z0-9][a-z0-9-]*)\.(?:book(?:-v2)?|play)\.teeitup\.(?:golf|com)$/i;
 const TEEITUP_RESERVED = new Set(['www', 'app', 'api', 'admin']);
 
 /** Extrait l'identifiant (alias) d'un club TeeItUp depuis son URL de réservation, ou null sinon. */

@@ -423,6 +423,40 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS invite_code TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS users_invite_code ON users(invite_code) WHERE invite_code IS NOT NULL;
 `,
   },
+  {
+    id: 20,
+    name: 'prix payés partagés par les golfeurs (datés, anonymes et modérés par bornes + médiane)',
+    sql: `
+CREATE TABLE IF NOT EXISTS golf_paid_prices (
+  id SERIAL PRIMARY KEY,
+  golf_id TEXT NOT NULL,
+  amount DOUBLE PRECISION NOT NULL,
+  currency TEXT NOT NULL,
+  holes INTEGER NOT NULL CHECK (holes IN (9, 18)),
+  played_on TEXT NOT NULL,
+  reporter_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS golf_paid_prices_golf ON golf_paid_prices(golf_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS golf_paid_prices_dedupe ON golf_paid_prices(golf_id, played_on, reporter_hash);
+`,
+  },
+  {
+    id: 21,
+    name: 'espace gratuit Clubs : jetons magiques à usage unique vérifiés sur le domaine officiel du club',
+    sql: `
+CREATE TABLE IF NOT EXISTS club_claim_tokens (
+  token_hash TEXT PRIMARY KEY,
+  golf_id TEXT NOT NULL,
+  email TEXT NOT NULL,
+  domain TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS club_claim_tokens_golf ON club_claim_tokens(golf_id, created_at DESC);
+`,
+  },
 ];
 
 interface MigDriver {

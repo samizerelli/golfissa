@@ -1,8 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, Flag, X } from 'lucide-react';
+import { Check, Flag, Tag, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { CURRENCIES, type Currency } from '../../shared/types';
 import { useI18n } from '../i18n';
+import { api, ApiError } from '../lib/api';
 import {
   clearPendingBooking,
   readPendingBooking,
@@ -59,7 +61,13 @@ export function BookingReturnPrompt() {
     playDate: string | null;
     timeFrom: string | null;
     players: number | null;
+    currency: Currency | null;
   } | null>(null);
+  const [paidAmount, setPaidAmount] = useState('');
+  const [paidCurrency, setPaidCurrency] = useState<Currency>('EUR');
+  const [paidHoles, setPaidHoles] = useState<9 | 18>(18);
+  const [paidState, setPaidState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [paidErr, setPaidErr] = useState<string | null>(null);
 
   const leftSinceRef = useRef<number | null>(null);
 
@@ -148,6 +156,11 @@ export function BookingReturnPrompt() {
     const attemptId = await resolvePendingBooking('confirmed');
     qc.invalidateQueries({ queryKey: ['my-bookings'] });
     setVisible(false);
+    setPaidAmount('');
+    setPaidCurrency(snap.currency ?? 'EUR');
+    setPaidHoles(18);
+    setPaidState('idle');
+    setPaidErr(null);
     setConfirmed({
       attemptId,
       golfId: snap.golfId,
@@ -155,7 +168,34 @@ export function BookingReturnPrompt() {
       playDate: snap.playDate,
       timeFrom: snap.timeFrom,
       players: snap.players,
+      currency: snap.currency ?? null,
     });
+  };
+
+  const handleSavePaidPrice = async () => {
+    if (!confirmed) return;
+    const n = Number(paidAmount.replace(',', '.').trim());
+    if (!Number.isFinite(n) || n <= 0) {
+      setPaidErr(t('paid.errorImplausible'));
+      return;
+    }
+    setPaidState('saving');
+    setPaidErr(null);
+    try {
+      await api.reportPaidPrice(confirmed.golfId, {
+        amount: n,
+        currency: paidCurrency,
+        holes: paidHoles,
+        playedOn: confirmed.playDate ?? undefined,
+      });
+      haptic(15);
+      setPaidState('saved');
+      qc.invalidateQueries({ queryKey: ['golf', confirmed.golfId] });
+      qc.invalidateQueries({ queryKey: ['golfs'] });
+    } catch (e) {
+      setPaidState('error');
+      setPaidErr(e instanceof ApiError && e.code === 'implausible_price' ? t('paid.errorImplausible') : t('paid.errorGeneric'));
+    }
   };
 
   const handleConfirmNo = async () => {
@@ -206,6 +246,70 @@ export function BookingReturnPrompt() {
           <button type="button" onClick={handleInvite} className={cx(buttonClass('primary'), 'h-13 w-full text-base')}>
             <Flag className="size-4" aria-hidden /> {t('detail.invite')}
           </button>
+
+          {/* Partage facultatif du prix payé par joueur : daté et anonyme */}
+          <div className="rounded-[20px] border border-[var(--line)] bg-card-2/60 p-3 text-left">
+            {paidState === 'saved' ? (
+              <p className="flex items-center justify-center gap-1.5 py-1 text-xs font-semibold text-fairway-700 dark:text-fairway-300">
+                <Check className="size-4" aria-hidden /> {t('paid.saved')}
+              </p>
+            ) : (
+              <div className="space-y-2">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                  <Tag className="size-3.5 text-fairway-700 dark:text-fairway-300" aria-hidden />
+                  {t('paid.promptTitle')}
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min="1"
+                    step="1"
+                    value={paidAmount}
+                    onChange={(e) => setPaidAmount(e.target.value)}
+                    placeholder="95"
+                    aria-label={t('paid.amount')}
+                    className="h-9 w-24 rounded-xl border border-[var(--line)] bg-white px-2.5 text-sm font-semibold tabular-nums dark:bg-white/10"
+                  />
+                  <select
+                    value={paidCurrency}
+                    onChange={(e) => setPaidCurrency(e.target.value as Currency)}
+                    aria-label={t('paid.currency')}
+                    className="h-9 rounded-xl border border-[var(--line)] bg-white px-2 text-xs font-semibold dark:bg-white/10"
+                  >
+                    {CURRENCIES.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                  <div className="flex rounded-xl border border-[var(--line)] bg-white p-0.5 text-xs font-semibold dark:bg-white/10">
+                    {([18, 9] as const).map((h) => (
+                      <button
+                        key={h}
+                        type="button"
+                        onClick={() => setPaidHoles(h)}
+                        className={cx(
+                          'rounded-lg px-2 py-1 transition-colors',
+                          paidHoles === h ? 'bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950' : 'text-muted',
+                        )}
+                      >
+                        {h}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={paidState === 'saving' || !paidAmount.trim()}
+                    onClick={() => void handleSavePaidPrice()}
+                    className={cx(buttonClass('secondary', 'sm'), 'ml-auto h-9 shrink-0 px-3 text-xs')}
+                  >
+                    {t('paid.submit')}
+                  </button>
+                </div>
+                {paidErr && <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">{paidErr}</p>}
+              </div>
+            )}
+          </div>
+
           <button type="button" onClick={() => setConfirmed(null)} className="text-sm font-medium text-muted hover:text-ink">
             {t('book.confirmedLater')}
           </button>

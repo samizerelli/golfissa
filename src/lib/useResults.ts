@@ -51,11 +51,13 @@ export function isListedFirst(g: GolfSummary, criteria: Criteria, avail?: Availa
   return s === 'primary' || (s === 'noOnline' && hasDisplayPrice(g, criteria, avail));
 }
 
-/** Un club affiche un tarif clair (temps réel, grille club ou plateforme de réservation). */
+/** Un club affiche un tarif clair (temps réel, grille club, plateforme ou prix payé récent par un golfeur). */
 export function hasDisplayPrice(g: GolfSummary, criteria: Criteria, avail?: Availability): boolean {
   if (avail?.status === 'available' && avail.minPrice != null) return true;
   if (pricePerPerson(g, criteria) != null) return true;
-  return bookingChoices(g, criteria, avail).some((c) => c.amount != null);
+  if (bookingChoices(g, criteria, avail).some((c) => c.amount != null)) return true;
+  if (g.communityPrice && (criteria.holes === 'any' || String(g.communityPrice.holes) === criteria.holes)) return true;
+  return false;
 }
 
 const snapCoord = (v: number) => Math.round(v * 50) / 50; // ~2 km pour maximiser les hits de cache lors d'un déplacement carte
@@ -166,6 +168,9 @@ export function useResults() {
       if (p) vals.push(convert(p.amount, p.currency) ?? p.amount);
       for (const ch of bookingChoices(g, criteria, a)) {
         if (ch.amount != null) vals.push(convert(ch.amount, ch.currency) ?? ch.amount);
+      }
+      if (!vals.length && g.communityPrice && (criteria.holes === 'any' || String(g.communityPrice.holes) === criteria.holes)) {
+        vals.push(convert(g.communityPrice.amount, g.communityPrice.currency) ?? g.communityPrice.amount);
       }
       return vals.length ? Math.min(...vals) : Infinity;
     };

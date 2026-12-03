@@ -40,10 +40,15 @@ export interface Extraction {
 const PRICE_LINK = /(tarif|precio|rate|price|green[-_ ]?fee|fees|preise|prijzen|tarieven|visitor|visiteur|guest|gasten|tee[-_ ]?time|book|booking|reserv)/i;
 const HOURS_LINK = /(horaire|horario|opening|hours|contact|contacto|öffnungs)/i;
 const BOOKING_HOST =
-  /(^|\.)(golfmanager\.com|chronogolf\.(com|eu|ca|fr)|viyagolf\.com|pccaddie\.net|albatros\.de|golfbox\.(dk|net)|i-golf\.be|book\.golf|foreupsoftware\.com|teesnap\.net|teeitup\.(com|golf)|golfback\.com|imaster\.golf|teeone\.golf|cps\.golf|membersports\.com|tenfore\.golf|golf18network\.com|quick18\.com|ezlinks\.com)$/i;
+  /(^|\.)(golfmanager\.com|chronogolf\.(com|eu|ca|fr)|viyagolf\.com|pccaddie\.net|albatros\.de|golfbox\.(dk|net)|i-golf\.be|book\.golf|foreupsoftware\.com|teesnap\.net|teeitup\.(com|golf)|brsgolf\.com|intelligentgolf\.co\.uk|hub\.clubv1\.com|golfback\.com|imaster\.golf|teeone\.golf|cps\.golf|membersports\.com|tenfore\.golf|golf18network\.com|quick18\.com|ezlinks\.com)$/i;
+
+const NON_BOOKING_HOST = /^(?:cdn\d*\.|members\.brsgolf\.com$|default\.hub\.clubv1\.com$|[^.]+\.designmode\.intelligentgolf\.co\.uk$)/i;
+const NON_BOOKING_PATH = /(\.(?:jpe?g|png|gif|webp|svg|ico|css|js|pdf|woff2?)(?:$|\?)|^\/(?:widgets?(?:\/|$)|images\/|assets\/|static\/|login(?:\/|$)|account(?:\/|$)|opens(?:\/|$))|\/(?:members_home|opens_home)\.php|\/giftvouchers(?:\/|$)|\/widget(?:$|\?))/i;
 
 function isBookingEngineUrl(u: URL): boolean {
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+  if (NON_BOOKING_HOST.test(u.hostname)) return false;
+  if (NON_BOOKING_PATH.test(u.pathname + u.search)) return false;
   if (BOOKING_HOST.test(u.hostname)) return true;
   if (/(^|\.)golfnow\.com$/i.test(u.hostname) && /\/tee-times\/facility\//i.test(u.pathname)) return true;
   return false;
@@ -119,7 +124,7 @@ export function findHoles(text: string): number | null {
  * comme green fee, sinon un « 9 trous junior » à 15 € s'afficherait comme le prix du parcours.
  */
 export const SPECIAL_RATE =
-  /(junior|\bjn?r\b|juvenil|j[oó]venes|jeunes?\b|youth|jugend|kinder|kids?\b|niñ|nino|infantil|menores|enfant|child|cadete|alevin|benjam|jeugd|student|estudiant|étudiant|[eé]tudiant|universit|sub-?\s?\d{2}|under\s?\d{2}|u\s?-?1[0-9]\b|moins de \d{2}|menos de \d{2}|< ?\d{2} ?(?:años|ans|years)|senior|pro\b|profesional|socio|member|lid|abonn|abono|annual|anual|bono|block|ticket|carnet|pack|torneo|tournament|alquiler de taquilla|locker|residen|federad)/;
+  /(junior|\bjn?r\b|juvenil|j[oó]venes|jeunes?\b|youth|jugend|kinder|kids?\b|niñ|nino|infantil|menores|enfant|child|cadete|alevin|benjam|jeugd|student|estudiant|étudiant|[eé]tudiant|universit|sub-?\s?\d{2}|under\s?\d{2}|u\s?-?1[0-9]\b|moins de \d{2}|menos de \d{2}|[-<]\s?\d{2}\s?(?:años|ans|years)|senior|pro\b|profesional|socio|member|lid|abonn|abono|annual|anual|bono|block|ticket|carnet|forfait|pack|pass\b|torneo|tournament|alquiler de taquilla|locker|residen|federad|-\s?\d{2}\s?%)/;
 
 /** Fin de la dernière occurrence d'un motif dans un texte (-1 si absent) */
 function lastMatch(re: RegExp, text: string) {
@@ -149,8 +154,8 @@ function classify(label: string, before: string, near = ''): Pick<PriceFinding, 
   else if (/trolley|carrito|chariot/.test(l)) category = 'trolley';
   else if (/bolas|range balls|balles|bucket|cubo/.test(l)) category = 'range_balls';
   else if (/clase|lesson|cours|lección/.test(l)) category = 'lesson';
-  else if (/\b9[\s-]*(hoyos|holes|trous|löcher)/.test(l)) category = 'green_fee_9';
-  else if (/green\s?-?fee|\b18[\s-]*(hoyos|holes|trous|löcher)|green/.test(l)) category = 'green_fee_18';
+  else if (/\b9[\s-]*(hoyos|holes|trous|löcher|buche)/.test(l)) category = 'green_fee_9';
+  else if (/green\s?-?fee|\b18[\s-]*(hoyos|holes|trous|löcher|buche)|green/.test(l)) category = 'green_fee_18';
   const ctx = `${b} ${l}`;
   const season: Season = /(temporada alta|high season|haute saison|peak|hochsaison|zomer)/.test(ctx)
     ? 'high'

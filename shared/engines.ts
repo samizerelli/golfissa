@@ -1,16 +1,16 @@
 /**
- * Moteurs de réservation interrogés en temps réel (partagé serveur + client) :
- * - Golfmanager (*.golfmanager.com, hors eu./uk./www. dont robots.txt interdit l'accès)
+ * Moteurs de réservation interrogés en temps réel (partagé serveur + client), tous conformes robots.txt :
+ * - Golfmanager (*.golfmanager.com, hors eu./eu2./uk./us./www. dont robots.txt interdit l'accès)
  * - TeeItUp (*.book.teeitup.golf, *.book-v2.teeitup.golf, *.book.teeitup.com, *.play.teeitup.com)
- * - BRS Golf (visitors.brsgolf.com/<club>)
- * - IntelligentGolf (<club>.intelligentgolf.co.uk/visitorbooking/)
  * - ClubV1 (<club>.hub.clubv1.com/visitors/booking ou /visitors/TeeSheet)
+ *
+ * BRS Golf (Disallow: /api/*) et IntelligentGolf (Disallow: /visitorbooking/) sont coupés en attente d'un accord partenaire officiel.
  */
 
 export function isLiveGolfmanagerHost(host: string | null | undefined): host is string {
   if (!host) return false;
   const h = host.toLowerCase();
-  return h.endsWith('.golfmanager.com') && h !== 'eu.golfmanager.com' && h !== 'uk.golfmanager.com' && h !== 'www.golfmanager.com';
+  return h.endsWith('.golfmanager.com') && !/^(?:eu\d*|uk\d*|us\d*|www)\.golfmanager\.com$/.test(h);
 }
 
 const TEEITUP_HOST_RE = /^([a-z0-9][a-z0-9-]*)\.(?:book(?:-v2)?|play)\.teeitup\.(?:golf|com)$/i;
@@ -86,7 +86,7 @@ export function intelligentGolfTarget(url: string | null | undefined): { slug: s
 }
 
 const CLUBV1_HOST_RE = /^([a-z0-9][a-z0-9-]{1,62})\.hub\.clubv1\.com$/i;
-const CLUBV1_RESERVED = new Set(['www', 'app', 'api', 'admin', 'members', 'howdidido']);
+const CLUBV1_RESERVED = new Set(['www', 'app', 'api', 'admin', 'members', 'howdidido', 'default']);
 
 /** Extrait le slug + courseId facultatif d'une page visiteurs ClubV1 (<club>.hub.clubv1.com/visitors/...). */
 export function clubV1Target(url: string | null | undefined): { slug: string; courseId: number | null } | null {
@@ -106,7 +106,7 @@ export function clubV1Target(url: string | null | undefined): { slug: string; co
   return { slug, courseId: cq && /^\d{1,8}$/.test(cq) ? Number(cq) : null };
 }
 
-/** True si le lien de réservation pointe vers un moteur interrogeable en temps réel. */
+/** True si le lien de réservation pointe vers un moteur interrogeable en temps réel (conforme robots.txt). */
 export function isLiveBookingUrl(url: string | null | undefined): boolean {
   if (!url) return false;
   try {
@@ -115,5 +115,6 @@ export function isLiveBookingUrl(url: string | null | undefined): boolean {
   } catch {
     return false;
   }
-  return teeitupAlias(url) != null || brsTarget(url) != null || intelligentGolfTarget(url) != null || clubV1Target(url) != null;
+  // BRS Golf (Disallow: /api/*) et IntelligentGolf (Disallow: /visitorbooking/) sont exclus tant qu'aucun accord partenaire n'est conclu
+  return teeitupAlias(url) != null || clubV1Target(url) != null;
 }

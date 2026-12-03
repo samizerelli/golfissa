@@ -150,7 +150,7 @@ async function curatedSummaries() {
 
 test('club avec moteur de réservation en ligne : jamais « Voir le prix » quand le moteur affiche ses tarifs', async () => {
   const { bookingChoices } = await import('../../src/lib/booking.ts');
-  // Seuls les moteurs interrogés en temps réel (Golfmanager, TeeItUp, BRS Golf) peuvent se passer d'un relevé
+  // Seuls les moteurs interrogés en temps réel (Golfmanager, TeeItUp, ClubV1) peuvent se passer d'un relevé
   const { isLiveBookingUrl } = await import('../services/availability.ts');
   const missing: string[] = [];
   for (const g of await curatedSummaries()) {
@@ -257,7 +257,10 @@ test('prix en temps réel (Golfmanager) : jamais un tarif junior ni un pack, 18 
     ],
   });
   const realFetch = globalThis.fetch;
-  globalThis.fetch = (async () => new Response(JSON.stringify({ availability: [slot('09:00'), slot('10:00')] }))) as typeof fetch;
+  globalThis.fetch = (async (u: string | URL) => {
+    if (String(u).endsWith('/robots.txt')) return new Response('', { status: 404 });
+    return new Response(JSON.stringify({ availability: [slot('09:00'), slot('10:00')] }));
+  }) as typeof fetch;
   try {
     const r = await availability({ ids: ['osm-w999000111'], date: '2099-01-10', from: '08:00', to: '12:00', players: 2 });
     assert.equal(r['osm-w999000111'].status, 'available');
@@ -289,7 +292,9 @@ test('temps réel Golfmanager : « GF 09 Internet » est un 9 trous, heures UTC 
   const calls: string[] = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (u: string | URL) => {
-    calls.push(String(u));
+    const s = String(u);
+    calls.push(s);
+    if (s.endsWith('/robots.txt')) return new Response('', { status: 404 });
     // Été : 08:00 UTC = 09:00 à Lisbonne (dans le créneau 09:00–12:00) ; 07:00 UTC = 08:00 (hors créneau)
     const slot = (time: string) => ({ date: `2099-07-10T${time}:00Z`, slots: 4, types: [{ name: 'GF 09 Internet', price: 41, min: 1, max: 4 }, { name: 'GF 18 Internet', price: 73, min: 1, max: 4 }] });
     return new Response(JSON.stringify({ availability: [slot('07:00'), slot('08:00')] }));
@@ -350,6 +355,9 @@ test('temps réel TeeItUp : devise native (CHF/USD), promotion prioritaire sur r
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (u: string | URL) => {
     const s = String(u);
+    if (s.endsWith('/robots.txt')) {
+      return new Response('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
+    }
     if (s.endsWith('/facilities')) {
       return new Response(JSON.stringify([{ id: 18914, name: 'Test CH', timeZone: 'Europe/Zurich', currency: 'CHF', isSimulator: false }]));
     }
@@ -383,57 +391,37 @@ test('temps réel TeeItUp : devise native (CHF/USD), promotion prioritaire sur r
   }
 });
 
-test('temps réel BRS Golf : tarif par joueur (total / N), places libres, devise GBP/EUR et #/course/N', async () => {
-  const { availability, brsFeePerPlayer, brsTarget, teeitupAlias } = await import('../services/availability.ts');
+test('BRS Golf : lecture temps réel coupée (robots.txt Disallow: /api/*), zéro appel réseau', async () => {
+  const { availability, brsFeePerPlayer, brsTarget, isLiveBookingUrl, teeitupAlias } = await import('../services/availability.ts');
   const { db } = await import('../db/index.ts');
   assert.equal(teeitupAlias('https://lakeview-golf-club.play.teeitup.com/'), 'lakeview-golf-club');
   assert.equal(teeitupAlias('https://delray-beach-golf-club.book-v2.teeitup.golf/'), 'delray-beach-golf-club');
   assert.deepEqual(brsTarget('https://visitors.brsgolf.com/musselburgh#/course/2'), { slug: 'musselburgh', courseId: 2 });
   assert.deepEqual(brsTarget('https://visitors.brsgolf.com/portmarnock'), { slug: 'portmarnock', courseId: 1 });
   assert.equal(brsTarget('https://members.brsgolf.com/portmarnock'), null);
+  assert.equal(isLiveBookingUrl('https://visitors.brsgolf.com/portmarnock'), false);
   assert.equal(brsFeePerPlayer({ green_fee4_ball: '140.00' }, 4), 35);
   assert.equal(brsFeePerPlayer({ green_fee2_ball: '80.00' }, 2), 40);
   await db.run(
     `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999000555', 'Test BRS', 55.94, -3.04, 'https://visitors.brsgolf.com/testbrs#/course/1') ON CONFLICT (id) DO NOTHING`,
   );
+  let called = 0;
   const realFetch = globalThis.fetch;
-  globalThis.fetch = (async (u: string | URL, init?: RequestInit) => {
-    if (init?.method === 'HEAD') {
-      return new Response(null, { status: 200, headers: { 'set-cookie': 'BRSVisitors.Session=tok123; path=/' } });
-    }
-    assert.ok(String(u).includes('course_id=1'));
-    return new Response(
-      JSON.stringify({
-        data: {
-          currency_code: 'GBP',
-          tee_times: [
-            {
-              time: '09:45',
-              slots: { 1: { status: 'Booked' }, 2: { status: 'Booked' }, 3: { status: 'Available' }, 4: { status: 'Available' } },
-              green_fees: [{ green_fee2_ball: '80.00', green_fee4_ball: '140.00', num_holes: '18', package_name: '' }],
-            },
-            {
-              time: '10:00',
-              slots: { 1: { status: 'Available' }, 2: { status: 'Available' }, 3: { status: 'Available' }, 4: { status: 'Available' } },
-              green_fees: [{ green_fee2_ball: '90.00', green_fee4_ball: '140.00', num_holes: '18', package_name: '' }],
-            },
-          ],
-        },
-      }),
-    );
+  globalThis.fetch = (async () => {
+    called++;
+    return new Response('should not be called', { status: 500 });
   }) as typeof fetch;
   try {
     const r2 = await availability({ ids: ['osm-w999000555'], date: '2099-07-10', from: '09:00', to: '12:00', players: 2, holes: 18 });
-    assert.deepEqual(r2['osm-w999000555'], { status: 'available', source: 'brsgolf', count: 2, first: '09:45', minPrice: 40, currency: 'GBP' });
-    const r4 = await availability({ ids: ['osm-w999000555'], date: '2099-07-10', from: '09:00', to: '12:00', players: 4, holes: 18 });
-    assert.deepEqual(r4['osm-w999000555'], { status: 'available', source: 'brsgolf', count: 1, first: '10:00', minPrice: 35, currency: 'GBP' });
+    assert.deepEqual(r2['osm-w999000555'], { status: 'unknown', source: null });
+    assert.equal(called, 0, 'BRS Golf ne doit déclencher aucun appel HTTP');
   } finally {
     globalThis.fetch = realFetch;
   }
 });
 
-test('temps réel IntelligentGolf (4e moteur) : parsing créneaux, prix par joueur (1-4), pré-remplissage date JJ-MM-AAAA', async () => {
-  const { availability, intelligentGolfTarget, parseIntelligentGolfHtml, igPricePerPlayer } = await import('../services/availability.ts');
+test('IntelligentGolf : lecture temps réel coupée (robots.txt Disallow: /visitorbooking/), zéro appel réseau', async () => {
+  const { availability, intelligentGolfTarget, isLiveBookingUrl, parseIntelligentGolfHtml, igPricePerPlayer } = await import('../services/availability.ts');
   const { prefilledBookingUrl } = await import('../../src/lib/booking.ts');
   const { db } = await import('../db/index.ts');
 
@@ -441,6 +429,7 @@ test('temps réel IntelligentGolf (4e moteur) : parsing créneaux, prix par joue
   assert.deepEqual(intelligentGolfTarget('https://moorpark.intelligentgolf.co.uk/visitorbooking/?course=2'), { slug: 'moorpark', courseId: 2 });
   assert.equal(intelligentGolfTarget('https://romford.designmode.intelligentgolf.co.uk/visitorbooking/'), null);
   assert.equal(intelligentGolfTarget('https://www.intelligentgolf.co.uk/visitorbooking/'), null);
+  assert.equal(isLiveBookingUrl('https://moorpark.intelligentgolf.co.uk/visitorbooking/'), false);
 
   const pre = prefilledBookingUrl('https://moorpark.intelligentgolf.co.uk/visitorbooking/', {
     date: '2026-12-09',
@@ -470,16 +459,16 @@ test('temps réel IntelligentGolf (4e moteur) : parsing créneaux, prix par joue
   await db.run(
     `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999000666', 'Test IG Club', 51.62, -0.43, 'https://testig.intelligentgolf.co.uk/visitorbooking/') ON CONFLICT (id) DO NOTHING`,
   );
+  let called = 0;
   const realFetch = globalThis.fetch;
-  globalThis.fetch = (async (u: string | URL) => {
-    assert.ok(String(u).includes('date=10-07-2099'));
-    return new Response(sampleHtml, { status: 200, headers: { 'content-type': 'text/html' } });
+  globalThis.fetch = (async () => {
+    called++;
+    return new Response('should not be called', { status: 500 });
   }) as typeof fetch;
   try {
     const r2 = await availability({ ids: ['osm-w999000666'], date: '2099-07-10', from: '09:00', to: '12:00', players: 2, holes: 18 });
-    assert.deepEqual(r2['osm-w999000666'], { status: 'available', source: 'intelligentgolf', count: 2, first: '09:30', minPrice: 85, currency: 'GBP' });
-    const r4 = await availability({ ids: ['osm-w999000666'], date: '2099-07-10', from: '09:00', to: '12:00', players: 4, holes: 18 });
-    assert.deepEqual(r4['osm-w999000666'], { status: 'available', source: 'intelligentgolf', count: 1, first: '10:10', minPrice: 80, currency: 'GBP' });
+    assert.deepEqual(r2['osm-w999000666'], { status: 'unknown', source: null });
+    assert.equal(called, 0, 'IntelligentGolf ne doit déclencher aucun appel HTTP');
   } finally {
     globalThis.fetch = realFetch;
   }
@@ -535,7 +524,9 @@ test('temps réel ClubV1 (5e moteur) : parsing créneaux, prix ball-1..4, exclus
   );
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (u: string | URL) => {
-    assert.ok(String(u).includes('/visitors/TeeSheet?date=2099-07-10'));
+    const s = String(u);
+    if (s.endsWith('/robots.txt')) return new Response('Not found', { status: 404 });
+    assert.ok(s.includes('/visitors/TeeSheet?date=2099-07-10'));
     return new Response(sampleHtml, { status: 200, headers: { 'content-type': 'text/html' } });
   }) as typeof fetch;
   try {
@@ -544,6 +535,31 @@ test('temps réel ClubV1 (5e moteur) : parsing créneaux, prix ball-1..4, exclus
     assert.deepEqual(r2['osm-w999000778'], { status: 'available', source: 'clubv1', count: 2, first: '09:20', minPrice: 33, currency: 'EUR' });
     const r4 = await availability({ ids: ['osm-w999000777'], date: '2099-07-10', from: '09:00', to: '12:00', players: 4, holes: 18 });
     assert.deepEqual(r4['osm-w999000777'], { status: 'available', source: 'clubv1', count: 1, first: '10:00', minPrice: 30, currency: 'GBP' });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('garde-fou robots.txt temps réel : un moteur qui ajoute Disallow: / est bloqué avant tout appel tee-sheet', async () => {
+  const { availability } = await import('../services/availability.ts');
+  const { db } = await import('../db/index.ts');
+  await db.run(
+    `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999000888', 'Blocked CV1', 55.34, -1.61, 'https://blockedcv1.hub.clubv1.com/visitors/booking') ON CONFLICT (id) DO NOTHING`,
+  );
+  let teesheetCalled = 0;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (u: string | URL) => {
+    const s = String(u);
+    if (s.endsWith('/robots.txt')) {
+      return new Response('User-agent: *\nDisallow: /visitors/\n', { status: 200, headers: { 'content-type': 'text/plain' } });
+    }
+    teesheetCalled++;
+    return new Response('should not reach teesheet', { status: 500 });
+  }) as typeof fetch;
+  try {
+    const res = await availability({ ids: ['osm-w999000888'], date: '2099-07-10', from: '09:00', to: '12:00', players: 2, holes: 18 });
+    assert.deepEqual(res['osm-w999000888'], { status: 'unknown', source: null });
+    assert.equal(teesheetCalled, 0, 'Le tee-sheet ne doit pas être appelé quand robots.txt l’interdit');
   } finally {
     globalThis.fetch = realFetch;
   }

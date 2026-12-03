@@ -2,15 +2,14 @@
  * Disponibilité réelle des départs (jour, créneau, nombre de joueurs) quand le moteur de réservation du golf
  * la publie sans connexion et dans le respect de robots.txt :
  *
- * - Golfmanager (*.golfmanager.com, hors eu./uk.) : /ebookings/searchAvailability.api
+ * - Golfmanager (*.golfmanager.com, hors eu./eu2./uk./us.) : /ebookings/searchAvailability.api (pas de robots.txt restrictif)
  * - TeeItUp (*.book.teeitup.golf / .com, *.book-v2.teeitup.golf / .com) : phx-api-be-east-1b.kenna.io
  *   (robots.txt : Allow: /, Content-Signal: search=yes)
- * - BRS Golf (visitors.brsgolf.com/<club>) : /api/casualBooking/teesheet
- *   (robots.txt : Allow: /, Content-Signal: search=yes)
- * - IntelligentGolf (<club>.intelligentgolf.co.uk/visitorbooking/) : grille HTML visiteurs publique
- * - ClubV1 (<club>.hub.clubv1.com/visitors/TeeSheet) : grille HTML visiteurs publique
- * - Les autres moteurs (TeeOne, iMaster, Chronogolf…) n'ouvrent pas cet accès : statut « unknown », le golf reste proposé.
+ * - ClubV1 (<club>.hub.clubv1.com/visitors/TeeSheet) : grille HTML visiteurs publique (pas de robots.txt restrictif)
+ * - BRS Golf (Disallow: /api/*), IntelligentGolf (Disallow: /visitorbooking/), Golfmanager eu./eu2./uk.,
+ *   TeeOne, iMaster, Chronogolf… ne sont jamais interrogés sans accord partenaire : statut « unknown », le golf reste proposé.
  *
+ * Garde-fou : robotsAllows() est vérifié avant chaque appel sortant vers un moteur de réservation.
  * Règle : seul un golf dont l'indisponibilité est connue est écarté / marqué complet.
  */
 import { brsTarget, clubV1Target, intelligentGolfTarget, isLiveBookingUrl, isLiveGolfmanagerHost, teeitupAlias, teeitupFacilityId } from '../../shared/engines.ts';
@@ -18,6 +17,7 @@ import { CURRENCIES, type Availability, type Currency } from '../../shared/types
 import { config } from '../config.ts';
 import { db } from '../db/index.ts';
 import { cached } from '../lib/cache.ts';
+import { robotsAllows } from '../lib/robots.ts';
 import { AUTO_KEY_PREFIX } from './golfs.ts';
 import { SPECIAL_RATE } from './siteExtract.ts';
 
@@ -65,21 +65,9 @@ interface BrsFee {
   package_name?: string | null;
 }
 
-interface BrsSlot {
-  time: string;
-  open: number;
-  fees: BrsFee[];
-}
-
-interface BrsDay {
-  currencyCode?: string | null;
-  teeTimes: BrsSlot[];
-}
-
 const TTL = 10 * 60_000;
 const FACILITY_TTL = 24 * 3600_000;
 const KNOWN_CURRENCIES = new Set<Currency>(CURRENCIES);
-const brsSessions = new Map<string, { cookie: string; exp: number }>();
 
 const minutes = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number);
@@ -113,10 +101,12 @@ function localNow(zone: string | null): { date: string; minutes: number } | null
 // ───────────── Golfmanager ─────────────
 
 async function golfmanagerDay(host: string, date: string, resourceType = 1): Promise<GmSlot[]> {
+  const endpoint = new URL(`https://${host}/ebookings/searchAvailability.api?idResourceType=${resourceType}&start=${date}`);
+  if (!(await robotsAllows(endpoint))) throw new Error('robots.txt disallow');
   const { value } = await cached(
     `avail:gm4:${host}:${resourceType}:${date}`,
     async () => {
-      const res = await fetch(`https://${host}/ebookings/searchAvailability.api?idResourceType=${resourceType}&start=${date}`, {
+      const res = await fetch(endpoint, {
         headers: { 'User-Agent': config.userAgent, Accept: 'application/json' },
         signal: AbortSignal.timeout(6000),
       });
@@ -149,10 +139,12 @@ export function golfmanagerResourceType(url: string | null | undefined): number 
 const KENNA_BASE = 'https://phx-api-be-east-1b.kenna.io';
 
 async function teeitupFacilities(alias: string): Promise<TiuFacility[]> {
+  const endpoint = new URL(`${KENNA_BASE}/facilities`);
+  if (!(await robotsAllows(endpoint))) throw new Error('robots.txt disallow');
   const { value } = await cached(
     `avail:tiu-fac:${alias}`,
     async () => {
-      const res = await fetch(`${KENNA_BASE}/facilities`, {
+      const res = await fetch(endpoint, {
         headers: { 'User-Agent': config.userAgent, Accept: 'application/json', 'x-be-alias': alias },
         signal: AbortSignal.timeout(6000),
       });
@@ -167,10 +159,12 @@ async function teeitupFacilities(alias: string): Promise<TiuFacility[]> {
 }
 
 async function teeitupDay(alias: string, facilityId: number, date: string): Promise<TiuSlot[]> {
+  const endpoint = new URL(`${KENNA_BASE}/v2/tee-times?date=${encodeURIComponent(date)}&facilityIds=${facilityId}`);
+  if (!(await robotsAllows(endpoint))) throw new Error('robots.txt disallow');
   const { value } = await cached(
     `avail:tiu1:${alias}:${facilityId}:${date}`,
     async () => {
-      const res = await fetch(`${KENNA_BASE}/v2/tee-times?date=${encodeURIComponent(date)}&facilityIds=${facilityId}`, {
+      const res = await fetch(endpoint, {
         headers: { 'User-Agent': config.userAgent, Accept: 'application/json', 'x-be-alias': alias },
         signal: AbortSignal.timeout(6000),
       });
@@ -205,79 +199,7 @@ export function teeitupRatePrice(r: TiuRate): number | null {
   return cents != null ? Math.round(cents) / 100 : null;
 }
 
-// ───────────── BRS Golf (visitors.brsgolf.com) ─────────────
-
-async function brsCookie(slug: string, force = false): Promise<string> {
-  const hit = brsSessions.get(slug);
-  if (!force && hit && hit.exp > Date.now()) return hit.cookie;
-  const res = await fetch(`https://visitors.brsgolf.com/${encodeURIComponent(slug)}`, {
-    method: 'HEAD',
-    headers: { 'User-Agent': config.userAgent },
-    signal: AbortSignal.timeout(5000),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const rawList = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : res.headers.get('set-cookie') ? [res.headers.get('set-cookie')!] : [];
-  const cookie = rawList
-    .map((c) => c.split(';')[0]?.trim())
-    .filter(Boolean)
-    .join('; ');
-  if (!cookie) throw new Error('session BRS absente');
-  brsSessions.set(slug, { cookie, exp: Date.now() + TTL });
-  return cookie;
-}
-
-async function fetchBrsRaw(slug: string, courseId: number, date: string, forceCookie = false): Promise<BrsDay> {
-  const cookie = await brsCookie(slug, forceCookie);
-  const res = await fetch(`https://visitors.brsgolf.com/api/casualBooking/teesheet?date=${encodeURIComponent(date)}&course_id=${courseId}`, {
-    headers: {
-      'User-Agent': config.userAgent,
-      Accept: 'application/json',
-      Cookie: cookie,
-      Referer: `https://visitors.brsgolf.com/${encodeURIComponent(slug)}`,
-      'X-Requested-With': 'XMLHttpRequest',
-    },
-    signal: AbortSignal.timeout(6000),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const json = (await res.json()) as {
-    data?: {
-      currency_code?: string | null;
-      tee_times?: {
-        time?: string;
-        slots?: Record<string, { status?: string } | null>;
-        green_fees?: BrsFee[];
-      }[];
-    };
-    code?: number;
-    message?: string;
-  };
-  if (!json.data || !Array.isArray(json.data.tee_times)) {
-    if (!forceCookie) return fetchBrsRaw(slug, courseId, date, true);
-    throw new Error(json.message ?? 'teesheet BRS indisponible');
-  }
-  return {
-    currencyCode: json.data.currency_code ?? null,
-    teeTimes: json.data.tee_times
-      .filter((t): t is NonNullable<typeof t> & { time: string } => typeof t.time === 'string' && /^\d\d:\d\d/.test(t.time))
-      .map((t) => ({
-        time: t.time.slice(0, 5),
-        open: Object.values(t.slots ?? {}).filter((s) => s?.status === 'Available').length,
-        fees: (t.green_fees ?? []).map((f) => ({
-          green_fee1_ball: f.green_fee1_ball,
-          green_fee2_ball: f.green_fee2_ball,
-          green_fee3_ball: f.green_fee3_ball,
-          green_fee4_ball: f.green_fee4_ball,
-          num_holes: f.num_holes,
-          package_name: f.package_name,
-        })),
-      })),
-  };
-}
-
-async function brsDay(slug: string, courseId: number, date: string): Promise<BrsDay> {
-  const { value } = await cached(`avail:brs1:${slug}:${courseId}:${date}`, () => fetchBrsRaw(slug, courseId, date), TTL);
-  return value;
-}
+// ───────────── BRS Golf (lecture live coupée : robots.txt Disallow: /api/* ; parseur conservé pour accord partenaire) ─────────────
 
 export function brsFeePerPlayer(f: BrsFee, players: number): number | null {
   const key = `green_fee${Math.min(4, Math.max(1, players))}_ball` as keyof BrsFee;
@@ -339,23 +261,6 @@ export function igPricePerPlayer(slot: IgSlot, players: number): number | null {
   const total = slot.totals[n];
   if (total != null && total > 0) return Math.round((total / n) * 100) / 100;
   return slot.singlePrice;
-}
-
-async function fetchIntelligentGolfRaw(slug: string, courseId: number | null, date: string): Promise<IgDay> {
-  const [yyyy, mm, dd] = date.split('-');
-  const qs = new URLSearchParams({ date: `${dd}-${mm}-${yyyy}` });
-  if (courseId != null) qs.set('course', String(courseId));
-  const r = await fetch(`https://${slug}.intelligentgolf.co.uk/visitorbooking/?${qs}`, {
-    headers: { 'User-Agent': config.userAgent, Accept: 'text/html' },
-    signal: AbortSignal.timeout(7000),
-  });
-  if (!r.ok) throw new Error(`IntelligentGolf ${r.status}`);
-  return parseIntelligentGolfHtml(await r.text());
-}
-
-async function intelligentGolfDay(slug: string, courseId: number | null, date: string): Promise<IgDay> {
-  const { value } = await cached(`avail:ig1:${slug}:${courseId ?? 'default'}:${date}`, () => fetchIntelligentGolfRaw(slug, courseId, date), TTL);
-  return value;
 }
 
 // ───────────── ClubV1 (<club>.hub.clubv1.com/visitors/TeeSheet) ─────────────
@@ -423,7 +328,9 @@ export function clubV1PricePerPlayer(slot: ClubV1Slot, players: number): number 
 async function fetchClubV1Raw(slug: string, courseId: number | null, date: string): Promise<ClubV1Day> {
   const qs = new URLSearchParams({ date });
   if (courseId != null) qs.set('courseId', String(courseId));
-  const r = await fetch(`https://${slug}.hub.clubv1.com/visitors/TeeSheet?${qs}`, {
+  const endpoint = new URL(`https://${slug}.hub.clubv1.com/visitors/TeeSheet?${qs}`);
+  if (!(await robotsAllows(endpoint))) throw new Error('robots.txt disallow');
+  const r = await fetch(endpoint, {
     headers: { 'User-Agent': config.userAgent, Accept: 'text/html' },
     signal: AbortSignal.timeout(7000),
   });
@@ -605,81 +512,10 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
         return;
       }
 
-      // 3. BRS Golf (visitors.brsgolf.com/<slug>)
-      const brs = brsTarget(raw);
-      if (brs) {
-        try {
-          const day = await brsDay(brs.slug, brs.courseId, q.date);
-          if (!day.teeTimes.length) {
-            out[id] = { status: 'unknown', source: null };
-            return;
-          }
-          const tz = zones.get(id) ?? (day.currencyCode?.toUpperCase() === 'EUR' ? 'Europe/Dublin' : 'Europe/London');
-          const now = localNow(tz);
-          const currency = toCurrency(day.currencyCode);
-          const validFees = (slot: BrsSlot) =>
-            slot.fees.filter((f) => !SPECIAL_RATE.test((f.package_name ?? '').toLowerCase()) && brsFeePerPlayer(f, perTee) != null);
-          const fits = day.teeTimes.filter((s) => {
-            const m = minutes(s.time);
-            if (now && q.date === now.date && m < now.minutes) return false;
-            return m >= a && m < b && s.open >= perTee && validFees(s).length > 0;
-          });
-          const fees = fits.flatMap(validFees);
-          const feeHoles = (f: BrsFee): 9 | 18 | null => (String(f.num_holes ?? '') === '9' ? 9 : String(f.num_holes ?? '') === '18' ? 18 : null);
-          const matched = fees.filter((f) => feeHoles(f) === wantedHoles || feeHoles(f) === null);
-          const prices = (matched.length ? matched : fees).map((f) => brsFeePerPlayer(f, perTee)).filter((p): p is number => p != null);
-          out[id] =
-            fits.length >= teesNeeded
-              ? {
-                  status: 'available',
-                  source: 'brsgolf',
-                  count: fits.length,
-                  first: fits[0].time,
-                  minPrice: prices.length ? Math.min(...prices) : null,
-                  ...(currency ? { currency } : {}),
-                }
-              : { status: 'full', source: 'brsgolf', count: fits.length };
-        } catch {
-          out[id] = { status: 'unknown', source: null };
-        }
-        return;
-      }
+      // BRS Golf (Disallow: /api/*) et IntelligentGolf (Disallow: /visitorbooking/) :
+      // lecture temps réel désactivée par respect strict de robots.txt tant qu'aucun accord partenaire n'est conclu.
 
-      // 4. IntelligentGolf (<club>.intelligentgolf.co.uk/visitorbooking/)
-      const ig = intelligentGolfTarget(raw);
-      if (ig) {
-        try {
-          const day = await intelligentGolfDay(ig.slug, ig.courseId, q.date);
-          if (!day.teeTimes.length) {
-            out[id] = { status: 'unknown', source: null };
-            return;
-          }
-          const tz = zones.get(id) ?? (day.currency === 'EUR' ? 'Europe/Dublin' : 'Europe/London');
-          const now = localNow(tz);
-          const fits = day.teeTimes.filter((s) => {
-            const m = minutes(s.time);
-            if (now && q.date === now.date && m < now.minutes) return false;
-            return m >= a && m < b && s.open >= perTee && igPricePerPlayer(s, perTee) != null;
-          });
-          const prices = fits.map((s) => igPricePerPlayer(s, perTee)).filter((p): p is number => p != null);
-          out[id] =
-            fits.length >= teesNeeded
-              ? {
-                  status: 'available',
-                  source: 'intelligentgolf',
-                  count: fits.length,
-                  first: fits[0].time,
-                  minPrice: prices.length ? Math.min(...prices) : null,
-                  currency: day.currency,
-                }
-              : { status: 'full', source: 'intelligentgolf', count: fits.length };
-        } catch {
-          out[id] = { status: 'unknown', source: null };
-        }
-        return;
-      }
-
-      // 5. ClubV1 (<club>.hub.clubv1.com/visitors/...)
+      // 3. ClubV1 (<club>.hub.clubv1.com/visitors/...)
       const cv1 = clubV1Target(raw);
       if (cv1) {
         try {

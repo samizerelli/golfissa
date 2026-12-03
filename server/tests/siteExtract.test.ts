@@ -15,6 +15,31 @@ test('robots.txt : un groupe dédié à GolFissa prime sur *', () => {
   assert.equal(isAllowed(rules, '/tarifs'), false);
 });
 
+test('robots.txt : moteurs temps réel — BRS Golf (/api/*) et IntelligentGolf (/visitorbooking/) refusés, TeeItUp autorisé', async () => {
+  const { isLiveBookingUrl } = await import('../../shared/engines.ts');
+  // Forme réelle du robots.txt de visitors.brsgolf.com (bloc Allow: / en haut + Disallow: /api/* en bas)
+  const brsRules = parseRobots('User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nDisallow: /\n\nUser-Agent: *\nDisallow: /api/*');
+  assert.equal(isAllowed(brsRules, '/api/casualBooking/teesheet'), false);
+  assert.equal(isLiveBookingUrl('https://visitors.brsgolf.com/portmarnock'), false);
+
+  // Forme réelle du robots.txt IntelligentGolf
+  const igRules = parseRobots('User-agent: *\nDisallow: /visitorbooking\nDisallow: /visitorbooking/\n');
+  assert.equal(isAllowed(igRules, '/visitorbooking/'), false);
+  assert.equal(isLiveBookingUrl('https://moorpark.intelligentgolf.co.uk/visitorbooking/'), false);
+
+  // Golfmanager eu./eu2./uk. exclus
+  assert.equal(isLiveBookingUrl('https://eu.golfmanager.com/quintadolago/consumer/book'), false);
+  assert.equal(isLiveBookingUrl('https://eu2.golfmanager.com/club/consumer/book'), false);
+  assert.equal(isLiveBookingUrl('https://uk.golfmanager.com/club/consumer/book'), false);
+
+  // Moteurs conformes actifs : Golfmanager club, TeeItUp, ClubV1
+  const tiuRules = parseRobots('User-agent: *\nContent-Signal: search=yes,ai-train=no\nAllow: /\n');
+  assert.equal(isAllowed(tiuRules, '/v2/tee-times'), true);
+  assert.equal(isLiveBookingUrl('https://cabopino.golfmanager.com/consumer/ebookings'), true);
+  assert.equal(isLiveBookingUrl('https://lavaux.book.teeitup.com/'), true);
+  assert.equal(isLiveBookingUrl('https://warkworth.hub.clubv1.com/visitors/booking'), true);
+});
+
 test('tarifs : libellé, montant, catégorie et saison', () => {
   const text = 'TEMPORADA BAJA | Greenfee 18 hoyos + buggy: 139€ | Greenfee 9 hoyos: 80€ | Twilight: 118€ | Junior 18 hoyos: 74€ | Block 10 tickets: 1.265€';
   const p = findPrices(text, 'https://exemple.golf/tarifas/');

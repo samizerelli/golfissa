@@ -229,6 +229,35 @@ export function importCurated() {
         );
       }
 
+      // Nettoie les anciennes fiches BRS Golf / IntelligentGolf retirées du catalogue (robots.txt),
+      // uniquement si elles n'ont ni tarif relevé ni aucune donnée utilisateur / admin associée.
+      const keepIds = new Set(CURATED_GOLFS.map((g) => g.id));
+      const staleBrsIg = existingRows
+        .filter(
+          (r) =>
+            !keepIds.has(r.id) &&
+            r.booking_url &&
+            (/visitors\.brsgolf\.com/i.test(r.booking_url) || /\.intelligentgolf\.co\.uk\/visitorbooking/i.test(r.booking_url)),
+        )
+        .map((r) => r.id);
+      for (let i = 0; i < staleBrsIg.length; i += DEL_CHUNK) {
+        const chunk = staleBrsIg.slice(i, i + DEL_CHUNK);
+        await db.run(
+          `DELETE FROM golfs g
+           WHERE g.is_demo = 0
+             AND g.id IN (${chunk.map(() => '?').join(',')})
+             AND (g.offers IS NULL OR g.offers = '' OR g.offers = '[]')
+             AND NOT EXISTS (SELECT 1 FROM prices p WHERE p.golf_id = g.id)
+             AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.golf_id = g.id)
+             AND NOT EXISTS (SELECT 1 FROM outings o WHERE o.golf_id = g.id)
+             AND NOT EXISTS (SELECT 1 FROM user_favorites f WHERE f.golf_id = g.id)
+             AND NOT EXISTS (SELECT 1 FROM booking_events b WHERE b.golf_id = g.id)
+             AND NOT EXISTS (SELECT 1 FROM golf_paid_prices gp WHERE gp.golf_id = g.id)
+             AND NOT EXISTS (SELECT 1 FROM club_claim_tokens ct WHERE ct.golf_id = g.id)`,
+          ...chunk,
+        );
+      }
+
       await db.run(
         'INSERT INTO api_cache (key, value, expires_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at',
         KEY,

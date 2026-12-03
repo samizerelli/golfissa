@@ -431,3 +431,120 @@ test('temps réel BRS Golf : tarif par joueur (total / N), places libres, devise
     globalThis.fetch = realFetch;
   }
 });
+
+test('temps réel IntelligentGolf (4e moteur) : parsing créneaux, prix par joueur (1-4), pré-remplissage date JJ-MM-AAAA', async () => {
+  const { availability, intelligentGolfTarget, parseIntelligentGolfHtml, igPricePerPlayer } = await import('../services/availability.ts');
+  const { prefilledBookingUrl } = await import('../../src/lib/booking.ts');
+  const { db } = await import('../db/index.ts');
+
+  assert.deepEqual(intelligentGolfTarget('https://moorpark.intelligentgolf.co.uk/visitorbooking/'), { slug: 'moorpark', courseId: null });
+  assert.deepEqual(intelligentGolfTarget('https://moorpark.intelligentgolf.co.uk/visitorbooking/?course=2'), { slug: 'moorpark', courseId: 2 });
+  assert.equal(intelligentGolfTarget('https://romford.designmode.intelligentgolf.co.uk/visitorbooking/'), null);
+  assert.equal(intelligentGolfTarget('https://www.intelligentgolf.co.uk/visitorbooking/'), null);
+
+  const pre = prefilledBookingUrl('https://moorpark.intelligentgolf.co.uk/visitorbooking/', {
+    date: '2026-12-09',
+    timeFrom: '09:00',
+    timeTo: '12:00',
+    players: 2,
+  });
+  assert.equal(pre.url, 'https://moorpark.intelligentgolf.co.uk/visitorbooking/?date=09-12-2026');
+  assert.equal(pre.filled.date, true);
+
+  const sampleHtml = `
+    <div class="teetimes-slot bookable:2 "><a href="?date=10-07-2099&book=09:30:00"><span class='slot-time'>09:30</span><span class='slot-price'>£90.00</span></a>
+      <div class="tipForm"><input type="radio" name="numslots" value="1" /><span class="price">£90.00</span>
+      <input type="radio" name="numslots" value="2" /><span class="price">£170.00</span></div>
+    </div>
+    <div class="teetimes-slot bookable:4 "><a href="?date=10-07-2099&book=10:10:00"><span class='slot-time'>10:10</span><span class='slot-price'>£90.00</span></a>
+      <div class="tipForm"><input type="radio" name="numslots" value="1" /><span class="price">£90.00</span>
+      <input type="radio" name="numslots" value="2" /><span class="price">£180.00</span>
+      <input type="radio" name="numslots" value="4" /><span class="price">£320.00</span></div>
+    </div>`;
+  const parsed = parseIntelligentGolfHtml(sampleHtml);
+  assert.equal(parsed.currency, 'GBP');
+  assert.equal(parsed.teeTimes.length, 2);
+  assert.equal(igPricePerPlayer(parsed.teeTimes[0], 2), 85);
+  assert.equal(igPricePerPlayer(parsed.teeTimes[1], 4), 80);
+
+  await db.run(
+    `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999000666', 'Test IG Club', 51.62, -0.43, 'https://testig.intelligentgolf.co.uk/visitorbooking/') ON CONFLICT (id) DO NOTHING`,
+  );
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (u: string | URL) => {
+    assert.ok(String(u).includes('date=10-07-2099'));
+    return new Response(sampleHtml, { status: 200, headers: { 'content-type': 'text/html' } });
+  }) as typeof fetch;
+  try {
+    const r2 = await availability({ ids: ['osm-w999000666'], date: '2099-07-10', from: '09:00', to: '12:00', players: 2, holes: 18 });
+    assert.deepEqual(r2['osm-w999000666'], { status: 'available', source: 'intelligentgolf', count: 2, first: '09:30', minPrice: 85, currency: 'GBP' });
+    const r4 = await availability({ ids: ['osm-w999000666'], date: '2099-07-10', from: '09:00', to: '12:00', players: 4, holes: 18 });
+    assert.deepEqual(r4['osm-w999000666'], { status: 'available', source: 'intelligentgolf', count: 1, first: '10:10', minPrice: 80, currency: 'GBP' });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('temps réel ClubV1 (5e moteur) : parsing créneaux, prix ball-1..4, exclusion crossover, pré-remplissage date', async () => {
+  const { availability, parseClubV1Html, clubV1PricePerPlayer } = await import('../services/availability.ts');
+  const { clubV1Target } = await import('../../shared/engines.ts');
+  const { prefilledBookingUrl } = await import('../../src/lib/booking.ts');
+  const { db } = await import('../db/index.ts');
+
+  assert.deepEqual(clubV1Target('https://warkworth.hub.clubv1.com/visitors/booking'), { slug: 'warkworth', courseId: null });
+  assert.deepEqual(clubV1Target('https://spanishpoint.hub.clubv1.com/visitors/TeeSheet?courseId=11945'), { slug: 'spanishpoint', courseId: 11945 });
+  assert.equal(clubV1Target('https://www.hub.clubv1.com/visitors/booking'), null);
+
+  const pre = prefilledBookingUrl('https://warkworth.hub.clubv1.com/visitors/booking', {
+    date: '2026-12-10',
+    timeFrom: '09:00',
+    timeTo: '12:00',
+    players: 2,
+  });
+  assert.equal(pre.url, 'https://warkworth.hub.clubv1.com/visitors/TeeSheet?date=2026-12-10');
+  assert.equal(pre.filled.date, true);
+
+  const sampleHtml = `
+    <div class="tee available" data-teetime="2099-07-10 09:00"><div class="time">09:00</div>
+      <div class="prices"><div class="price ball-1"><div class="value">40.00</div></div></div>
+      <div class="controls"><p>Crossover time booked</p></div></div>
+    <div class="tee available" data-teetime="2099-07-10 09:20"><div class="time">09:20</div>
+      <div class="prices">
+        <div class="price ball-1"><div class="value">35.00</div></div>
+        <div class="price ball-2"><div class="value">66.00</div></div>
+      </div>
+      <div class="controls"><a data-book="1" href="/Visitors/BookingAdd?selectedHole=EighteenHoles">Book</a></div></div>
+    <div class="tee available" data-teetime="2099-07-10 10:00"><div class="time">10:00</div>
+      <div class="prices">
+        <div class="price ball-1"><div class="value">35.00</div></div>
+        <div class="price ball-2"><div class="value">70.00</div></div>
+        <div class="price ball-3"><div class="value">105.00</div></div>
+        <div class="price ball-4"><div class="value">120.00</div></div>
+      </div>
+      <div class="controls"><a data-book="1" href="/Visitors/BookingAdd?selectedHole=EighteenHoles">Book</a></div></div>`;
+  const parsed = parseClubV1Html(sampleHtml);
+  assert.equal(parsed.teeTimes.length, 2, 'crossover slot without Book link excluded');
+  assert.equal(clubV1PricePerPlayer(parsed.teeTimes[0], 2), 33);
+  assert.equal(clubV1PricePerPlayer(parsed.teeTimes[1], 4), 30);
+
+  await db.run(
+    `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999000777', 'Test ClubV1 UK', 55.34, -1.61, 'https://testcv1.hub.clubv1.com/visitors/booking') ON CONFLICT (id) DO NOTHING`,
+  );
+  await db.run(
+    `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999000778', 'Test ClubV1 IE', 52.84, -9.44, 'https://testcv1ie.hub.clubv1.com/visitors/booking') ON CONFLICT (id) DO NOTHING`,
+  );
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (u: string | URL) => {
+    assert.ok(String(u).includes('/visitors/TeeSheet?date=2099-07-10'));
+    return new Response(sampleHtml, { status: 200, headers: { 'content-type': 'text/html' } });
+  }) as typeof fetch;
+  try {
+    const r2 = await availability({ ids: ['osm-w999000777', 'osm-w999000778'], date: '2099-07-10', from: '09:00', to: '12:00', players: 2, holes: 18 });
+    assert.deepEqual(r2['osm-w999000777'], { status: 'available', source: 'clubv1', count: 2, first: '09:20', minPrice: 33, currency: 'GBP' });
+    assert.deepEqual(r2['osm-w999000778'], { status: 'available', source: 'clubv1', count: 2, first: '09:20', minPrice: 33, currency: 'EUR' });
+    const r4 = await availability({ ids: ['osm-w999000777'], date: '2099-07-10', from: '09:00', to: '12:00', players: 4, holes: 18 });
+    assert.deepEqual(r4['osm-w999000777'], { status: 'available', source: 'clubv1', count: 1, first: '10:00', minPrice: 30, currency: 'GBP' });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

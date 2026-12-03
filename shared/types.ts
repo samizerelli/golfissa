@@ -1,7 +1,7 @@
 // Types partagés entre le serveur et le client.
 
 /** Devises des tarifs, toujours affichés tels que publiés par le club ou la plateforme (jamais convertis) */
-export const CURRENCIES = ['EUR', 'CHF', 'USD', 'GBP', 'AED', 'MAD', 'THB', 'MUR'] as const;
+export const CURRENCIES = ['EUR', 'CHF', 'USD', 'GBP', 'CAD', 'AUD', 'AED', 'MAD', 'THB', 'MUR'] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
 export const RADII_KM = [10, 25, 50, 100] as const;
@@ -66,7 +66,7 @@ export interface BookingOffer {
  * Disponibilité des départs pour le jour, le créneau et le nombre de joueurs choisis.
  * unknown = le moteur de réservation du golf ne la publie pas (le golf reste proposé).
  */
-export type AvailabilitySource = 'golfmanager' | 'teeitup' | 'brsgolf';
+export type AvailabilitySource = 'golfmanager' | 'teeitup' | 'brsgolf' | 'intelligentgolf' | 'clubv1';
 export type Availability =
   | { status: 'available'; source: AvailabilitySource; count: number; first: string; minPrice: number | null; currency?: Currency }
   | { status: 'full'; source: AvailabilitySource; count: number }

@@ -55,6 +55,20 @@ export function prefilledBookingUrl(raw: string, p: BookingPrefill): PrefilledLi
     return { url: u.href, filled: { date: true, players: false, halfDay: false } };
   }
 
+  if (/^[a-z0-9][a-z0-9-]*\.intelligentgolf\.co\.uk$/i.test(u.hostname) && /^\/visitorbooking(?:\/|$)/i.test(u.pathname)) {
+    const [yyyy, mm, dd] = p.date.split('-');
+    if (yyyy && mm && dd) {
+      u.searchParams.set('date', `${dd}-${mm}-${yyyy}`);
+      return { url: u.href, filled: { date: true, players: false, halfDay: false } };
+    }
+  }
+
+  if (/^[a-z0-9][a-z0-9-]*\.hub\.clubv1\.com$/i.test(u.hostname) && /^\/visitors(?:\/|$)/i.test(u.pathname)) {
+    u.pathname = '/visitors/TeeSheet';
+    u.searchParams.set('date', p.date);
+    return { url: u.href, filled: { date: true, players: false, halfDay: false } };
+  }
+
   if (u.hostname === 'reservas-golf.rioreal.com' && u.pathname.startsWith('/reserva')) {
     u.pathname = `/reserva/fecha:${p.date}`;
     return { url: u.href, filled: { date: true, players: false, halfDay: false } };

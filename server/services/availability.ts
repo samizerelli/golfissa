@@ -7,11 +7,13 @@
  *   (robots.txt : Allow: /, Content-Signal: search=yes)
  * - BRS Golf (visitors.brsgolf.com/<club>) : /api/casualBooking/teesheet
  *   (robots.txt : Allow: /, Content-Signal: search=yes)
+ * - IntelligentGolf (<club>.intelligentgolf.co.uk/visitorbooking/) : grille HTML visiteurs publique
+ * - ClubV1 (<club>.hub.clubv1.com/visitors/TeeSheet) : grille HTML visiteurs publique
  * - Les autres moteurs (TeeOne, iMaster, Chronogolf…) n'ouvrent pas cet accès : statut « unknown », le golf reste proposé.
  *
  * Règle : seul un golf dont l'indisponibilité est connue est écarté / marqué complet.
  */
-import { brsTarget, isLiveBookingUrl, isLiveGolfmanagerHost, teeitupAlias, teeitupFacilityId } from '../../shared/engines.ts';
+import { brsTarget, clubV1Target, intelligentGolfTarget, isLiveBookingUrl, isLiveGolfmanagerHost, teeitupAlias, teeitupFacilityId } from '../../shared/engines.ts';
 import { CURRENCIES, type Availability, type Currency } from '../../shared/types.ts';
 import { config } from '../config.ts';
 import { db } from '../db/index.ts';
@@ -19,7 +21,7 @@ import { cached } from '../lib/cache.ts';
 import { AUTO_KEY_PREFIX } from './golfs.ts';
 import { SPECIAL_RATE } from './siteExtract.ts';
 
-export { brsTarget, isLiveBookingUrl, isLiveGolfmanagerHost, teeitupAlias, teeitupFacilityId };
+export { brsTarget, clubV1Target, intelligentGolfTarget, isLiveBookingUrl, isLiveGolfmanagerHost, teeitupAlias, teeitupFacilityId };
 
 type GmType = NonNullable<GmSlot['types']>[number];
 
@@ -286,15 +288,167 @@ export function brsFeePerPlayer(f: BrsFee, players: number): number | null {
   return Math.round((total / players) * 100) / 100;
 }
 
+// ───────────── IntelligentGolf (<club>.intelligentgolf.co.uk/visitorbooking/) ─────────────
+
+export interface IgSlot {
+  time: string;
+  open: number;
+  /** Prix total pour N joueurs (1..4) s'il figure dans le formulaire du créneau, sinon prix 1 joueur */
+  totals: Partial<Record<number, number>>;
+  singlePrice: number | null;
+}
+
+export interface IgDay {
+  currency: Currency;
+  teeTimes: IgSlot[];
+}
+
+/** Parse la grille HTML publique IntelligentGolf (/visitorbooking/?date=JJ-MM-AAAA). */
+export function parseIntelligentGolfHtml(html: string): IgDay {
+  const teeTimes: IgSlot[] = [];
+  let currency: Currency = 'GBP';
+  const starts: { idx: number; open: number }[] = [];
+  const slotRe = /<div\s+class=["'][^"']*teetimes-slot\s+bookable:(\d+)[^"']*["']/gi;
+  for (const m of html.matchAll(slotRe)) {
+    starts.push({ idx: m.index ?? 0, open: Number(m[1]) });
+  }
+  for (let i = 0; i < starts.length; i++) {
+    const start = starts[i].idx;
+    const end = i + 1 < starts.length ? starts[i + 1].idx : Math.min(html.length, start + 3500);
+    const block = html.slice(start, end);
+    const tm = /<span\s+class=['"]slot-time['"]>\s*(\d\d:\d\d)\s*<\/span>/i.exec(block);
+    if (!tm) continue;
+    const spm = /<span\s+class=['"]slot-price['"]>\s*([£€])\s*(\d+(?:\.\d{1,2})?)\s*<\/span>/i.exec(block);
+    if (spm?.[1] === '€') currency = 'EUR';
+    const singlePrice = spm && Number(spm[2]) > 0 ? Number(spm[2]) : null;
+    const totals: Partial<Record<number, number>> = {};
+    const lineRe = /name=["']numslots["'][^>]*value=["']([1-4])["'][\s\S]{0,220}?<span\s+class=["']price["']>\s*([£€])\s*(\d+(?:\.\d{1,2})?)\s*<\/span>/gi;
+    for (const lm of block.matchAll(lineRe)) {
+      const k = Number(lm[1]);
+      const amt = Number(lm[3]);
+      if (lm[2] === '€') currency = 'EUR';
+      if (Number.isFinite(amt) && amt > 0) totals[k] = amt;
+    }
+    teeTimes.push({ time: tm[1], open: starts[i].open, totals, singlePrice });
+  }
+  return { currency, teeTimes };
+}
+
+export function igPricePerPlayer(slot: IgSlot, players: number): number | null {
+  const n = Math.min(4, Math.max(1, players));
+  const total = slot.totals[n];
+  if (total != null && total > 0) return Math.round((total / n) * 100) / 100;
+  return slot.singlePrice;
+}
+
+async function fetchIntelligentGolfRaw(slug: string, courseId: number | null, date: string): Promise<IgDay> {
+  const [yyyy, mm, dd] = date.split('-');
+  const qs = new URLSearchParams({ date: `${dd}-${mm}-${yyyy}` });
+  if (courseId != null) qs.set('course', String(courseId));
+  const r = await fetch(`https://${slug}.intelligentgolf.co.uk/visitorbooking/?${qs}`, {
+    headers: { 'User-Agent': config.userAgent, Accept: 'text/html' },
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!r.ok) throw new Error(`IntelligentGolf ${r.status}`);
+  return parseIntelligentGolfHtml(await r.text());
+}
+
+async function intelligentGolfDay(slug: string, courseId: number | null, date: string): Promise<IgDay> {
+  const { value } = await cached(`avail:ig1:${slug}:${courseId ?? 'default'}:${date}`, () => fetchIntelligentGolfRaw(slug, courseId, date), TTL);
+  return value;
+}
+
+// ───────────── ClubV1 (<club>.hub.clubv1.com/visitors/TeeSheet) ─────────────
+
+export interface ClubV1Slot {
+  time: string;
+  open: number;
+  holes: 9 | 18 | null;
+  /** Prix total pour N joueurs (1..4) publié dans les blocs .price.ball-N */
+  totals: Partial<Record<number, number>>;
+}
+
+export interface ClubV1Day {
+  currency: Currency | null;
+  teeTimes: ClubV1Slot[];
+}
+
+/** Parse la grille HTML publique ClubV1 (/visitors/TeeSheet?date=AAAA-MM-JJ). */
+export function parseClubV1Html(html: string): ClubV1Day {
+  const teeTimes: ClubV1Slot[] = [];
+  let currency: Currency | null = null;
+  const starts: { idx: number; time: string | null }[] = [];
+  const teeRe = /<div\s+class=["'][^"']*\btee\s+available\b[^"']*["']([^>]*)>/gi;
+  for (const m of html.matchAll(teeRe)) {
+    const dt = /data-teetime=["']\d{4}-\d{2}-\d{2}\s+(\d\d:\d\d)["']/i.exec(m[1] ?? '');
+    starts.push({ idx: m.index ?? 0, time: dt?.[1] ?? null });
+  }
+  for (let i = 0; i < starts.length; i++) {
+    const start = starts[i].idx;
+    const end = i + 1 < starts.length ? starts[i + 1].idx : Math.min(html.length, start + 4500);
+    const block = html.slice(start, end);
+    // Exclure les départs bloqués (ex. « Crossover time booked ») sans bouton Book
+    if (!/data-book=["']1["']|\/Visitors\/BookingAdd/i.test(block)) continue;
+    let time = starts[i].time;
+    if (!time) {
+      const tm = /<div\s+class=["']time[^"']*["']>\s*(\d\d:\d\d)\s*<\/div>/i.exec(block);
+      if (!tm) continue;
+      time = tm[1];
+    }
+    const holes: 9 | 18 | null = /selectedHole=NineHoles/i.test(block) ? 9 : /selectedHole=EighteenHoles/i.test(block) ? 18 : null;
+    const totals: Partial<Record<number, number>> = {};
+    const priceRe = /class=["']price\s+ball-([1-4])["'][\s\S]{0,450}?<div\s+class=["']value["']>\s*([£€$]?)\s*(\d+(?:\.\d{1,2})?)\s*<\/div>/gi;
+    for (const pm of block.matchAll(priceRe)) {
+      const k = Number(pm[1]);
+      const amt = Number(pm[3]);
+      if (pm[2] === '€') currency = 'EUR';
+      else if (pm[2] === '£') currency = 'GBP';
+      else if (pm[2] === '$') currency = 'USD';
+      if (Number.isFinite(amt) && amt > 0) totals[k] = amt;
+    }
+    const maxBall = Object.keys(totals).reduce((mx, k) => Math.max(mx, Number(k)), 0);
+    if (maxBall === 0) continue;
+    teeTimes.push({ time, open: maxBall, holes, totals });
+  }
+  return { currency, teeTimes };
+}
+
+export function clubV1PricePerPlayer(slot: ClubV1Slot, players: number): number | null {
+  const n = Math.min(4, Math.max(1, players));
+  const total = slot.totals[n];
+  if (total != null && total > 0) return Math.round((total / n) * 100) / 100;
+  return null;
+}
+
+async function fetchClubV1Raw(slug: string, courseId: number | null, date: string): Promise<ClubV1Day> {
+  const qs = new URLSearchParams({ date });
+  if (courseId != null) qs.set('courseId', String(courseId));
+  const r = await fetch(`https://${slug}.hub.clubv1.com/visitors/TeeSheet?${qs}`, {
+    headers: { 'User-Agent': config.userAgent, Accept: 'text/html' },
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!r.ok) throw new Error(`ClubV1 ${r.status}`);
+  return parseClubV1Html(await r.text());
+}
+
+async function clubV1Day(slug: string, courseId: number | null, date: string): Promise<ClubV1Day> {
+  const { value } = await cached(`avail:cv1:${slug}:${courseId ?? 'default'}:${date}`, () => fetchClubV1Raw(slug, courseId, date), TTL);
+  return value;
+}
+
 // ───────────── Fuseaux horaires ─────────────
 
 /** Fuseau du golf pour les moteurs qui donnent l'heure en UTC (« …T08:00:00Z », ex. clubs portugais) ou heure locale BRS */
 export function timeZoneAt(lat: number, lon: number): string | null {
   if (lat > 27 && lat < 29.6 && lon > -18.5 && lon < -13) return 'Atlantic/Canary';
+  if (lat > 32.3 && lat < 33.2 && lon > -17.5 && lon < -16.2) return 'Atlantic/Madeira';
   if (lat > 36.8 && lat < 42.2 && lon > -9.6 && lon < -6.19) return 'Europe/Lisbon';
   if (lat > 35.9 && lat < 43.9 && lon >= -9.4 && lon < 4.4) return 'Europe/Madrid';
+  if (lat >= 36.5 && lat <= 47.2 && lon >= 6.6 && lon <= 18.6) return 'Europe/Rome';
+  if (lat >= 42.3 && lat <= 51.2 && lon >= -5.2 && lon <= 8.3) return 'Europe/Paris';
   if (lat >= 51.3 && lat <= 55.5 && lon >= -10.7 && lon <= -5.3) return 'Europe/Dublin';
   if (lat >= 49.8 && lat <= 61.0 && lon >= -8.0 && lon <= 2.0) return 'Europe/London';
+  if (lat >= -44.0 && lat <= -10.5 && lon >= 140.0 && lon <= 154.0) return 'Australia/Melbourne';
   return null;
 }
 
@@ -485,6 +639,77 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
                   ...(currency ? { currency } : {}),
                 }
               : { status: 'full', source: 'brsgolf', count: fits.length };
+        } catch {
+          out[id] = { status: 'unknown', source: null };
+        }
+        return;
+      }
+
+      // 4. IntelligentGolf (<club>.intelligentgolf.co.uk/visitorbooking/)
+      const ig = intelligentGolfTarget(raw);
+      if (ig) {
+        try {
+          const day = await intelligentGolfDay(ig.slug, ig.courseId, q.date);
+          if (!day.teeTimes.length) {
+            out[id] = { status: 'unknown', source: null };
+            return;
+          }
+          const tz = zones.get(id) ?? (day.currency === 'EUR' ? 'Europe/Dublin' : 'Europe/London');
+          const now = localNow(tz);
+          const fits = day.teeTimes.filter((s) => {
+            const m = minutes(s.time);
+            if (now && q.date === now.date && m < now.minutes) return false;
+            return m >= a && m < b && s.open >= perTee && igPricePerPlayer(s, perTee) != null;
+          });
+          const prices = fits.map((s) => igPricePerPlayer(s, perTee)).filter((p): p is number => p != null);
+          out[id] =
+            fits.length >= teesNeeded
+              ? {
+                  status: 'available',
+                  source: 'intelligentgolf',
+                  count: fits.length,
+                  first: fits[0].time,
+                  minPrice: prices.length ? Math.min(...prices) : null,
+                  currency: day.currency,
+                }
+              : { status: 'full', source: 'intelligentgolf', count: fits.length };
+        } catch {
+          out[id] = { status: 'unknown', source: null };
+        }
+        return;
+      }
+
+      // 5. ClubV1 (<club>.hub.clubv1.com/visitors/...)
+      const cv1 = clubV1Target(raw);
+      if (cv1) {
+        try {
+          const day = await clubV1Day(cv1.slug, cv1.courseId, q.date);
+          if (!day.teeTimes.length) {
+            out[id] = { status: 'unknown', source: null };
+            return;
+          }
+          const tz = zones.get(id) ?? (day.currency === 'EUR' ? 'Europe/Dublin' : 'Europe/London');
+          const currency: Currency = day.currency ?? (tz === 'Europe/Dublin' ? 'EUR' : 'GBP');
+          const now = localNow(tz);
+          const fits = day.teeTimes.filter((s) => {
+            const m = minutes(s.time);
+            if (now && q.date === now.date && m < now.minutes) return false;
+            return m >= a && m < b && s.open >= perTee && clubV1PricePerPlayer(s, perTee) != null;
+          });
+          const matched = fits.filter((s) => s.holes === wantedHoles || s.holes === null);
+          const pool = matched.length ? matched : fits;
+          const prices = pool.map((s) => clubV1PricePerPlayer(s, perTee)).filter((p): p is number => p != null);
+          out[id] =
+            fits.length >= teesNeeded
+              ? {
+                  status: 'available',
+                  source: 'clubv1',
+                  count: fits.length,
+                  first: fits[0].time,
+                  minPrice: prices.length ? Math.min(...prices) : null,
+                  currency,
+                }
+              : { status: 'full', source: 'clubv1', count: fits.length };
         } catch {
           out[id] = { status: 'unknown', source: null };
         }

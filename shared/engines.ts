@@ -3,6 +3,8 @@
  * - Golfmanager (*.golfmanager.com, hors eu./uk./www. dont robots.txt interdit l'accès)
  * - TeeItUp (*.book.teeitup.golf, *.book-v2.teeitup.golf, *.book.teeitup.com, *.play.teeitup.com)
  * - BRS Golf (visitors.brsgolf.com/<club>)
+ * - IntelligentGolf (<club>.intelligentgolf.co.uk/visitorbooking/)
+ * - ClubV1 (<club>.hub.clubv1.com/visitors/booking ou /visitors/TeeSheet)
  */
 
 export function isLiveGolfmanagerHost(host: string | null | undefined): host is string {
@@ -62,6 +64,48 @@ export function brsTarget(url: string | null | undefined): { slug: string; cours
   return { slug: seg, courseId: cm ? Number(cm[1]) : 1 };
 }
 
+const IG_HOST_RE = /^([a-z0-9][a-z0-9-]{1,62})\.intelligentgolf\.co\.uk$/i;
+const IG_RESERVED = new Set(['www', 'app', 'api', 'admin', 'designmode', 'static', 'cdn', 'mail']);
+
+/** Extrait le slug + course facultatif d'une page visiteurs IntelligentGolf (<club>.intelligentgolf.co.uk/visitorbooking/). */
+export function intelligentGolfTarget(url: string | null | undefined): { slug: string; courseId: number | null } | null {
+  if (!url) return null;
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  const m = IG_HOST_RE.exec(u.hostname);
+  if (!m) return null;
+  const slug = m[1].toLowerCase();
+  if (IG_RESERVED.has(slug)) return null;
+  if (!/^\/visitorbooking(?:\/|$)/i.test(u.pathname)) return null;
+  const cq = u.searchParams.get('course') ?? /[#&]course=(\d{1,3})\b/.exec(u.hash)?.[1] ?? null;
+  return { slug, courseId: cq && /^\d{1,3}$/.test(cq) ? Number(cq) : null };
+}
+
+const CLUBV1_HOST_RE = /^([a-z0-9][a-z0-9-]{1,62})\.hub\.clubv1\.com$/i;
+const CLUBV1_RESERVED = new Set(['www', 'app', 'api', 'admin', 'members', 'howdidido']);
+
+/** Extrait le slug + courseId facultatif d'une page visiteurs ClubV1 (<club>.hub.clubv1.com/visitors/...). */
+export function clubV1Target(url: string | null | undefined): { slug: string; courseId: number | null } | null {
+  if (!url) return null;
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  const m = CLUBV1_HOST_RE.exec(u.hostname);
+  if (!m) return null;
+  const slug = m[1].toLowerCase();
+  if (CLUBV1_RESERVED.has(slug)) return null;
+  if (!/^\/visitors(?:\/|$)/i.test(u.pathname)) return null;
+  const cq = u.searchParams.get('courseId') ?? u.searchParams.get('course') ?? /[#&]courseId=(\d{1,8})\b/.exec(u.hash)?.[1] ?? null;
+  return { slug, courseId: cq && /^\d{1,8}$/.test(cq) ? Number(cq) : null };
+}
+
 /** True si le lien de réservation pointe vers un moteur interrogeable en temps réel. */
 export function isLiveBookingUrl(url: string | null | undefined): boolean {
   if (!url) return false;
@@ -71,5 +115,5 @@ export function isLiveBookingUrl(url: string | null | undefined): boolean {
   } catch {
     return false;
   }
-  return teeitupAlias(url) != null || brsTarget(url) != null;
+  return teeitupAlias(url) != null || brsTarget(url) != null || intelligentGolfTarget(url) != null || clubV1Target(url) != null;
 }

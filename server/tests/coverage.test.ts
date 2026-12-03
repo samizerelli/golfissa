@@ -16,6 +16,8 @@ test('couverture : moteurs de réservation reconnus', () => {
   assert.equal(engineOf('https://open.imaster.golf/es/alcaidesa'), 'imaster');
   assert.equal(engineOf('https://book.pestanagolf.com/golf'), 'club_engine');
   assert.equal(engineOf('https://desert-hills-golf-course.book.teeitup.golf/'), 'teeitup');
+  assert.equal(engineOf('https://moorpark.intelligentgolf.co.uk/visitorbooking/'), 'intelligentgolf');
+  assert.equal(engineOf('https://warkworth.hub.clubv1.com/visitors/booking'), 'clubv1');
   assert.equal(engineOf('https://www.golfgeneve.ch/'), 'website');
   assert.equal(engineOf(null), 'none');
 });

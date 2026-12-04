@@ -53,7 +53,7 @@ function Kpi({ label, value, sub }: { label: string; value: string | number; sub
   );
 }
 
-type RegionSortKey = 'name' | 'osmGolfs' | 'golfs' | 'coverage' | 'manualPrice' | 'liveOnly' | 'noPrice' | 'withPrice' | 'bookingLink' | 'live';
+type RegionSortKey = 'name' | 'osmGolfs' | 'golfs' | 'coverage' | 'manualPrice' | 'liveOnly' | 'withPrice' | 'bookingLink' | 'live';
 
 function SortHead({
   col,
@@ -141,8 +141,6 @@ export function AdminCoverage() {
         return r.manualPrice;
       case 'liveOnly':
         return r.withPrice - r.manualPrice;
-      case 'noPrice':
-        return r.golfs - r.withPrice;
       case 'withPrice':
         return r.withPrice;
       case 'bookingLink':
@@ -167,7 +165,6 @@ export function AdminCoverage() {
   const maxGolfs = Math.max(1, ...listed.map((r) => r.golfs));
   const manual = c.regions.reduce((s, r) => s + r.manualPrice, 0);
   const liveOnly = c.totals.withPrice - manual;
-  const noPrice = c.totals.golfs - c.totals.withPrice;
   // Moteurs et plateformes présents dans au moins une fiche ; les autres, reconnus mais absents, sont cités sous le tableau
   const totalOf = (k: 'engines' | 'platforms', id: string) => c.regions.reduce((s, r) => s + (r[k][id] ?? 0), 0);
   const engines = c.engineDefs.filter((e) => totalOf('engines', e.id) > 0);
@@ -239,7 +236,7 @@ export function AdminCoverage() {
                 <SortHead col="osmGolfs" label="Golfs de la région (total)¹" sort={sort} onSort={toggleSort} rowSpan={2} className="px-2 py-1.5" />
                 <SortHead col="golfs" label="Golfs relevés" sort={sort} onSort={toggleSort} rowSpan={2} className="px-2 py-1.5" />
                 <SortHead col="coverage" label="Couverture²" sort={sort} onSort={toggleSort} rowSpan={2} className="px-2 py-1.5" />
-                <th className="px-2 py-1.5 text-center" colSpan={3}>
+                <th className="px-2 py-1.5 text-center" colSpan={2}>
                   D’où viennent les prix
                 </th>
                 <SortHead col="withPrice" label="Prix affiché" sort={sort} onSort={toggleSort} rowSpan={2} className="px-2 py-1.5" />
@@ -249,7 +246,6 @@ export function AdminCoverage() {
               <tr className="border-b border-line">
                 <SortHead col="manualPrice" label="Relevé à la main³" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
                 <SortHead col="liveOnly" label="Temps réel seul⁴" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
-                <SortHead col="noPrice" label="Sans prix" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
               </tr>
             </thead>
             <tbody className="divide-y divide-line tabular-nums">
@@ -270,7 +266,6 @@ export function AdminCoverage() {
                   </td>
                   <Cell n={r.manualPrice} d={r.golfs} />
                   <Cell n={r.withPrice - r.manualPrice} d={r.golfs} />
-                  <Cell n={r.golfs - r.withPrice} d={r.golfs} />
                   <Cell n={r.withPrice} d={r.golfs} />
                   <Cell n={r.bookingLink} d={r.golfs} />
                   <Cell n={r.live} d={r.golfs} strong={r.live > 0} last />
@@ -283,7 +278,6 @@ export function AdminCoverage() {
                 <td className="px-2 py-2 text-right">{pct(countedPriced, countedOsm)}</td>
                 <Cell n={manual} d={c.totals.golfs} />
                 <Cell n={liveOnly} d={c.totals.golfs} />
-                <Cell n={noPrice} d={c.totals.golfs} />
                 <Cell n={c.totals.withPrice} d={c.totals.golfs} />
                 <Cell n={c.totals.bookingLink} d={c.totals.golfs} />
                 <Cell n={c.totals.live} d={c.totals.golfs} last />

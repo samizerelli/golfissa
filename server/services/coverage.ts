@@ -315,7 +315,9 @@ export async function coverageReport(): Promise<CoverageReport> {
       if (r.osmGolfs != null) r.osmGolfs = Math.max(r.osmGolfs, r.golfs);
     }
   }
-  const regions = [...byName.values()].sort((a, b) => Number(a.country === '') - Number(b.country === '') || b.golfs - a.golfs);
+  const regions = [...byName.values()].sort(
+    (a, b) => Number(a.country === '') - Number(b.country === '') || (b.osmGolfs ?? 0) - (a.osmGolfs ?? 0) || b.golfs - a.golfs,
+  );
   const countries = [...byCountry.values()].sort((a, b) => Math.max(b.worldGolfs, b.golfs) - Math.max(a.worldGolfs, a.golfs) || b.golfs - a.golfs);
   const sum = (k: 'golfs' | 'withPrice' | 'bookingLink' | 'live' | 'stale') => regions.reduce((s, r) => s + r[k], 0);
 

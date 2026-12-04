@@ -53,9 +53,48 @@ function Kpi({ label, value, sub }: { label: string; value: string | number; sub
   );
 }
 
+type RegionSortKey = 'name' | 'osmGolfs' | 'golfs' | 'pctTotal' | 'coverage' | 'manualPrice' | 'liveOnly' | 'noPrice' | 'withPrice' | 'bookingLink' | 'live';
+
+function SortHead({
+  col,
+  label,
+  sort,
+  onSort,
+  align = 'right',
+  rowSpan,
+  className,
+}: {
+  col: RegionSortKey;
+  label: string;
+  sort: { key: RegionSortKey; dir: 'asc' | 'desc' };
+  onSort: (k: RegionSortKey) => void;
+  align?: 'left' | 'right';
+  rowSpan?: number;
+  className?: string;
+}) {
+  const active = sort.key === col;
+  return (
+    <th className={cx(className, align === 'right' ? 'text-right' : 'text-left')} rowSpan={rowSpan}>
+      <button
+        type="button"
+        onClick={() => onSort(col)}
+        className={cx(
+          'inline-flex items-center gap-1 transition-colors hover:text-ink',
+          align === 'right' && 'justify-end',
+          active && 'font-semibold text-ink',
+        )}
+      >
+        <span>{label}</span>
+        {active && <span aria-hidden>{sort.dir === 'desc' ? '↓' : '↑'}</span>}
+      </button>
+    </th>
+  );
+}
+
 /** Onglet « Couverture » : golfs avec prix, liens de réservation et temps réel, par région et par pays */
 export function AdminCoverage() {
   const q = useQuery({ queryKey: ['admin-coverage'], queryFn: () => api.admin.coverage(), staleTime: 60_000 });
+  const [sort, setSort] = useState<{ key: RegionSortKey; dir: 'asc' | 'desc' }>({ key: 'osmGolfs', dir: 'desc' });
   const [countrySearch, setCountrySearch] = useState('');
   const [showAllCountries, setShowAllCountries] = useState(false);
   const [syncState, setSyncState] = useState<{ running: boolean; imported: number; total: number; error: string | null }>({
@@ -86,8 +125,43 @@ export function AdminCoverage() {
   if (q.isLoading) return <div className="skeleton h-48 w-full rounded-[24px]" aria-hidden />;
   if (q.error || !c) return <Notice tone="error">Impossible de charger la couverture.</Notice>;
   const listed = c.regions.filter((r) => r.golfs > 0);
-  // Une seule table : régions relevées (par nombre de golfs), puis destinations ciblées pas encore relevées (par taille)
-  const rows = [...listed, ...c.regions.filter((r) => r.golfs === 0).sort((a, b) => (b.osmGolfs ?? 0) - (a.osmGolfs ?? 0))];
+  const toggleSort = (key: RegionSortKey) =>
+    setSort((prev) => (prev.key === key ? { key, dir: prev.dir === 'desc' ? 'asc' : 'desc' } : { key, dir: key === 'name' ? 'asc' : 'desc' }));
+  const sortValue = (r: (typeof c.regions)[number], key: RegionSortKey): number | string => {
+    switch (key) {
+      case 'name':
+        return r.name;
+      case 'osmGolfs':
+        return r.osmGolfs ?? -1;
+      case 'golfs':
+      case 'pctTotal':
+        return r.golfs;
+      case 'coverage':
+        return r.osmGolfs ? r.withPrice / r.osmGolfs : -1;
+      case 'manualPrice':
+        return r.manualPrice;
+      case 'liveOnly':
+        return r.withPrice - r.manualPrice;
+      case 'noPrice':
+        return r.golfs - r.withPrice;
+      case 'withPrice':
+        return r.withPrice;
+      case 'bookingLink':
+        return r.bookingLink;
+      case 'live':
+        return r.live;
+    }
+  };
+  // Par défaut : ordre décroissant du total de golfs de la région (OSM), avec « Autres (hors zones suivies) » en bas avant TOTAL
+  const rows = [...c.regions].sort((a, b) => {
+    const otherCmp = Number(a.country === '') - Number(b.country === '');
+    if (otherCmp !== 0) return otherCmp;
+    const va = sortValue(a, sort.key);
+    const vb = sortValue(b, sort.key);
+    const cmp = typeof va === 'string' && typeof vb === 'string' ? va.localeCompare(vb, 'fr') : Number(va) - Number(vb);
+    if (cmp !== 0) return sort.dir === 'asc' ? cmp : -cmp;
+    return (b.osmGolfs ?? 0) - (a.osmGolfs ?? 0) || b.golfs - a.golfs;
+  });
   const counted = c.regions.filter((r) => r.osmGolfs != null);
   const countedPriced = counted.reduce((s, r) => s + r.withPrice, 0);
   const countedOsm = counted.reduce((s, r) => s + r.osmGolfs!, 0);
@@ -162,38 +236,22 @@ export function AdminCoverage() {
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-muted">
               <tr className="border-b border-line/60">
-                <th className="py-1.5 pr-3" rowSpan={2}>
-                  Région
-                </th>
-                <th className="px-2 py-1.5 text-right" rowSpan={2}>
-                  Golfs de la région (total)¹
-                </th>
-                <th className="px-2 py-1.5 text-right" rowSpan={2}>
-                  Golfs relevés
-                </th>
-                <th className="px-2 py-1.5 text-right" rowSpan={2}>
-                  % du total
-                </th>
-                <th className="px-2 py-1.5 text-right" rowSpan={2}>
-                  Couverture²
-                </th>
+                <SortHead col="name" label="Région" sort={sort} onSort={toggleSort} align="left" rowSpan={2} className="py-1.5 pr-3" />
+                <SortHead col="osmGolfs" label="Golfs de la région (total)¹" sort={sort} onSort={toggleSort} rowSpan={2} className="px-2 py-1.5" />
+                <SortHead col="golfs" label="Golfs relevés" sort={sort} onSort={toggleSort} rowSpan={2} className="px-2 py-1.5" />
+                <SortHead col="pctTotal" label="% du total" sort={sort} onSort={toggleSort} rowSpan={2} className="px-2 py-1.5" />
+                <SortHead col="coverage" label="Couverture²" sort={sort} onSort={toggleSort} rowSpan={2} className="px-2 py-1.5" />
                 <th className="px-2 py-1.5 text-center" colSpan={3}>
                   D’où viennent les prix
                 </th>
-                <th className="px-2 py-1.5 text-right" rowSpan={2}>
-                  Prix affiché
-                </th>
-                <th className="px-2 py-1.5 text-right" rowSpan={2}>
-                  Lien de réservation
-                </th>
-                <th className="py-1.5 pl-2 text-right" rowSpan={2}>
-                  Temps réel
-                </th>
+                <SortHead col="withPrice" label="Prix affiché" sort={sort} onSort={toggleSort} rowSpan={2} className="px-2 py-1.5" />
+                <SortHead col="bookingLink" label="Lien de réservation" sort={sort} onSort={toggleSort} rowSpan={2} className="px-2 py-1.5" />
+                <SortHead col="live" label="Temps réel" sort={sort} onSort={toggleSort} rowSpan={2} className="py-1.5 pl-2" />
               </tr>
               <tr className="border-b border-line">
-                <th className="px-2 py-1.5 text-right">Relevé à la main³</th>
-                <th className="px-2 py-1.5 text-right">Temps réel seul⁴</th>
-                <th className="px-2 py-1.5 text-right">Sans prix</th>
+                <SortHead col="manualPrice" label="Relevé à la main³" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
+                <SortHead col="liveOnly" label="Temps réel seul⁴" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
+                <SortHead col="noPrice" label="Sans prix" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
               </tr>
             </thead>
             <tbody className="divide-y divide-line tabular-nums">

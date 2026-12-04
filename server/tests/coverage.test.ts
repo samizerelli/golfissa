@@ -35,4 +35,8 @@ test('couverture : rapport calculé sur la base (fiches relevées importées)', 
   assert.ok(r.totals.live >= 1);
   assert.ok(r.totals.withPrice <= r.totals.golfs);
   assert.ok(r.regions.every((x) => typeof x.osmGolfs === 'number' && x.osmGolfs >= x.golfs));
+  const tracked = r.regions.filter((x) => x.country);
+  for (let i = 1; i < tracked.length; i++) {
+    assert.ok((tracked[i - 1].osmGolfs ?? 0) >= (tracked[i].osmGolfs ?? 0));
+  }
 });

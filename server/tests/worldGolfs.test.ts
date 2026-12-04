@@ -149,3 +149,36 @@ test('répertoire mondial (world_golfs) : import idempotent, recherche instantan
   // Nettoyage pour ne pas polluer d'éventuels tests suivants dans le même processus
   await db.run("DELETE FROM world_golfs WHERE id IN ('osm-w90000001', 'osm-w90000002', 'osm-w90000003')");
 });
+
+test('dédoublonnage fiche vérifiée (curated-*) vs contour OSM distant de 1,5–5 km (ex. Golf Club de Genève)', async () => {
+  await db.ready();
+  const { importCurated } = await import('../db/curated.ts');
+  await importCurated();
+  await importWorldBatch([
+    {
+      id: 'osm-w46121768',
+      name: 'Golf Club de Genève',
+      lat: 46.22366,
+      lon: 6.1946,
+      country: 'CH',
+      holes: null,
+      par: null,
+      phone: '+41 22 707 48 00',
+      email: 'secretariat@golfgeneve.ch',
+      website: 'https://www.golfgeneve.ch/',
+      bookingUrl: null,
+      pricingUrl: 'https://golfgeneve.ch/fr/conditions-d-acces',
+      priceUpdatedAt: '2026-12-04',
+      prices: [{ category: 'green_fee_18', season: 'all', dayType: 'all', amount: 280, currency: 'CHF', note: 'Green-fee' }],
+      address: '70 Route de La-Capite, 1253 Vandoeuvres',
+      openingHours: null,
+      photo: null,
+    },
+  ]);
+  const res = await searchGolfs(46.2044, 6.1432, 25);
+  const geneve = res.golfs.filter((g) => /gen[eè]ve/i.test(g.name));
+  assert.equal(geneve.length, 1);
+  assert.equal(geneve[0].id, 'curated-golf-club-geneve');
+  assert.equal(geneve[0].email, 'secretariat@golfgeneve.ch');
+  await db.run("DELETE FROM world_golfs WHERE id = 'osm-w46121768'");
+});

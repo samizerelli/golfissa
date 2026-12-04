@@ -404,7 +404,26 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
     const offerKey = (o: GolfSummary['offers'][number]) => `${o.platform}|${o.ref ?? ''}`;
     const deduped: typeof golfs = [];
     for (const g of golfs) {
-      const i = g.name ? deduped.findIndex((k) => k.name && sameGolf(norm(k.name), norm(g.name)) && haversineKm(k.lat, k.lon, g.lat, g.lon) < 1.5) : -1;
+      // Même nom à moins de 1,5 km, ou jusqu'à 5 km quand le site officiel ou le téléphone est identique
+      // (ex. fiche vérifiée placée au club-house et contour OSM centré sur le parcours)
+      const host = (u: string | null | undefined) => {
+        try {
+          return u ? new URL(u).hostname.replace(/^www\./, '') : null;
+        } catch {
+          return null;
+        }
+      };
+      const digits = (p: string | null | undefined) => (p ? p.replace(/\D/g, '').slice(-9) : null);
+      const sameContact = (a: GolfSummary, b: GolfSummary) =>
+        (host(a.website) != null && host(a.website) === host(b.website)) || (digits(a.phone) != null && digits(a.phone)!.length >= 8 && digits(a.phone) === digits(b.phone));
+      const i = g.name
+        ? deduped.findIndex((k) => {
+            if (!k.name || !sameGolf(norm(k.name), norm(g.name))) return false;
+            const d = haversineKm(k.lat, k.lon, g.lat, g.lon);
+            const exactName = norm(k.name) === norm(g.name) && norm(g.name).length >= 8;
+            return d < 1.5 || (d < 5 && (exactName || sameContact(k, g)));
+          })
+        : -1;
       if (i < 0) {
         deduped.push(g);
         continue;
@@ -419,6 +438,8 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
         pricingUrl: keep.pricingUrl ?? other.pricingUrl,
         website: keep.website ?? other.website,
         phone: keep.phone ?? other.phone,
+        email: keep.email ?? other.email,
+        address: keep.address ?? other.address,
         holes: keep.holes ?? other.holes,
         communityPrice: keep.communityPrice ?? other.communityPrice ?? null,
         distanceKm: Math.min(keep.distanceKm, other.distanceKm),

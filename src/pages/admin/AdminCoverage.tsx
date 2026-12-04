@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Globe, Map as MapIcon, RefreshCw } from 'lucide-react';
+import { Globe, Map as MapIcon, Plug, RefreshCw } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { Button, cx, Notice } from '../../components/ui';
 import { api } from '../../lib/api';
 
@@ -91,9 +92,20 @@ function SortHead({
   );
 }
 
+type CoverageTab = 'regions' | 'engines' | 'countries';
+
 /** Onglet « Couverture » : golfs avec prix, liens de réservation et temps réel, par région et par pays */
 export function AdminCoverage() {
   const q = useQuery({ queryKey: ['admin-coverage'], queryFn: () => api.admin.coverage(), staleTime: 60_000 });
+  const [params, setParams] = useSearchParams();
+  const vueParam = params.get('vue');
+  const activeTab: CoverageTab = vueParam === 'engines' || vueParam === 'countries' ? vueParam : 'regions';
+  const setActiveTab = (next: CoverageTab) => {
+    const p = new URLSearchParams(params);
+    if (next === 'regions') p.delete('vue');
+    else p.set('vue', next);
+    setParams(p, { replace: true });
+  };
   const [sort, setSort] = useState<{ key: RegionSortKey; dir: 'asc' | 'desc' }>({ key: 'osmGolfs', dir: 'desc' });
   const [countrySearch, setCountrySearch] = useState('');
   const [showAllCountries, setShowAllCountries] = useState(false);
@@ -220,6 +232,31 @@ export function AdminCoverage() {
         <Kpi label="Relevés auto (sites)" value={c.autoScans.withPrice} sub={`avec prix sur ${c.autoScans.scanned} sites lus`} />
       </section>
 
+      <nav className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Rapports de couverture">
+        {(
+          [
+            { id: 'regions', label: `Couverture GolFissa au ${fmtDate(c.generatedAt.slice(0, 10))}`, icon: MapIcon },
+            { id: 'engines', label: 'Moteurs de réservation des golfs relevés', icon: Plug },
+            { id: 'countries', label: `Couverture mondiale par pays (${allCountries.length} pays)`, icon: Globe },
+          ] as { id: CoverageTab; label: string; icon: typeof MapIcon }[]
+        ).map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === id}
+            onClick={() => setActiveTab(id)}
+            className={cx(
+              'inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-colors',
+              activeTab === id ? 'bg-fairway-700 text-white shadow-sm dark:bg-fairway-300 dark:text-fairway-950' : 'frost text-muted hover:text-ink',
+            )}
+          >
+            <Icon className="size-4" aria-hidden /> {label}
+          </button>
+        ))}
+      </nav>
+
+      {activeTab === 'regions' && (
       <section className="glass glass-rounded space-y-3 p-5">
         <div>
           <h2 className="flex items-center gap-2 text-lg font-semibold">
@@ -309,8 +346,9 @@ export function AdminCoverage() {
           </p>
         </div>
       </section>
+      )}
 
-
+      {activeTab === 'engines' && (
       <section className="glass glass-rounded space-y-3 p-5">
         <h2 className="text-lg font-semibold">Moteurs de réservation des golfs relevés</h2>
         <p className="text-xs text-muted">
@@ -387,7 +425,9 @@ export function AdminCoverage() {
           </p>
         )}
       </section>
+      )}
 
+      {activeTab === 'countries' && (
       <section className="glass glass-rounded space-y-3 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -450,6 +490,7 @@ export function AdminCoverage() {
           </div>
         )}
       </section>
+      )}
     </div>
   );
 }

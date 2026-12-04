@@ -167,7 +167,10 @@ export function AdminCoverage() {
   const liveOnly = c.totals.withPrice - manual;
   // Moteurs et plateformes présents dans au moins une fiche ; les autres, reconnus mais absents, sont cités sous le tableau
   const totalOf = (k: 'engines' | 'platforms', id: string) => c.regions.reduce((s, r) => s + (r[k][id] ?? 0), 0);
-  const engines = c.engineDefs.filter((e) => totalOf('engines', e.id) > 0);
+  const tailOrder = (id: string) => (id === 'website' ? 1 : id === 'none' ? 2 : 0);
+  const engines = c.engineDefs
+    .filter((e) => totalOf('engines', e.id) > 0)
+    .sort((a, b) => tailOrder(a.id) - tailOrder(b.id) || totalOf('engines', b.id) - totalOf('engines', a.id));
   const platforms = c.platformDefs.filter((p) => totalOf('platforms', p.id) > 0);
   const absent = [...c.engineDefs.filter((e) => e.id !== 'none' && totalOf('engines', e.id) === 0), ...c.platformDefs.filter((p) => totalOf('platforms', p.id) === 0)].map((e) => e.label);
 

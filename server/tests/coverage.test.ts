@@ -25,6 +25,10 @@ test('couverture : moteurs de réservation reconnus', () => {
   assert.equal(engineOf('https://app.membersports.com/tee-times/3707/4774/0/0/0'), 'membersports');
   assert.equal(engineOf('https://fox.tenfore.golf/carsonvalley/'), 'tenfore');
   assert.equal(engineOf('https://book.sweetspot.io/clubs/alvarado'), 'sweetspot');
+  assert.equal(engineOf('https://legolfparc.reservations-golf.fr/'), 'netgolf');
+  assert.equal(engineOf('https://app.prima.golf/club/test'), 'primagolf');
+  assert.equal(engineOf('https://rosenhof4u.cio.golf/'), 'ciogolf');
+  assert.equal(engineOf('https://www.tee-on.com/PubGolf/servlet/com.teeon.teesheet.servlets.all.Home'), 'teeon');
   assert.equal(engineOf('https://www.golfgeneve.ch/'), 'website');
   assert.equal(engineOf(null), 'none');
 });

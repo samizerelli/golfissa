@@ -85,15 +85,30 @@ const ENGINE_DEFS: { id: string; label: string; live?: boolean; match: (host: st
   { id: 'intelligentgolf', label: 'IntelligentGolf (accord requis / robots interdits)', match: (h) => /^[a-z0-9][a-z0-9-]*\.intelligentgolf\.co\.uk$/i.test(h) && h !== 'www.intelligentgolf.co.uk' },
   { id: 'clubv1', label: 'ClubV1 (temps réel)', live: true, match: (h) => /^[a-z0-9][a-z0-9-]*\.hub\.clubv1\.com$/i.test(h) },
   { id: 'cps', label: 'Club Prophet (CPS)', match: (h) => h.endsWith('cps.golf') },
-  { id: 'pccaddie', label: 'PC Caddie', match: (h) => h.endsWith('pccaddie.net') },
+  { id: 'pccaddie', label: 'PC Caddie', match: (h) => h.endsWith('pccaddie.net') || h.endsWith('pccaddie.de') },
   { id: 'teesnap', label: 'TeeSnap', match: (h) => h.endsWith('teesnap.net') },
   { id: 'clubcaddie', label: 'Club Caddie', match: (h) => h.endsWith('clubcaddie.com') },
   { id: 'miclub', label: 'MiClub', match: (h) => h.endsWith('miclub.com.au') },
-  { id: 'golfbox', label: 'GolfBox', match: (h) => h.endsWith('golfbox.dk') },
+  { id: 'golfbox', label: 'GolfBox', match: (h) => /(^|\.)golfbox\.(dk|no|se)$/.test(h) },
   { id: 'membersports', label: 'MemberSports', match: (h) => h.endsWith('membersports.com') },
   { id: 'tenfore', label: 'TenFore', match: (h) => h.endsWith('tenfore.golf') },
   { id: 'sweetspot', label: 'Sweetspot', match: (h) => h.endsWith('sweetspot.io') },
   { id: 'nexxchange', label: 'Nexxchange', match: (h) => h.endsWith('nexxchange.com') },
+  { id: 'primagolf', label: 'PrimaGolf', match: (h) => h.endsWith('prima.golf') || h.endsWith('primagolf.com') },
+  { id: 'netgolf', label: 'NetGolf', match: (h) => h.endsWith('reservations-golf.fr') || h.endsWith('netgolf.fr') },
+  { id: 'ontee', label: 'OnTee', match: (h) => h.endsWith('ontee.com') },
+  { id: 'ciogolf', label: 'CIO Golf', match: (h) => h.endsWith('cio.golf') || h.endsWith('campogolf.de') },
+  { id: 'albatros', label: 'Albatros', match: (h) => /(^|\.)albatros(?:-golf|-services)?\.de$/.test(h) },
+  { id: 'teeon', label: 'Tee-On', match: (h) => h.endsWith('tee-on.com') || h.endsWith('teeon.com') },
+  { id: 'dotgolf', label: 'DotGolf', match: (h) => /(^|\.)dotgolf\.co\.(nz|uk)$/.test(h) || h === 'www.golf.co.nz' || h === 'golf.co.nz' },
+  { id: 'onegolf', label: 'OneGolf', match: (h) => h.endsWith('onegolf.com.au') },
+  { id: 'egolf4u', label: 'E-Golf4U', match: (h) => h.endsWith('egolf4u.nl') },
+  { id: 'intogolf', label: 'IntoGolf', match: (h) => h.endsWith('intogolf.nl') },
+  { id: 'nexgolf', label: 'NexGolf', match: (h) => h.endsWith('nexgolf.fi') },
+  { id: 'rakutengora', label: 'Rakuten GORA', match: (h) => h.endsWith('gora.golf.rakuten.co.jp') },
+  { id: 'gdo', label: 'GDO', match: (h) => h === 'reserve.golfdigest.co.jp' },
+  { id: 'golfback', label: 'GolfBack', match: (h) => h.endsWith('golfback.com') },
+  { id: 'chelsea', label: 'Chelsea Reservations', match: (h) => h.endsWith('chelseareservations.com') },
   { id: 'golfswitch', label: 'GolfSwitch', match: (h) => h.endsWith('golfswitch.com') },
   { id: 'rioreal', label: 'Río Real (moteur propre)', match: (h) => h === 'reservas-golf.rioreal.com' },
   { id: 'club_engine', label: 'Moteur propre du club', match: (h) => /^(book|booking|bookings|reservas?\d*|tee-?times?|teetime)\./.test(h) },
@@ -295,8 +310,7 @@ export async function coverageReport(): Promise<CoverageReport> {
       parsedPrices = [];
     }
     const hasGrid = parsedPrices.some((p) => p.category === 'green_fee_18' || p.category === 'green_fee_9' || p.category === 'twilight');
-    const isLive = isLiveBookingUrl(w.booking_url);
-    if (!hasGrid && !isLive) continue;
+    if (!hasGrid && !w.booking_url) continue;
     countEntry({
       lat: Number(w.lat),
       lon: Number(w.lon),

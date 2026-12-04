@@ -53,7 +53,7 @@ function Kpi({ label, value, sub }: { label: string; value: string | number; sub
   );
 }
 
-type RegionSortKey = 'name' | 'osmGolfs' | 'golfs' | 'pctTotal' | 'coverage' | 'manualPrice' | 'liveOnly' | 'noPrice' | 'withPrice' | 'bookingLink' | 'live';
+type RegionSortKey = 'name' | 'osmGolfs' | 'golfs' | 'coverage' | 'manualPrice' | 'liveOnly' | 'noPrice' | 'withPrice' | 'bookingLink' | 'live';
 
 function SortHead({
   col,
@@ -134,7 +134,6 @@ export function AdminCoverage() {
       case 'osmGolfs':
         return r.osmGolfs ?? -1;
       case 'golfs':
-      case 'pctTotal':
         return r.golfs;
       case 'coverage':
         return r.osmGolfs ? r.withPrice / r.osmGolfs : -1;
@@ -239,7 +238,6 @@ export function AdminCoverage() {
                 <SortHead col="name" label="Région" sort={sort} onSort={toggleSort} align="left" rowSpan={2} className="py-1.5 pr-3" />
                 <SortHead col="osmGolfs" label="Golfs de la région (total)¹" sort={sort} onSort={toggleSort} rowSpan={2} className="px-2 py-1.5" />
                 <SortHead col="golfs" label="Golfs relevés" sort={sort} onSort={toggleSort} rowSpan={2} className="px-2 py-1.5" />
-                <SortHead col="pctTotal" label="% du total" sort={sort} onSort={toggleSort} rowSpan={2} className="px-2 py-1.5" />
                 <SortHead col="coverage" label="Couverture²" sort={sort} onSort={toggleSort} rowSpan={2} className="px-2 py-1.5" />
                 <th className="px-2 py-1.5 text-center" colSpan={3}>
                   D’où viennent les prix
@@ -267,7 +265,6 @@ export function AdminCoverage() {
                   </td>
                   <td className="px-2 py-2 text-right whitespace-nowrap">{r.osmGolfs != null ? r.osmGolfs.toLocaleString('fr-FR') : '—'}</td>
                   <td className="px-2 py-2 text-right font-semibold whitespace-nowrap">{r.golfs.toLocaleString('fr-FR')}</td>
-                  <td className="px-2 py-2 text-right whitespace-nowrap text-muted">{pct(r.golfs, c.totals.golfs)}</td>
                   <td className={cx('px-2 py-2 text-right font-semibold whitespace-nowrap', r.osmGolfs != null && r.withPrice > 0 && 'text-fairway-700 dark:text-fairway-300')}>
                     {r.osmGolfs != null ? pct(r.withPrice, r.osmGolfs) : '—'}
                   </td>
@@ -283,7 +280,6 @@ export function AdminCoverage() {
                 <td className="py-2 pr-3">TOTAL</td>
                 <td className="px-2 py-2 text-right whitespace-nowrap">{countedOsm.toLocaleString('fr-FR')}</td>
                 <td className="px-2 py-2 text-right whitespace-nowrap">{c.totals.golfs.toLocaleString('fr-FR')}</td>
-                <td className="px-2 py-2 text-right">100 %</td>
                 <td className="px-2 py-2 text-right">{pct(countedPriced, countedOsm)}</td>
                 <Cell n={manual} d={c.totals.golfs} />
                 <Cell n={liveOnly} d={c.totals.golfs} />

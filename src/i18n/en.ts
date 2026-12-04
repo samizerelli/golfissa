@@ -139,6 +139,7 @@ export const en: Dict = {
   's1.minRating': 'Minimum rating',
   's1.ratingAny': 'Any',
   's1.favoritesOnly': 'Favourite courses',
+  's1.onlineBookingOnly': 'With online booking',
   's2.noFavoritesInArea': 'No favourite courses in this area.',
   's1.players': 'Players',
   's1.radius': 'Radius',

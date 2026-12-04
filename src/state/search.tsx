@@ -40,6 +40,8 @@ export interface Criteria {
   players: number;
   /** Afficher uniquement les parcours enregistrés en favoris */
   onlyFavorites?: boolean;
+  /** Afficher uniquement les parcours réservables en ligne */
+  onlineBookingOnly?: boolean;
   /** Masquer les golfs dont une information filtrée (horaires, trous) est inconnue */
   hideUnknown: boolean;
 }
@@ -100,7 +102,7 @@ export function defaultSlot(
 /** Périmètre par défaut, au démarrage comme à chaque changement de ville */
 export const DEFAULT_RADIUS_KM: RadiusKm = 25;
 
-export const DEFAULT_CRITERIA = (now = new Date()): Criteria => ({ ...defaultSlot(now), holes: '18', minRating: 0, players: 2, onlyFavorites: false, hideUnknown: false });
+export const DEFAULT_CRITERIA = (now = new Date()): Criteria => ({ ...defaultSlot(now), holes: '18', minRating: 0, players: 2, onlyFavorites: false, onlineBookingOnly: false, hideUnknown: false });
 
 /** Filtres repris de l'adresse (?date=&from=&to=&holes=&players=&radius=&minRating=) ; valeurs invalides ou passées ignorées. */
 export function criteriaFromUrl(search: string, now = new Date()): { criteria: Criteria; radius: RadiusKm | null; hasExplicitSlot: boolean } {
@@ -127,6 +129,7 @@ export function criteriaFromUrl(search: string, now = new Date()): { criteria: C
   const players = Number(q.get('players'));
   if (Number.isInteger(players) && players >= 1 && players <= 8) c.players = players;
   if (q.get('favorites') === '1') c.onlyFavorites = true;
+  if (q.get('online') === '1') c.onlineBookingOnly = true;
   const r = Number(q.get('radius'));
   return { criteria: c, radius: [10, 25, 50, 100].includes(r) ? (r as RadiusKm) : null, hasExplicitSlot };
 }

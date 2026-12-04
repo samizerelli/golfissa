@@ -181,7 +181,13 @@ export function useResults() {
       return byDist(a, b);
     };
     const visible = all
-      .filter((g) => reachable(g) && passes(matches.get(g.id)!, criteria) && (!criteria.onlyFavorites || isFavorite(g.id)))
+      .filter(
+        (g) =>
+          reachable(g) &&
+          passes(matches.get(g.id)!, criteria) &&
+          (!criteria.onlyFavorites || isFavorite(g.id)) &&
+          (!criteria.onlineBookingOnly || avail?.[g.id]?.status === 'available' || hasOnlineBooking(g)),
+      )
       .sort((a, b) => section(a) - section(b) || bySort(a, b));
     return { visible, matches };
     // hoursReady : on recalcule quand la bibliothèque d'horaires est chargée

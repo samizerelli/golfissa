@@ -137,6 +137,7 @@ export const fr = {
   's1.minRating': 'Note minimale',
   's1.ratingAny': 'Toutes',
   's1.favoritesOnly': 'Parcours favoris',
+  's1.onlineBookingOnly': 'Avec réservation en ligne',
   's2.noFavoritesInArea': 'Aucun parcours favori dans cette zone.',
   's1.players': 'Joueurs',
   's1.radius': 'Rayon',

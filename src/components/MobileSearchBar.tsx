@@ -37,6 +37,7 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
     c.holes === '9' ? t('filters.holes9') : c.holes === '18' ? t('filters.holes18') : null,
     c.minRating > 0 ? `★ ${c.minRating}+` : null,
     c.onlyFavorites ? `♥ ${t('s1.favoritesOnly')}` : null,
+    c.onlineBookingOnly ? t('s1.onlineBookingOnly') : null,
     tp('bar.players', c.players),
   ].filter(Boolean);
 
@@ -275,6 +276,27 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
           );
         })}
       </div>
+
+      {/* Ligne 6 : Réservation en ligne uniquement */}
+      <label
+        className={cx(
+          'flex h-8 cursor-pointer items-center gap-2 rounded-full border px-3 text-xs font-semibold transition-all select-none',
+          c.onlineBookingOnly
+            ? 'border-fairway-600/40 bg-fairway-50 text-fairway-800 dark:bg-fairway-500/15 dark:text-fairway-200'
+            : 'border-line bg-white/70 text-ink hover:bg-white/90 dark:bg-white/10',
+        )}
+      >
+        <input
+          type="checkbox"
+          checked={!!c.onlineBookingOnly}
+          onChange={(e) => {
+            haptic();
+            setCriteria({ onlineBookingOnly: e.target.checked });
+          }}
+          className="size-3.5 cursor-pointer rounded accent-fairway-700 dark:accent-fairway-300"
+        />
+        <span>{t('s1.onlineBookingOnly')}</span>
+      </label>
 
       <LocateError loc={loc} />
       <FiltersGrip expanded onChange={toggleExpanded} label={t('common.close')} />

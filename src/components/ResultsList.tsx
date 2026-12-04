@@ -455,38 +455,11 @@ const ResultCard = forwardRef<
   );
 });
 
-/** Destinations déjà couvertes avec tarifs vérifiés / temps réel (affichées uniquement si une zone n'a encore aucun prix). */
-const COVERED_DESTINATIONS: { label: string; lat: number; lon: number }[] = [
-  { label: 'Marbella', lat: 36.51, lon: -4.885 },
-  { label: 'Algarve', lat: 37.08, lon: -8.12 },
-  { label: 'Majorque', lat: 39.57, lon: 2.65 },
-  { label: 'Costa Blanca', lat: 38.25, lon: -0.65 },
-  { label: 'Genève', lat: 46.2044, lon: 6.1432 },
-  { label: 'Gand', lat: 51.05, lon: 3.72 },
-  { label: 'Dublin', lat: 53.3498, lon: -6.2603 },
-  { label: 'Édimbourg', lat: 55.9533, lon: -3.1883 },
-  { label: 'Londres', lat: 51.5074, lon: -0.1278 },
-  { label: 'Lisbonne', lat: 38.7223, lon: -9.1393 },
-  { label: 'Rome', lat: 41.9028, lon: 12.4964 },
-  { label: 'Dubaï', lat: 25.09, lon: 55.17 },
-  { label: 'Abu Dhabi', lat: 24.47, lon: 54.48 },
-  { label: 'Marrakech', lat: 31.63, lon: -8.0 },
-  { label: 'Belek', lat: 36.86, lon: 31.05 },
-  { label: 'Miami', lat: 25.7617, lon: -80.1918 },
-  { label: 'Orlando', lat: 28.5383, lon: -81.3792 },
-  { label: 'Scottsdale', lat: 33.4942, lon: -111.9261 },
-  { label: 'Los Angeles', lat: 34.0522, lon: -118.2437 },
-  { label: 'Las Vegas', lat: 36.1699, lon: -115.1398 },
-  { label: 'Myrtle Beach', lat: 33.6891, lon: -78.8867 },
-  { label: 'Bangkok', lat: 13.7563, lon: 100.5018 },
-  { label: 'Île Maurice', lat: -20.27, lon: 57.58 },
-];
-
 /** Golfs disponibles selon les filtres, recalculés à chaque changement. */
 export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRefObject<Map<string, HTMLElement>>; compact?: boolean }) {
   const { t, tp, locale } = useI18n();
   const navigate = useNavigate();
-  const { criteria: c, setCriteria, origin, setOrigin, radius, setRadius, selectedId, setSelectedId, hoverId, setHoverId, sort, setSort } = useSearch();
+  const { criteria: c, setCriteria, origin, radius, setRadius, selectedId, setSelectedId, hoverId, setHoverId, sort, setSort } = useSearch();
   const { golfsQ, all, visible: listed, matches, travel, avail, availLoading, availKnown, confirmed, confirmedCount, hiddenFull, refreshing } = useResults();
   // Recherche d'un parcours par son nom (loupe) : parmi tous les golfs du rayon, sans les autres filtres
   const [searchOpen, setSearchOpen] = useState(false);
@@ -612,27 +585,6 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
         </p>
       )}
 
-      {origin && golfsQ.data && availKnown && !searching && !c.onlyFavorites && noneOnline && (
-        <div className="frost space-y-2 rounded-[20px] px-3.5 py-3">
-          <p className="text-xs font-semibold text-ink">{t('s2.coveredTitle')}</p>
-          <p className="text-xs text-muted">{t('s2.coveredBody')}</p>
-          <div className="flex flex-wrap gap-1.5 pt-0.5">
-            {COVERED_DESTINATIONS.map((d) => (
-              <button
-                key={d.label}
-                type="button"
-                onClick={() => {
-                  haptic();
-                  setOrigin({ lat: d.lat, lon: d.lon, label: d.label, source: 'search' });
-                }}
-                className="rounded-full border border-line bg-white/80 px-2.5 py-1 text-xs font-semibold text-fairway-700 transition-transform active:scale-95 hover:bg-fairway-50 dark:bg-white/10 dark:text-fairway-300"
-              >
-                {d.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
       {golfsQ.isFetching && !golfsQ.data && (
         <ul className="space-y-2" aria-busy="true">
           {[0, 1, 2].map((i) => (

@@ -182,8 +182,6 @@ export const fr = {
   's2.sortDistance': 'Plus proche',
   's2.sortPrice': 'Prix',
   's2.sortRating': 'Note',
-  's2.coveredTitle': 'Tarifs vérifiés bientôt dans cette zone',
-  's2.coveredBody': 'Vous pouvez déjà consulter ces parcours ci-dessous, ou explorer nos destinations déjà couvertes :',
   's2.searchCount_one': '{n} parcours pour « {q} »',
   's2.searchCount_other': '{n} parcours pour « {q} »',
   's2.searchNone': 'Aucun parcours nommé « {q} » dans ce rayon. Vérifiez l’orthographe ou agrandissez le rayon.',

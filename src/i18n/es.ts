@@ -184,8 +184,6 @@ export const es: Dict = {
   's2.sortDistance': 'Más cercano',
   's2.sortPrice': 'Precio',
   's2.sortRating': 'Nota',
-  's2.coveredTitle': 'Tarifas verificadas pronto en esta zona',
-  's2.coveredBody': 'Puedes consultar estos campos abajo o explorar nuestros destinos ya cubiertos:',
   's2.searchCount_one': '{n} campo para «{q}»',
   's2.searchCount_other': '{n} campos para «{q}»',
   's2.searchNone': 'Ningún campo llamado «{q}» en este radio. Revisa la ortografía o amplía el radio.',

@@ -184,8 +184,6 @@ export const en: Dict = {
   's2.sortDistance': 'Nearest',
   's2.sortPrice': 'Price',
   's2.sortRating': 'Rating',
-  's2.coveredTitle': 'Verified prices coming soon to this area',
-  's2.coveredBody': 'You can still browse the courses below, or explore our covered destinations:',
   's2.searchCount_one': '{n} course for “{q}”',
   's2.searchCount_other': '{n} courses for “{q}”',
   's2.searchNone': 'No course called “{q}” within this radius. Check the spelling or widen the radius.',

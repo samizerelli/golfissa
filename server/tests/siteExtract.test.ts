@@ -126,3 +126,12 @@ test('tarifs : tableaux HTML multi-colonnes (60,- €, Visitor Summer/Winter, Me
   const nz = findPrices('Visitor 18 Holes | $95', 'https://example-nz-golf.com/rates', 'NZ').filter((x) => x.suggested);
   assert.equal(nz[0]?.currency, 'NZD');
 });
+
+test('relevé automatique : location de matériel, disc golf, 2e tour et pages piratées ne deviennent jamais un green-fee', async () => {
+  const { selectAutoPrices } = await import('../services/golfs.ts');
+  const f = (label: string, amount: number, category = 'green_fee_18', context = '') =>
+    ({ amount, currency: 'NZD', label, context, category, season: 'all', dayType: 'all', suggested: true, sourceUrl: 'https://x.nz/' }) as never;
+  assert.deepEqual(selectAutoPrices([f('Disc golf green fee is', 15), f('Pull Buggies — 9 Holes', 5, 'green_fee_9'), f('Rider for 9 Holes', 10, 'green_fee_9'), f('Weekday golf (Adults) — 2nd 9 Holes', 12, 'green_fee_9')]), []);
+  assert.equal(selectAutoPrices([f('18 Holes Visitor', 60)])[0]?.amount, 60);
+  assert.deepEqual(selectAutoPrices([f('18 Holes Visitor', 60), f('Casoola Casino — Bonus', 1000, 'other', 'casino bonus')]), []);
+});

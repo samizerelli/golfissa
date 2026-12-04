@@ -1,0 +1,30 @@
+/**
+ * Libellés de tarifs qui ne sont jamais un green-fee visiteur, quelle que soit la langue du site :
+ * location de matériel, cotisations, tarifs réduits (junior, étudiant, retraité), autres jeux (disc golf, minigolf),
+ * repas inclus, 2e tour, parcours à nombre de trous inhabituel, pages piratées (casino…).
+ * Utilisé par la lecture automatique des sites (en direct et en masse) : en cas de doute, aucun prix n'est affiché.
+ */
+const NOT_GREEN_FEE = new RegExp(
+  [
+    // anglais
+    'trundler|trolley|\\bcart\\b|buggy|buggies|\\bhire\\b|rental|locker|lesson|coaching|membership|subscription|joining fee|voucher|gift card',
+    'junior|student|tertiary|senior|pensioner|concession|child|kids|disc golf|foot ?golf|mini ?golf|crazy golf|\\brider\\b',
+    '2nd 9|second (?:9|nine)|replay|\\b(?:back|front) ?(?:9|nine)\\b|sandwich|breakfast|lunch|dinner|bacon',
+    // français, allemand, espagnol
+    'location|chariot|voiturette|cotisation|abonnement|enfant|étudiant|etudiant',
+    'mietwagen|e-?cart|mitgliedschaft|jugend|kinder|schüler|studenten',
+    'alquiler|carro|abono|infantil|estudiante',
+  ].join('|'),
+  'i',
+);
+const ODD_HOLES = /\b(?:3|6|11|12|27|36)[- ]?(?:holes?|trous|löcher|hoyos)\b/i;
+const SPAM = /casino|\bslots?\b|betting|poker|jackpot|viagra/i;
+
+export function isDoubtfulGreenFeeLabel(label: string | null | undefined): boolean {
+  if (!label) return false;
+  return NOT_GREEN_FEE.test(label) || ODD_HOLES.test(label) || SPAM.test(label);
+}
+
+export function isSpamText(text: string | null | undefined): boolean {
+  return !!text && SPAM.test(text);
+}

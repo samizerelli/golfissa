@@ -15,6 +15,7 @@ import { hasWorldGolfs, worldGolfById, worldGolfsInBox } from '../db/worldGolfs.
 import { cacheSet } from '../lib/cache.ts';
 import { haversineKm, round } from '../lib/geo.ts';
 import { toLatinName } from '../lib/latin.ts';
+import { isDoubtfulGreenFeeLabel, isSpamText } from '../lib/greenFeeLabel.ts';
 import { isPlausiblePrice } from '../lib/priceBounds.ts';
 import { googleGolfsAround, hasLatin, matchGooglePlace, type GoogleGolfPlace } from './googlePlaces.ts';
 import { golfById, golfsAround, isNonGolfVenue, parseOsmId, type OsmGolf } from './osm.ts';
@@ -54,14 +55,18 @@ const EXCLUDED_OSM_IDS = new Set([
 
 const AUTO_EXTRACT_TTL_MS = 14 * 24 * 3600_000;
 const AUTO_EXTRACT_ERROR_TTL_MS = 3 * 24 * 3600_000;
-// v2 : tarifs junior / étudiants / seniors exclus (les anciens relevés en cache sont ignorés)
-export const AUTO_KEY_PREFIX = 'site_auto:v2:';
+// v2 : tarifs junior / étudiants / seniors exclus ; v3 : location de matériel, disc golf, 2e tour, pages piratées exclus
+// (les anciens relevés en cache sont ignorés et refaits)
+export const AUTO_KEY_PREFIX = 'site_auto:v3:';
 const autoKey = (id: string) => `${AUTO_KEY_PREFIX}${id}`;
 
-function selectAutoPrices(findings: PriceFinding[]): PriceRow[] {
+export function selectAutoPrices(findings: PriceFinding[]): PriceRow[] {
+  // Page piratée (casino…) : aucun prix de ce site
+  if (findings.some((f) => isSpamText(`${f.label} ${f.context}`))) return [];
   const buckets = new Map<string, PriceRow>();
   for (const f of findings) {
     if (!f.suggested) continue;
+    if (isDoubtfulGreenFeeLabel(f.label)) continue;
     if (f.category !== 'green_fee_18' && f.category !== 'green_fee_9' && f.category !== 'twilight') continue;
     if (!isPlausiblePrice(f.amount, f.currency, f.category)) continue;
     const key = `${f.category}|${f.dayType}|${f.season}`;

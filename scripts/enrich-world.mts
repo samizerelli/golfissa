@@ -212,3 +212,62 @@ if (mode === 'clean') {
   console.log(`Nettoyage : ${removedPrices} prix douteux retirés · ${lostAll} golfs n'ont plus aucun prix fiable`);
   process.exit(0);
 }
+
+// Nettoyage hors pays anglophones (libellés multilingues). « clean-intl - dry » : liste ce qui serait retiré sans rien écrire.
+if (mode === 'clean-intl') {
+  const dry = countriesArg === 'dry';
+  /** Location, practice, simulateur, forfaits, réductions, membres, compétitions, jeunes… dans les langues du répertoire */
+  const NOT_FEE = new RegExp(
+    [
+      'simulat|indoor|seaux?\\b|bucket|practice|pratica|driving|übungs|range\\b|øvelse',
+      'leje|leie|hyra|\\bhyr|noleggio|alquiler|\\blocation|miete|golfbil|golfbiler|\\bcart\\b|e-?cart|buggy|カートフィ|カート代|貸クラブ|carrello|trolley|chariot|voiturette',
+      'ermäßig|ermässig|reduz|rabatt|rabat|ridott|reducid|sconto|descuento|promozional|promo\\b',
+      '\\b[2-9]\\s*(?:greenfees?|green fees?)\\b|sarjalippu|kertaa|\\bmesi\\b|monat|\\bmois\\b|carnet|klippekort|klippkort|\\b(?:5|10)er\\b|jahres|année|annuel|abonnement|mitgliedschaft|membership',
+      'gara\\b|turnier|wettspiel|competition|compét|tävling|turnering|wedstrijd',
+      'junior|jugend|enfant|barn\\b|ungdom|nuori|giovani|juvenil|student|studenti|étudiant|senior|pension|kinder|schüler',
+      '(?<!no )\\babonad|\\bmedlem|\\bmitglied(?!er? (?:anderer|fremder))',
+    ].join('|'),
+    'i',
+  );
+  /** Le libellé doit évoquer une partie de golf, un jour, un public ou une saison */
+  const FEE_WORD =
+    /hole|loch|trou|hoyo|buche|hål|hull|huller|reikä|green|fee|tarif|prijs|preis|precio|prezzo|pris|price|visit|gäst|gast|guest|ゲスト|ビジター|グリーン|그린|주중|주말|平日|土日|祝|計|セルフ|adult|erwachsen|voksen|volwassen|vuxen|general|standard|standaard|externo|vieras|semaine|week|wochen|feiertag|feriale|festivo|semana|vardag|helg|hverdag|dager|dag\b|maandag|doordeweeks|mo\.|sa\.|saison|season|sommer|winter|été|hiver|verano|invierno|sunset|twilight|fin de journée|après|nach|ab \d|vanaf|depuis|desde|kl\.|uhr|\d{1,2}[:.h]\d{2}|9|18|werktag|montag|freitag|samstag|sonntag|lundi|vendredi|samedi|dimanche|lunedì|sabato|domenica|lunes|viernes|sábado|domingo|måndag|fredag|lördag|söndag|mandag|lørdag|søndag|bezoek|tarde|mañana|regul|vor ort|online|morgon|morgen|säsong|sæson|sesong|tageskarte|tagesgreenfee|tagesfee|bezoeker|ospit|visitat/i;
+  const MIN18: Record<string, number> = { EUR: 15, CHF: 30, SEK: 150, DKK: 150, NOK: 150, JPY: 3000, KRW: 50000, GBP: 10 };
+  const amountsIn = (s: string) => [...s.matchAll(/(\d{2,6})(?:[.,]\d{2})?\s?(?:kr|€|eur|chf|円|원|sek|nok|dkk)\b|(?:€|chf)\s?(\d{2,6})/gi)].map((m) => Number(m[1] ?? m[2]));
+  const world = readWorld();
+  let removed = 0;
+  let lostAll = 0;
+  const samples: string[] = [];
+  for (const w of world) {
+    if (!w.prices?.length || LOCAL_CURRENCY[w.country]) continue;
+    const venueBad = /simulat|indoor/i.test(w.name ?? '');
+    const kept = w.prices.filter((p: Price) => {
+      if (!['green_fee_18', 'green_fee_9', 'twilight'].includes(p.category)) return true;
+      const note = p.note ?? '';
+      const min = (MIN18[p.currency] ?? 0) * (p.category === 'green_fee_9' ? 0.6 : 1);
+      const other = amountsIn(note);
+      const bad =
+        venueBad ||
+        p.amount < min ||
+        (note && (NOT_FEE.test(note) || SPAM.test(note) || !FEE_WORD.test(note))) ||
+        other.some((v) => v !== Math.round(p.amount));
+      if (bad) {
+        removed++;
+        if (samples.length < 400) samples.push(`${w.country} ${w.name?.slice(0, 26)} | ${p.amount} ${p.currency} «${note.slice(0, 50)}»`);
+      }
+      return !bad;
+    });
+    if (!kept.some((p: Price) => ['green_fee_18', 'green_fee_9', 'twilight'].includes(p.category))) {
+      if (w.prices.some((p: Price) => ['green_fee_18', 'green_fee_9', 'twilight'].includes(p.category))) lostAll++;
+      if (!dry) {
+        w.prices = [];
+        w.pricingUrl = null;
+        w.priceUpdatedAt = null;
+      }
+    } else if (!dry) w.prices = kept;
+  }
+  if (dry) console.log(samples.join('\n'));
+  else fs.writeFileSync(WORLD, zlib.gzipSync(world.map((w) => JSON.stringify(w)).join('\n') + '\n', { level: 9 }));
+  console.log(`${dry ? '[à blanc] ' : ''}Nettoyage international : ${removed} prix retirés · ${lostAll} golfs sans prix fiable`);
+  process.exit(0);
+}

@@ -126,11 +126,11 @@ async function golfmanagerDay(host: string, date: string, resourceType = 1): Pro
 }
 
 /**
- * Parcours d'un club à plusieurs parcours sur le même moteur Golfmanager (ex. Arabella : Son Vida, Son Muntaner,
- * Son Quint) : indiqué dans le lien de réservation par « #rt=N » (fragment ignoré par le site, jamais envoyé au moteur).
+ * Parcours d'un club à plusieurs parcours sur le même moteur Golfmanager (ex. Arabella : #rt=2, ou
+ * clubs UK/Get Golfing : ?resourcetype=100038). Défaut : 1.
  */
 export function golfmanagerResourceType(url: string | null | undefined): number {
-  const m = /[#&]rt=(\d{1,3})\b/.exec(url ?? '');
+  const m = /(?:[#&?]rt=|[?&]resourcetype=)(\d{1,8})\b/i.exec(url ?? '');
   return m ? Number(m[1]) : 1;
 }
 

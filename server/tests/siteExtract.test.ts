@@ -70,3 +70,18 @@ test('tarifs : tableaux HTML (<td>Libellé</td><td>Prix</td> séparés par |)', 
   );
   assert.equal(found.find((x) => x.amount === 20)?.suggested, false);
 });
+
+test('tarifs multi-devises mondiaux (SEK kr, ZAR R, JPY 円, DE 9/18-Loch) et filtrage anti-bruit', () => {
+  const se = findPrices('Greenfee 18 hål vardag | 650 kr | 9 hål | 380 kr', 'https://brohofslott.se/greenfee').filter((x) => x.suggested);
+  assert.deepEqual(se.map((x) => [x.category, x.amount, x.currency]), [['green_fee_18', 650, 'SEK'], ['green_fee_9', 380, 'SEK']]);
+
+  const za = findPrices('Visitor Green Fee 18 Holes | R 750 | Reciprocal Green Fee | R 350', 'https://fancourt.co.za/rates').filter((x) => x.suggested);
+  assert.deepEqual(za.map((x) => [x.category, x.amount, x.currency]), [['green_fee_18', 750, 'ZAR']]);
+
+  const jp = findPrices('ビジター 平日 18H | 14,500円 | 土日祝 | 22,000円', 'https://example-golf.jp/fee').filter((x) => x.suggested);
+  assert.equal(jp[0]?.currency, 'JPY');
+  assert.equal(jp[0]?.amount, 14500);
+
+  const de = findPrices('Greenfee 18-Loch Werktags: 85 € | Greenfee 9-Loch: 50 € | Turniergreenfee: 30 € | Putting Green: 15 €', 'https://gc-exemple.de/preise').filter((x) => x.suggested);
+  assert.deepEqual(de.map((x) => [x.category, x.amount, x.currency]), [['green_fee_18', 85, 'EUR'], ['green_fee_9', 50, 'EUR']]);
+});

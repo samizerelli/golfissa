@@ -309,10 +309,11 @@ test('temps réel Golfmanager : « GF 09 Internet » est un 9 trous, heures UTC 
   }
 });
 
-test('Golfmanager à plusieurs parcours : « #rt=N » choisit le parcours, et le lien pré-rempli garde ce choix', async () => {
+test('Golfmanager à plusieurs parcours : « #rt=N » ou « ?resourcetype=N » choisit le parcours, et le lien pré-rempli garde ce choix', async () => {
   const { golfmanagerResourceType } = await import('../services/availability.ts');
   const { prefilledBookingUrl } = await import('../../src/lib/booking.ts');
   assert.equal(golfmanagerResourceType('https://arabella.golfmanager.com/consumer/ebookings#rt=2'), 2);
+  assert.equal(golfmanagerResourceType('https://northdownsgolfclub.golfmanager.com/consumer/ebookings?i=1&resourcetype=100038'), 100038);
   assert.equal(golfmanagerResourceType('https://benamor.golfmanager.com/consumer/ebookings'), 1);
   const p = { date: '2027-01-10', timeFrom: '09:00', timeTo: '12:00', players: 2 };
   assert.equal(prefilledBookingUrl('https://arabella.golfmanager.com/consumer/ebookings#rt=3', p).url, 'https://arabella.golfmanager.com/consumer/ebookings?date=2027-01-10#rt=3');

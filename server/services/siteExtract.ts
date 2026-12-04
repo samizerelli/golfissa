@@ -60,8 +60,27 @@ function htmlToText(html: string) {
     .replace(/<br\s*\/?>|<\/(p|div|li|tr|td|th|h\d)>/gi, ' | ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;|&#160;/g, ' ')
-    .replace(/&euro;/g, '€')
-    .replace(/&amp;/g, '&')
+    .replace(/&euro;/gi, '€')
+    .replace(/&pound;/gi, '£')
+    .replace(/&amp;/gi, '&')
+    .replace(/&ndash;|&mdash;/gi, '–')
+    .replace(/&rsquo;|&lsquo;|&#8217;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/&oslash;/g, 'ø')
+    .replace(/&Oslash;/g, 'Ø')
+    .replace(/&aring;/g, 'å')
+    .replace(/&Aring;/g, 'Å')
+    .replace(/&aelig;/g, 'æ')
+    .replace(/&AElig;/g, 'Æ')
+    .replace(/&uuml;/g, 'ü')
+    .replace(/&ouml;/g, 'ö')
+    .replace(/&auml;/g, 'ä')
+    .replace(/&szlig;/g, 'ß')
+    .replace(/&eacute;/g, 'é')
+    .replace(/&egrave;/g, 'è')
+    .replace(/&ecirc;/g, 'ê')
+    .replace(/&agrave;/g, 'à')
+    .replace(/&ccedil;/g, 'ç')
     .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
     .replace(/\s+/g, ' ')
     .trim();
@@ -84,10 +103,14 @@ const CURRENCY: Record<string, Currency> = {
   nok: 'NOK',
   dkk: 'DKK',
   zar: 'ZAR',
+  r: 'ZAR',
   jpy: 'JPY',
   '¥': 'JPY',
+  '￥': 'JPY',
+  '円': 'JPY',
   krw: 'KRW',
   '₩': 'KRW',
+  '원': 'KRW',
   mxn: 'MXN',
   aed: 'AED',
   dhs: 'AED',
@@ -98,16 +121,29 @@ const CURRENCY: Record<string, Currency> = {
   baht: 'THB',
 };
 
-/** « DH », « Dhs » : dirham marocain sur un site marocain (.ma), dirham émirati ailleurs */
-function dirhamOf(raw: string, sourceUrl: string): Currency | null {
-  const r = raw.toLowerCase();
+/** Résout les symboles régionaux ambigus (« DH/Dhs » → MAD/AED, « kr » → SEK/NOK/DKK selon le TLD). */
+function regionalCurrency(raw: string, sourceUrl: string): Currency | null {
+  const r = raw.toLowerCase().replace(/\.$/, '');
   if (r === 'mad') return 'MAD';
-  if (r !== 'dhs' && r !== 'dh') return null;
+  let host = '';
   try {
-    return new URL(sourceUrl).hostname.endsWith('.ma') ? 'MAD' : r === 'dhs' ? 'AED' : null;
+    host = new URL(sourceUrl).hostname.toLowerCase();
   } catch {
-    return r === 'dhs' ? 'AED' : null;
+    host = '';
   }
+  if (r === 'dhs' || r === 'dh') {
+    return host.endsWith('.ma') ? 'MAD' : r === 'dhs' ? 'AED' : null;
+  }
+  if (r === 'kr' || r === 'sek' || r === 'nok' || r === 'dkk') {
+    if (r === 'sek' || host.endsWith('.se')) return 'SEK';
+    if (r === 'nok' || host.endsWith('.no')) return 'NOK';
+    if (r === 'dkk' || host.endsWith('.dk')) return 'DKK';
+    return null;
+  }
+  if (r === 'r') {
+    return host.endsWith('.za') ? 'ZAR' : null;
+  }
+  return null;
 }
 
 /** Montant plausible pour un green fee dans la devise publiée */
@@ -148,7 +184,7 @@ export function findHoles(text: string): number | null {
  * comme green fee, sinon un « 9 trous junior » à 15 € s'afficherait comme le prix du parcours.
  */
 export const SPECIAL_RATE =
-  /(junior|\bjn?r\b|juvenil|j[oó]venes|jeunes?\b|youth|jugend|kinder|kids?\b|niñ|nino|infantil|menores|enfant|child|cadete|alevin|benjam|jeugd|student|estudiant|étudiant|[eé]tudiant|universit|sub-?\s?\d{2}|under\s?\d{2}|u\s?-?1[0-9]\b|moins de \d{2}|menos de \d{2}|[-<]\s?\d{2}\s?(?:años|ans|years)|senior|pro\b|profesional|socio|member|lid|abonn|abono|annual|anual|bono|block|ticket|carnet|forfait|pack|pass\b|torneo|tournament|alquiler de taquilla|locker|residen|federad|-\s?\d{2}\s?%)/;
+  /(junior|\bjn?r\b|juvenil|j[oó]venes|jeunes?\b|youth|jugend|kinder|kids?\b|niñ|nino|infantil|menores|enfant|child|cadete|alevin|benjam|jeugd|student|estudiant|étudiant|[eé]tudiant|universit|intermediate|sub-?\s?\d{2}|under\s?\d{2}|u\s?-?1[0-9]\b|moins de \d{2}|menos de \d{2}|[-<]\s?\d{2}\s?(?:años|ans|years)|senior|pro\b|profesional|socio|member|mitglied|medlem|aksjonær|aksjonaer|lid\b|abonn|abono|\babo\b|monat|annual|anual|bono|block|ticket|carnet|forfait|pack\b|pass\b|greenfeepas|strippenkaart|rittenkaart|torneo|tournament|turnier|reciprocal|partnerclub|verbund|kooperation|begleitung|golfamore|golfh[äa]ftet|county\s+card|putting\s+green|alquiler de taquilla|locker|residen|federad|affiliated|replay|extra\s+9|additional\s+9|two\s+rounds|36[\s-]*(?:holes?|trous?|loch)|military|veteran|-\s?\d{2}\s?%|\([2-9]\d?\s?x\)|\b(?:5|10|20)\s*(?:x\b|er\b|green\s?fee|keer|carnet|round|play))/;
 
 /** Fin de la dernière occurrence d'un motif dans un texte (-1 si absent) */
 function lastMatch(re: RegExp, text: string) {
@@ -178,17 +214,17 @@ function classify(label: string, before: string, near = ''): Pick<PriceFinding, 
   else if (/trolley|carrito|chariot/.test(l)) category = 'trolley';
   else if (/bolas|range balls|balles|bucket|cubo/.test(l)) category = 'range_balls';
   else if (/clase|lesson|cours|lección/.test(l)) category = 'lesson';
-  else if (/\b9[\s-]*(hoyos|holes|trous|löcher|buche)/.test(l)) category = 'green_fee_9';
-  else if (/green\s?-?fee|\b18[\s-]*(hoyos|holes|trous|löcher|buche)|green/.test(l)) category = 'green_fee_18';
+  else if (/\b9[\s-]*(?:hoyos?|holes?|trous?|löcher|loch|buche|buracos?|hål|hull|banen|h\b)/i.test(l) && !/\b18\b/.test(l)) category = 'green_fee_9';
+  else if (/green\s?-?fee|\b18[\s-]*(?:hoyos?|holes?|trous?|löcher|loch|buche|buracos?|hål|hull|banen|h\b)|ビジター|プレー料金|그린피|비회원|walking|riding|\bgreen\b/i.test(l)) category = 'green_fee_18';
   const ctx = `${b} ${l}`;
   const season: Season = /(temporada alta|high season|haute saison|peak|hochsaison|zomer)/.test(ctx)
     ? 'high'
     : /(temporada baja|low season|basse saison|off.?peak|nebensaison|winter|hiver)/.test(ctx)
       ? 'low'
       : 'all';
-  const dayType: DayType = /(fin de semana|weekend|week-end|sábado|samedi|saturday|festivo|feestdag)/.test(l)
+  const dayType: DayType = /(fin de semana|weekend|week-end|wochenende|feiertag|sábado|samedi|saturday|fri\s?[-–]\s?sun|sat\s?[-–]\s?sun|festivo|feestdag|helg|土日|週末|주말)/i.test(l)
     ? 'weekend'
-    : /(laborable|weekday|semaine|weekdag|lunes a viernes|monday to friday|entre semana)/.test(l)
+    : /(laborable|weekday|semaine|werktag|mo\s?[-–]\s?fr|mon\s?[-–]\s?thu|mon\s?[-–]\s?fri|weekdag|lunes a viernes|monday to friday|entre semana|feriale|vardag|平日|주중)/i.test(l)
       ? 'weekday'
       : 'all';
   return { category, season, dayType, suggested: category !== 'other' && !special };
@@ -197,15 +233,15 @@ function classify(label: string, before: string, near = ''): Pick<PriceFinding, 
 /** Montants avec devise + libellé qui les précède (« Greenfee 18 hoyos + buggy: 139€ »). */
 export function findPrices(text: string, sourceUrl: string): PriceFinding[] {
   const out: PriceFinding[] = [];
-  const re = /(?:(€|£|\$|฿|¥|₩|CHF|EUR|USD|CAD|AUD|NZD|GBP|SEK|NOK|DKK|ZAR|JPY|KRW|MXN|AED|DHS|MAD|THB|MUR)\s?(\d{1,3},\d{3}|\d{1,6}(?:[.,]\d{1,2})?))|(?:(\d{1,3},\d{3}|\d{1,6}(?:[.,]\d{1,2})?)\s?(€|£|\$|฿|¥|₩|CHF|EUR|USD|CAD|AUD|NZD|GBP|SEK|NOK|DKK|ZAR|JPY|KRW|MXN|AED|DHS|MAD|THB|MUR|baht|DH\b|euros|Fr\.))/gi;
+  const re = /(?:(€|£|\$|฿|¥|￥|₩|CHF|EUR|USD|CAD|AUD|NZD|GBP|SEK|NOK|DKK|ZAR|JPY|KRW|MXN|AED|DHS|MAD|THB|MUR|kr\.?|\bR)\s?(\d{1,3},\d{3}|\d{1,6}(?:[.,]\d{1,2})?))|(?:(\d{1,3},\d{3}|\d{1,6}(?:[.,]\d{1,2})?)\s?(€|£|\$|฿|¥|￥|円|₩|원|CHF|EUR|USD|CAD|AUD|NZD|GBP|SEK|NOK|DKK|ZAR|JPY|KRW|MXN|AED|DHS|MAD|THB|MUR|kr\.?|baht|DH\b|euros|Fr\.))/gi;
   for (const m of text.matchAll(re)) {
     // « 2,500 » / « 12,000 » : séparateur de milliers, « 45,50 » : décimales
     const rawNum = m[2] ?? m[3];
     const num = /^\d{1,3},\d{3}$/.test(rawNum) ? rawNum.replace(',', '') : rawNum.replace(',', '.');
     const sym = m[1] ?? m[4];
-    const dirham = dirhamOf(sym, sourceUrl);
-    if (!dirham && /^dh$/i.test(sym)) continue;
-    const rawCur = dirham ?? CURRENCY[sym.toLowerCase()] ?? 'EUR';
+    const regional = regionalCurrency(sym, sourceUrl);
+    if (!regional && /^(?:dh|kr\.?|r)$/i.test(sym)) continue;
+    const rawCur = regional ?? CURRENCY[sym.toLowerCase()] ?? 'EUR';
     let amount = Number(num);
     let cur: PriceFinding['currency'];
     // Montant gardé dans la devise publiée par le club (jamais converti)
@@ -307,7 +343,7 @@ function pricesFromJsonLd(nodes: Record<string, unknown>[], sourceUrl: string): 
       const rec = o as Record<string, unknown>;
       const rawVal = rec.price ?? rec.lowPrice;
       const rawCur = String(rec.priceCurrency ?? '').toLowerCase();
-      const mapped = rawCur === 'dhs' || rawCur === 'dh' ? dirhamOf(rawCur, sourceUrl) : CURRENCY[rawCur];
+      const mapped: Currency | null | undefined = regionalCurrency(rawCur, sourceUrl) ?? CURRENCY[rawCur];
       let amount = Number(rawVal);
       if (!mapped || !Number.isFinite(amount)) continue;
       let currency: PriceFinding['currency'];

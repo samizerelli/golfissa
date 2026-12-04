@@ -78,7 +78,7 @@ export const ZONES: Zone[] = [
   { name: 'Nouvelle-Zélande', country: 'NZ', target: true },
   { name: 'Chine', country: 'CN', target: true },
   { name: 'Argentine', country: 'AR', target: true },
-  { name: 'Afrique du Sud', country: 'ZA', target: true },
+  { name: 'Afrique du Sud', country: 'ZA', box: [-35.0, -22.0, 16.4, 33.0], target: true },
   { name: 'Pays-Bas', country: 'NL', target: true },
   { name: 'Danemark', country: 'DK', target: true },
   { name: 'Autriche', country: 'AT', target: true },

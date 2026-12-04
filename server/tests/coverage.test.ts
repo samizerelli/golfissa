@@ -18,6 +18,13 @@ test('couverture : moteurs de réservation reconnus', () => {
   assert.equal(engineOf('https://desert-hills-golf-course.book.teeitup.golf/'), 'teeitup');
   assert.equal(engineOf('https://moorpark.intelligentgolf.co.uk/visitorbooking/'), 'intelligentgolf');
   assert.equal(engineOf('https://warkworth.hub.clubv1.com/visitors/booking'), 'clubv1');
+  assert.equal(engineOf('https://www.pccaddie.net/clubs/0498892/app.php?cat=tt_timetable_course'), 'pccaddie');
+  assert.equal(engineOf('https://golfmustangcreek.teesnap.net/'), 'teesnap');
+  assert.equal(engineOf('https://apimanager-cc11.clubcaddie.com/webapi/view/cbfdabab'), 'clubcaddie');
+  assert.equal(engineOf('https://maroondah.miclub.com.au/cms/public-bookings/'), 'miclub');
+  assert.equal(engineOf('https://app.membersports.com/tee-times/3707/4774/0/0/0'), 'membersports');
+  assert.equal(engineOf('https://fox.tenfore.golf/carsonvalley/'), 'tenfore');
+  assert.equal(engineOf('https://book.sweetspot.io/clubs/alvarado'), 'sweetspot');
   assert.equal(engineOf('https://www.golfgeneve.ch/'), 'website');
   assert.equal(engineOf(null), 'none');
 });

@@ -11,9 +11,12 @@ import { isLiveBookingUrl, isLiveGolfmanagerHost } from './availability.ts';
 interface Zone {
   name: string;
   country: string;
-  box: [minLat: number, maxLat: number, minLon: number, maxLon: number];
+  /** Rectangle géographique ; absent pour une zone « pays entier » (rattachement par code pays ISO) */
+  box?: [minLat: number, maxLat: number, minLon: number, maxLon: number];
   /** Golfs recensés par OpenStreetMap dans la zone (scripts/zone-count.mts, comptés au OSM_SURVEY_DATE ; un golf compte dans la première zone qui le contient) */
   osmGolfs?: number;
+  /** Zone transfrontalière : le rectangle prend aussi les golfs des pays voisins (ex. Genève + Annecy) */
+  crossBorder?: boolean;
   /** Destination ciblée pas encore (ou peu) relevée : affichée même sans fiche */
   target?: boolean;
 }
@@ -30,9 +33,9 @@ export const ZONES: Zone[] = [
   { name: 'Dubaï / Sharjah', country: 'AE', box: [24.6, 25.8, 54.9, 56.5], osmGolfs: 19 },
   { name: 'Miami', country: 'US', box: [25, 27, -81, -79], osmGolfs: 176 },
   { name: 'Austin', country: 'US', box: [29, 31.5, -99, -97], osmGolfs: 117 },
-  { name: 'Genève / Léman / Annecy', country: 'CH', box: [45.7, 46.8, 5.5, 7.2], osmGolfs: 47 },
+  { name: 'Genève / Léman / Annecy', country: 'CH', box: [45.7, 46.8, 5.5, 7.2], osmGolfs: 47, crossBorder: true },
   { name: 'Gand / Flandres', country: 'BE', box: [50.5, 51.8, 2.5, 4.5], osmGolfs: 64 },
-  { name: 'Irlande (île entière)', country: 'IE', box: [51.4, 55.4, -10.6, -5.4], osmGolfs: 423, target: true },
+  { name: 'Irlande (île entière)', country: 'IE', box: [51.4, 55.4, -10.6, -5.4], osmGolfs: 423, target: true, crossBorder: true },
   { name: 'Écosse', country: 'GB', box: [54.6, 58.8, -7.7, -1.6], osmGolfs: 624, target: true },
   { name: 'Angleterre / Pays de Galles', country: 'GB', box: [49.8, 55.2, -5.8, 1.8], osmGolfs: 2103, target: true },
   { name: 'Costa del Sol / Andalousie', country: 'ES', box: [36, 37.6, -6.6, -3.3], osmGolfs: 93 },
@@ -67,6 +70,84 @@ export const ZONES: Zone[] = [
   { name: 'Australie', country: 'AU', box: [-44.0, -10.5, 113.0, 154.0], osmGolfs: 1424, target: true },
   { name: 'Île Maurice', country: 'MU', box: [-20.6, -19.9, 57.2, 57.9], osmGolfs: 15, target: true },
   { name: 'Thaïlande', country: 'TH', box: [5.6, 20.5, 97.3, 105.7], osmGolfs: 214, target: true },
+  // Pays entiers (rattachés par code pays, après les zones géographiques ci-dessus)
+  { name: 'Japon', country: 'JP', target: true },
+  { name: 'Allemagne', country: 'DE', target: true },
+  { name: 'Corée du Sud', country: 'KR', target: true },
+  { name: 'Suède', country: 'SE', target: true },
+  { name: 'Nouvelle-Zélande', country: 'NZ', target: true },
+  { name: 'Chine', country: 'CN', target: true },
+  { name: 'Argentine', country: 'AR', target: true },
+  { name: 'Afrique du Sud', country: 'ZA', target: true },
+  { name: 'Pays-Bas', country: 'NL', target: true },
+  { name: 'Danemark', country: 'DK', target: true },
+  { name: 'Autriche', country: 'AT', target: true },
+  { name: 'Mexique', country: 'MX', target: true },
+  { name: 'Malaisie', country: 'MY', target: true },
+  { name: 'Norvège', country: 'NO', target: true },
+  { name: 'Finlande', country: 'FI', target: true },
+  { name: 'Indonésie', country: 'ID', target: true },
+  { name: 'Suisse (hors Léman)', country: 'CH', target: true },
+  { name: 'Tchéquie', country: 'CZ', target: true },
+  { name: 'Philippines', country: 'PH', target: true },
+  { name: 'Inde', country: 'IN', target: true },
+  { name: 'Belgique (hors Flandres)', country: 'BE', target: true },
+  { name: 'Chili', country: 'CL', target: true },
+  { name: 'Myanmar', country: 'MM', target: true },
+  { name: 'Taïwan', country: 'TW', target: true },
+  { name: 'Islande', country: 'IS', target: true },
+  { name: 'Brésil', country: 'BR', target: true },
+  { name: 'Pologne', country: 'PL', target: true },
+  { name: 'Viêt Nam', country: 'VN', target: true },
+  { name: 'Égypte', country: 'EG', target: true },
+  { name: 'Kenya', country: 'KE', target: true },
+  { name: 'Hongrie', country: 'HU', target: true },
+  { name: 'Slovaquie', country: 'SK', target: true },
+  { name: 'Slovénie', country: 'SI', target: true },
+  { name: 'Grèce', country: 'GR', target: true },
+  { name: 'Chypre', country: 'CY', target: true },
+  { name: 'Croatie', country: 'HR', target: true },
+  { name: 'Lettonie', country: 'LV', target: true },
+  { name: 'Estonie', country: 'EE', target: true },
+  { name: 'Lituanie', country: 'LT', target: true },
+  { name: 'Colombie', country: 'CO', target: true },
+  { name: 'Uruguay', country: 'UY', target: true },
+  { name: 'Pérou', country: 'PE', target: true },
+  { name: 'Costa Rica', country: 'CR', target: true },
+  { name: 'République dominicaine', country: 'DO', target: true },
+  { name: 'Jamaïque', country: 'JM', target: true },
+  { name: 'Bahamas', country: 'BS', target: true },
+  { name: 'Barbade', country: 'BB', target: true },
+  { name: 'Porto Rico', country: 'PR', target: true },
+  { name: 'Pakistan', country: 'PK', target: true },
+  { name: 'Russie', country: 'RU', target: true },
+  { name: 'Zimbabwe', country: 'ZW', target: true },
+  { name: 'Venezuela', country: 'VE', target: true },
+  { name: 'Nigeria', country: 'NG', target: true },
+  { name: 'Singapour', country: 'SG', target: true },
+  { name: 'Zambie', country: 'ZM', target: true },
+  { name: 'Turquie (hors Belek)', country: 'TR', target: true },
+  { name: 'Namibie', country: 'NA', target: true },
+  { name: 'Ghana', country: 'GH', target: true },
+  { name: 'Arabie saoudite', country: 'SA', target: true },
+  { name: 'Roumanie', country: 'RO', target: true },
+  { name: 'Bulgarie', country: 'BG', target: true },
+  { name: 'Tunisie', country: 'TN', target: true },
+  { name: 'Panama', country: 'PA', target: true },
+  { name: 'Équateur', country: 'EC', target: true },
+  { name: 'Luxembourg', country: 'LU', target: true },
+  { name: 'Monténégro', country: 'ME', target: true },
+  { name: 'Serbie', country: 'RS', target: true },
+  { name: 'Ukraine', country: 'UA', target: true },
+  // Repli : golfs d'un pays déjà suivi mais hors des rectangles ci-dessus (ex. Alaska, Tasmanie, Sicile)
+  { name: 'États-Unis — autres États', country: 'US' },
+  { name: 'Canada — autres provinces', country: 'CA' },
+  { name: 'Australie — autres États', country: 'AU' },
+  { name: 'Royaume-Uni — autres', country: 'GB' },
+  { name: 'Espagne — autres', country: 'ES' },
+  { name: 'Italie — autres', country: 'IT' },
+  { name: 'France — autres', country: 'FR' },
+  { name: 'Portugal — autres', country: 'PT' },
 ];
 
 /** Moteurs de réservation reconnus d'après l'adresse du lien « Réserver » (le premier qui correspond l'emporte) */
@@ -135,8 +216,23 @@ export function engineOf(url: string | null): LiveEngine {
   return ENGINE_DEFS.find((e) => e.match(host))!.id;
 }
 
-export function zoneOf(lat: number, lon: number): Zone | null {
-  return ZONES.find((z) => lat >= z.box[0] && lat <= z.box[1] && lon >= z.box[2] && lon <= z.box[3]) ?? null;
+/** Zone d'un golf : d'abord les rectangles géographiques, puis la zone « pays entier » de son code pays */
+export function zoneOf(lat: number, lon: number, country?: string | null): Zone | null {
+  return (
+    // Un rectangle ne prend que les golfs de son pays (le rectangle « France » ne doit pas absorber l'Allemagne ou la Suisse),
+    // sauf zone transfrontalière ou pays inconnu
+    ZONES.find(
+      (z) =>
+        z.box &&
+        lat >= z.box[0] &&
+        lat <= z.box[1] &&
+        lon >= z.box[2] &&
+        lon <= z.box[3] &&
+        (z.crossBorder || !country || z.country === country.toUpperCase()),
+    ) ??
+    (country ? ZONES.find((z) => !z.box && z.country === country.toUpperCase()) : undefined) ??
+    null
+  );
 }
 
 export interface CoverageRegion {
@@ -247,7 +343,7 @@ export async function coverageReport(): Promise<CoverageReport> {
     hasGrid: boolean;
     worldCountry: string | null;
   }) => {
-    const z = zoneOf(e.lat, e.lon);
+    const z = zoneOf(e.lat, e.lon, e.worldCountry);
     const name = z?.name ?? 'Autres (hors zones suivies)';
     const r = byName.get(name) ?? empty(z);
     byName.set(name, r);
@@ -323,10 +419,10 @@ export async function coverageReport(): Promise<CoverageReport> {
   }
   // Si le répertoire mondial complet est synchronisé en base, on recompte exactement chaque zone depuis world_golfs
   if (world.golfs >= 1000) {
-    const allCoords = await db.all<{ lat: number; lon: number }>('SELECT lat, lon FROM world_golfs');
+    const allCoords = await db.all<{ lat: number; lon: number; country: string | null }>('SELECT lat, lon, country FROM world_golfs');
     const zoneTotals = new Map<string, number>();
     for (const c of allCoords) {
-      const zName = zoneOf(Number(c.lat), Number(c.lon))?.name ?? 'Autres (hors zones suivies)';
+      const zName = zoneOf(Number(c.lat), Number(c.lon), c.country)?.name ?? 'Autres (hors zones suivies)';
       zoneTotals.set(zName, (zoneTotals.get(zName) ?? 0) + 1);
     }
     for (const r of byName.values()) {

@@ -51,3 +51,14 @@ test('couverture : rapport calculé sur la base (fiches relevées importées)', 
     assert.ok((tracked[i - 1].osmGolfs ?? 0) >= (tracked[i].osmGolfs ?? 0));
   }
 });
+
+test('zones pays entiers : Japon, Afrique du Sud, Corée… suivis, et un rectangle ne déborde pas sur le pays voisin', async () => {
+  const { zoneOf } = await import('../services/coverage.ts');
+  assert.equal(zoneOf(35.68, 139.69, 'JP')?.name, 'Japon');
+  assert.equal(zoneOf(-33.92, 18.42, 'ZA')?.name, 'Afrique du Sud');
+  assert.equal(zoneOf(37.56, 126.97, 'KR')?.name, 'Corée du Sud');
+  // Golf allemand près de Sarrebruck, dans le rectangle « France » : compté pour l'Allemagne
+  assert.equal(zoneOf(49.23, 6.99, 'DE')?.name, 'Allemagne');
+  // Zone transfrontalière : un golf d'Annecy (FR) reste dans « Genève / Léman / Annecy »
+  assert.equal(zoneOf(45.9, 6.13, 'FR')?.name, 'Genève / Léman / Annecy');
+});

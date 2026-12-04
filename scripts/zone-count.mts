@@ -6,7 +6,8 @@ import { config } from '../server/config.ts';
 import { isNonGolfVenue, latinName } from '../server/services/osm.ts';
 import { ZONES } from '../server/services/coverage.ts';
 
-for (const z of ZONES) {
+// Zones « pays entier » (sans rectangle) : comptées depuis le répertoire mondial, pas ici
+for (const z of ZONES.filter((x): x is typeof x & { box: NonNullable<typeof x.box> } => !!x.box)) {
   const [s, n, w, e] = [z.box[0], z.box[1], z.box[2], z.box[3]];
   const q = `[out:json][timeout:90];nwr["leisure"="golf_course"](${s},${w},${n},${e});out center tags;`;
   type El = { tags?: Record<string, string>; lat?: number; lon?: number; center?: { lat: number; lon: number } };
@@ -31,7 +32,7 @@ for (const z of ZONES) {
     const name = latinName(t);
     const lat = el.center?.lat ?? el.lat!;
     const lon = el.center?.lon ?? el.lon!;
-    const first = ZONES.find((x) => lat >= x.box[0] && lat <= x.box[1] && lon >= x.box[2] && lon <= x.box[3]);
+    const first = ZONES.find((x) => x.box && lat >= x.box[0] && lat <= x.box[1] && lon >= x.box[2] && lon <= x.box[3]);
     return name && !isNonGolfVenue(t, name) && first?.name === z.name;
   });
   console.log(`${z.name}\t${kept.length}`);

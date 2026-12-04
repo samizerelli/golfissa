@@ -256,6 +256,7 @@ const targetZones = onlyZones
     );
 
 for (const zone of targetZones) {
+  if (!zone.box) continue; // zone « pays entier » : pas de rectangle à interroger
   console.error(`\n=== ${zone.name} (${zone.country}) ===`);
   const els = await fetchOsmBox(zone.box);
   await sleep(2500);

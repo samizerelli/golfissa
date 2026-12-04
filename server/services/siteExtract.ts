@@ -75,8 +75,20 @@ const CURRENCY: Record<string, Currency> = {
   'fr.': 'CHF',
   $: 'USD',
   usd: 'USD',
+  cad: 'CAD',
+  aud: 'AUD',
+  nzd: 'NZD',
   '£': 'GBP',
   gbp: 'GBP',
+  sek: 'SEK',
+  nok: 'NOK',
+  dkk: 'DKK',
+  zar: 'ZAR',
+  jpy: 'JPY',
+  '¥': 'JPY',
+  krw: 'KRW',
+  '₩': 'KRW',
+  mxn: 'MXN',
   aed: 'AED',
   dhs: 'AED',
   mad: 'MAD',
@@ -99,7 +111,19 @@ function dirhamOf(raw: string, sourceUrl: string): Currency | null {
 }
 
 /** Montant plausible pour un green fee dans la devise publiée */
-const RANGE: Partial<Record<Currency, [number, number]>> = { AED: [40, 4000], MAD: [50, 10000], THB: [300, 20000], MUR: [500, 40000] };
+const RANGE: Partial<Record<Currency, [number, number]>> = {
+  AED: [40, 4000],
+  MAD: [50, 10000],
+  THB: [300, 20000],
+  MUR: [500, 40000],
+  SEK: [150, 10000],
+  NOK: [150, 10000],
+  DKK: [100, 7000],
+  ZAR: [150, 15000],
+  JPY: [2000, 150000],
+  KRW: [20000, 1200000],
+  MXN: [200, 20000],
+};
 
 
 /** Détecte le nombre de trous principal mentionné sur le site (36, 27, 18 ou 9). */
@@ -173,11 +197,11 @@ function classify(label: string, before: string, near = ''): Pick<PriceFinding, 
 /** Montants avec devise + libellé qui les précède (« Greenfee 18 hoyos + buggy: 139€ »). */
 export function findPrices(text: string, sourceUrl: string): PriceFinding[] {
   const out: PriceFinding[] = [];
-  const re = /(?:(€|£|\$|฿|CHF|EUR|USD|GBP|AED|DHS|MAD|THB|MUR)\s?(\d{1,2},\d{3}|\d{1,5}(?:[.,]\d{1,2})?))|(?:(\d{1,2},\d{3}|\d{1,5}(?:[.,]\d{1,2})?)\s?(€|£|\$|฿|CHF|EUR|USD|GBP|AED|DHS|MAD|THB|MUR|baht|DH\b|euros|Fr\.))/gi;
+  const re = /(?:(€|£|\$|฿|¥|₩|CHF|EUR|USD|CAD|AUD|NZD|GBP|SEK|NOK|DKK|ZAR|JPY|KRW|MXN|AED|DHS|MAD|THB|MUR)\s?(\d{1,3},\d{3}|\d{1,6}(?:[.,]\d{1,2})?))|(?:(\d{1,3},\d{3}|\d{1,6}(?:[.,]\d{1,2})?)\s?(€|£|\$|฿|¥|₩|CHF|EUR|USD|CAD|AUD|NZD|GBP|SEK|NOK|DKK|ZAR|JPY|KRW|MXN|AED|DHS|MAD|THB|MUR|baht|DH\b|euros|Fr\.))/gi;
   for (const m of text.matchAll(re)) {
-    // « 2,500 » : séparateur de milliers (bahts…), « 45,50 » : décimales
+    // « 2,500 » / « 12,000 » : séparateur de milliers, « 45,50 » : décimales
     const rawNum = m[2] ?? m[3];
-    const num = /^\d{1,2},\d{3}$/.test(rawNum) ? rawNum.replace(',', '') : rawNum.replace(',', '.');
+    const num = /^\d{1,3},\d{3}$/.test(rawNum) ? rawNum.replace(',', '') : rawNum.replace(',', '.');
     const sym = m[1] ?? m[4];
     const dirham = dirhamOf(sym, sourceUrl);
     if (!dirham && /^dh$/i.test(sym)) continue;
@@ -194,15 +218,21 @@ export function findPrices(text: string, sourceUrl: string): PriceFinding[] {
       cur = rawCur;
     }
     const start = m.index!;
-    // Libellé : texte depuis le dernier séparateur (« | », « . », montant précédent) jusqu'au montant
+    // Libellé : texte depuis le dernier séparateur (« | », montant précédent) jusqu'au montant.
+    // Dans un tableau HTML (« <td>18 Holes</td><td>£65</td> » → « 18 Holes | £65 »), la cellule juste avant le prix est vide :
+    // on remonte d'une cellule uniquement si le séparateur juste avant était « | » (jamais après un autre prix).
     const before = text.slice(Math.max(0, start - 300), start);
-    const seg = before.split(/\||\d+(?:[.,]\d+)?\s?(?:€|£|\$|CHF|EUR|USD|GBP|AED|DHS)|(?:€|£|\$|AED)\s?\d+/).pop() ?? '';
+    const sepRe = /\||\d+(?:[.,]\d+)?\s?(?:€|£|\$|CHF|EUR|USD|GBP|AED|DHS)|(?:€|£|\$|AED)\s?\d+/;
+    const segs = before.split(sepRe);
+    let seg = (segs[segs.length - 1] ?? '').trim();
+    let prevSeg = (segs[segs.length - 2] ?? '').slice(-80);
+    if (seg.replace(/[:\-–—\s]/g, '').length < 3 && /\|\s*$/.test(before.slice(-10)) && prevSeg.trim().length >= 3) {
+      seg = prevSeg.trim();
+      prevSeg = (segs[segs.length - 3] ?? '').slice(-80);
+    }
     const label = seg.replace(/[:\-–—]\s*$/, '').trim().slice(-90);
     if (!label || label.length < 3) continue;
-    // Autour du montant : segment précédent (titre « JUNIOR », « Estudiantes »…) et précision qui suit le prix
-    const segs = before.split(/\||\d+(?:[.,]\d+)?\s?(?:€|£|\$|CHF|EUR|USD|GBP|AED|DHS)|(?:€|£|\$|AED)\s?\d+/);
-    const prevSeg = (segs[segs.length - 2] ?? '').slice(-80);
-    const after = text.slice(start + m[0].length, start + m[0].length + 40).split(/\||\d+(?:[.,]\d+)?\s?(?:€|£|\$|CHF|EUR|USD|GBP|AED)|(?:€|£|\$|AED)\s?\d+/)[0];
+    const after = text.slice(start + m[0].length, start + m[0].length + 40).split(sepRe)[0];
     out.push({
       amount,
       currency: cur,

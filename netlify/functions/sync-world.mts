@@ -7,7 +7,7 @@
  */
 import crypto from 'node:crypto';
 import { db } from '../../server/db/index.ts';
-import { importWorldBatch, loadWorldDataset, worldSummary } from '../../server/db/worldGolfs.ts';
+import { importWorldBatch, loadWorldDataset, WORLD_DATA_VERSION, worldSummary } from '../../server/db/worldGolfs.ts';
 
 function internalKey(): string | null {
   const secret = process.env.ADMIN_SESSION_SECRET || process.env.AUTH_SECRET || '';
@@ -27,7 +27,7 @@ export default async (req: Request) => {
   const url = new URL(req.url);
   const origin = `${url.protocol}//${url.host}`;
   const all = await loadWorldDataset(origin);
-  const version = `w${all.length}`;
+  const version = WORLD_DATA_VERSION;
   const existing = await db.get<{ value: string }>('SELECT value FROM api_cache WHERE key = ?', 'world:version');
   const current = await worldSummary();
   if (existing?.value === version && current.golfs >= all.length) {

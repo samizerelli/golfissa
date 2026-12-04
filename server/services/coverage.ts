@@ -164,13 +164,19 @@ export interface CoverageReport {
 const STALE_DAYS = 183;
 
 export async function coverageReport(): Promise<CoverageReport> {
-  const [golfs, worldRows, world] = await Promise.all([
+  const [golfs, worldEnriched, worldRows, world] = await Promise.all([
     db.all<{ id: string; lat: number | null; lon: number | null; booking_url: string | null; offers: string; price_updated_at: string | null; grid: number; world_country: string | null }>(
       `SELECT g.id, g.lat, g.lon, g.booking_url, g.offers, g.price_updated_at, w.country AS world_country,
               (SELECT COUNT(*)::int FROM prices p WHERE p.golf_id = g.id AND p.category IN ('green_fee_18', 'green_fee_9', 'twilight')) AS grid
        FROM golfs g
        LEFT JOIN world_golfs w ON w.id = g.id
        WHERE g.is_demo = 0 AND g.lat IS NOT NULL AND g.lon IS NOT NULL`,
+    ),
+    db.all<{ id: string; lat: number; lon: number; country: string | null; booking_url: string | null; price_updated_at: string | null; prices: string }>(
+      `SELECT w.id, w.lat, w.lon, w.country, w.booking_url, w.price_updated_at, w.prices
+       FROM world_golfs w
+       WHERE (w.booking_url IS NOT NULL OR (w.prices IS NOT NULL AND w.prices <> '[]' AND w.prices <> ''))
+         AND NOT EXISTS (SELECT 1 FROM golfs g WHERE g.id = w.id AND g.is_demo = 0)`,
     ),
     db.all<{ country: string; total: number; with_site: number }>(
       `SELECT country, COUNT(*)::int AS total, COUNT(*) FILTER (WHERE website IS NOT NULL)::int AS with_site
@@ -204,22 +210,25 @@ export async function coverageReport(): Promise<CoverageReport> {
   });
   // Destinations ciblées : présentes dans le rapport même sans fiche (couverture 0 %)
   for (const z of ZONES) if (z.target) byName.set(z.name, empty(z));
-  for (const g of golfs) {
-    const z = zoneOf(g.lat!, g.lon!);
+
+  const countEntry = (e: {
+    lat: number;
+    lon: number;
+    bookingUrl: string | null;
+    offers: { platform?: string; amount?: number | null }[];
+    priceUpdatedAt: string | null;
+    hasGrid: boolean;
+    worldCountry: string | null;
+  }) => {
+    const z = zoneOf(e.lat, e.lon);
     const name = z?.name ?? 'Autres (hors zones suivies)';
     const r = byName.get(name) ?? empty(z);
     byName.set(name, r);
-    let offers: { platform?: string; amount?: number | null }[] = [];
-    try {
-      offers = JSON.parse(g.offers || '[]');
-    } catch {
-      /* fiche sans offres lisibles */
-    }
-    const grid = g.grid > 0;
-    const online = offers.some((o) => o.platform === 'club_online' && o.amount != null);
-    const plat = offers.some((o) => o.platform !== 'club_online' && o.amount != null);
-    const engine = engineOf(g.booking_url);
-    const isLive = isLiveBookingUrl(g.booking_url);
+    const grid = e.hasGrid;
+    const online = e.offers.some((o) => o.platform === 'club_online' && o.amount != null);
+    const plat = e.offers.some((o) => o.platform !== 'club_online' && o.amount != null);
+    const engine = engineOf(e.bookingUrl);
+    const isLive = isLiveBookingUrl(e.bookingUrl);
     const hasPrice = grid || online || plat || isLive;
     r.golfs++;
     if (grid) r.officialGrid++;
@@ -228,18 +237,18 @@ export async function coverageReport(): Promise<CoverageReport> {
     // Prix affiché : relevé (grille, moteur du club, plateforme) ou lu en direct sur le moteur du club
     if (hasPrice) r.withPrice++;
     if (grid || online || plat) r.manualPrice++;
-    if (g.booking_url) r.bookingLink++;
+    if (e.bookingUrl) r.bookingLink++;
     if (isLive) r.live++;
     r.engines[engine] = (r.engines[engine] ?? 0) + 1;
-    for (const p of new Set(offers.filter((o) => o.platform && o.platform !== 'club_online').map((o) => o.platform!))) r.platforms[p] = (r.platforms[p] ?? 0) + 1;
-    const d = g.price_updated_at?.slice(0, 10) ?? null;
+    for (const p of new Set(e.offers.filter((o) => o.platform && o.platform !== 'club_online').map((o) => o.platform!))) r.platforms[p] = (r.platforms[p] ?? 0) + 1;
+    const d = e.priceUpdatedAt?.slice(0, 10) ?? null;
     if (d) {
       if (!r.oldestUpdate || d < r.oldestUpdate) r.oldestUpdate = d;
       if (!r.newestUpdate || d > r.newestUpdate) r.newestUpdate = d;
     }
     if ((grid || online || plat) && (!d || d < staleBefore)) r.stale++;
 
-    const cc = g.world_country || z?.country || null;
+    const cc = e.worldCountry || z?.country || null;
     if (cc) {
       const c = byCountry.get(cc) ?? { country: cc, worldGolfs: 0, withWebsite: 0, golfs: 0, withPrice: 0, live: 0 };
       c.golfs++;
@@ -247,6 +256,44 @@ export async function coverageReport(): Promise<CoverageReport> {
       if (isLive) c.live++;
       byCountry.set(cc, c);
     }
+  };
+
+  for (const g of golfs) {
+    let offers: { platform?: string; amount?: number | null }[] = [];
+    try {
+      offers = JSON.parse(g.offers || '[]');
+    } catch {
+      /* fiche sans offres lisibles */
+    }
+    countEntry({
+      lat: g.lat!,
+      lon: g.lon!,
+      bookingUrl: g.booking_url,
+      offers,
+      priceUpdatedAt: g.price_updated_at,
+      hasGrid: g.grid > 0,
+      worldCountry: g.world_country,
+    });
+  }
+  for (const w of worldEnriched) {
+    let parsedPrices: { category?: string }[] = [];
+    try {
+      parsedPrices = JSON.parse(w.prices || '[]');
+    } catch {
+      parsedPrices = [];
+    }
+    const hasGrid = parsedPrices.some((p) => p.category === 'green_fee_18' || p.category === 'green_fee_9' || p.category === 'twilight');
+    const isLive = isLiveBookingUrl(w.booking_url);
+    if (!hasGrid && !isLive) continue;
+    countEntry({
+      lat: Number(w.lat),
+      lon: Number(w.lon),
+      bookingUrl: w.booking_url,
+      offers: [],
+      priceUpdatedAt: w.price_updated_at,
+      hasGrid,
+      worldCountry: w.country,
+    });
   }
   const regions = [...byName.values()].sort((a, b) => Number(a.country === '') - Number(b.country === '') || b.golfs - a.golfs);
   const countries = [...byCountry.values()].sort((a, b) => Math.max(b.worldGolfs, b.golfs) - Math.max(a.worldGolfs, a.golfs) || b.golfs - a.golfs);

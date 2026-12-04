@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { db } from '../db/index.ts';
 import { hasWorldGolfs, importWorldBatch, searchGolfsByName, worldGolfById, worldSummary } from '../db/worldGolfs.ts';
+import { availability } from '../services/availability.ts';
 import { coverageReport } from '../services/coverage.ts';
 import { getGolf, searchGolfs } from '../services/golfs.ts';
 
 test('répertoire mondial (world_golfs) : import idempotent, recherche instantanée sans Overpass, fusion fiches vérifiées et tableau par pays', async () => {
   await db.ready();
 
-  // Import d'échantillons multi-pays (Japon, Afrique du Sud, Allemagne, Corée du Sud)
+  // Import d'échantillons multi-pays (Japon, Afrique du Sud, Allemagne avec moteur temps réel + tarif officiel)
   const sample = [
     {
       id: 'osm-w90000001',
@@ -21,6 +22,10 @@ test('répertoire mondial (world_golfs) : import idempotent, recherche instantan
       phone: '+81 49-231-2181',
       email: null,
       website: 'https://www.kasumigasekicc.or.jp/',
+      bookingUrl: null,
+      pricingUrl: 'https://www.kasumigasekicc.or.jp/rates',
+      priceUpdatedAt: '2026-12-04',
+      prices: [{ category: 'green_fee_18' as const, season: 'all' as const, dayType: 'all' as const, amount: 180, currency: 'EUR' as const, note: '18 trous' }],
       address: 'Kawagoe, Saitama',
       openingHours: null,
       photo: null,
@@ -36,6 +41,10 @@ test('répertoire mondial (world_golfs) : import idempotent, recherche instantan
       phone: null,
       email: null,
       website: 'https://www.leopardcreek.co.za/',
+      bookingUrl: null,
+      pricingUrl: null,
+      priceUpdatedAt: null,
+      prices: [],
       address: 'Malelane',
       openingHours: null,
       photo: null,
@@ -51,6 +60,10 @@ test('répertoire mondial (world_golfs) : import idempotent, recherche instantan
       phone: null,
       email: null,
       website: 'https://www.gc-slr.de/',
+      bookingUrl: 'https://stleonrot-test.book.teeitup.com/',
+      pricingUrl: null,
+      priceUpdatedAt: null,
+      prices: [],
       address: 'St. Leon-Rot',
       openingHours: null,
       photo: null,
@@ -66,25 +79,55 @@ test('répertoire mondial (world_golfs) : import idempotent, recherche instantan
   assert.ok(summary.golfs >= 3);
   assert.ok(summary.countries >= 3);
 
-  // Lecture directe par ID sans Overpass
+  // Lecture directe par ID sans Overpass (inclut bookingUrl et prices enrichis)
   const single = await worldGolfById('osm-w90000001');
   assert.equal(single?.name, 'Kasumigaseki Country Club');
   assert.equal(single?.osmUrl, 'https://www.openstreetmap.org/way/90000001');
+  assert.equal(single?.prices?.[0]?.amount, 180);
 
-  // Recherche géographique autour de Tokyo : aucun appel réseau Overpass requis
+  // Recherche géographique autour de Tokyo : aucun appel réseau Overpass requis + prix world_golfs restitué
   const realFetch = globalThis.fetch;
   let overpassCalled = false;
   globalThis.fetch = (async (u: string | URL) => {
-    if (String(u).includes('overpass')) overpassCalled = true;
+    const s = String(u);
+    if (s.includes('overpass')) overpassCalled = true;
+    if (s.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+    if (s.endsWith('/facilities')) {
+      return new Response(JSON.stringify([{ id: 77711, name: 'St Leon', timeZone: 'Europe/Berlin', currency: 'EUR', isSimulator: false }]));
+    }
+    if (s.includes('/v2/tee-times')) {
+      return new Response(
+        JSON.stringify([
+          {
+            teetimes: [
+              {
+                teetime: '2099-07-10T08:00:00.000Z',
+                minPlayers: 1,
+                maxPlayers: 4,
+                rates: [{ name: '18 Holes', holes: 18, allowedPlayers: [1, 2, 3, 4], greenFeeWalking: 9500 }],
+              },
+            ],
+          },
+        ]),
+      );
+    }
     throw new Error('offline in test');
   }) as typeof fetch;
   try {
     const res = await searchGolfs(35.91, 139.4, 25);
     assert.equal(overpassCalled, false, 'searchGolfs ne doit pas appeler Overpass quand world_golfs est chargé');
-    assert.ok(res.golfs.some((g) => g.id === 'osm-w90000001' && g.name === 'Kasumigaseki Country Club'));
+    const kasumi = res.golfs.find((g) => g.id === 'osm-w90000001');
+    assert.equal(kasumi?.name, 'Kasumigaseki Country Club');
+    assert.equal(kasumi?.prices[0]?.amount, 180);
+
     const detail = await getGolf('osm-w90000002');
     assert.equal(detail?.name, 'Leopard Creek Country Club');
     assert.equal(overpassCalled, false, 'getGolf ne doit pas appeler Overpass pour un parcours présent dans world_golfs');
+
+    // Temps réel branché directement depuis world_golfs.booking_url !
+    const avail = await availability({ ids: ['osm-w90000003'], date: '2099-07-10', from: '08:00', to: '12:00', players: 2, holes: 18 });
+    assert.equal(avail['osm-w90000003'].status, 'available');
+    assert.equal((avail['osm-w90000003'] as { minPrice: number }).minPrice, 95);
   } finally {
     globalThis.fetch = realFetch;
   }
@@ -93,12 +136,14 @@ test('répertoire mondial (world_golfs) : import idempotent, recherche instantan
   const hits = await searchGolfsByName('kasumigaseki', 'fr', 5);
   assert.ok(hits.some((h) => h.label === 'Kasumigaseki Country Club' && h.kind === 'golf_course'));
 
-  // Rapport de couverture par pays
+  // Rapport de couverture par pays (inclut les golfs enrichis de world_golfs : prix + live)
   const rep = await coverageReport();
   assert.ok(rep.world.golfs >= 3);
   const jp = rep.countries.find((c) => c.country === 'JP');
+  const de = rep.countries.find((c) => c.country === 'DE');
   const za = rep.countries.find((c) => c.country === 'ZA');
-  assert.ok(jp && jp.worldGolfs >= 1);
+  assert.ok(jp && jp.worldGolfs >= 1 && jp.withPrice >= 1);
+  assert.ok(de && de.worldGolfs >= 1 && de.live >= 1 && de.withPrice >= 1);
   assert.ok(za && za.worldGolfs >= 1);
 
   // Nettoyage pour ne pas polluer d'éventuels tests suivants dans le même processus

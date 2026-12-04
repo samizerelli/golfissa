@@ -15,6 +15,7 @@ import { hasWorldGolfs, worldGolfById, worldGolfsInBox } from '../db/worldGolfs.
 import { cacheSet } from '../lib/cache.ts';
 import { haversineKm, round } from '../lib/geo.ts';
 import { toLatinName } from '../lib/latin.ts';
+import { isPlausiblePrice } from '../lib/priceBounds.ts';
 import { googleGolfsAround, hasLatin, matchGooglePlace, type GoogleGolfPlace } from './googlePlaces.ts';
 import { golfById, golfsAround, isNonGolfVenue, parseOsmId, type OsmGolf } from './osm.ts';
 import { latestCommunityPrices } from './paidPrices.ts';
@@ -62,11 +63,7 @@ function selectAutoPrices(findings: PriceFinding[]): PriceRow[] {
   for (const f of findings) {
     if (!f.suggested) continue;
     if (f.category !== 'green_fee_18' && f.category !== 'green_fee_9' && f.category !== 'twilight') continue;
-    // Bornes en euros, mises à l'échelle (AED ≈ 4, MAD ≈ 11, THB ≈ 35 pour 1 €)
-    const scale = f.currency === 'MUR' ? 50 : f.currency === 'THB' ? 35 : f.currency === 'MAD' ? 11 : f.currency === 'AED' ? 4 : 1;
-    const min = (f.category === 'green_fee_9' ? 10 : 15) * scale;
-    const max = (f.category === 'green_fee_9' ? 300 : 600) * scale;
-    if (f.amount < min || f.amount > max) continue;
+    if (!isPlausiblePrice(f.amount, f.currency, f.category)) continue;
     const key = `${f.category}|${f.dayType}|${f.season}`;
     const existing = buckets.get(key);
     if (!existing || f.amount < existing.amount) {
@@ -287,6 +284,7 @@ function merge(
 ): GolfSummary {
   const pick = <T>(a: T | null | undefined, b: T | null | undefined) => (a ?? b ?? null) as T | null;
   const photos = json<string[]>(row?.photos, []);
+  const mergedPrices = prices.length ? prices : (osm?.prices ?? []);
   return {
     id: row?.id ?? osm!.id,
     name: pick(row?.name, osm?.name) ?? '',
@@ -298,14 +296,14 @@ function merge(
     phone: pick(row?.phone, osm?.phone),
     email: pick(row?.email, osm?.email),
     website: pick(row?.website, osm?.website),
-    bookingUrl: row?.booking_url ?? null,
-    pricingUrl: row?.pricing_url ?? null,
+    bookingUrl: row?.booking_url ?? osm?.bookingUrl ?? null,
+    pricingUrl: row?.pricing_url ?? osm?.pricingUrl ?? null,
     address: pick(row?.address, osm?.address),
     openingHours: pick(row?.opening_hours, osm?.openingHours),
     rating: rating ?? (row?.web_rating != null ? { average: round(row.web_rating, 1), count: 0, source: row.web_rating_source ?? 'Web' } : null),
-    prices,
-    priceReliability: prices.length ? ((row?.price_reliability as GolfSummary['priceReliability']) ?? 'indicative') : 'unknown',
-    priceUpdatedAt: row?.price_updated_at ?? null,
+    prices: mergedPrices,
+    priceReliability: mergedPrices.length ? ((row?.price_reliability as GolfSummary['priceReliability']) ?? 'indicative') : 'unknown',
+    priceUpdatedAt: row?.price_updated_at ?? osm?.priceUpdatedAt ?? null,
     highSeasonMonths: json<number[]>(row?.high_season_months, []),
     offers: json(row?.offers, []),
     services: json(row?.services, {}),

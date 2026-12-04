@@ -483,6 +483,17 @@ CREATE INDEX IF NOT EXISTS world_golfs_name_lower ON world_golfs (LOWER(name));
 CREATE INDEX IF NOT EXISTS golfs_geo_all ON golfs (lat, lon) WHERE lat IS NOT NULL AND lon IS NOT NULL;
 `,
   },
+  {
+    id: 23,
+    name: 'répertoire mondial enrichi : moteurs de réservation temps réel et grilles tarifaires officielles',
+    sql: `
+ALTER TABLE world_golfs ADD COLUMN IF NOT EXISTS booking_url TEXT;
+ALTER TABLE world_golfs ADD COLUMN IF NOT EXISTS pricing_url TEXT;
+ALTER TABLE world_golfs ADD COLUMN IF NOT EXISTS price_updated_at TEXT;
+ALTER TABLE world_golfs ADD COLUMN IF NOT EXISTS prices TEXT NOT NULL DEFAULT '[]';
+CREATE INDEX IF NOT EXISTS world_golfs_booking ON world_golfs (booking_url) WHERE booking_url IS NOT NULL;
+`,
+  },
 ];
 
 interface MigDriver {

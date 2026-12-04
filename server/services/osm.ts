@@ -1,3 +1,4 @@
+import type { PriceRow } from '../../shared/types.ts';
 import { config } from '../config.ts';
 import { cached, cacheGet, cacheSet } from '../lib/cache.ts';
 import { fetchJson, UpstreamError } from '../lib/http.ts';
@@ -14,6 +15,10 @@ export interface OsmGolf {
   phone: string | null;
   email: string | null;
   website: string | null;
+  bookingUrl?: string | null;
+  pricingUrl?: string | null;
+  priceUpdatedAt?: string | null;
+  prices?: PriceRow[];
   address: string | null;
   openingHours: string | null;
   photo: string | null;

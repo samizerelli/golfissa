@@ -25,8 +25,10 @@ function maybeTriggerWorldSync(origin: string, waitUntil?: (p: Promise<unknown>)
   if (secret.length < 16) return;
   worldSyncTriggered = true;
   const job = (async () => {
-    const { hasWorldGolfs } = await import('../../server/db/worldGolfs.ts');
-    if (await hasWorldGolfs()) return;
+    const { db } = await import('../../server/db/index.ts');
+    const { WORLD_DATA_VERSION, hasWorldGolfs } = await import('../../server/db/worldGolfs.ts');
+    const ver = await db.get<{ value: string }>('SELECT value FROM api_cache WHERE key = ?', 'world:version');
+    if (ver?.value === WORLD_DATA_VERSION && (await hasWorldGolfs())) return;
     const key = crypto.createHash('sha256').update(`golfissa-world-sync:${secret}`).digest('hex');
     await fetch(`${origin}/.netlify/functions/sync-world`, {
       method: 'POST',

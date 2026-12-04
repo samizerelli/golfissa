@@ -56,3 +56,17 @@ test('tarifs : libellé, montant, catégorie et saison', () => {
 test('tarifs : montants hors plage ou sans libellé ignorés', () => {
   assert.equal(findPrices('€ 2 | 25000 €', 'https://x.golf/').length, 0);
 });
+
+test('tarifs : tableaux HTML (<td>Libellé</td><td>Prix</td> séparés par |)', () => {
+  const tableText = 'Visitor Green Fees | 18 Holes Weekday | £65 | 9 Holes Weekday | £38 | Junior 18 Holes | £20';
+  const found = findPrices(tableText, 'https://example-club.co.uk/green-fees');
+  const suggested = found.filter((x) => x.suggested);
+  assert.deepEqual(
+    suggested.map((x) => [x.category, x.amount, x.currency]),
+    [
+      ['green_fee_18', 65, 'GBP'],
+      ['green_fee_9', 38, 'GBP'],
+    ],
+  );
+  assert.equal(found.find((x) => x.amount === 20)?.suggested, false);
+});

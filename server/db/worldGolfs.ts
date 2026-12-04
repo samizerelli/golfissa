@@ -10,10 +10,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import type { PlaceSuggestion } from '../../shared/types.ts';
+import type { PlaceSuggestion, PriceRow } from '../../shared/types.ts';
 import { config } from '../config.ts';
 import { parseOsmId, type OsmGolf } from '../services/osm.ts';
 import { db } from './index.ts';
+
+/** Incrémenter à chaque mise à jour majeure de `public/data/world-golfs.ndjson.gz` pour déclencher la resynchro auto en production. */
+export const WORLD_DATA_VERSION = 'world-2026-12-04-v2';
 
 export interface WorldGolfRecord {
   id: string;
@@ -26,6 +29,10 @@ export interface WorldGolfRecord {
   phone: string | null;
   email: string | null;
   website: string | null;
+  bookingUrl?: string | null;
+  pricingUrl?: string | null;
+  priceUpdatedAt?: string | null;
+  prices?: PriceRow[];
   address: string | null;
   openingHours: string | null;
   photo: string | null;
@@ -42,12 +49,26 @@ interface WorldGolfRow {
   phone: string | null;
   email: string | null;
   website: string | null;
+  booking_url: string | null;
+  pricing_url: string | null;
+  price_updated_at: string | null;
+  prices: string | null;
   address: string | null;
   opening_hours: string | null;
   photo: string | null;
 }
 
 const OSM_URL_TYPE = { node: 'node', way: 'way', relation: 'relation' } as const;
+
+function parsePricesJson(raw: string | null | undefined): PriceRow[] {
+  if (!raw || raw === '[]') return [];
+  try {
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? (arr as PriceRow[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 function rowToOsmGolf(r: WorldGolfRow): OsmGolf {
   const parsed = parseOsmId(r.id);
@@ -62,6 +83,10 @@ function rowToOsmGolf(r: WorldGolfRow): OsmGolf {
     phone: r.phone,
     email: r.email,
     website: r.website,
+    bookingUrl: r.booking_url ?? null,
+    pricingUrl: r.pricing_url ?? null,
+    priceUpdatedAt: r.price_updated_at ?? null,
+    prices: parsePricesJson(r.prices),
     address: r.address,
     openingHours: r.opening_hours,
     photo: r.photo,
@@ -89,20 +114,22 @@ export async function hasWorldGolfs(): Promise<boolean> {
   return val;
 }
 
+const WORLD_COLS = 'id, name, lat, lon, country, holes, par, phone, email, website, booking_url, pricing_url, price_updated_at, prices, address, opening_hours, photo';
+
 /** Tous les parcours du répertoire mondial dans une boîte géographique (index `world_golfs_geo`). */
 export async function worldGolfsInBox(minLat: number, maxLat: number, minLon: number, maxLon: number): Promise<OsmGolf[]> {
   // Gère aussi le passage de l'antiméridien (ex. Fidji / Pacifique)
   const rows =
     minLon >= -180 && maxLon <= 180
       ? await db.all<WorldGolfRow>(
-          'SELECT id, name, lat, lon, country, holes, par, phone, email, website, address, opening_hours, photo FROM world_golfs WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? LIMIT 600',
+          `SELECT ${WORLD_COLS} FROM world_golfs WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? LIMIT 600`,
           minLat,
           maxLat,
           minLon,
           maxLon,
         )
       : await db.all<WorldGolfRow>(
-          'SELECT id, name, lat, lon, country, holes, par, phone, email, website, address, opening_hours, photo FROM world_golfs WHERE lat BETWEEN ? AND ? AND (lon >= ? OR lon <= ?) LIMIT 600',
+          `SELECT ${WORLD_COLS} FROM world_golfs WHERE lat BETWEEN ? AND ? AND (lon >= ? OR lon <= ?) LIMIT 600`,
           minLat,
           maxLat,
           minLon < -180 ? minLon + 360 : minLon,
@@ -113,10 +140,7 @@ export async function worldGolfsInBox(minLat: number, maxLat: number, minLon: nu
 
 /** Lecture directe d'un parcours mondial par identifiant OSM (évite un appel Overpass). */
 export async function worldGolfById(id: string): Promise<OsmGolf | null> {
-  const row = await db.get<WorldGolfRow>(
-    'SELECT id, name, lat, lon, country, holes, par, phone, email, website, address, opening_hours, photo FROM world_golfs WHERE id = ?',
-    id,
-  );
+  const row = await db.get<WorldGolfRow>(`SELECT ${WORLD_COLS} FROM world_golfs WHERE id = ?`, id);
   return row ? rowToOsmGolf(row) : null;
 }
 
@@ -179,11 +203,11 @@ export async function searchGolfsByName(query: string, lang = 'fr', limit = 4): 
   return out;
 }
 
-/** Importe un lot de fiches mondiales en base (upsert idempotent par tranches de 400 lignes). */
+/** Importe un lot de fiches mondiales en base (upsert idempotent par tranches de 300 lignes). */
 export async function importWorldBatch(records: WorldGolfRecord[]): Promise<number> {
   if (!records.length) return 0;
-  const CHUNK = 400;
-  const tuple = '(?,?,?,?,?,?,?,?,?,?,?,?,?,now())';
+  const CHUNK = 300;
+  const tuple = '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,now())';
   await db.tx(async () => {
     for (let i = 0; i < records.length; i += CHUNK) {
       const slice = records.slice(i, i + CHUNK);
@@ -200,18 +224,24 @@ export async function importWorldBatch(records: WorldGolfRecord[]): Promise<numb
           g.phone ?? null,
           g.email ?? null,
           g.website ?? null,
+          g.bookingUrl ?? null,
+          g.pricingUrl ?? null,
+          g.priceUpdatedAt ?? null,
+          JSON.stringify(g.prices ?? []),
           g.address ?? null,
           g.openingHours ?? null,
           g.photo ?? null,
         );
       }
       await db.run(
-        `INSERT INTO world_golfs (id, name, lat, lon, country, holes, par, phone, email, website, address, opening_hours, photo, updated_at)
+        `INSERT INTO world_golfs (id, name, lat, lon, country, holes, par, phone, email, website, booking_url, pricing_url, price_updated_at, prices, address, opening_hours, photo, updated_at)
          VALUES ${slice.map(() => tuple).join(',')}
          ON CONFLICT (id) DO UPDATE SET
            name=excluded.name, lat=excluded.lat, lon=excluded.lon, country=excluded.country,
            holes=excluded.holes, par=excluded.par, phone=excluded.phone, email=excluded.email,
-           website=excluded.website, address=excluded.address, opening_hours=excluded.opening_hours,
+           website=excluded.website, booking_url=excluded.booking_url, pricing_url=excluded.pricing_url,
+           price_updated_at=excluded.price_updated_at, prices=excluded.prices,
+           address=excluded.address, opening_hours=excluded.opening_hours,
            photo=excluded.photo, updated_at=now()`,
         ...params,
       );

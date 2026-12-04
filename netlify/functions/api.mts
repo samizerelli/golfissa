@@ -6,6 +6,7 @@
  * Base de données : Netlify Database (Postgres managé, NETLIFY_DB_URL fournie par Netlify).
  * Chaque requête dispose d'environ 10 s : les délais OpenStreetMap sont raccourcis.
  */
+import crypto from 'node:crypto';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 
@@ -16,6 +17,28 @@ process.env.NOMINATIM_MAX_PAGES ??= '2';
 process.env.EXTRACT_BUDGET_MS ??= '7000';
 
 let base: Promise<string> | null = null;
+let worldSyncTriggered = false;
+
+function maybeTriggerWorldSync(origin: string, waitUntil?: (p: Promise<unknown>) => void) {
+  if (worldSyncTriggered) return;
+  const secret = process.env.ADMIN_SESSION_SECRET || process.env.AUTH_SECRET || '';
+  if (secret.length < 16) return;
+  worldSyncTriggered = true;
+  const job = (async () => {
+    const { hasWorldGolfs } = await import('../../server/db/worldGolfs.ts');
+    if (await hasWorldGolfs()) return;
+    const key = crypto.createHash('sha256').update(`golfissa-world-sync:${secret}`).digest('hex');
+    await fetch(`${origin}/.netlify/functions/sync-world`, {
+      method: 'POST',
+      headers: { 'x-internal-key': key },
+      signal: AbortSignal.timeout(2500),
+    }).catch(() => {
+      worldSyncTriggered = false;
+    });
+  })();
+  if (waitUntil) waitUntil(job);
+  return job;
+}
 
 async function start() {
   const { createApp } = await import('../../server/app.ts');
@@ -30,18 +53,21 @@ async function start() {
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
 
-export default async (req: Request, context: { ip?: string }) => {
+export default async (req: Request, context: { ip?: string; waitUntil?: (p: Promise<unknown>) => void }) => {
   base ??= start().catch((e) => {
     base = null;
     throw e;
   });
   const url = new URL(req.url);
+  const target = await base;
+  const syncJob = maybeTriggerWorldSync(`${url.protocol}//${url.host}`, context.waitUntil);
+  if (syncJob && !context.waitUntil) await syncJob;
   const headers = new Headers(req.headers);
   headers.delete('host');
   headers.set('x-forwarded-host', url.host);
   headers.set('x-forwarded-proto', url.protocol.replace(':', ''));
   if (context.ip) headers.set('x-forwarded-for', context.ip);
-  const res = await fetch(`${await base}${url.pathname}${url.search}`, {
+  const res = await fetch(`${target}${url.pathname}${url.search}`, {
     method: req.method,
     headers,
     body: ['GET', 'HEAD'].includes(req.method) ? undefined : await req.arrayBuffer(),

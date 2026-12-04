@@ -9,6 +9,7 @@ import { deleteGolf, deleteReview, getEditable, getGolf, getReviews, listCurated
 import { extractFromSite } from '../services/siteExtract.ts';
 import { pushTest } from '../services/push.ts';
 import { coverageReport } from '../services/coverage.ts';
+import { importWorldBatch, loadWorldDataset, worldSummary } from '../db/worldGolfs.ts';
 
 export const adminRouter = Router();
 
@@ -225,6 +226,26 @@ function buildFilter(alias: string, since: string | null, platform: 'web' | 'ios
 }
 
 adminRouter.get('/stats/coverage', async (_req, res) => res.json(await coverageReport()));
+
+/** Synchronisation par tranches (compatible timeout Netlify 10 s) du répertoire mondial compressé vers `world_golfs`. */
+adminRouter.post('/world/sync', async (req, res) => {
+  try {
+    const offset = Math.max(0, Math.floor(Number(req.body?.offset ?? 0) || 0));
+    const limit = Math.min(8000, Math.max(500, Math.floor(Number(req.body?.limit ?? 4000) || 4000)));
+    const host = req.get('x-forwarded-host') || req.get('host');
+    const proto = req.get('x-forwarded-proto') || req.protocol || 'https';
+    const origin = host ? `${proto}://${host}` : undefined;
+    const all = await loadWorldDataset(origin);
+    const slice = all.slice(offset, offset + limit);
+    const imported = await importWorldBatch(slice);
+    const nextOffset = offset + imported;
+    const done = nextOffset >= all.length;
+    const summary = done ? await worldSummary() : null;
+    res.json({ total: all.length, imported, nextOffset, done, summary });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
 
 adminRouter.get('/stats/overview', async (req, res) => {
   const since = statsSince(req.query.days);

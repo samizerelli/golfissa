@@ -282,10 +282,21 @@ export interface AdminCoverageRegion {
   stale: number;
 }
 
+export interface AdminCoverageCountry {
+  country: string;
+  worldGolfs: number;
+  withWebsite: number;
+  golfs: number;
+  withPrice: number;
+  live: number;
+}
+
 export interface AdminCoverage {
   generatedAt: string;
   totals: { golfs: number; withPrice: number; bookingLink: number; live: number; regions: number; stale: number };
   regions: AdminCoverageRegion[];
+  world: { golfs: number; countries: number; withWebsite: number; updatedAt: string | null };
+  countries: AdminCoverageCountry[];
   osmSurveyDate: string;
   engineDefs: { id: string; label: string; live: boolean }[];
   platformDefs: { id: string; label: string }[];
@@ -599,6 +610,11 @@ export const api = {
     bookingStats: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
       request<AdminBookingStats>(`/admin/stats/bookings?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`),
     coverage: () => request<AdminCoverage>('/admin/stats/coverage'),
+    syncWorldChunk: (offset: number, limit = 4000) =>
+      request<{ total: number; imported: number; nextOffset: number; done: boolean; summary: { golfs: number; countries: number; withWebsite: number; updatedAt: string | null } | null }>(
+        '/admin/world/sync',
+        { method: 'POST', body: JSON.stringify({ offset, limit }) },
+      ),
     bookingStatsCsvUrl: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
       `${BASE}/admin/stats/bookings.csv?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`,
   },

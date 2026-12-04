@@ -457,6 +457,32 @@ CREATE TABLE IF NOT EXISTS club_claim_tokens (
 CREATE INDEX IF NOT EXISTS club_claim_tokens_golf ON club_claim_tokens(golf_id, created_at DESC);
 `,
   },
+  {
+    id: 22,
+    name: 'répertoire mondial des parcours de golf (198 pays, index géo et recherche par nom)',
+    sql: `
+CREATE TABLE IF NOT EXISTS world_golfs (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  lat DOUBLE PRECISION NOT NULL,
+  lon DOUBLE PRECISION NOT NULL,
+  country TEXT,
+  holes INTEGER,
+  par INTEGER,
+  phone TEXT,
+  email TEXT,
+  website TEXT,
+  address TEXT,
+  opening_hours TEXT,
+  photo TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS world_golfs_geo ON world_golfs (lat, lon);
+CREATE INDEX IF NOT EXISTS world_golfs_country ON world_golfs (country) WHERE country IS NOT NULL;
+CREATE INDEX IF NOT EXISTS world_golfs_name_lower ON world_golfs (LOWER(name));
+CREATE INDEX IF NOT EXISTS golfs_geo_all ON golfs (lat, lon) WHERE lat IS NOT NULL AND lon IS NOT NULL;
+`,
+  },
 ];
 
 interface MigDriver {

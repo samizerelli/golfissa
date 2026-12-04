@@ -1,10 +1,21 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Map as MapIcon, RefreshCw } from 'lucide-react';
+import { Globe, Map as MapIcon, RefreshCw } from 'lucide-react';
 import { Button, cx, Notice } from '../../components/ui';
 import { api } from '../../lib/api';
 
 function flag(code: string) {
   return /^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...[...code].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '🌍';
+}
+
+const countryDisplay = typeof Intl !== 'undefined' && 'DisplayNames' in Intl ? new Intl.DisplayNames(['fr'], { type: 'region' }) : null;
+function countryLabel(code: string) {
+  if (!/^[A-Z]{2}$/.test(code)) return code;
+  try {
+    return countryDisplay?.of(code) ?? code;
+  } catch {
+    return code;
+  }
 }
 
 /** Pourcentage à une décimale, à la française (ex. 98,7 %) */
@@ -42,9 +53,35 @@ function Kpi({ label, value, sub }: { label: string; value: string | number; sub
   );
 }
 
-/** Onglet « Couverture » : golfs avec prix, liens de réservation et temps réel, par région */
+/** Onglet « Couverture » : golfs avec prix, liens de réservation et temps réel, par région et par pays */
 export function AdminCoverage() {
   const q = useQuery({ queryKey: ['admin-coverage'], queryFn: () => api.admin.coverage(), staleTime: 60_000 });
+  const [countrySearch, setCountrySearch] = useState('');
+  const [showAllCountries, setShowAllCountries] = useState(false);
+  const [syncState, setSyncState] = useState<{ running: boolean; imported: number; total: number; error: string | null }>({
+    running: false,
+    imported: 0,
+    total: 0,
+    error: null,
+  });
+
+  async function syncWorld() {
+    setSyncState({ running: true, imported: 0, total: 0, error: null });
+    try {
+      let offset = 0;
+      let done = false;
+      while (!done) {
+        const res = await api.admin.syncWorldChunk(offset, 4000);
+        offset = res.nextOffset;
+        done = res.done;
+        setSyncState({ running: !done, imported: Math.min(offset, res.total), total: res.total, error: null });
+      }
+      await q.refetch();
+    } catch (e) {
+      setSyncState((s) => ({ ...s, running: false, error: (e as Error).message || 'Erreur de synchronisation' }));
+    }
+  }
+
   const c = q.data;
   if (q.isLoading) return <div className="skeleton h-48 w-full rounded-[24px]" aria-hidden />;
   if (q.error || !c) return <Notice tone="error">Impossible de charger la couverture.</Notice>;
@@ -64,23 +101,48 @@ export function AdminCoverage() {
   const platforms = c.platformDefs.filter((p) => totalOf('platforms', p.id) > 0);
   const absent = [...c.engineDefs.filter((e) => e.id !== 'none' && totalOf('engines', e.id) === 0), ...c.platformDefs.filter((p) => totalOf('platforms', p.id) === 0)].map((e) => e.label);
 
+  const world = c.world ?? { golfs: 0, countries: 0, withWebsite: 0, updatedAt: null };
+  const allCountries = c.countries ?? [];
+  const normFilter = countrySearch.trim().toLowerCase();
+  const filteredCountries = normFilter
+    ? allCountries.filter((x) => x.country.toLowerCase().includes(normFilter) || countryLabel(x.country).toLowerCase().includes(normFilter))
+    : showAllCountries
+      ? allCountries
+      : allCountries.slice(0, 30);
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted">
-          Données de la base en ligne (fiches relevées et modifiées dans l’admin) · indépendant de la période et de la plateforme · calculé le{' '}
+          Données de la base en ligne (fiches relevées et répertoire mondial) · indépendant de la période et de la plateforme · calculé le{' '}
           {new Date(c.generatedAt).toLocaleString('fr-FR')}
         </p>
-        <Button size="sm" variant="secondary" onClick={() => void q.refetch()} disabled={q.isFetching}>
-          <RefreshCw className={cx('size-4', q.isFetching && 'animate-spin')} aria-hidden /> Recalculer
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="secondary" onClick={() => void syncWorld()} disabled={syncState.running}>
+            <Globe className={cx('size-4', syncState.running && 'animate-spin')} aria-hidden />{' '}
+            {syncState.running
+              ? `Synchro monde (${syncState.imported.toLocaleString('fr-FR')}${syncState.total ? ` / ${syncState.total.toLocaleString('fr-FR')}` : ''}…)`
+              : world.golfs > 0
+                ? 'Actualiser le répertoire mondial'
+                : 'Importer le répertoire mondial'}
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => void q.refetch()} disabled={q.isFetching}>
+            <RefreshCw className={cx('size-4', q.isFetching && 'animate-spin')} aria-hidden /> Recalculer
+          </Button>
+        </div>
       </div>
+      {syncState.error && <Notice tone="error">{syncState.error}</Notice>}
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <Kpi label="Golfs relevés" value={c.totals.golfs} sub={`${c.totals.regions} régions suivies`} />
-        <Kpi label="Avec prix" value={c.totals.withPrice} sub={pct(c.totals.withPrice, c.totals.golfs)} />
-        <Kpi label="Lien de réservation" value={c.totals.bookingLink} sub={pct(c.totals.bookingLink, c.totals.golfs)} />
-        <Kpi label="Temps réel" value={c.totals.live} sub="prix + créneaux du jour" />
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
+        <Kpi
+          label="Répertoire mondial"
+          value={world.golfs.toLocaleString('fr-FR')}
+          sub={world.countries ? `${world.countries} pays · ${world.withWebsite.toLocaleString('fr-FR')} sites` : 'non synchronisé'}
+        />
+        <Kpi label="Golfs relevés" value={c.totals.golfs.toLocaleString('fr-FR')} sub={`${c.totals.regions} régions suivies`} />
+        <Kpi label="Avec prix" value={c.totals.withPrice.toLocaleString('fr-FR')} sub={pct(c.totals.withPrice, c.totals.golfs)} />
+        <Kpi label="Lien de réservation" value={c.totals.bookingLink.toLocaleString('fr-FR')} sub={pct(c.totals.bookingLink, c.totals.golfs)} />
+        <Kpi label="Temps réel" value={c.totals.live.toLocaleString('fr-FR')} sub="prix + créneaux du jour" />
         <Kpi label="À relever" value={c.totals.stale} sub="relevé > 6 mois ou non daté" />
         <Kpi label="Relevés auto (sites)" value={c.autoScans.withPrice} sub={`avec prix sur ${c.autoScans.scanned} sites lus`} />
       </section>
@@ -272,6 +334,69 @@ export function AdminCoverage() {
             Aussi reconnus, mais aucun golf relevé pour l’instant : {absent.join(', ')}. « Moteur propre du club » : moteur maison du club (ex. book.pestanagolf.com).
             « Golfmanager eu./uk. » : clubs hébergés sur une adresse partagée qui interdit les robots, donc jamais interrogés en temps réel.
           </p>
+        )}
+      </section>
+
+      <section className="glass glass-rounded space-y-3 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-semibold">
+              <Globe className="size-4 text-muted" aria-hidden /> Couverture mondiale par pays ({allCountries.length} pays)
+            </h2>
+            <p className="mt-1 text-xs text-muted">
+              Tous les pays ayant au moins un parcours répertorié dans la base mondiale (OpenStreetMap ODbL) ou une fiche vérifiée GolFissa.
+            </p>
+          </div>
+          <input
+            type="search"
+            value={countrySearch}
+            onChange={(e) => setCountrySearch(e.target.value)}
+            placeholder="Filtrer un pays (ex. Japon, FR, US…)"
+            className="rounded-xl border border-line bg-surface/80 px-3 py-1.5 text-sm outline-none focus:border-fairway-500"
+          />
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-b border-line text-left text-xs text-muted">
+              <tr>
+                <th className="py-1.5 pr-3">Pays</th>
+                <th className="px-2 py-1.5 text-right">Répertoriés (monde)</th>
+                <th className="px-2 py-1.5 text-right">Avec site web</th>
+                <th className="px-2 py-1.5 text-right">Fiches relevées</th>
+                <th className="px-2 py-1.5 text-right">Avec prix</th>
+                <th className="px-2 py-1.5 text-right">Temps réel</th>
+                <th className="py-1.5 pl-2 text-right">Couverture prix</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line tabular-nums">
+              {filteredCountries.map((row) => {
+                const denom = row.worldGolfs || row.golfs;
+                return (
+                  <tr key={row.country} className={cx(row.golfs === 0 && 'text-muted')}>
+                    <td className="py-2 pr-3 font-medium">
+                      {flag(row.country)} {countryLabel(row.country)}{' '}
+                      <span className="text-xs text-muted">({row.country})</span>
+                    </td>
+                    <td className="px-2 py-2 text-right">{row.worldGolfs ? row.worldGolfs.toLocaleString('fr-FR') : '—'}</td>
+                    <td className="px-2 py-2 text-right">{row.withWebsite ? row.withWebsite.toLocaleString('fr-FR') : '—'}</td>
+                    <td className="px-2 py-2 text-right font-semibold">{row.golfs ? row.golfs.toLocaleString('fr-FR') : '0'}</td>
+                    <td className="px-2 py-2 text-right">{row.withPrice ? row.withPrice.toLocaleString('fr-FR') : '0'}</td>
+                    <td className={cx('px-2 py-2 text-right', row.live > 0 && 'font-semibold text-fairway-700 dark:text-fairway-300')}>
+                      {row.live ? row.live.toLocaleString('fr-FR') : '0'}
+                    </td>
+                    <td className="py-2 pl-2 text-right whitespace-nowrap">{denom ? pct(row.withPrice, denom) : '—'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {!normFilter && allCountries.length > 30 && (
+          <div className="pt-1">
+            <Button size="sm" variant="secondary" onClick={() => setShowAllCountries((v) => !v)}>
+              {showAllCountries ? 'Afficher le top 30' : `Afficher tous les ${allCountries.length} pays`}
+            </Button>
+          </div>
         )}
       </section>
     </div>

@@ -11,6 +11,7 @@ import type {
 } from '../../shared/types.ts';
 import { config } from '../config.ts';
 import { db } from '../db/index.ts';
+import { hasWorldGolfs, worldGolfById, worldGolfsInBox } from '../db/worldGolfs.ts';
 import { cacheSet } from '../lib/cache.ts';
 import { haversineKm, round } from '../lib/geo.ts';
 import { toLatinName } from '../lib/latin.ts';
@@ -317,15 +318,23 @@ function merge(
 }
 
 export async function searchGolfs(lat: number, lon: number, radiusKm: number): Promise<GolfsResponse> {
+  const dLat = radiusKm / 111;
+  const dLon = radiusKm / (111 * Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
+
   let osm: OsmGolf[] = [];
   let stale = false;
   let osmUnavailable = false;
-  try {
-    const res = await golfsAround(lat, lon, radiusKm);
-    osm = res.value;
-    stale = res.stale;
-  } catch {
-    osmUnavailable = true;
+  if (await hasWorldGolfs()) {
+    // Répertoire mondial déjà en base Postgres (~38 000 parcours · 198 pays) : lecture instantanée sans appel Overpass
+    osm = await worldGolfsInBox(lat - dLat, lat + dLat, lon - dLon, lon + dLon);
+  } else {
+    try {
+      const res = await golfsAround(lat, lon, radiusKm);
+      osm = res.value;
+      stale = res.stale;
+    } catch {
+      osmUnavailable = true;
+    }
   }
 
   osm = osm.filter((g) => haversineKm(lat, lon, g.lat, g.lon) <= radiusKm);
@@ -355,9 +364,7 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
     (g) => !(g.name && !g.website && !g.phone && generic(g.name) && kept.some((k) => k !== g && k.website && haversineKm(k.lat, k.lon, g.lat, g.lon) < 3)),
   );
 
-  // Golfs saisis manuellement (démo ou ajouts) dans la zone : recherche par boîte englobante
-  const dLat = radiusKm / 111;
-  const dLon = radiusKm / (111 * Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
+  // Golfs saisis manuellement (démo ou fiches vérifiées) dans la zone : recherche par boîte englobante
   const manual = (
     await db.all<GolfRow>(
       `SELECT * FROM golfs WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? ${config.showDemo ? '' : 'AND is_demo = 0'}`,
@@ -466,10 +473,13 @@ export async function getGolf(id: string): Promise<GolfDetail | null> {
   if (row?.is_demo && !config.showDemo) return null;
   let osm: OsmGolf | null = null;
   if (parseOsmId(id)) {
-    try {
-      osm = await golfById(id);
-    } catch (err) {
-      if (!row) throw err;
+    osm = await worldGolfById(id);
+    if (!osm) {
+      try {
+        osm = await golfById(id);
+      } catch (err) {
+        if (!row) throw err;
+      }
     }
   }
   if (!osm && (!row || row.lat == null)) return null;

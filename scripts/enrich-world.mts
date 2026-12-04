@@ -20,7 +20,7 @@ import { isLiveBookingUrl } from '../shared/engines.ts';
 const WORLD = 'public/data/world-golfs.ndjson.gz';
 const [mode, outPath, countriesArg, parArg] = process.argv.slice(2);
 if (!mode || !outPath) {
-  console.error('Usage : enrich-world.mts scan|merge <resultats.jsonl> [pays] [parallélisme]');
+  console.error('Usage : enrich-world.mts scan|merge|clean <resultats.jsonl|-> [pays] [parallélisme]');
   process.exit(1);
 }
 
@@ -59,7 +59,7 @@ const BOUNDS: Record<string, [number, number]> = { USD: [15, 1000], GBP: [10, 45
 const GOLF_LABEL = /hole|green|fee|visitor|round|guest|affiliate|non[- ]?member|standard|adult|weekday|weekend|twilight|rate|social|casual|public|resident|18|nine|eighteen/i;
 /** Location de matériel, cotisations, cours, restauration… : jamais un green-fee */
 const NOT_GREEN_FEE =
-  /trundler|trolley|cart|buggy|hire|rental|locker|club(?:s)? hire|ball|range|lesson|coach|membership|subscription|annual|joining|levy|voucher|gift|food|drink|meal|lunch|dinner|bar\b|room|lodg|accommodation|stay|package|junior|student|tertiary|senior|child|kids|enthusiast|loyal|frequent|played here|seater|\bclubs?\b|\bGC\b|reciprocal|under \d|u\d\d\b|(?<!non[- ]?)affiliat|member(?!s? of the public)(?<!non[- ]?member)/i;
+  /trundler|trolley|cart|buggy|hire|rental|locker|club(?:s)? hire|ball|range|lesson|coach|membership|subscription|annual|joining|levy|voucher|gift|food|drink|meal|lunch|dinner|bar\b|room|lodg|accommodation|stay|package|junior|student|tertiary|senior|pensioner|concession|disc golf|footgolf|foot golf|mini ?golf|rider|2nd 9|second (?:9|nine)|replay|child|kids|enthusiast|loyal|frequent|played here|seater|\bclubs?\b|\bGC\b|reciprocal|under \d|u\d\d\b|(?<!non[- ]?)affiliat|member(?!s? of the public)(?<!non[- ]?member)/i;
 /** Site piraté ou publicité (casino, paris…) : aucun prix de ce site n'est retenu */
 const SPAM = /casino|slot|betting|poker|jackpot|bonus|viagra|crypto|loan/i;
 /** Parcours de 3, 6, 11, 12… trous, ou « back 9 » : ni un 18 ni un 9 trous classique ; repas inclus : pas un green-fee seul */
@@ -178,5 +178,37 @@ if (mode === 'merge') {
   }
   fs.writeFileSync(WORLD, zlib.gzipSync(world.map((w) => JSON.stringify(w)).join('\n') + '\n', { level: 9 }));
   console.log(`Fusion : +${addedPrices} golfs avec prix · +${addedLinks} liens de réservation (dont ${addedLive} temps réel)`);
+  process.exit(0);
+}
+
+// Nettoyage : réapplique les filtres de libellé, de devise et de bornes à tous les prix déjà présents dans le répertoire
+if (mode === 'clean') {
+  const world = readWorld();
+  let removedPrices = 0;
+  let lostAll = 0;
+  for (const w of world) {
+    // Filtres de libellé rédigés en anglais : uniquement les pays anglophones
+    if (!w.prices?.length || !LOCAL_CURRENCY[w.country]) continue;
+    const want = LOCAL_CURRENCY[w.country];
+    const before = w.prices.length;
+    let kept: Price[] = w.prices.filter((p: Price) => {
+      if (!['green_fee_18', 'green_fee_9', 'twilight'].includes(p.category)) return true;
+      const [lo, hi] = BOUNDS[p.currency] ?? [0, Infinity];
+      if (p.amount < lo || p.amount > hi) return false;
+      if (want && p.currency !== want) return false;
+      return keepNote(p) && !SPAM.test(p.note ?? '');
+    });
+    const min18 = Math.min(...kept.filter((p) => p.category === 'green_fee_18').map((p) => p.amount));
+    kept = kept.filter((p) => !(p.category === 'green_fee_9' && p.amount > min18));
+    removedPrices += before - kept.length;
+    if (!kept.some((p) => ['green_fee_18', 'green_fee_9', 'twilight'].includes(p.category))) {
+      lostAll++;
+      w.prices = [];
+      w.pricingUrl = null;
+      w.priceUpdatedAt = null;
+    } else w.prices = kept;
+  }
+  fs.writeFileSync(WORLD, zlib.gzipSync(world.map((w) => JSON.stringify(w)).join('\n') + '\n', { level: 9 }));
+  console.log(`Nettoyage : ${removedPrices} prix douteux retirés · ${lostAll} golfs n'ont plus aucun prix fiable`);
   process.exit(0);
 }

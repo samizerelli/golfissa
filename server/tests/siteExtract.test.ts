@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isAllowed, parseRobots } from '../lib/robots.ts';
-import { findPrices } from '../services/siteExtract.ts';
+import { extractTablePrices, findPrices } from '../services/siteExtract.ts';
 
 test('robots.txt : Disallow et Allow les plus précis l’emportent', () => {
   const rules = parseRobots('User-agent: *\nDisallow: /wp-admin/\nAllow: /wp-admin/admin-ajax.php\n\nUser-agent: BadBot\nDisallow: /');
@@ -84,4 +84,45 @@ test('tarifs multi-devises mondiaux (SEK kr, ZAR R, JPY 円, DE 9/18-Loch) et fi
 
   const de = findPrices('Greenfee 18-Loch Werktags: 85 € | Greenfee 9-Loch: 50 € | Turniergreenfee: 30 € | Putting Green: 15 €', 'https://gc-exemple.de/preise').filter((x) => x.suggested);
   assert.deepEqual(de.map((x) => [x.category, x.amount, x.currency]), [['green_fee_18', 85, 'EUR'], ['green_fee_9', 50, 'EUR']]);
+});
+
+test('tarifs : tableaux HTML multi-colonnes (60,- €, Visitor Summer/Winter, Member Guest/County Card/ジュニア exclus, $ par pays)', () => {
+  const deHtml = `<h2>Greenfee</h2><table>
+    <tr><th></th><th>Montag bis Freitag</th><th>Samstag und Sonntag</th></tr>
+    <tr><td>Standardgreenfee</td><td>60,- €</td><td>70,- €</td></tr>
+    <tr><td>Mitglieder aus dem Greenfeeverbund</td><td>30,- €</td><td>35,- €</td></tr>
+    <tr><td>Driving Rangefee</td><td>5,- €</td><td>5,- €</td></tr>
+  </table>`;
+  const de = extractTablePrices(deHtml, 'https://gc-telgte.de/greenfee', 'DE').filter((x) => x.suggested);
+  assert.deepEqual(
+    de.map((x) => [x.category, x.dayType, x.amount, x.currency]),
+    [
+      ['green_fee_18', 'weekday', 60, 'EUR'],
+      ['green_fee_18', 'weekend', 70, 'EUR'],
+    ],
+  );
+
+  const ukHtml = `<h1>Visitor Green Fees</h1><table>
+    <tr><th></th><th>Member Guest (Summer)</th><th>Visitor (Summer)</th><th>Visitor (Winter)</th></tr>
+    <tr><td>Monday to Friday</td><td>&pound;40.00</td><td>&pound;75.00</td><td>&pound;55.00</td></tr>
+    <tr><td>Saturday &amp; Sunday</td><td>&pound;40.00</td><td>&pound;90.00</td><td>&pound;60.00</td></tr>
+    <tr><td>County Card - 18 holes</td><td>&pound;35.00</td><td>&pound;35.00</td><td>&pound;35.00</td></tr>
+  </table>`;
+  const uk = extractTablePrices(ukHtml, 'https://highwoods.co.uk/green-fees', 'GB').filter((x) => x.suggested);
+  assert.deepEqual(
+    uk.map((x) => [x.season, x.dayType, x.amount, x.currency]),
+    [
+      ['high', 'weekday', 75, 'GBP'],
+      ['low', 'weekday', 55, 'GBP'],
+      ['high', 'weekend', 90, 'GBP'],
+      ['low', 'weekend', 60, 'GBP'],
+    ],
+  );
+
+  const ca = findPrices('Green Fee 18 Holes | $65', 'https://example-canada-golf.com/rates', 'CA').filter((x) => x.suggested);
+  assert.equal(ca[0]?.currency, 'CAD');
+  const au = findPrices('Visitor 18 Holes | $80', 'https://example-aus-golf.com/rates', 'AU').filter((x) => x.suggested);
+  assert.equal(au[0]?.currency, 'AUD');
+  const nz = findPrices('Visitor 18 Holes | $95', 'https://example-nz-golf.com/rates', 'NZ').filter((x) => x.suggested);
+  assert.equal(nz[0]?.currency, 'NZD');
 });

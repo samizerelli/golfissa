@@ -66,7 +66,7 @@ const SPAM = /casino|slot|betting|poker|jackpot|bonus|viagra|crypto|loan/i;
 /** Parcours de 3, 6, 11, 12… trous, ou « back 9 » : ni un 18 ni un 9 trous classique ; repas inclus : pas un green-fee seul */
 const ODD_HOLES = /\b(?:3|6|11|12|27|36)[- ]?holes?\b|\b(?:back|front)\s?(?:9|nine)\b|sandwich|breakfast|\btea\b|coffee|bacon/i;
 /** Revérifie un prix déjà retenu à partir de son libellé (filtres ajoutés après une lecture) */
-const keepNote = (p: Price) => !p.note || (!NOT_GREEN_FEE.test(p.note) && !ODD_HOLES.test(p.note));
+const keepNote = (p: Price) => !p.note || (!NOT_GREEN_FEE.test(p.note) && !ODD_HOLES.test(p.note) && !isDoubtfulGreenFeeLabel(p.note.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))) && !/^[+,;.\-–—&]/.test(p.note));
 
 // ───── Filtres multilingues (hors pays anglophones) ─────
 /** Location, practice, simulateur, forfaits, réductions, membres, compétitions, jeunes… dans les langues du répertoire */
@@ -146,7 +146,7 @@ function selectPrices(findings: PriceFinding[], country: string): Price[] {
     } else {
       const [lo, hi] = BOUNDS[f.currency] ?? [10, 1000];
       if (f.amount < lo || f.amount > hi) continue;
-      if (!GOLF_LABEL.test(label) || NOT_GREEN_FEE.test(label) || ODD_HOLES.test(label)) continue;
+      if (!GOLF_LABEL.test(label) || NOT_GREEN_FEE.test(label) || ODD_HOLES.test(label) || isDoubtfulGreenFeeLabel(label) || /^[+,;.\-–—&]/.test(label)) continue;
     }
     // Le libellé cite un autre montant que celui relevé (ex. « $50 — 9 Hole » relevé à 30) : ambigu, ignoré
     const other = [...label.matchAll(/[$£€]\s?(\d{1,4})(?:\.\d{2})?|(\d{1,4})(?:\.\d{2})?\s?(?:USD|GBP|EUR|AUD|NZD|CAD)\b/g)].map((m) => Number(m[1] ?? m[2]));
@@ -163,7 +163,11 @@ function selectPrices(findings: PriceFinding[], country: string): Price[] {
 }
 
 if (mode === 'scan') {
-  const countries = new Set((countriesArg ?? 'US,GB,IE,AU,NZ,CA').split(',').map((s) => s.trim().toUpperCase()));
+  // « ids=<fichier.jsonl> » : uniquement les golfs listés (ex. sites retrouvés à l'étape 3), tous pays confondus
+  const onlyIds = countriesArg?.startsWith('ids=')
+    ? new Set(fs.readFileSync(countriesArg.slice(4), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).id as string))
+    : null;
+  const countries = new Set((onlyIds ? '' : (countriesArg ?? 'US,GB,IE,AU,NZ,CA')).split(',').map((s) => s.trim().toUpperCase()));
   const par = Number(parArg ?? 24);
   const done = new Set<string>(
     fs.existsSync(outPath)
@@ -175,7 +179,7 @@ if (mode === 'scan') {
       : [],
   );
   const todo = readWorld().filter(
-    (w) => countries.has(w.country) && w.website && !(w.prices?.length) && !isLiveBookingUrl(w.bookingUrl) && !done.has(w.id),
+    (w) => (onlyIds ? onlyIds.has(w.id) : countries.has(w.country)) && w.website && !(w.prices?.length) && !isLiveBookingUrl(w.bookingUrl) && !done.has(w.id),
   );
   // Alternance des pays pour que les premiers résultats soient représentatifs
   todo.sort((a, b) => (a.id < b.id ? -1 : 1));

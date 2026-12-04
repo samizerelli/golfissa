@@ -83,6 +83,7 @@ function htmlToText(html: string) {
     .replace(/&agrave;/g, 'à')
     .replace(/&ccedil;/g, 'ç')
     .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCharCode(parseInt(h, 16)))
     // Lettres accentuées en entités nommées (&Uacute;, &aacute;, &ntilde;, &ccedil;…) : sinon « J&Uacute;NIOR » échappe aux filtres
     .replace(/&([a-zA-Z])(acute|grave|circ|uml|tilde|cedil|ring|caron);/g, (_, c: string, k: string) =>
       `${c}${{ acute: '\u0301', grave: '\u0300', circ: '\u0302', uml: '\u0308', tilde: '\u0303', cedil: '\u0327', ring: '\u030a', caron: '\u030c' }[k]}`.normalize('NFC'),

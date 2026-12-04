@@ -147,3 +147,10 @@ test('devises d\'Europe centrale et milliers séparés par une espace ou un poin
   const hu = findPrices('Green fee 18 lyuk 25.000 Ft', 'https://golf.hu/arak', 'HU');
   assert.ok(hu.some((p) => p.currency === 'HUF' && p.amount === 25000));
 });
+
+test('relevé automatique : âges, voiturettes, cartes de réduction et clients d’hôtel ne sont pas des green-fees', async () => {
+  const { isDoubtfulGreenFeeLabel } = await import('../lib/greenFeeLabel.ts');
+  for (const l of ['No abonado menor de 21, laborable', 'Young Golfer (aged 17 or younger)', 'Voiture pour 18 trous', 'Golf Car — Tarif', 'Riding Fees — 18 Holes', "Player's Card Holder — Weekday", 'GOLFY PLATINE — 9 Trous', 'Hotel Guest — 18 Holes', 'Nombre de jetons 3', 'Ecole de Golf (9 trous)'])
+    assert.ok(isDoubtfulGreenFeeLabel(l), l);
+  for (const l of ['18 Holes Weekdays', 'Green Fee 18 hoyos — Laborable', '18 trous public', 'Visitor after 4pm — Weekday']) assert.ok(!isDoubtfulGreenFeeLabel(l), l);
+});

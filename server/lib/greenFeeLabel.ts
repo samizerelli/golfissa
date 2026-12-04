@@ -14,6 +14,8 @@ const NOT_GREEN_FEE = new RegExp(
     'location|chariot|voiturette|cotisation|abonnement|enfant|étudiant|etudiant',
     'mietwagen|e-?cart|mitgliedschaft|jugend|kinder|schüler|studenten',
     'alquiler|carro|abono|infantil|estudiante',
+    // relevés au contrôle de l'étape 3 : âges, voiturettes, cartes de réduction, clients d'hôtel, réciprocité, jetons, école
+    'menor(?:es)? de|young golfer|aged \\d|voiture|golf ?car\\b|riding fee|card ?holder|player.?s card|golfy|asgra|hotel guest|correspondencia|jetons?|[ée]cole de golf',
   ].join('|'),
   'i',
 );

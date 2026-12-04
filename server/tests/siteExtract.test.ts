@@ -135,3 +135,15 @@ test('relevé automatique : location de matériel, disc golf, 2e tour et pages p
   assert.equal(selectAutoPrices([f('18 Holes Visitor', 60)])[0]?.amount, 60);
   assert.deepEqual(selectAutoPrices([f('18 Holes Visitor', 60), f('Casoola Casino — Bonus', 1000, 'other', 'casino bonus')]), []);
 });
+
+test('devises d\'Europe centrale et milliers séparés par une espace ou un point', async () => {
+  const { findPrices, joinThousands } = await import('../services/siteExtract.ts');
+  assert.equal(joinThousands('Green fee 18 jamek 1 500 Kč'), 'Green fee 18 jamek 1500 Kč');
+  assert.equal(joinThousands('Greenfee 18 hål 1.200 kr'), 'Greenfee 18 hål 1200 kr');
+  assert.equal(joinThousands('18 holes 45 €'), '18 holes 45 €');
+  const cz = findPrices('Ceník | Green fee 18 jamek | 1 500 Kč | Green fee 9 jamek | 900 Kč', 'https://golf.cz/cenik', 'CZ');
+  assert.ok(cz.some((p) => p.currency === 'CZK' && p.amount === 1500 && p.category === 'green_fee_18'));
+  assert.ok(cz.some((p) => p.currency === 'CZK' && p.amount === 900 && p.category === 'green_fee_9'));
+  const hu = findPrices('Green fee 18 lyuk 25.000 Ft', 'https://golf.hu/arak', 'HU');
+  assert.ok(hu.some((p) => p.currency === 'HUF' && p.amount === 25000));
+});

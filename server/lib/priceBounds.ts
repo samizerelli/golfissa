@@ -23,6 +23,9 @@ export const MAX_PRICE_BY_CURRENCY: Record<Currency, number> = {
   MAD: 10000,
   THB: 20000,
   MUR: 40000,
+  CZK: 25000,
+  PLN: 4000,
+  HUF: 400000,
 };
 
 /** Plancher minimal pour un green fee (9 ou 18 trous), par devise. */
@@ -45,6 +48,9 @@ export const MIN_GREEN_FEE_BY_CURRENCY: Record<Currency, number> = {
   MAD: 50,
   THB: 150,
   MUR: 200,
+  CZK: 200,
+  PLN: 40,
+  HUF: 3000,
 };
 
 export function isPlausiblePrice(amount: number, currency: Currency, category: PriceCategory = 'green_fee_18'): boolean {

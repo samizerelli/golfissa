@@ -13,6 +13,7 @@
  */
 import fs from 'node:fs';
 import zlib from 'node:zlib';
+import { isDoubtfulGreenFeeLabel } from '../server/lib/greenFeeLabel.ts';
 import { isPlausiblePrice } from '../server/lib/priceBounds.ts';
 import { extractFromSite, type PriceFinding } from '../server/services/siteExtract.ts';
 import { isLiveBookingUrl } from '../shared/engines.ts';
@@ -67,6 +68,69 @@ const ODD_HOLES = /\b(?:3|6|11|12|27|36)[- ]?holes?\b|\b(?:back|front)\s?(?:9|ni
 /** Revérifie un prix déjà retenu à partir de son libellé (filtres ajoutés après une lecture) */
 const keepNote = (p: Price) => !p.note || (!NOT_GREEN_FEE.test(p.note) && !ODD_HOLES.test(p.note));
 
+// ───── Filtres multilingues (hors pays anglophones) ─────
+/** Location, practice, simulateur, forfaits, réductions, membres, compétitions, jeunes… dans les langues du répertoire */
+const INTL_NOT_FEE = new RegExp(
+  [
+    'simulat|indoor|seaux?\\b|bucket|practice|pratica|driving|übungs|range\\b|øvelse',
+    'leje|leie|hyra|\\bhyr|noleggio|alquiler|\\blocation|miete|golfbil|golfbiler|\\bcart\\b|e-?cart|buggy|カートフィ|カート代|貸クラブ|carrello|trolley|chariot|voiturette',
+    'ermäßig|ermässig|reduz|rabatt|rabat|ridott|reducid|sconto|descuento|promozional|promo\\b',
+    '\\b[2-9]\\s*(?:greenfees?|green fees?)\\b|sarjalippu|kertaa|\\bmesi\\b|monat|\\bmois\\b|carnet|klippekort|klippkort|\\b(?:5|10)er\\b|jahres|année|annuel|abonnement|mitgliedschaft|membership',
+    'gara\\b|turnier|wettspiel|competition|compét|tävling|turnering|wedstrijd',
+    'junior|jugend|enfant|barn\\b|ungdom|nuori|giovani|juvenil|student|studenti|étudiant|senior|pension|kinder|schüler',
+    '(?<!no )\\babonad|\\bmedlem|\\bmitglied(?!er? (?:anderer|fremder))',
+    // finnois
+    'golfauto|mopo|vuokra|osaka|osakka|osakkeen|jäsen|jasen|alle \\d|lapset|lasten|opiskelij|kpl\\b|täyssetti|setti|pelioikeus|jatkokierros|paragolf|kutsuvieras|suljettu|\\bhcp\\b|väylät|happy hour|vuotia|\\b\\d{1,2}\\s?-\\s?\\d{1,2}\\s?v\\b|pelioikeu|\\bsgs\\b|kuuden|kolmen|wellness|lázn|\\bspa\\b',
+    // tchèque, polonais, hongrois
+    'host člena|(?<!ne)člen|sleva|zvýhodn|senio|děti|mládež|půjč|pujc|zapůjč|autíčk|sada hol|pokoj|ubytov|\\d\\s?x\\s?green|zniżk|członk|dzieci|kedvezm|bérl',
+    // portugais, italien, espagnol
+    'torneio|júnior|sócio|\\bsocio|\\bset\\b|aluguer|aluguel|tessera|federad|\\bbono\\b',
+    'coche|\\bsoci\\b|electrique|électrique|elektro',
+    // suédois, danois, norvégien, néerlandais
+    'års|arsgreenfee|årsavgift|medlemsavgift|boldpoint|\\bbold\\b|introduc|t/m \\d+ jaar|\\d+ jaar|raak!',
+    // allemand
+    'schläger|golfcarts?\\b|\\bcarts?\\b|kurzplatz|\\b\\d{4}\\s?/\\s?\\d{2}\\b|^gc\\s|— gc\\s',
+    // polonais, hongrois
+    'kij|dodatkow|\\d+\\s?min|studen|ütő|készlet',
+    // japonais, coréen
+    'バック|추가|\\d+\\s?~\\s?\\d+\\s?홀|(?:6|12)\\s?홀',
+  ].join('|'),
+  'i',
+);
+/** Le libellé doit évoquer une partie de golf, un jour, un public ou une saison */
+const INTL_FEE_WORD =
+  /hole|loch|trou|hoyo|buche|hål|hull|huller|reikä|green|fee|tarif|prijs|preis|precio|prezzo|pris|price|visit|gäst|gast|guest|ゲスト|ビジター|グリーン|그린|주중|주말|平日|土日|祝|計|セルフ|adult|erwachsen|voksen|volwassen|vuxen|general|standard|standaard|externo|vieras|semaine|week|wochen|feiertag|feriale|festivo|semana|vardag|helg|hverdag|dager|dag\b|maandag|doordeweeks|mo\.|sa\.|saison|season|sommer|winter|été|hiver|verano|invierno|sunset|twilight|fin de journée|après|nach|ab \d|vanaf|depuis|desde|kl\.|uhr|\d{1,2}[:.h]\d{2}|9|18|werktag|montag|freitag|samstag|sonntag|lundi|vendredi|samedi|dimanche|lunedì|sabato|domenica|lunes|viernes|sábado|domingo|måndag|fredag|lördag|söndag|mandag|lørdag|søndag|bezoek|tarde|mañana|regul|vor ort|online|morgon|morgen|säsong|sæson|sesong|tageskarte|tagesgreenfee|tagesfee|bezoeker|ospit|visitat/i;
+const INTL_MIN18: Record<string, number> = { EUR: 15, CHF: 30, SEK: 150, DKK: 150, NOK: 150, JPY: 3000, KRW: 50000, GBP: 10, CZK: 300, PLN: 60, HUF: 5000 };
+/** Plafond d'un green-fee visiteur (au-delà : abonnement, forfait, erreur de lecture) */
+const INTL_MAX18: Record<string, number> = { EUR: 500, CHF: 600, SEK: 2500, NOK: 2500, DKK: 2000, JPY: 60000, KRW: 500000, CZK: 6000, PLN: 800, HUF: 150000 };
+/** Compléments relevés au contrôle qualité de l'étape 2.2 */
+const INTL_EXTRA =
+  /\bGK\b|\bGC\b|golfklubb|golfklub\b|golf club|golfclub|\bjr\s?\d|ジュニア|友の会|会員|1\s?\+\s?1|hodin|stunden?\b|\btimer?\b|\bhours?\b|^saison (?:été|hiver)|série de clubs|serie de palos|läkarintyg|elvagn|\bvagn|membres?\b|anschluss|ハーフ.*9|[6]\s?-?(?:loch|jamek|hål|hull|reikää|buche|hoyos|trous|holes)\b/i;
+const intlAmountsIn = (s: string) => [...s.matchAll(/(\d{2,6})(?:[.,]\d{2})?\s?(?:kr|€|eur|chf|円|원|sek|nok|dkk|kč|czk|zł|pln|ft|huf)(?![a-z])|(?:€|chf)\s?(\d{2,6})/gi)].map((m) => Number(m[1] ?? m[2]));
+
+/** Devise attendue par pays non anglophone (un prix dans une autre devise est ignoré) */
+const INTL_CURRENCY: Record<string, string> = { ES: 'EUR', IT: 'EUR', PT: 'EUR', FI: 'EUR', BE: 'EUR', FR: 'EUR', DE: 'EUR', AT: 'EUR', NL: 'EUR', SK: 'EUR', SI: 'EUR', GR: 'EUR', CZ: 'CZK', PL: 'PLN', HU: 'HUF', SE: 'SEK', NO: 'NOK', DK: 'DKK', JP: 'JPY', KR: 'KRW', CH: 'CHF' };
+
+/** Règles des pays non anglophones, partagées par la lecture (scan) et l'intégration (merge) */
+function intlOk(label: string, amount: number, category: string, currency: string, country: string, sourceUrl: string | null): boolean {
+  if (sourceUrl && /simulat|indoor|bike|velo|vélo/i.test(sourceUrl)) return false;
+  if (INTL_EXTRA.test(label)) return false;
+  // Pays non anglophone : devise du pays, plancher par devise, vocabulaire multilingue
+  if (INTL_CURRENCY[country] && currency !== INTL_CURRENCY[country]) return false;
+  if (amount < (INTL_MIN18[currency] ?? 0) * (category === 'green_fee_9' ? 0.6 : 1)) return false;
+  if (INTL_NOT_FEE.test(label) || isDoubtfulGreenFeeLabel(label) || !INTL_FEE_WORD.test(label)) return false;
+  // Bout de phrase coupé (« g av tider… », « , et le green-fee… ») : contexte perdu, ignoré
+  if (/^(?:[a-zåäöæøéèüß]{1,2}[\s,]|[,;.\-–—&])/.test(label)) return false;
+  if (amount > (INTL_MAX18[currency] ?? Infinity)) return false;
+  if (intlAmountsIn(label).some((v) => v !== Math.round(amount))) return false;
+  // Libellé « 9 r. », « 9 jamek », « 9 buracos »… rangé en 18 trous (ou l'inverse) : ambigu, ignoré
+  const says9 = /\b9\s?-?(?:r\b|r\.|reik|reiän|jam|burac|hoyo|buche|hål|hull|trou|loch|holes?|väyl|홀)/i.test(label);
+  const says18 = /\b18\s?-?(?:r\b|r\.|reik|reiän|jam|burac|hoyo|buche|hål|hull|trou|loch|holes?|väyl|홀)/i.test(label);
+  if ((category === 'green_fee_18' && says9 && !says18) || (category === 'green_fee_9' && says18 && !says9)) return false;
+  if (/\b(?:10|11|12|13|14)\s?-?(?:reik|jam|burac|hoyo|buche|hål|hull|trou|loch|holes?|väyl)/i.test(label)) return false;
+  return true;
+}
+
 function selectPrices(findings: PriceFinding[], country: string): Price[] {
   const want = LOCAL_CURRENCY[country];
   if (findings.some((f) => SPAM.test(`${f.label} ${f.context}`))) return [];
@@ -76,10 +140,14 @@ function selectPrices(findings: PriceFinding[], country: string): Price[] {
     if (f.category !== 'green_fee_18' && f.category !== 'green_fee_9' && f.category !== 'twilight') continue;
     if (want && f.currency !== want) continue;
     if (!isPlausiblePrice(f.amount, f.currency, f.category)) continue;
-    const [lo, hi] = BOUNDS[f.currency] ?? [10, 1000];
-    if (f.amount < lo || f.amount > hi) continue;
     const label = f.label ?? '';
-    if (!GOLF_LABEL.test(label) || NOT_GREEN_FEE.test(label) || ODD_HOLES.test(label)) continue;
+    if (!want) {
+      if (!intlOk(f.label ?? '', f.amount, f.category, f.currency, country, f.sourceUrl)) continue;
+    } else {
+      const [lo, hi] = BOUNDS[f.currency] ?? [10, 1000];
+      if (f.amount < lo || f.amount > hi) continue;
+      if (!GOLF_LABEL.test(label) || NOT_GREEN_FEE.test(label) || ODD_HOLES.test(label)) continue;
+    }
     // Le libellé cite un autre montant que celui relevé (ex. « $50 — 9 Hole » relevé à 30) : ambigu, ignoré
     const other = [...label.matchAll(/[$£€]\s?(\d{1,4})(?:\.\d{2})?|(\d{1,4})(?:\.\d{2})?\s?(?:USD|GBP|EUR|AUD|NZD|CAD)\b/g)].map((m) => Number(m[1] ?? m[2]));
     if (other.some((v) => Math.round(v) !== Math.round(f.amount))) continue;
@@ -163,7 +231,10 @@ if (mode === 'merge') {
   for (const w of world) {
     const r = results.get(w.id);
     if (!r) continue;
-    r.prices = r.prices.filter(keepNote);
+    // Simulateurs, minigolf, multigolf : jamais un parcours à tarifer
+    if (/simulat|indoor|multigolf|mini ?golf|golfrange/i.test(w.name ?? '')) continue;
+    const cty = w.country ?? '';
+    r.prices = r.prices.filter((p) => (LOCAL_CURRENCY[cty] ? keepNote(p) : intlOk(p.note ?? '', p.amount, p.category, p.currency, cty, r.pricingUrl)));
     if (r.prices.length && !(w.prices?.length)) {
       w.prices = r.prices;
       w.pricingUrl = r.pricingUrl ?? w.website;
@@ -216,24 +287,6 @@ if (mode === 'clean') {
 // Nettoyage hors pays anglophones (libellés multilingues). « clean-intl - dry » : liste ce qui serait retiré sans rien écrire.
 if (mode === 'clean-intl') {
   const dry = countriesArg === 'dry';
-  /** Location, practice, simulateur, forfaits, réductions, membres, compétitions, jeunes… dans les langues du répertoire */
-  const NOT_FEE = new RegExp(
-    [
-      'simulat|indoor|seaux?\\b|bucket|practice|pratica|driving|übungs|range\\b|øvelse',
-      'leje|leie|hyra|\\bhyr|noleggio|alquiler|\\blocation|miete|golfbil|golfbiler|\\bcart\\b|e-?cart|buggy|カートフィ|カート代|貸クラブ|carrello|trolley|chariot|voiturette',
-      'ermäßig|ermässig|reduz|rabatt|rabat|ridott|reducid|sconto|descuento|promozional|promo\\b',
-      '\\b[2-9]\\s*(?:greenfees?|green fees?)\\b|sarjalippu|kertaa|\\bmesi\\b|monat|\\bmois\\b|carnet|klippekort|klippkort|\\b(?:5|10)er\\b|jahres|année|annuel|abonnement|mitgliedschaft|membership',
-      'gara\\b|turnier|wettspiel|competition|compét|tävling|turnering|wedstrijd',
-      'junior|jugend|enfant|barn\\b|ungdom|nuori|giovani|juvenil|student|studenti|étudiant|senior|pension|kinder|schüler',
-      '(?<!no )\\babonad|\\bmedlem|\\bmitglied(?!er? (?:anderer|fremder))',
-    ].join('|'),
-    'i',
-  );
-  /** Le libellé doit évoquer une partie de golf, un jour, un public ou une saison */
-  const FEE_WORD =
-    /hole|loch|trou|hoyo|buche|hål|hull|huller|reikä|green|fee|tarif|prijs|preis|precio|prezzo|pris|price|visit|gäst|gast|guest|ゲスト|ビジター|グリーン|그린|주중|주말|平日|土日|祝|計|セルフ|adult|erwachsen|voksen|volwassen|vuxen|general|standard|standaard|externo|vieras|semaine|week|wochen|feiertag|feriale|festivo|semana|vardag|helg|hverdag|dager|dag\b|maandag|doordeweeks|mo\.|sa\.|saison|season|sommer|winter|été|hiver|verano|invierno|sunset|twilight|fin de journée|après|nach|ab \d|vanaf|depuis|desde|kl\.|uhr|\d{1,2}[:.h]\d{2}|9|18|werktag|montag|freitag|samstag|sonntag|lundi|vendredi|samedi|dimanche|lunedì|sabato|domenica|lunes|viernes|sábado|domingo|måndag|fredag|lördag|söndag|mandag|lørdag|søndag|bezoek|tarde|mañana|regul|vor ort|online|morgon|morgen|säsong|sæson|sesong|tageskarte|tagesgreenfee|tagesfee|bezoeker|ospit|visitat/i;
-  const MIN18: Record<string, number> = { EUR: 15, CHF: 30, SEK: 150, DKK: 150, NOK: 150, JPY: 3000, KRW: 50000, GBP: 10 };
-  const amountsIn = (s: string) => [...s.matchAll(/(\d{2,6})(?:[.,]\d{2})?\s?(?:kr|€|eur|chf|円|원|sek|nok|dkk)\b|(?:€|chf)\s?(\d{2,6})/gi)].map((m) => Number(m[1] ?? m[2]));
   const world = readWorld();
   let removed = 0;
   let lostAll = 0;
@@ -244,12 +297,12 @@ if (mode === 'clean-intl') {
     const kept = w.prices.filter((p: Price) => {
       if (!['green_fee_18', 'green_fee_9', 'twilight'].includes(p.category)) return true;
       const note = p.note ?? '';
-      const min = (MIN18[p.currency] ?? 0) * (p.category === 'green_fee_9' ? 0.6 : 1);
-      const other = amountsIn(note);
+      const min = (INTL_MIN18[p.currency] ?? 0) * (p.category === 'green_fee_9' ? 0.6 : 1);
+      const other = intlAmountsIn(note);
       const bad =
         venueBad ||
         p.amount < min ||
-        (note && (NOT_FEE.test(note) || SPAM.test(note) || !FEE_WORD.test(note))) ||
+        (note && (INTL_NOT_FEE.test(note) || SPAM.test(note) || !INTL_FEE_WORD.test(note))) ||
         other.some((v) => v !== Math.round(p.amount));
       if (bad) {
         removed++;

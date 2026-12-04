@@ -8,7 +8,7 @@ const NOT_GREEN_FEE = new RegExp(
   [
     // anglais
     'trundler|trolley|\\bcart\\b|buggy|buggies|\\bhire\\b|rental|locker|lesson|coaching|membership|subscription|joining fee|voucher|gift card',
-    'junior|student|tertiary|senior|pensioner|concession|child|kids|disc golf|foot ?golf|mini ?golf|crazy golf|\\brider\\b',
+    'junior|student|scholar|prentice|tertiary|senior|pensioner|concession|child|kids|disc golf|foot ?golf|mini ?golf|crazy golf|\\brider\\b',
     '2nd 9|second (?:9|nine)|replay|\\b(?:back|front) ?(?:9|nine)\\b|sandwich|breakfast|lunch|dinner|bacon',
     // français, allemand, espagnol
     'location|chariot|voiturette|cotisation|abonnement|enfant|étudiant|etudiant',

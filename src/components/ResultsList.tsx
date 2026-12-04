@@ -76,17 +76,17 @@ function lowestCardPrice(
   criteria: Criteria,
   avail: Availability | undefined,
   convert: (amount: number, from: Currency) => number | null,
-): { amount: number; currency: Currency; community?: CommunityPrice } | null {
-  const list: { amount: number; currency: Currency }[] = [];
-  if (avail?.status === 'available' && avail.minPrice != null) list.push({ amount: avail.minPrice, currency: avail.currency ?? 'EUR' });
+): { amount: number; currency: Currency; live: boolean; community?: CommunityPrice } | null {
+  const list: { amount: number; currency: Currency; live: boolean }[] = [];
+  if (avail?.status === 'available' && avail.minPrice != null) list.push({ amount: avail.minPrice, currency: avail.currency ?? 'EUR', live: true });
   const p = pricePerPerson(golf, criteria);
-  if (p) list.push({ amount: p.amount, currency: p.currency });
+  if (p) list.push({ amount: p.amount, currency: p.currency, live: false });
   for (const c of bookingChoices(golf, criteria, avail, convert)) {
-    if (c.amount != null) list.push({ amount: c.amount, currency: c.currency });
+    if (c.amount != null) list.push({ amount: c.amount, currency: c.currency, live: c.live });
   }
   if (!list.length) {
     if (golf.communityPrice && (criteria.holes === 'any' || String(golf.communityPrice.holes) === criteria.holes)) {
-      return { amount: golf.communityPrice.amount, currency: golf.communityPrice.currency, community: golf.communityPrice };
+      return { amount: golf.communityPrice.amount, currency: golf.communityPrice.currency, live: false, community: golf.communityPrice };
     }
     return null;
   }
@@ -94,7 +94,7 @@ function lowestCardPrice(
   let bestVal = convert(best.amount, best.currency) ?? best.amount;
   for (let i = 1; i < list.length; i++) {
     const val = convert(list[i].amount, list[i].currency) ?? list[i].amount;
-    if (val < bestVal) {
+    if (val < bestVal || (val === bestVal && list[i].live && !best.live)) {
       best = list[i];
       bestVal = val;
     }
@@ -128,12 +128,15 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
       );
     }
     return (
-      <span className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap">
+      <span className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap" title={best.live ? undefined : t('price.indicative')}>
         <span className="text-xs text-muted">{t('s2.from')} </span>
         <span className="text-lg font-semibold tracking-tight tabular-nums" title={v.converted ? v.original : undefined}>
           {v.text}
         </span>
         <span className="text-xs text-muted"> {t('s2.perPerson')}</span>
+        <span className={cx('block text-[10px] font-medium', best.live ? 'text-fairway-700 dark:text-fairway-300' : 'text-muted')}>
+          {best.live ? t('price.liveShort') : t('price.indicativeShort')}
+        </span>
       </span>
     );
   }
@@ -264,10 +267,13 @@ function CompactPrice({ golf, criteria, avail }: { golf: GolfSummary; criteria: 
     );
   }
   return (
-    <span className="ml-auto shrink-0 text-right leading-none whitespace-nowrap">
+    <span className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap" title={shown.live ? undefined : t('price.indicative')}>
       <span className="text-[10px] text-muted">{t('s2.from')} </span>
       <span className="text-[15px] font-semibold tracking-tight tabular-nums">{money(shown.amount, shown.currency).text}</span>
       <span className="text-[10px] text-muted"> {t('s2.perPerson')}</span>
+      <span className={cx('block text-[9px] font-medium', shown.live ? 'text-fairway-700 dark:text-fairway-300' : 'text-muted')}>
+        {shown.live ? t('price.liveShort') : t('price.indicativeShort')}
+      </span>
     </span>
   );
 }

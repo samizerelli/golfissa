@@ -185,6 +185,29 @@ export function BookingButton({
     );
   }
 
+  if (!golf.bookingUrl && !phone && !email && golf.website) {
+    const siteCls = compact
+      ? 'inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full bg-card-2 px-2.5 text-xs font-semibold text-link whitespace-nowrap transition-transform active:scale-95 hover:underline'
+      : cx(buttonClass('secondary', size), fullWidth && 'h-13 w-full text-base');
+    return (
+      <a
+        href={golf.pricingUrl ?? golf.website}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={(e: MouseEvent) => {
+          e.stopPropagation();
+          haptic();
+          track('website', { estimatedPrice: choices[0]?.amount ?? null, currency: choices[0]?.currency ?? null });
+        }}
+        className={siteCls}
+      >
+        <Globe className={compact ? 'size-3.5' : 'size-4'} aria-hidden />
+        {t('action.clubSite')}
+        <ExternalLink className={compact ? 'size-3 opacity-70' : 'size-3.5 opacity-60'} aria-hidden />
+      </a>
+    );
+  }
+
   return (
     <>
       <button
@@ -355,7 +378,7 @@ function CompareList({
             <>
               {main.map((c) => {
                 const v = c.amount != null ? money(c.amount, c.currency) : null;
-                const sub = choiceNote(c.note, lang, t);
+                const sub = choiceNote(c, lang, locale, t);
                 return (
                   <li key={c.key}>
                     <a

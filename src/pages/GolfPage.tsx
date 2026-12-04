@@ -109,7 +109,7 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
               <>
                 {main.map((c) => {
                   const v = c.amount != null ? money(c.amount, c.currency) : null;
-                  const sub = choiceNote(c.note, lang, t);
+                  const sub = choiceNote(c, lang, locale, t);
                   return (
                     <li key={c.key}>
                       <a

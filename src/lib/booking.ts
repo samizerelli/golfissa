@@ -90,6 +90,8 @@ export interface BookingChoice {
   currency: Currency;
   /** date = tarif officiel calculé pour la date choisie ; observed = prix relevé pour une autre date ; none = à consulter */
   basis: 'date' | 'observed' | 'none';
+  /** True uniquement quand le prix vient d'une lecture temps réel du moteur de réservation du club */
+  live: boolean;
   observedFor: string | null;
   note: string | null;
   /** Date, joueurs… repris par la page ouverte */
@@ -140,7 +142,8 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
       amount,
       currency,
       basis,
-      observedFor: fallback ? (golf.priceUpdatedAt ?? null) : null,
+      live: liveMin != null,
+      observedFor: liveMin != null ? null : (golf.priceUpdatedAt ?? null),
       note: p?.note ?? fallback?.note ?? null,
       prefilled: club.filled.date,
       cheapest: false,
@@ -158,6 +161,7 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
         amount: o.amount,
         currency: o.currency,
         basis: 'observed',
+        live: false,
         observedFor: o.observedFor ?? null,
         note: o.note ?? null,
         prefilled: club.filled.date,
@@ -175,6 +179,7 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
       amount: hasPrice ? o.amount : null,
       currency: o.currency,
       basis: hasPrice ? 'observed' : 'none',
+      live: false,
       observedFor: hasPrice ? (o.observedFor ?? null) : null,
       note: hasPrice ? (o.note ?? null) : null,
       prefilled: true,
@@ -201,14 +206,30 @@ export function cheaperElsewhere(golf: GolfSummary, c: Criteria, liveAvail?: Ava
 }
 
 /**
- * Ligne affichée sous un prix du comparatif. Les notes de relevé sont rédigées en français : hors français,
- * seule la mention traduite « Tarif indicatif · relevé le … » est montrée (jamais de texte interne non traduit).
+ * Ligne affichée sous un prix du comparatif :
+ * - « En direct » quand le prix provient du moteur temps réel du club ;
+ * - « Tarif indicatif · relevé le JJ/MM/AAAA » (ou « Tarif indicatif — à confirmer auprès du golf ») pour tout tarif
+ *   relevé sur le site officiel, un PDF ou une plateforme (traduit en FR/EN/ES).
  */
-export function choiceNote(note: string | null, lang: string, t: (k: 'price.observed', v: { d: string }) => string): string {
-  if (!note) return '';
+export function choiceNote(
+  c: Pick<BookingChoice, 'amount' | 'live' | 'note' | 'observedFor'>,
+  lang: string,
+  locale: string,
+  t: (k: 'price.observed' | 'price.indicative' | 'price.liveShort', v?: { d?: string }) => string,
+): string {
+  if (c.amount == null) return '';
+  if (c.live) return t('price.liveShort');
+  const note = c.note ?? '';
   const m = note.match(/relevé le (\d{2}\/\d{2}\/\d{4})/);
-  if (!m) return lang === 'fr' ? note : '';
-  const head = note.split(/ — |, relevé le /)[0].trim();
-  const extra = lang === 'fr' && head && !head.startsWith('Prix') && !head.includes('relevé') ? `${head} · ` : '';
-  return `${extra}${t('price.observed', { d: m[1] })}`;
+  if (m) {
+    const head = note.split(/ — |, relevé le /)[0].trim();
+    const extra = lang === 'fr' && head && !head.startsWith('Prix') && !head.includes('relevé') ? `${head} · ` : '';
+    return `${extra}${t('price.observed', { d: m[1] })}`;
+  }
+  if (c.observedFor) {
+    const d = new Date(`${c.observedFor.slice(0, 10)}T12:00:00`);
+    const dateStr = Number.isNaN(d.getTime()) ? c.observedFor.slice(0, 10) : d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return t('price.observed', { d: dateStr });
+  }
+  return t('price.indicative');
 }

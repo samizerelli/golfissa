@@ -537,7 +537,8 @@ function findBookingUrlInHtml(html: string, base: URL): string | null {
   return null;
 }
 
-export async function extractFromSite(siteUrl: string, budgetMs = 9000): Promise<Extraction> {
+/** countryHint : pays du golf (ISO-2), pour lever l'ambiguïté des symboles régionaux (« $ » → AUD au lieu de USD, etc.) */
+export async function extractFromSite(siteUrl: string, budgetMs = 9000, countryHint?: string | null): Promise<Extraction> {
   const started = Date.now();
   const left = () => budgetMs - (Date.now() - started);
   const result: Extraction = { site: siteUrl, scannedAt: new Date().toISOString(), pages: [], prices: [], holes: null, phones: [], emails: [], openingHours: null, pricingUrl: null, bookingUrl: null };
@@ -565,8 +566,8 @@ export async function extractFromSite(siteUrl: string, budgetMs = 9000): Promise
       result.openingHours ??= hoursFromJsonLd(nodes);
       const plain = htmlToText(body);
       result.holes ??= findHoles(plain);
-      const tablePrices = extractTablePrices(body, finalUrl);
-      const prices = [...tablePrices, ...(tablePrices.some((p) => p.suggested) ? [] : findPrices(plain, finalUrl)), ...pricesFromJsonLd(nodes, finalUrl)];
+      const tablePrices = extractTablePrices(body, finalUrl, countryHint);
+      const prices = [...tablePrices, ...(tablePrices.some((p) => p.suggested) ? [] : findPrices(plain, finalUrl, countryHint)), ...pricesFromJsonLd(nodes, finalUrl)];
       if (prices.some((p) => p.suggested) && !result.pricingUrl) result.pricingUrl = finalUrl;
       result.prices.push(...prices);
       return { body, finalUrl };

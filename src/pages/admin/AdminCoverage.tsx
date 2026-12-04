@@ -207,8 +207,8 @@ export function AdminCoverage() {
                       <div className="h-1.5 rounded-full bg-fairway-600" style={{ width: `${(r.golfs / maxGolfs) * 100}%` }} />
                     </div>
                   </td>
-                  <td className="px-2 py-2 text-right">{r.osmGolfs ?? '—'}</td>
-                  <td className="px-2 py-2 text-right font-semibold">{r.golfs}</td>
+                  <td className="px-2 py-2 text-right whitespace-nowrap">{r.osmGolfs != null ? r.osmGolfs.toLocaleString('fr-FR') : '—'}</td>
+                  <td className="px-2 py-2 text-right font-semibold whitespace-nowrap">{r.golfs.toLocaleString('fr-FR')}</td>
                   <td className="px-2 py-2 text-right whitespace-nowrap text-muted">{pct(r.golfs, c.totals.golfs)}</td>
                   <td className={cx('px-2 py-2 text-right font-semibold whitespace-nowrap', r.osmGolfs != null && r.withPrice > 0 && 'text-fairway-700 dark:text-fairway-300')}>
                     {r.osmGolfs != null ? pct(r.withPrice, r.osmGolfs) : '—'}
@@ -223,8 +223,8 @@ export function AdminCoverage() {
               ))}
               <tr className="border-t-2 border-line font-semibold">
                 <td className="py-2 pr-3">TOTAL</td>
-                <td className="px-2 py-2 text-right">{countedOsm}</td>
-                <td className="px-2 py-2 text-right">{c.totals.golfs}</td>
+                <td className="px-2 py-2 text-right whitespace-nowrap">{countedOsm.toLocaleString('fr-FR')}</td>
+                <td className="px-2 py-2 text-right whitespace-nowrap">{c.totals.golfs.toLocaleString('fr-FR')}</td>
                 <td className="px-2 py-2 text-right">100 %</td>
                 <td className="px-2 py-2 text-right">{pct(countedPriced, countedOsm)}</td>
                 <Cell n={manual} d={c.totals.golfs} />

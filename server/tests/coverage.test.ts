@@ -34,4 +34,5 @@ test('couverture : rapport calculé sur la base (fiches relevées importées)', 
   assert.equal(r.regions.find((x) => !x.country), undefined);
   assert.ok(r.totals.live >= 1);
   assert.ok(r.totals.withPrice <= r.totals.golfs);
+  assert.ok(r.regions.every((x) => typeof x.osmGolfs === 'number' && x.osmGolfs >= x.golfs));
 });

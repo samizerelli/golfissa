@@ -202,7 +202,9 @@ if (mode === 'guess') {
       }
     }
   };
-  await Promise.all(Array.from({ length: 16 }, worker));
+  const progress = setInterval(() => console.log(`… ${tried}/${pool.length} golfs · ${found} sites vérifiés`), 120_000);
+  await Promise.all(Array.from({ length: Number(process.env.PARALLEL ?? 16) }, worker));
+  clearInterval(progress);
   console.log(`Essai B : ${tried} golfs · ${resolvable} domaines existants testés · ${found} sites vérifiés`);
   process.exit(0);
 }

@@ -19,6 +19,7 @@ import { db } from '../db/index.ts';
 import { cached } from '../lib/cache.ts';
 import { robotsAllows } from '../lib/robots.ts';
 import { AUTO_KEY_PREFIX } from './golfs.ts';
+import { goraAvailability, goraEnabled } from './gora.ts';
 import { SPECIAL_RATE } from './siteExtract.ts';
 
 export { brsTarget, clubV1Target, intelligentGolfTarget, isLiveBookingUrl, isLiveGolfmanagerHost, teeitupAlias, teeitupFacilityId };
@@ -563,5 +564,25 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
       out[id] = { status: 'unknown', source: null };
     }),
   );
+
+  // Japon : golfs sans moteur temps réel du club → plans du jour Rakuten GORA (si l'identifiant Rakuten est configuré)
+  if (goraEnabled()) {
+    const unknown = q.ids.filter((id) => out[id]?.status === 'unknown');
+    if (unknown.length) {
+      const jp = await db
+        .all<{ id: string; lat: number; lon: number }>(
+          `SELECT id, lat, lon FROM world_golfs WHERE id IN (${unknown.map(() => '?').join(',')}) AND country = 'JP'`,
+          ...unknown,
+        )
+        .catch(() => []);
+      if (jp.length) {
+        const gora = await Promise.race([
+          goraAvailability(jp.map((r) => ({ id: r.id, lat: Number(r.lat), lon: Number(r.lon) })), { date: q.date, from: q.from, to: q.to, players: q.players, holes: q.holes ?? undefined }).catch(() => ({})),
+          new Promise<Record<string, Availability>>((r) => setTimeout(() => r({}), 8000)),
+        ]);
+        Object.assign(out, gora);
+      }
+    }
+  }
   return out;
 }

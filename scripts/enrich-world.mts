@@ -100,16 +100,16 @@ const INTL_NOT_FEE = new RegExp(
 /** Le libellé doit évoquer une partie de golf, un jour, un public ou une saison */
 const INTL_FEE_WORD =
   /hole|loch|trou|hoyo|buche|hål|hull|huller|reikä|green|fee|tarif|prijs|preis|precio|prezzo|pris|price|visit|gäst|gast|guest|ゲスト|ビジター|グリーン|그린|주중|주말|平日|土日|祝|計|セルフ|adult|erwachsen|voksen|volwassen|vuxen|general|standard|standaard|externo|vieras|semaine|week|wochen|feiertag|feriale|festivo|semana|vardag|helg|hverdag|dager|dag\b|maandag|doordeweeks|mo\.|sa\.|saison|season|sommer|winter|été|hiver|verano|invierno|sunset|twilight|fin de journée|après|nach|ab \d|vanaf|depuis|desde|kl\.|uhr|\d{1,2}[:.h]\d{2}|9|18|werktag|montag|freitag|samstag|sonntag|lundi|vendredi|samedi|dimanche|lunedì|sabato|domenica|lunes|viernes|sábado|domingo|måndag|fredag|lördag|söndag|mandag|lørdag|søndag|bezoek|tarde|mañana|regul|vor ort|online|morgon|morgen|säsong|sæson|sesong|tageskarte|tagesgreenfee|tagesfee|bezoeker|ospit|visitat/i;
-const INTL_MIN18: Record<string, number> = { EUR: 15, CHF: 30, SEK: 150, DKK: 150, NOK: 150, JPY: 3000, KRW: 50000, GBP: 10, CZK: 300, PLN: 60, HUF: 5000 };
+const INTL_MIN18: Record<string, number> = { EUR: 15, CHF: 30, SEK: 150, DKK: 150, NOK: 150, JPY: 3000, KRW: 50000, GBP: 10, CZK: 300, PLN: 60, HUF: 5000, ZAR: 150 };
 /** Plafond d'un green-fee visiteur (au-delà : abonnement, forfait, erreur de lecture) */
-const INTL_MAX18: Record<string, number> = { EUR: 500, CHF: 600, SEK: 2500, NOK: 2500, DKK: 2000, JPY: 60000, KRW: 500000, CZK: 6000, PLN: 800, HUF: 150000 };
+const INTL_MAX18: Record<string, number> = { EUR: 500, CHF: 600, SEK: 2500, NOK: 2500, DKK: 2000, JPY: 60000, KRW: 500000, CZK: 6000, PLN: 800, HUF: 150000, ZAR: 6000 };
 /** Compléments relevés au contrôle qualité de l'étape 2.2 */
 const INTL_EXTRA =
   /\bGK\b|\bGC\b|golfklubb|golfklub\b|golf club|golfclub|\bjr\s?\d|ジュニア|友の会|会員|1\s?\+\s?1|hodin|stunden?\b|\btimer?\b|\bhours?\b|^saison (?:été|hiver)|série de clubs|serie de palos|läkarintyg|elvagn|\bvagn|membres?\b|anschluss|ハーフ.*9|[6]\s?-?(?:loch|jamek|hål|hull|reikää|buche|hoyos|trous|holes)\b/i;
 const intlAmountsIn = (s: string) => [...s.matchAll(/(\d{2,6})(?:[.,]\d{2})?\s?(?:kr|€|eur|chf|円|원|sek|nok|dkk|kč|czk|zł|pln|ft|huf)(?![a-z])|(?:€|chf)\s?(\d{2,6})/gi)].map((m) => Number(m[1] ?? m[2]));
 
 /** Devise attendue par pays non anglophone (un prix dans une autre devise est ignoré) */
-const INTL_CURRENCY: Record<string, string> = { ES: 'EUR', IT: 'EUR', PT: 'EUR', FI: 'EUR', BE: 'EUR', FR: 'EUR', DE: 'EUR', AT: 'EUR', NL: 'EUR', SK: 'EUR', SI: 'EUR', GR: 'EUR', CZ: 'CZK', PL: 'PLN', HU: 'HUF', SE: 'SEK', NO: 'NOK', DK: 'DKK', JP: 'JPY', KR: 'KRW', CH: 'CHF' };
+const INTL_CURRENCY: Record<string, string> = { ES: 'EUR', IT: 'EUR', PT: 'EUR', FI: 'EUR', BE: 'EUR', FR: 'EUR', DE: 'EUR', AT: 'EUR', NL: 'EUR', SK: 'EUR', SI: 'EUR', GR: 'EUR', CZ: 'CZK', PL: 'PLN', HU: 'HUF', SE: 'SEK', NO: 'NOK', DK: 'DKK', JP: 'JPY', KR: 'KRW', CH: 'CHF', ZA: 'ZAR' };
 
 /** Règles des pays non anglophones, partagées par la lecture (scan) et l'intégration (merge) */
 function intlOk(label: string, amount: number, category: string, currency: string, country: string, sourceUrl: string | null): boolean {

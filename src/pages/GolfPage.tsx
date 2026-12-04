@@ -94,7 +94,7 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
       {liveAvail?.status === 'available' && (
         <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-fairway-700 dark:text-fairway-300">
           <CalendarCheck className="size-4" aria-hidden />
-          {tp('s2.teeTimesFree', liveAvail.count, { t: liveAvail.first })}
+          {tp('s2.teeTimesFree', liveAvail.count, { t: liveAvail.firstApprox ? `~${liveAvail.first}` : liveAvail.first })}
         </p>
       )}
 

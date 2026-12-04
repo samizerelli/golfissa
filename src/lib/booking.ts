@@ -99,7 +99,7 @@ export interface BookingChoice {
   cheapest: boolean;
 }
 
-export const PLATFORM_NAMES: Record<string, string> = { greenfee365: 'greenfee365', leadingcourses: 'Leading Courses', golfscape: 'Golfscape', golfnow: 'GolfNow' };
+export const PLATFORM_NAMES: Record<string, string> = { gora: 'Rakuten GORA', greenfee365: 'greenfee365', leadingcourses: 'Leading Courses', golfscape: 'Golfscape', golfnow: 'GolfNow' };
 
 /** Page du golf sur chaque plateforme (chemin relevé et vérifié, pas une recherche) */
 const PLATFORM_ORIGINS: Record<string, string> = { leadingcourses: 'https://www.leadingcourses.com', golfscape: 'https://golfscape.com', golfnow: 'https://www.golfnow.com' };
@@ -123,8 +123,26 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
   const prefill = { date: c.date, timeFrom: c.timeFrom, timeTo: c.timeTo, players: c.players };
   const club = golf.bookingUrl ? prefilledBookingUrl(golf.bookingUrl, prefill) : golf.website ? { url: golf.website, filled: { date: false, players: false, halfDay: false } } : null;
   const list: BookingChoice[] = [];
-  const liveMin = liveAvail?.status === 'available' && liveAvail.minPrice != null ? liveAvail.minPrice : null;
-  const liveCurrency: Currency = liveAvail?.status === 'available' && liveAvail.currency ? liveAvail.currency : 'EUR';
+  // Rakuten GORA : prix d'une plateforme, jamais présenté comme le prix du club (ligne séparée, lien GORA uniquement)
+  const gora = liveAvail?.status === 'available' && liveAvail.source === 'gora' ? liveAvail : null;
+  const clubLive = gora ? undefined : liveAvail;
+  const liveMin = clubLive?.status === 'available' && clubLive.minPrice != null ? clubLive.minPrice : null;
+  const liveCurrency: Currency = clubLive?.status === 'available' && clubLive.currency ? clubLive.currency : 'EUR';
+  if (gora?.bookUrl && gora.minPrice != null)
+    list.push({
+      key: 'gora',
+      kind: 'platform',
+      name: 'Rakuten GORA',
+      url: gora.bookUrl,
+      amount: gora.minPrice,
+      currency: gora.currency ?? 'JPY',
+      basis: 'date',
+      live: true,
+      observedFor: null,
+      note: null,
+      prefilled: true,
+      cheapest: false,
+    });
   if (club) {
     const p = pricePerPerson(golf, c);
     const fallback = !p && liveMin == null ? cheapestGreenFee(golf, (a) => a) : null;

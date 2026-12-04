@@ -62,6 +62,9 @@ export const config = {
   osrmUrl: (process.env.OSRM_URL || 'https://router.project-osrm.org').replace(/\/$/, ''),
   orsKey: process.env.ORS_API_KEY?.trim() || null,
   googlePlacesKey: process.env.GOOGLE_PLACES_API_KEY?.trim() || null,
+  /** Rakuten Web Service (GORA, Japon) : identifiant d'application et identifiant d'affilié, côté serveur uniquement */
+  rakutenAppId: process.env.RAKUTEN_APP_ID?.trim() || null,
+  rakutenAffiliateId: process.env.RAKUTEN_AFFILIATE_ID?.trim() || null,
   googlePlacesMonthlyLimit: Number(process.env.GOOGLE_PLACES_MONTHLY_LIMIT ?? 900),
 
   // Comptes (Auth.js)

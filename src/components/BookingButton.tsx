@@ -363,7 +363,7 @@ function CompareList({
         </p>
         {avail?.status === 'available' ? (
           <p className="text-xs font-semibold text-fairway-700 dark:text-fairway-300">
-            {tp('s2.teeTimesFree', avail.count, { t: avail.first })}
+            {tp('s2.teeTimesFree', avail.count, { t: avail.firstApprox ? `~${avail.first}` : avail.first })}
           </p>
         ) : (
           <p className="text-xs text-muted">{t('book.liveSlotsHint')}</p>
@@ -443,6 +443,15 @@ function CompareList({
           );
         })()}
       </ul>
+      {choices.some((c) => c.key === 'gora') && (
+        // Crédit exigé par Rakuten Web Service (source des prix et disponibilités GORA)
+        <p className="text-[11px] text-muted">
+          Rakuten GORA ·{' '}
+          <a href="https://webservice.rakuten.co.jp/" target="_blank" rel="noopener noreferrer" className="underline">
+            Supported by Rakuten Developers
+          </a>
+        </p>
+      )}
       {phone && (
         <a href={telHref(phone)} onClick={() => onCall()} className="flex h-11 items-center justify-center gap-1.5 text-sm font-medium text-link">
           <Phone className="size-4" aria-hidden /> {t('action.call')} · {phone}

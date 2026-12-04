@@ -78,7 +78,8 @@ function lowestCardPrice(
   convert: (amount: number, from: Currency) => number | null,
 ): { amount: number; currency: Currency; live: boolean; community?: CommunityPrice } | null {
   const list: { amount: number; currency: Currency; live: boolean }[] = [];
-  if (avail?.status === 'available' && avail.minPrice != null) list.push({ amount: avail.minPrice, currency: avail.currency ?? 'EUR', live: true });
+  // Prix Rakuten GORA : repris via bookingChoices (ligne « Rakuten GORA »), jamais comme prix du club
+  if (avail?.status === 'available' && avail.source !== 'gora' && avail.minPrice != null) list.push({ amount: avail.minPrice, currency: avail.currency ?? 'EUR', live: true });
   const p = pricePerPerson(golf, criteria);
   if (p) list.push({ amount: p.amount, currency: p.currency, live: false });
   for (const c of bookingChoices(golf, criteria, avail, convert)) {
@@ -140,7 +141,7 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
       </span>
     );
   }
-  const liveMin = avail?.status === 'available' && avail.minPrice != null ? avail.minPrice : null;
+  const liveMin = avail?.status === 'available' && avail.source !== 'gora' && avail.minPrice != null ? avail.minPrice : null;
   const liveCurrency: Currency = avail?.status === 'available' && avail.currency ? avail.currency : 'EUR';
   const p = pricePerPerson(golf, criteria);
   const clubFallback = !liveMin && !p ? bookingChoices(golf, criteria, avail, convert).find((x) => x.amount != null) ?? null : null;

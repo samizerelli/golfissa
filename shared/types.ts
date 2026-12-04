@@ -66,9 +66,20 @@ export interface BookingOffer {
  * Disponibilité des départs pour le jour, le créneau et le nombre de joueurs choisis.
  * unknown = le moteur de réservation du golf ne la publie pas (le golf reste proposé).
  */
-export type AvailabilitySource = 'golfmanager' | 'teeitup' | 'brsgolf' | 'intelligentgolf' | 'clubv1';
+export type AvailabilitySource = 'golfmanager' | 'teeitup' | 'brsgolf' | 'intelligentgolf' | 'clubv1' | 'gora';
 export type Availability =
-  | { status: 'available'; source: AvailabilitySource; count: number; first: string; minPrice: number | null; currency?: Currency }
+  | {
+      status: 'available';
+      source: AvailabilitySource;
+      count: number;
+      first: string;
+      /** Heure de départ connue seulement à l'heure près (« 7時台 » chez Rakuten GORA) */
+      firstApprox?: boolean;
+      minPrice: number | null;
+      currency?: Currency;
+      /** Page de réservation de la plateforme (Rakuten GORA) : seul lien proposé pour ce prix */
+      bookUrl?: string;
+    }
   | { status: 'full'; source: AvailabilitySource; count: number }
   | { status: 'unknown'; source: null };
 

@@ -565,3 +565,19 @@ test('garde-fou robots.txt temps réel : un moteur qui ajoute Disallow: / est bl
     globalThis.fetch = realFetch;
   }
 });
+
+test('GORA : ligne « Rakuten GORA » séparée, jamais présentée comme le prix du club', async () => {
+  const { bookingChoices } = await import('../../src/lib/booking.ts');
+  const golf = {
+    id: 'g', name: 'Ome Golf Club', lat: 35.8, lon: 139.2, holes: 18, par: 72, photo: null, phone: null, website: 'https://ome-golf.example/',
+    bookingUrl: null, pricingUrl: null, address: null, openingHours: null, rating: null,
+    prices: [], priceReliability: 'unknown' as const, priceUpdatedAt: null, highSeasonMonths: [], services: {}, isDemo: false, curated: false, offers: [],
+  };
+  const c = { date: '2027-01-10', timeFrom: '06:00', timeTo: '17:00', holes: 'any' as const, minRating: 0 as const, players: 2, hideUnknown: false };
+  const list = bookingChoices(golf as never, c, { status: 'available', source: 'gora', count: 3, first: '07:00', firstApprox: true, minPrice: 9800, currency: 'JPY', bookUrl: 'https://gora.golf.rakuten.co.jp/rsv/777' });
+  const g = list.find((x) => x.key === 'gora');
+  assert.equal(g?.name, 'Rakuten GORA');
+  assert.equal(g?.url, 'https://gora.golf.rakuten.co.jp/rsv/777');
+  assert.equal(g?.amount, 9800);
+  assert.equal(list.find((x) => x.kind === 'club')?.amount ?? null, null);
+});

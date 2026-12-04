@@ -4,7 +4,8 @@ import type { CuratedGolf } from './curated.ts';
  * Afrique du Sud — relevé manuel du 04/12/2026 sur les grilles officielles des clubs (pages web ou images publiées
  * par le club lui-même, robots.txt respecté). Montants en rands (ZAR), tels que publiés, jamais convertis.
  * « Affilié » : golfeur membre d'un club affilié à une fédération (carte de handicap) ; « non affilié » : tout autre visiteur.
- * Clubs sans tarif public (Fancourt, Arabella, Pearl Valley, Durban CC, Steenberg à prix dynamiques) : non relevés.
+ * Clubs sans tarif public (Fancourt, Arabella, Pearl Valley, Durban CC, Steenberg à prix dynamiques) ou à grille périmée
+ * (Sakabula 2025, Ruimsig 2022) : non relevés.
  */
 export const CURATED_ZA: CuratedGolf[] = [
   {
@@ -132,6 +133,101 @@ export const CURATED_ZA: CuratedGolf[] = [
       { category: 'green_fee_9', amount: 380, currency: 'ZAR', fromDate: '01-16', toDate: '04-30', note: 'Visiteurs, haute saison, 9 trous (hors pointe)' },
       { category: 'green_fee_18', amount: 640, currency: 'ZAR', fromDate: '05-01', toDate: '09-30', note: 'Visiteurs, basse saison mai–sept.' },
       { category: 'green_fee_9', amount: 320, currency: 'ZAR', fromDate: '05-01', toDate: '09-30', note: 'Visiteurs, basse saison mai–sept., 9 trous' },
+    ],
+  },
+  {
+    id: 'osm-r10698368',
+    name: 'Rondebosch Golf Club',
+    lat: -33.95248,
+    lon: 18.49315,
+    holes: 18,
+    website: 'https://rondeboschgolfclub.com/',
+    pricingUrl: 'https://rondeboschgolfclub.com/',
+    priceReliability: 'indicative',
+    priceUpdatedAt: '2026-12-04',
+    prices: [
+      { category: 'green_fee_18', amount: 700, currency: 'ZAR', note: 'Visiteur affilié — tarifs 2026 (non affilié : R1 200)' },
+      { category: 'green_fee_9', amount: 400, currency: 'ZAR', note: 'Visiteur affilié, 9 trous — tarifs 2026 (non affilié : R750)' },
+    ],
+  },
+  {
+    id: 'osm-r3096148',
+    name: 'Milnerton Golf Club',
+    lat: -33.86907,
+    lon: 18.49222,
+    holes: 18,
+    phone: '+27 21 552 1047',
+    website: 'https://www.milnertongolf.co.za/',
+    pricingUrl: 'https://www.milnertongolf.co.za/fees-booking/',
+    priceReliability: 'indicative',
+    priceUpdatedAt: '2026-12-04',
+    prices: [
+      { category: 'green_fee_18', amount: 580, currency: 'ZAR', note: 'Visiteur affilié (SAGA) — tarifs 2026, hors taxe eau R20 (non affilié : R1 250 ; lun. et mar. affilié : R350)' },
+    ],
+  },
+  {
+    id: 'osm-w28860044',
+    name: 'Worcester Golf Club',
+    lat: -33.62175,
+    lon: 19.44301,
+    holes: 18,
+    website: 'https://worcestergolfclub.co.za/',
+    pricingUrl: 'https://worcestergolfclub.co.za/fees/',
+    priceReliability: 'indicative',
+    priceUpdatedAt: '2026-12-04',
+    prices: [
+      { category: 'green_fee_18', amount: 480, currency: 'ZAR', note: 'Visiteur adulte — tarifs 2026' },
+      { category: 'green_fee_9', amount: 295, currency: 'ZAR', note: 'Visiteur adulte, 9 trous — tarifs 2026' },
+    ],
+  },
+  {
+    id: 'osm-w24382469',
+    name: 'Krugersdorp Golf Club',
+    lat: -26.08213,
+    lon: 27.78529,
+    holes: 18,
+    phone: '+27 11 660 4365',
+    website: 'https://www.krugersdorpgolfclub.co.za/',
+    bookingUrl: 'https://www.krugersdorpgolfclub.co.za/book-now',
+    pricingUrl: 'https://www.krugersdorpgolfclub.co.za/book-now',
+    priceReliability: 'indicative',
+    priceUpdatedAt: '2026-12-04',
+    prices: [
+      { category: 'green_fee_18', amount: 385, currency: 'ZAR', dayType: 'weekday', note: 'Visiteurs en semaine (mar.–ven. ; fermé le lundi) — tarifs 1er avr. 2026 – 31 janv. 2027' },
+      { category: 'green_fee_18', amount: 465, currency: 'ZAR', dayType: 'weekend', note: 'Visiteurs le week-end — tarifs 1er avr. 2026 – 31 janv. 2027' },
+      { category: 'green_fee_9', amount: 225, currency: 'ZAR', dayType: 'weekday', note: 'Visiteurs en semaine, 9 trous' },
+      { category: 'green_fee_9', amount: 265, currency: 'ZAR', dayType: 'weekend', note: 'Visiteurs le week-end, 9 trous' },
+    ],
+  },
+  {
+    id: 'osm-n386204109',
+    name: 'Services Golf Club',
+    lat: -25.78235,
+    lon: 28.16578,
+    holes: 18,
+    phone: '+27 79 794 9258',
+    website: 'https://servicesgc.co.za/',
+    pricingUrl: 'https://servicesgc.co.za/green-fees-services-golf-club/',
+    priceReliability: 'indicative',
+    priceUpdatedAt: '2026-12-04',
+    prices: [
+      { category: 'green_fee_18', amount: 260, currency: 'ZAR', dayType: 'weekday', note: 'Visiteurs (affiliés ou non, moins de 60 ans), mardi–vendredi' },
+      { category: 'green_fee_18', amount: 380, currency: 'ZAR', dayType: 'weekend', note: 'Visiteur affilié, week-end et jours fériés (non affilié : R400)' },
+      { category: 'green_fee_9', amount: 140, currency: 'ZAR', note: 'Visiteurs (moins de 60 ans), 9 trous' },
+    ],
+  },
+  {
+    id: 'osm-n590379721',
+    name: 'Howick Golf Club',
+    lat: -29.4982,
+    lon: 30.23422,
+    holes: 18,
+    website: 'https://www.howickgolfclub.co.za/',
+    pricingUrl: 'https://www.howickgolfclub.co.za/',
+    priceReliability: 'indicative',
+    priceUpdatedAt: '2026-12-04',
+    prices: [
+      { category: 'green_fee_18', amount: 280, currency: 'ZAR', note: 'Visiteurs en semaine et le dimanche, même prix 9 ou 18 trous (mercredi et samedi de compétition : R330 ; jours fériés : R330)' },
     ],
   },
 ];

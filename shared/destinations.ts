@@ -4,12 +4,14 @@ export interface SeoDestination {
   lat: number;
   lon: number;
   radiusKm: 10 | 25 | 50 | 100;
+  /** Liste nationale de fiches vérifiées (lecture seule) pour couvrir tout le pays au-delà d'un rayon de 100 km. */
+  curatedSet?: 'IE' | 'ZA';
   name: { fr: string; en: string; es: string };
   summary: { fr: string; en: string; es: string };
 }
 
 /**
- * 30 grandes destinations golf mondiales pour les pages SEO (`/golfs/:slug`),
+ * Grandes destinations golf mondiales pour les pages SEO (`/golfs/:slug`),
  * le `sitemap.xml` dynamique et les aperçus OpenGraph à la volée (Edge Function).
  */
 export const SEO_DESTINATIONS: SeoDestination[] = [
@@ -136,11 +138,12 @@ export const SEO_DESTINATIONS: SeoDestination[] = [
     lat: 53.3498,
     lon: -6.2603,
     radiusKm: 100,
-    name: { fr: 'Irlande (Dublin & Côte Est)', en: 'Ireland (Dublin & East Coast)', es: 'Irlanda (Dublín y Costa Este)' },
+    curatedSet: 'IE',
+    name: { fr: 'Irlande', en: 'Ireland', es: 'Irlanda' },
     summary: {
-      fr: 'Links et parklands irlandais autour de Dublin avec disponibilités en ligne et tarifs officiels.',
-      en: 'Irish links and parkland courses around Dublin with online tee times and official visitor rates.',
-      es: 'Campos links y parkland en Irlanda alrededor de Dublín con reserva online y tarifas oficiales.',
+      fr: 'Links légendaires et parklands d’Irlande (Ballybunion, Portmarnock, Lahinch, Tralee, Dooks, Connemara, Ballyliffin, Dublin…) avec tarifs visiteurs officiels en EUR.',
+      en: 'Ireland’s flagship links and parkland courses (Ballybunion, Portmarnock, Lahinch, Tralee, Dooks, Connemara, Ballyliffin, Dublin…) with verified visitor green fees in EUR.',
+      es: 'Los mejores campos links y parkland de Irlanda (Ballybunion, Portmarnock, Lahinch, Tralee, Dooks, Connemara, Ballyliffin…) con tarifas oficiales de visitante en EUR.',
     },
   },
   {
@@ -388,6 +391,20 @@ export const SEO_DESTINATIONS: SeoDestination[] = [
       fr: 'Les grands golfs de Bangkok et Pattaya comparés avec tarifs officiels en THB.',
       en: 'Top Bangkok and Pattaya golf courses compared with official THB visitor green fees.',
       es: 'Los mejores campos de Bangkok comparados con tarifas oficiales en THB.',
+    },
+  },
+  {
+    slug: 'afrique-du-sud',
+    country: 'ZA',
+    lat: -33.9249,
+    lon: 18.4241,
+    radiusKm: 100,
+    curatedSet: 'ZA',
+    name: { fr: 'Afrique du Sud', en: 'South Africa', es: 'Sudáfrica' },
+    summary: {
+      fr: 'Parcours vérifiés d’Afrique du Sud (Le Cap, Winelands, Johannesburg, Garden Route : Royal Cape, Westlake, Stellenbosch, Glendower…) avec grilles officielles en ZAR.',
+      en: 'Verified golf courses across South Africa (Cape Town, Winelands, Johannesburg, Garden Route: Royal Cape, Westlake, Stellenbosch, Glendower…) with official ZAR green fees.',
+      es: 'Campos verificados en Sudáfrica (Ciudad del Cabo, Winelands, Johannesburgo, Garden Route) con tarifas oficiales en ZAR.',
     },
   },
   {

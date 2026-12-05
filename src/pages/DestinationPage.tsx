@@ -8,56 +8,67 @@ import { Logo } from '../components/Logo';
 import { Badge, buttonClass } from '../components/ui';
 import { useI18n } from '../i18n';
 import { api } from '../lib/api';
-import { cheapestGreenFee } from '../lib/prices';
+import { cheapestGreenFee, formatMonthDay, formatObservedDate } from '../lib/prices';
 import { useSeo } from '../lib/seo';
 import { useSettings } from '../lib/settings';
 import { useSearch } from '../state/search';
 
+const DEST_COUNT = SEO_DESTINATIONS.length;
+
 const COPY = {
   fr: {
     dirTitle: 'Destinations golf dans le monde | GolFissa',
-    dirDesc: 'Comparez les green fees et départs en ligne dans 30 destinations golf incontournables : Marbella, Algarve, Majorque, Genève, Écosse, Miami, Dubaï, Tokyo…',
+    dirDesc: `Comparez les green fees et départs en ligne dans ${DEST_COUNT} destinations golf incontournables : Marbella, Algarve, Majorque, Irlande, Afrique du Sud, Genève, Écosse, Dubaï…`,
     dirHeading: 'Destinations golf',
-    dirSub: 'Explorez nos 30 destinations phares (sur 29 814 parcours dans 191 pays) avec tarifs officiels et réservations directes à 0 % de commission.',
+    dirSub: `Explorez nos ${DEST_COUNT} destinations phares (sur 29 800+ parcours dans 191 pays) avec tarifs officiels et réservations directes à 0 % de commission.`,
     exploreMap: 'Explorer sur la carte',
     allDestinations: 'Toutes les destinations',
     coursesFound: (n: number) => `${n} parcours dans un rayon de`,
+    verifiedCourses: (n: number) => `${n} parcours vérifiés`,
+    countryGuide: 'Guide national →',
     withPrices: (n: number) => `${n} avec tarif`,
     liveLabel: 'Temps réel',
     onlineLabel: 'Résa en ligne',
     from: 'dès',
+    checkedOn: (d: string) => `Relevé le ${d}`,
     notFound: 'Destination introuvable',
     backHome: 'Retour à la carte',
     otherDest: 'Autres destinations populaires',
   },
   en: {
     dirTitle: 'Worldwide Golf Destinations | GolFissa',
-    dirDesc: 'Compare green fees and direct online tee times across 30 top golf destinations: Marbella, Algarve, Mallorca, Geneva, Scotland, Miami, Dubai, Tokyo…',
+    dirDesc: `Compare green fees and direct online tee times across ${DEST_COUNT} top golf destinations: Marbella, Algarve, Mallorca, Ireland, South Africa, Geneva, Scotland, Dubai…`,
     dirHeading: 'Golf destinations',
-    dirSub: 'Explore our 30 flagship destinations (out of 29,814 courses across 191 countries) with verified green fees and 0% commission direct bookings.',
+    dirSub: `Explore our ${DEST_COUNT} flagship destinations (out of 29,800+ courses across 191 countries) with verified green fees and 0% commission direct bookings.`,
     exploreMap: 'Explore on the map',
     allDestinations: 'All destinations',
     coursesFound: (n: number) => `${n} courses within`,
+    verifiedCourses: (n: number) => `${n} verified courses`,
+    countryGuide: 'Country guide →',
     withPrices: (n: number) => `${n} with rates`,
     liveLabel: 'Live',
     onlineLabel: 'Online booking',
     from: 'from',
+    checkedOn: (d: string) => `Checked ${d}`,
     notFound: 'Destination not found',
     backHome: 'Back to map',
     otherDest: 'Other popular destinations',
   },
   es: {
     dirTitle: 'Destinos de golf en el mundo | GolFissa',
-    dirDesc: 'Compara green fees y horarios online en 30 destinos top: Marbella, Algarve, Mallorca, Ginebra, Escocia, Miami, Dubái, Tokio…',
+    dirDesc: `Compara green fees y horarios online en ${DEST_COUNT} destinos top: Marbella, Algarve, Mallorca, Irlanda, Sudáfrica, Ginebra, Escocia, Dubái…`,
     dirHeading: 'Destinos de golf',
-    dirSub: 'Explora nuestros 30 destinos destacados (de 29 814 campos en 191 países) con tarifas oficiales y reserva directa sin comisiones.',
+    dirSub: `Explora nuestros ${DEST_COUNT} destinos destacados (de más de 29 800 campos en 191 países) con tarifas oficiales y reserva directa sin comisiones.`,
     exploreMap: 'Explorar en el mapa',
     allDestinations: 'Todos los destinos',
     coursesFound: (n: number) => `${n} campos en un radio de`,
+    verifiedCourses: (n: number) => `${n} campos verificados`,
+    countryGuide: 'Guía nacional →',
     withPrices: (n: number) => `${n} con tarifa`,
     liveLabel: 'Tiempo real',
     onlineLabel: 'Reserva online',
     from: 'desde',
+    checkedOn: (d: string) => `Consultado el ${d}`,
     notFound: 'Destino no encontrado',
     backHome: 'Volver al mapa',
     otherDest: 'Otros destinos populares',
@@ -101,7 +112,7 @@ export function DestinationsIndexPage() {
                   <p className="text-xs leading-relaxed text-muted">{d.summary[lang] ?? d.summary.fr}</p>
                 </div>
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-fairway-700 dark:text-fairway-300">
-                  <MapPin className="size-3.5" aria-hidden /> {d.radiusKm} km →
+                  <MapPin className="size-3.5" aria-hidden /> {d.curatedSet ? c.countryGuide : `${d.radiusKm} km →`}
                 </span>
               </Link>
             </li>
@@ -123,7 +134,7 @@ export function DestinationPage() {
 
   const q = useQuery({
     queryKey: ['dest-golfs', dest?.slug],
-    queryFn: () => api.golfs(dest!.lat, dest!.lon, dest!.radiusKm),
+    queryFn: ({ signal }) => (dest!.curatedSet ? api.destinationGolfs(dest!.slug, signal) : api.golfs(dest!.lat, dest!.lon, dest!.radiusKm, signal)),
     enabled: !!dest,
     staleTime: 10 * 60_000,
   });
@@ -168,6 +179,7 @@ export function DestinationPage() {
       (isLiveBookingUrl(g.bookingUrl) ? 4 : 0) +
       (g.prices.length > 0 ? 2 : 0) +
       (realBookingUrl(g.bookingUrl, g.website) ? 1 : 0);
+    if (dest.curatedSet) return score(b) - score(a) || a.name.localeCompare(b.name, locale);
     return score(b) - score(a) || (a.distanceKm ?? 999) - (b.distanceKm ?? 999);
   });
   const pricedCount = golfs.filter((g) => g.prices.length > 0 || isLiveBookingUrl(g.bookingUrl)).length;
@@ -196,7 +208,7 @@ export function DestinationPage() {
           </div>
           {q.data && (
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-              <Badge>{c.coursesFound(golfs.length)} {dest.radiusKm} km</Badge>
+              <Badge>{dest.curatedSet ? c.verifiedCourses(golfs.length) : `${c.coursesFound(golfs.length)} ${dest.radiusKm} km`}</Badge>
               {pricedCount > 0 && <Badge tone="green">{c.withPrices(pricedCount)}</Badge>}
               {liveCount > 0 && <Badge tone="green">{liveCount} · {c.liveLabel}</Badge>}
             </div>
@@ -221,10 +233,12 @@ export function DestinationPage() {
 
         {q.data && (
           <ul className="space-y-2">
-            {golfs.slice(0, 80).map((g) => {
+            {(dest.curatedSet ? golfs : golfs.slice(0, 80)).map((g) => {
               const fee = cheapestGreenFee(g, convert);
               const live = isLiveBookingUrl(g.bookingUrl);
               const hasOnline = Boolean(realBookingUrl(g.bookingUrl, g.website));
+              const feePeriod =
+                fee?.fromDate && fee?.toDate ? `${formatMonthDay(fee.fromDate, locale)} – ${formatMonthDay(fee.toDate, locale)}` : null;
               return (
                 <li key={g.id}>
                   <Link
@@ -246,8 +260,13 @@ export function DestinationPage() {
                         )}
                         {g.distanceKm != null && <span>{g.distanceKm.toLocaleString(locale)} km</span>}
                         {g.holes && <span>{g.holes} holes</span>}
+                        {feePeriod && <span>{feePeriod}</span>}
+                        {g.priceUpdatedAt && dest.curatedSet && <span>{c.checkedOn(formatObservedDate(g.priceUpdatedAt, locale))}</span>}
                         {g.address && <span className="truncate">{g.address}</span>}
                       </p>
+                      {dest.curatedSet && fee?.note?.trim() && (
+                        <p className="text-xs leading-snug text-muted">{fee.note.trim()}</p>
+                      )}
                     </div>
                     <div className="flex shrink-0 items-center gap-2 text-right">
                       {fee && (

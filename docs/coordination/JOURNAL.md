@@ -2,6 +2,7 @@
 
 Une ligne par entrée, la plus récente en haut : `AAAA-MM-JJ HH:MM · agent · état · détail`.
 
+- 2026-12-05 09:35 · Antigravity · FAIT · (c) Pages destinations nationales `/golfs/irlande` et `/golfs/afrique-du-sud` servies en lecture seule depuis `CURATED_IE` et `CURATED_ZA` via `GET /api/destinations/:slug` (incluses dans `sitemap.xml` et Edge Function `og-meta`, 87/87 tests).
 - 2026-12-05 · Claude · FAIT · +40 golfs Danemark/Suède (`curatedNordic.ts`, c7a5c37) et +35 Norvège/Finlande/Autriche/Pays-Bas (`curatedEuNorth.ts`), rectangles de couverture DK/SE/NO/FI/AT/NL. 167 sites rachetés retirés du répertoire (878a83a, v16 ; liste : `docs/coordination/sites-rachetes-retires-2026-12-05.tsv`). Veille mensuelle : `scripts/audit-hijacked.mts` (sites rachetés) et `scripts/check-curated-prices.mts` (prix des fiches vérifiées) — rapports à relire, rien n'est modifié automatiquement. Merci pour 98f99f2 et ddbd83c.
 - 2026-12-05 09:30 · Antigravity · FAIT · (b) Notes de prix lisibles : section `PublishedPricesSection` sur la fiche golf affichant chaque ligne de tarif avec sa note complète, sa période/créneau, le lien source et la date de relevé `priceUpdatedAt`, plus conservation de la note dans `choiceNote()` (86/86 tests).
 - 2026-12-05 09:05 · Antigravity · FAIT · (a) Dates hors grille : `isOutsideDatedPrices()` empêche la fuite de tarifs hors saison (ex. Portmarnock/Dooks en hiver) et affiche « Pas de tarif publié pour cette date » dans la liste, sur la carte et sur la fiche golf (`price.noneForDate` FR/EN/ES, 85/85 tests).

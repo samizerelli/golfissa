@@ -36,8 +36,32 @@ test('Lot B — sitemap.xml dynamique inclut les 30 destinations /golfs/:slug et
   assert.ok(xml.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'));
   assert.ok(xml.includes('/golfs</loc>'));
   assert.ok(xml.includes(`/golfs/${SEO_DESTINATIONS[0].slug}</loc>`));
+  assert.ok(xml.includes('/golfs/irlande</loc>'));
+  assert.ok(xml.includes('/golfs/afrique-du-sud</loc>'));
   assert.ok(xml.includes('/golf/man-seo-1</loc>'));
-  assert.equal(SEO_DESTINATIONS.length, 30);
+  assert.ok(SEO_DESTINATIONS.length >= 31);
+});
+
+test('Destinations nationales : /api/destinations/irlande et /afrique-du-sud renvoient CURATED_IE et CURATED_ZA en lecture seule', async () => {
+  const { CURATED_IE } = await import('../db/curatedIE.ts');
+  const { CURATED_ZA } = await import('../db/curatedZA.ts');
+
+  const ieRes = await fetch(`${root}/api/destinations/irlande`);
+  assert.equal(ieRes.status, 200);
+  const ie = (await ieRes.json()) as { golfs: { id: string; name: string; prices: { currency: string; note?: string | null }[] }[] };
+  assert.equal(ie.golfs.length, CURATED_IE.length);
+  assert.ok(ie.golfs.some((g) => g.name.includes('Portmarnock')));
+  assert.ok(ie.golfs.some((g) => g.name.includes('Ballybunion') && g.prices.some((p) => p.currency === 'EUR')));
+
+  const zaRes = await fetch(`${root}/api/destinations/afrique-du-sud`);
+  assert.equal(zaRes.status, 200);
+  const za = (await zaRes.json()) as { golfs: { id: string; name: string; prices: { currency: string }[] }[] };
+  assert.equal(za.golfs.length, CURATED_ZA.length);
+  assert.ok(za.golfs.some((g) => g.name.includes('Royal Cape') && g.prices.some((p) => p.currency === 'ZAR')));
+  assert.ok(za.golfs.some((g) => g.name.includes('Glendower')));
+
+  const missing = await fetch(`${root}/api/destinations/introuvable`);
+  assert.equal(missing.status, 404);
 });
 
 test('Lot C — extractPdfText lit un flux FlateDecode avec opérateurs Tj et TJ', () => {

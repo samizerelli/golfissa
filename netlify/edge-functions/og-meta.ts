@@ -1,5 +1,5 @@
 import type { Config, Context } from '@netlify/edge-functions';
-import { SEO_DESTINATIONS_BY_SLUG } from '../../shared/destinations.ts';
+import { SEO_DESTINATIONS, SEO_DESTINATIONS_BY_SLUG } from '../../shared/destinations.ts';
 
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -58,7 +58,7 @@ export default async (request: Request, context: Context) => {
   if (path === '/golfs' || path === '/golfs/') {
     html = injectMeta(html, {
       title: 'Destinations golf dans le monde | GolFissa',
-      description: 'Comparez les green fees et réservations en direct dans 30 destinations golf incontournables sur GolFissa (0 % de commission).',
+      description: `Comparez les green fees et réservations en direct dans ${SEO_DESTINATIONS.length} destinations golf incontournables sur GolFissa (0 % de commission).`,
       canonical: `${origin}/golfs`,
     });
   } else if (path.startsWith('/golfs/')) {

@@ -122,6 +122,41 @@ export async function initNative() {
   syncStatusBar();
   new MutationObserver(syncStatusBar).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
+  // Secours Android edge-to-edge : si SystemBars (Capacitor 8) a exécuté son injection JS avant le parsing du DOM
+  // (« Cannot read properties of null ») et que env(safe-area-inset-top) vaut 0, on lit la hauteur réelle via StatusBar.getInfo().
+  if (android) {
+    let ownTopApplied = false;
+    const syncAndroidSafeArea = async () => {
+      try {
+        const injectedTop = document.documentElement.style.getPropertyValue('--safe-area-inset-top').trim();
+        if (injectedTop && !ownTopApplied) return;
+        const probe = document.createElement('div');
+        probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none';
+        document.body.appendChild(probe);
+        const envTop = probe.getBoundingClientRect().height;
+        probe.remove();
+        if (envTop > 0) {
+          if (ownTopApplied) {
+            document.documentElement.style.removeProperty('--safe-area-inset-top');
+            ownTopApplied = false;
+          }
+          return;
+        }
+        const info = await StatusBar.getInfo();
+        if (info.visible && info.overlays && info.height > 0) {
+          document.documentElement.style.setProperty('--safe-area-inset-top', `${info.height}px`);
+          ownTopApplied = true;
+        }
+      } catch {
+        /* ignore */
+      }
+    };
+    void syncAndroidSafeArea();
+    setTimeout(() => void syncAndroidSafeArea(), 250);
+    window.addEventListener('orientationchange', () => setTimeout(() => void syncAndroidSafeArea(), 150));
+    void App.addListener('resume', () => void syncAndroidSafeArea());
+  }
+
   // Liens externes http(s) : Safari intégré (iOS) / Chrome Custom Tabs (Android) au lieu de quitter l'app.
   // Les liens tel:, mailto:, sms: et WhatsApp sont laissés au système.
   document.addEventListener(

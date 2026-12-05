@@ -89,11 +89,18 @@ export const config = {
     siwaKeyId: process.env.APPLE_SIWA_KEY_ID?.trim() || '',
     siwaPrivateKey: pemKey(process.env.APPLE_SIWA_PRIVATE_KEY),
   },
-  /** Origines des apps mobiles Capacitor (iOS : capacitor://localhost, Android : https://localhost) autorisées en CORS */
-  appOrigins: (process.env.APP_ORIGINS || 'capacitor://localhost,ionic://localhost,https://localhost')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean),
+  /** Origines des apps mobiles Capacitor (iOS : capacitor://localhost, Android : https://localhost) toujours autorisées en CORS */
+  appOrigins: Array.from(
+    new Set([
+      'capacitor://localhost',
+      'ionic://localhost',
+      'https://localhost',
+      ...(process.env.APP_ORIGINS || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ]),
+  ),
   overpassUrls: (
     process.env.OVERPASS_URLS ||
     'https://overpass-api.de/api/interpreter,https://maps.mail.ru/osm/tools/overpass/api/interpreter,https://overpass.kumi.systems/api/interpreter'

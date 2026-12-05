@@ -370,4 +370,23 @@ export const CURATED_IT: CuratedGolf[] = [
       { category: 'green_fee_18', amount: 20, currency: 'EUR', note: 'Green fee à la journée' },
     ],
   },
+  {
+    id: 'osm-w166201322',
+    name: 'Golf Club Terme di Saturnia',
+    lat: 42.65132,
+    lon: 11.52088,
+    holes: 18,
+    phone: '+39 0564 600844',
+    email: 'golf@termedisaturnia.it',
+    website: 'https://www.termedisaturnia.it/golf',
+    pricingUrl: 'https://www.termedisaturnia.it/golf',
+    priceReliability: 'verified',
+    priceUpdatedAt: '2026-12-05',
+    prices: [
+      { category: 'green_fee_18', amount: 90, currency: 'EUR', dayType: 'weekday', note: 'Tarifs 2027 envoyés par le club le 05/12/2026 : visiteur extérieur, jour ouvrable (clients de l’hôtel : −20 %) ; réservation par e-mail à golf@termedisaturnia.it' },
+      { category: 'green_fee_18', amount: 110, currency: 'EUR', dayType: 'weekend', note: 'Tarifs 2027 : visiteur extérieur, week-end et jours fériés' },
+      { category: 'green_fee_9', amount: 55, currency: 'EUR', dayType: 'weekday', note: 'Tarifs 2027 : 9 trous, jour ouvrable' },
+      { category: 'green_fee_9', amount: 65, currency: 'EUR', dayType: 'weekend', note: 'Tarifs 2027 : 9 trous, week-end et jours fériés' },
+    ],
+  },
 ];

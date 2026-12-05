@@ -19,6 +19,12 @@ const config: CapacitorConfig = {
     zoomEnabled: false,
     allowsLinkPreview: false,
   },
+  // App Android : identifiant définitif com.golfissa.app (fixé dans android/app/build.gradle, voir docs/coordination/ANDROID.md).
+  // Pages servies depuis https://localhost : origine à autoriser côté serveur (APP_ORIGINS, lot C d'Antigravity).
+  android: {
+    backgroundColor: '#0e2a20',
+    allowMixedContent: false,
+  },
   plugins: {
     SplashScreen: {
       // Plafond court (1,4 s) + masquage anticipé par code dans src/lib/native.ts dès le 1er rendu

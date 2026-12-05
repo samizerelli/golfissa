@@ -684,6 +684,7 @@ export const fr = {
   'clubPortal.errMail': 'L’envoi d’e-mails est momentanément indisponible. Contactez-nous directement.',
   'clubPortal.errToken': 'Ce lien a expiré ou a déjà été utilisé. Demandez un nouveau lien ci-dessous.',
   'clubPortal.verifiedAs': 'Accès vérifié pour {email} ({domain})',
+  'clubPortal.verifiedAdmin': 'Lien privé GolFissa · gratuit, 0 % de commission',
   'clubPortal.sectionLinks': 'Réservation & informations',
   'clubPortal.bookingUrl': 'Lien de réservation en ligne',
   'clubPortal.bookingUrlHint': 'Les golfeurs sont renvoyés directement sur votre moteur (0 % commission).',

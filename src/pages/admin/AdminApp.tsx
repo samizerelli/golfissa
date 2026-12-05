@@ -1,6 +1,6 @@
 // Espace d'administration (en français uniquement : il est destiné à l'exploitant du site).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BarChart3, Bell, Check, Flag, Globe, KeyRound, LogOut, Mail, Plus, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { BarChart3, Bell, Check, Copy, ExternalLink, Flag, Globe, KeyRound, Link2, LogOut, Mail, Plus, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -297,6 +297,21 @@ function AdminEdit({ create = false }: { create?: boolean }) {
     mutationFn: (rid: number) => api.admin.deleteReview(rid),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-golf', id] }),
   });
+  const [clubLink, setClubLink] = useState<{ url: string; expiresAt: string; ttlDays: number } | null>(null);
+  const [clubLinkCopied, setClubLinkCopied] = useState(false);
+  const genClubLink = useMutation({
+    mutationFn: () => api.admin.createClubPortalLink(id, { email: g.email || (osm?.email as string | undefined) || undefined, ttlDays: 30 }),
+    onSuccess: (res) => {
+      setClubLink({ url: res.url, expiresAt: res.expiresAt, ttlDays: res.ttlDays });
+      navigator.clipboard?.writeText(res.url).then(
+        () => {
+          setClubLinkCopied(true);
+          setTimeout(() => setClubLinkCopied(false), 3000);
+        },
+        () => {},
+      );
+    },
+  });
 
   const lat = g.lat ?? (osm?.lat as number) ?? 45;
   const lon = g.lon ?? (osm?.lon as number) ?? 5;
@@ -351,6 +366,68 @@ function AdminEdit({ create = false }: { create?: boolean }) {
           Les champs laissés vides reprennent automatiquement les données OpenStreetMap (affichées en grisé). Ce que vous saisissez ici
           est prioritaire.
         </Notice>
+      )}
+
+      {!create && (
+        <Card title="Portail Club (lien privé gratuit)">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted">
+              Lien privé à coller directement dans un e-mail au club (valable 30 jours, usage unique à l’enregistrement, 0 % de commission).
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={genClubLink.isPending}
+              onClick={() => genClubLink.mutate()}
+            >
+              <Link2 className="size-4" aria-hidden />
+              {genClubLink.isPending ? 'Génération…' : 'Générer et copier le lien privé'}
+            </Button>
+          </div>
+          {genClubLink.error && <Notice tone="error">Impossible de générer le lien privé pour ce golf.</Notice>}
+          {clubLink && (
+            <div className="space-y-2 rounded-xl border border-fairway-500/30 bg-fairway-50/70 p-3 dark:bg-fairway-900/30">
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={clubLink.url}
+                  onFocus={(e) => e.currentTarget.select()}
+                  aria-label="Lien privé Portail Club"
+                  className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-white px-2.5 font-mono text-xs text-ink dark:bg-white/10"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(clubLink.url).then(
+                      () => {
+                        setClubLinkCopied(true);
+                        setTimeout(() => setClubLinkCopied(false), 2500);
+                      },
+                      () => {},
+                    );
+                  }}
+                >
+                  {clubLinkCopied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+                  {clubLinkCopied ? 'Copié' : 'Copier'}
+                </Button>
+                <a
+                  href={clubLink.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonClass('ghost', 'sm')}
+                >
+                  Ouvrir <ExternalLink className="size-3.5" aria-hidden />
+                </a>
+              </div>
+              <p className="text-[11px] text-muted">
+                Valable {clubLink.ttlDays} jours (jusqu’au {new Date(clubLink.expiresAt).toLocaleDateString('fr-FR')}) · consommé une fois les tarifs enregistrés.
+              </p>
+            </div>
+          )}
+        </Card>
       )}
 
       {!create && (

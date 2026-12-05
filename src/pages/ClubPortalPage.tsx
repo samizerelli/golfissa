@@ -188,7 +188,9 @@ export function ClubPortalPage() {
               <GlassCard strong className="space-y-2 p-5">
                 <div className="flex items-center gap-2 text-xs font-semibold text-fairway-700 dark:text-fairway-300">
                   <ShieldCheck className="size-4" aria-hidden />
-                  {t('clubPortal.verifiedAs', { email: sessionQ.data.email, domain: sessionQ.data.domain })}
+                  {sessionQ.data.viaAdminInvite
+                    ? t('clubPortal.verifiedAdmin')
+                    : t('clubPortal.verifiedAs', { email: sessionQ.data.email, domain: sessionQ.data.domain })}
                 </div>
                 <h1 className="text-2xl font-semibold">{sessionQ.data.golf.name}</h1>
               </GlassCard>
@@ -304,8 +306,8 @@ export function ClubPortalPage() {
                           <input
                             type="number"
                             inputMode="decimal"
-                            min="1"
-                            step="1"
+                            min="0.01"
+                            step="any"
                             required
                             value={row.amount || ''}
                             onChange={(e) => updateRow(i, { amount: Number(e.target.value) })}

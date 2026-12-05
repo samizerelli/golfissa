@@ -11,6 +11,12 @@ import { extractFromSite, type Extraction } from '../services/siteExtract.ts';
 import { pushTest } from '../services/push.ts';
 import { coverageReport } from '../services/coverage.ts';
 import { importWorldBatch, loadWorldDataset, worldSummary } from '../db/worldGolfs.ts';
+import {
+  ADMIN_INVITE_DOMAIN,
+  ADMIN_INVITE_EMAIL,
+  createClubPortalToken,
+  extractRegistrableDomain,
+} from './clubPortal.ts';
 
 export const adminRouter = Router();
 
@@ -47,6 +53,38 @@ adminRouter.put('/golfs/:id', async (req, res) => {
 adminRouter.delete('/golfs/:id', async (req, res) => {
   await deleteGolf(req.params.id);
   res.json({ ok: true });
+});
+
+/** Génère en un clic un lien privé gratuit (valable 30 jours par défaut, usage unique à l'enregistrement) pour un club. */
+adminRouter.post('/golfs/:id/club-portal-link', async (req, res) => {
+  const id = String(req.params.id ?? '');
+  if (!/^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+|curated-[\w-]+)$/.test(id)) return res.status(400).json({ error: 'invalid_id' });
+  const editable = await getEditable(id);
+  if (!editable) return res.status(404).json({ error: 'not_found' });
+
+  const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)
+    ? rawEmail
+    : editable.golf.email || editable.osm?.email || ADMIN_INVITE_EMAIL;
+  const domain =
+    extractRegistrableDomain(rawEmail || editable.golf.website || editable.osm?.website || editable.golf.email || editable.osm?.email) ||
+    ADMIN_INVITE_DOMAIN;
+  const ttlRaw = Number(req.body?.ttlDays);
+  const ttlDays = Number.isFinite(ttlRaw) ? Math.min(90, Math.max(1, Math.round(ttlRaw))) : 30;
+
+  const { url, expiresAt } = await createClubPortalToken({
+    golfId: id,
+    email,
+    domain,
+    ttlMs: ttlDays * 24 * 3600_000,
+  });
+  res.set('Cache-Control', 'no-store').json({
+    url,
+    expiresAt,
+    ttlDays,
+    golfId: id,
+    golfName: editable.golf.name ?? editable.osm?.name ?? null,
+  });
 });
 
 adminRouter.delete('/reviews/:id', async (req, res) => {

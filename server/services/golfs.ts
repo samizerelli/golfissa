@@ -600,11 +600,14 @@ export async function getStoredEditable(id: string): Promise<GolfEditable | null
   };
 }
 
-/** Données éditables : la ligne locale si elle existe, sinon un brouillon pré-rempli depuis OSM. */
+/** Données éditables : la ligne locale si elle existe, sinon un brouillon pré-rempli depuis le répertoire mondial ou OSM. */
 export async function getEditable(id: string): Promise<{ golf: GolfEditable; osm: OsmGolf | null } | null> {
   const row = (await rowsByIds([id])).get(id);
   let osm: OsmGolf | null = null;
-  if (parseOsmId(id)) osm = await golfById(id).catch(() => null);
+  if (parseOsmId(id)) {
+    osm = await worldGolfById(id);
+    if (!osm) osm = await golfById(id).catch(() => null);
+  }
   if (!row && !osm) return null;
   const prices = (await pricesByIds([id])).get(id) ?? [];
   const golf: GolfEditable = row

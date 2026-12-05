@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import type { Server } from 'node:http';
-import { createApp } from '../app.ts';
-import { db } from '../db/index.ts';
-import { allowedClubDomains, extractRegistrableDomain } from '../routes/clubPortal.ts';
-import { getGolf } from '../services/golfs.ts';
-import { latestCommunityPrices, recordPaidPrice } from '../services/paidPrices.ts';
+
+process.env.AUTH_SECRET ??= 'secret-de-test-uniquement-0123456789';
+process.env.ADMIN_PASSWORD ??= 'AdminPass2026!';
+process.env.ADMIN_SESSION_SECRET ??= 'admin-session-secret-0123456789';
+
+const { createApp } = await import('../app.ts');
+const { db } = await import('../db/index.ts');
+const { allowedClubDomains, extractRegistrableDomain } = await import('../routes/clubPortal.ts');
+const { getGolf } = await import('../services/golfs.ts');
+const { latestCommunityPrices, recordPaidPrice } = await import('../services/paidPrices.ts');
 
 let server: Server;
 let base = '';
@@ -182,4 +187,95 @@ test('portail gratuit Clubs : domaine vérifié, lien magique à usage unique, p
   // 8. Réutilisation du jeton immédiatement refusée (401)
   const reuseR = await fetch(`${base}/api/club-portal/session?token=${encodeURIComponent(token)}`);
   assert.equal(reuseR.status, 401);
+});
+
+test('portail Club admin 1-clic : génère un lien privé 30j pour un golf du répertoire mondial, le club modifie ses tarifs', async () => {
+  // Club présent uniquement dans world_golfs (pas encore de fiche dans golfs, comme les clubs sans tarif public)
+  await db.run(
+    `INSERT INTO world_golfs (id, name, lat, lon, country, holes, website, phone, address)
+     VALUES ('osm-w888777666', 'Waterville Demo Links', 51.83, -10.18, 'IE', 18, 'https://watervilledemo.ie/', '+353 66 947 4102', 'Waterville, Co. Kerry')
+     ON CONFLICT (id) DO NOTHING`,
+  );
+
+  // 1. Sans authentification admin → 401
+  const unauth = await fetch(`${base}/api/admin/golfs/osm-w888777666/club-portal-link`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-GF-CSRF': '1' },
+    body: JSON.stringify({}),
+  });
+  assert.equal(unauth.status, 401);
+
+  // 2. Connexion admin → génération en 1 clic du lien privé 30 jours
+  const login = await fetch(`${base}/api/admin/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-GF-CSRF': '1' },
+    body: JSON.stringify({ password: process.env.ADMIN_PASSWORD }),
+  });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get('set-cookie')?.split(';')[0] ?? '';
+  assert.ok(cookie);
+
+  const linkRes = await fetch(`${base}/api/admin/golfs/osm-w888777666/club-portal-link`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-GF-CSRF': '1', Cookie: cookie },
+    body: JSON.stringify({}),
+  });
+  assert.equal(linkRes.status, 200);
+  const linkData = (await linkRes.json()) as { url: string; expiresAt: string; ttlDays: number; golfName: string };
+  assert.equal(linkData.ttlDays, 30);
+  assert.equal(linkData.golfName, 'Waterville Demo Links');
+  const parsedUrl = new URL(linkData.url);
+  assert.equal(parsedUrl.pathname, '/gerer/osm-w888777666');
+  const token = parsedUrl.searchParams.get('token') ?? '';
+  assert.ok(token.length >= 20);
+  // Expiration d'environ 30 jours
+  const deltaDays = (new Date(linkData.expiresAt).getTime() - Date.now()) / (24 * 3600_000);
+  assert.ok(deltaDays >= 29 && deltaDays <= 31);
+
+  // 3. Le club ouvre le lien privé → récupère ses infos pré-remplies depuis world_golfs
+  const sessRes = await fetch(`${base}/api/club-portal/session?token=${encodeURIComponent(token)}`);
+  assert.equal(sessRes.status, 200);
+  const sess = (await sessRes.json()) as { golf: { id: string; name: string; website: string }; viaAdminInvite: boolean };
+  assert.equal(sess.golf.id, 'osm-w888777666');
+  assert.equal(sess.golf.name, 'Waterville Demo Links');
+  assert.equal(sess.golf.website, 'https://watervilledemo.ie/');
+  assert.equal(sess.viaAdminInvite, true);
+
+  // 4. Le club enregistre ses tarifs (avec période datée et note)
+  const saveRes = await fetch(`${base}/api/club-portal/save`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-GF-CSRF': '1' },
+    body: JSON.stringify({
+      token,
+      bookingUrl: 'https://visitors.brsgolf.com/watervilledemo',
+      prices: [
+        {
+          category: 'green_fee_18',
+          season: 'high',
+          dayType: 'all',
+          amount: 325.5,
+          currency: 'EUR',
+          fromDate: '04-01',
+          toDate: '10-31',
+          note: 'Visiteur international, été (membre Golf Ireland : €120)',
+        },
+      ],
+    }),
+  });
+  assert.equal(saveRes.status, 200);
+
+  // 5. La fiche publique reflète immédiatement les tarifs vérifiés + coordonnées conservées de world_golfs
+  const saved = await getGolf('osm-w888777666');
+  assert.equal(saved?.name, 'Waterville Demo Links');
+  assert.equal(saved?.website, 'https://watervilledemo.ie/');
+  assert.equal(saved?.bookingUrl, 'https://visitors.brsgolf.com/watervilledemo');
+  assert.equal(saved?.priceReliability, 'verified');
+  assert.equal(saved?.prices.length, 1);
+  assert.equal(saved?.prices[0].amount, 325.5);
+  assert.equal(saved?.prices[0].note, 'Visiteur international, été (membre Golf Ireland : €120)');
+  assert.ok(saved?.priceUpdatedAt);
+
+  // 6. Lien privé consommé après enregistrement
+  const reuse = await fetch(`${base}/api/club-portal/session?token=${encodeURIComponent(token)}`);
+  assert.equal(reuse.status, 401);
 });

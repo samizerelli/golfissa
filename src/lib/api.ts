@@ -458,6 +458,7 @@ export const api = {
       };
       email: string;
       domain: string;
+      viaAdminInvite?: boolean;
       expiresAt: string;
     }>(`/club-portal/session?${new URLSearchParams({ token })}`),
   clubPortalSave: (body: {
@@ -579,6 +580,11 @@ export const api = {
       request<{ ok: true }>(`/admin/golfs/${encodeURIComponent(golf.id)}`, { method: 'PUT', body: JSON.stringify(golf) }),
     create: (golf: Partial<GolfEditable>) => request<{ id: string }>('/admin/golfs', { method: 'POST', body: JSON.stringify(golf) }),
     remove: (id: string) => request<{ ok: true }>(`/admin/golfs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    createClubPortalLink: (id: string, body?: { email?: string; ttlDays?: number }) =>
+      request<{ url: string; expiresAt: string; ttlDays: number; golfId: string; golfName: string | null }>(
+        `/admin/golfs/${encodeURIComponent(id)}/club-portal-link`,
+        { method: 'POST', body: JSON.stringify(body ?? {}) },
+      ),
     deleteReview: (id: number) => request<{ ok: true }>(`/admin/reviews/${id}`, { method: 'DELETE' }),
     users: (q = '') =>
       request<{ id: string; email: string; name: string | null; role: 'user' | 'admin'; createdAt: string; lastLoginAt: string | null; hasPassword: boolean; pushDevices?: number }[]>(

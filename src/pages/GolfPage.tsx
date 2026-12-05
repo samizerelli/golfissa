@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Building2, CalendarCheck, CalendarClock, Check, ExternalLink, Lock, Globe, Mail, MapPin, MessageCircle, Navigation, Pencil, Phone, Search, Tag } from 'lucide-react';
+import { ArrowLeft, Building2, CalendarCheck, CalendarClock, Check, Copy, ExternalLink, Link2, Lock, Globe, Mail, MapPin, MessageCircle, Navigation, Pencil, Phone, Search, Tag } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { isLiveBookingUrl } from '../../shared/engines';
 import { CURRENCIES, type Currency, type GolfDetail } from '../../shared/types';
@@ -492,6 +492,25 @@ export function GolfPage() {
   const { origin } = useSearch();
   const q = useQuery({ queryKey: ['golf', id], queryFn: () => api.golf(id), retry: (n, e) => n < 1 && (e as ApiError).status !== 404 });
   const session = useQuery({ queryKey: ['admin-session'], queryFn: api.admin.session, staleTime: 60_000, retry: false });
+  const [adminClubLink, setAdminClubLink] = useState<{ url: string; copied: boolean } | null>(null);
+  const [adminLinkBusy, setAdminLinkBusy] = useState(false);
+
+  const generateAdminClubLink = async (golfId: string) => {
+    setAdminLinkBusy(true);
+    try {
+      const res = await api.admin.createClubPortalLink(golfId, { ttlDays: 30 });
+      let copied = false;
+      try {
+        await navigator.clipboard?.writeText(res.url);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+      setAdminClubLink({ url: res.url, copied });
+    } finally {
+      setAdminLinkBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!q.data) return;
@@ -668,14 +687,52 @@ export function GolfPage() {
 
         <CommunityPriceSection golf={g} autoOpen={reportPriceParam} />
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <Link to={`/gerer/${encodeURIComponent(g.id)}`} className={buttonClass('ghost', 'sm')}>
-            <Building2 className="size-4" aria-hidden /> {t('clubPortal.manageCta')}
-          </Link>
-          {session.data?.admin && (
-            <Link to={`/admin/golf/${encodeURIComponent(g.id)}`} className={buttonClass('secondary', 'sm')}>
-              <Pencil className="size-4" aria-hidden /> {t('detail.edit')}
+        <div className="space-y-2 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Link to={`/gerer/${encodeURIComponent(g.id)}`} className={buttonClass('ghost', 'sm')}>
+              <Building2 className="size-4" aria-hidden /> {t('clubPortal.manageCta')}
             </Link>
+            {session.data?.admin && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={adminLinkBusy}
+                  onClick={() => void generateAdminClubLink(g.id)}
+                >
+                  <Link2 className="size-4" aria-hidden />
+                  {adminLinkBusy ? '…' : adminClubLink?.copied ? 'Lien club copié (30 j)' : 'Lien privé club'}
+                </Button>
+                <Link to={`/admin/golf/${encodeURIComponent(g.id)}`} className={buttonClass('secondary', 'sm')}>
+                  <Pencil className="size-4" aria-hidden /> {t('detail.edit')}
+                </Link>
+              </div>
+            )}
+          </div>
+          {session.data?.admin && adminClubLink && (
+            <div className="flex items-center gap-2 rounded-2xl border border-fairway-500/30 bg-fairway-50/70 p-2.5 dark:bg-fairway-900/30">
+              <input
+                type="text"
+                readOnly
+                value={adminClubLink.url}
+                onFocus={(e) => e.currentTarget.select()}
+                aria-label="Lien privé Portail Club"
+                className="h-9 min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-white px-2.5 font-mono text-xs text-ink dark:bg-white/10"
+              />
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  navigator.clipboard?.writeText(adminClubLink.url).then(
+                    () => setAdminClubLink((cur) => (cur ? { ...cur, copied: true } : cur)),
+                    () => {},
+                  );
+                }}
+              >
+                {adminClubLink.copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+              </Button>
+            </div>
           )}
         </div>
       </article>

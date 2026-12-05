@@ -686,6 +686,7 @@ export const es: Dict = {
   'clubPortal.errMail': 'El envío de correos no está disponible temporalmente. Contáctanos directamente.',
   'clubPortal.errToken': 'Este enlace ha caducado o ya se ha utilizado. Solicita uno nuevo abajo.',
   'clubPortal.verifiedAs': 'Acceso verificado para {email} ({domain})',
+  'clubPortal.verifiedAdmin': 'Enlace privado GolFissa · gratis, 0 % comisión',
   'clubPortal.sectionLinks': 'Reservas e información',
   'clubPortal.bookingUrl': 'Enlace de reserva online',
   'clubPortal.bookingUrlHint': 'Los golfistas reservan directamente en tu motor (0 % comisión).',

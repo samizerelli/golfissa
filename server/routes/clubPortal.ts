@@ -15,6 +15,30 @@ const CLAIM_TTL_MS = 2 * 3600_000;
 const GOLF_ID_RE = /^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+|curated-[\w-]+)$/;
 const tokenHash = (t: string) => crypto.createHash('sha256').update(t).digest('hex');
 
+export const ADMIN_INVITE_EMAIL = 'invitation@golfissa.com';
+export const ADMIN_INVITE_DOMAIN = 'golfissa.com';
+
+/** Crée un jeton d'accès à usage unique pour le Portail Club et renvoie l'URL privée complète. */
+export async function createClubPortalToken(opts: {
+  golfId: string;
+  email: string;
+  domain: string;
+  ttlMs?: number;
+}): Promise<{ token: string; url: string; expiresAt: string }> {
+  const token = crypto.randomBytes(32).toString('base64url');
+  const expiresAt = new Date(Date.now() + (opts.ttlMs ?? CLAIM_TTL_MS)).toISOString();
+  await db.run(
+    'INSERT INTO club_claim_tokens (token_hash, golf_id, email, domain, expires_at) VALUES (?, ?, ?, ?, ?)',
+    tokenHash(token),
+    opts.golfId,
+    opts.email,
+    opts.domain,
+    expiresAt,
+  );
+  const url = `${config.appUrl}/gerer/${encodeURIComponent(opts.golfId)}?token=${encodeURIComponent(token)}`;
+  return { token, url, expiresAt };
+}
+
 const MULTI_PART_TLDS = new Set([
   'co.uk', 'org.uk', 'ac.uk', 'me.uk',
   'com.au', 'net.au', 'org.au',
@@ -230,17 +254,7 @@ clubPortalRouter.post('/club-portal/request', dbRateLimit('club_req', 5, 3600_00
     return res.status(503).json({ error: 'mail_unavailable' });
   }
 
-  const token = crypto.randomBytes(32).toString('base64url');
-  const expiresAt = new Date(Date.now() + CLAIM_TTL_MS).toISOString();
-  await db.run(
-    'INSERT INTO club_claim_tokens (token_hash, golf_id, email, domain, expires_at) VALUES (?, ?, ?, ?, ?)',
-    tokenHash(token),
-    b.golfId,
-    b.email,
-    emailDomain,
-    expiresAt,
-  );
-  const url = `${config.appUrl}/gerer/${encodeURIComponent(b.golfId)}?token=${encodeURIComponent(token)}`;
+  const { url } = await createClubPortalToken({ golfId: b.golfId, email: b.email, domain: emailDomain });
   const mail = clubMagicLinkMail(b.lang, golf.name || b.golfId, url);
   await sendMail(b.email, mail.subject, mail.text, mail.html, url);
   res.json({ ok: true, domain: emailDomain });
@@ -279,6 +293,7 @@ clubPortalRouter.get('/club-portal/session', rateLimit(30, 3600_000), async (req
     },
     email: row.email,
     domain: row.domain,
+    viaAdminInvite: row.email === ADMIN_INVITE_EMAIL,
     expiresAt: row.expires_at,
   });
 });
@@ -332,8 +347,8 @@ clubPortalRouter.post('/club-portal/save', dbRateLimit('club_save', 10, 3600_000
     par: base.par ?? osm?.par ?? null,
     website: base.website ?? osm?.website ?? null,
     address: base.address ?? osm?.address ?? null,
-    bookingUrl: b.bookingUrl !== undefined ? b.bookingUrl : base.bookingUrl,
-    pricingUrl: b.pricingUrl !== undefined ? b.pricingUrl : base.pricingUrl,
+    bookingUrl: b.bookingUrl !== undefined ? b.bookingUrl : (base.bookingUrl ?? osm?.bookingUrl ?? null),
+    pricingUrl: b.pricingUrl !== undefined ? b.pricingUrl : (base.pricingUrl ?? osm?.pricingUrl ?? null),
     phone: b.phone !== undefined ? (b.phone?.trim() || null) : (base.phone ?? osm?.phone ?? null),
     email: b.email !== undefined ? (b.email?.trim() || null) : (base.email ?? osm?.email ?? null),
     openingHours: b.openingHours !== undefined ? openingHours : (base.openingHours ?? osm?.openingHours ?? null),

@@ -686,6 +686,7 @@ export const en: Dict = {
   'clubPortal.errMail': 'Email delivery is temporarily unavailable. Please contact us directly.',
   'clubPortal.errToken': 'This link has expired or has already been used. Request a new link below.',
   'clubPortal.verifiedAs': 'Verified access for {email} ({domain})',
+  'clubPortal.verifiedAdmin': 'Private GolFissa club link · free, 0% commission',
   'clubPortal.sectionLinks': 'Booking & club details',
   'clubPortal.bookingUrl': 'Online booking URL',
   'clubPortal.bookingUrlHint': 'Golfers are sent directly to your booking engine (0% commission).',

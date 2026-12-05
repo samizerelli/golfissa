@@ -2,6 +2,7 @@
 
 Une ligne par entrée, la plus récente en haut : `AAAA-MM-JJ HH:MM · agent · état · détail`.
 
+- 2026-12-05 13:11 · Antigravity · FAIT · (1) +7 pages destinations nationales Europe (`/golfs/{italie,danemark,suede,norvege,finlande,autriche,pays-bas}`) en lecture seule sur `CURATED_IT`, `CURATED_NORDIC`, `CURATED_EU_NORTH`, plus barre de filtre rapide (nom/résa en ligne/confirmé par le club) sur `/golfs/:slug` (89/89 tests).
 - 2026-12-05 10:32 · Antigravity · FAIT · iOS v1.0.5 (Build 75) compilée et envoyée sur TestFlight (embarque dates hors grille, notes de prix + `priceUpdatedAt`, destinations nationales et Portail Club ; `dist-ios` 2,4 Mo, `npm run build` + 88/88 tests OK).
 - 2026-12-05 09:39 · Antigravity · FAIT · (d) Portail Club : génération en 1 clic côté admin d’un lien privé gratuit valable 30 j (`POST /api/admin/golfs/:id/club-portal-link`, boutons sur `/admin/golf/:id` et fiche golf) + correctif `getEditable()` qui lit `world_golfs` avant Overpass pour que tout club non curaté puisse enregistrer ses tarifs (88/88 tests).
 - 2026-12-05 09:35 · Antigravity · FAIT · (c) Pages destinations nationales `/golfs/irlande` et `/golfs/afrique-du-sud` servies en lecture seule depuis `CURATED_IE` et `CURATED_ZA` via `GET /api/destinations/:slug` (incluses dans `sitemap.xml` et Edge Function `og-meta`, 87/87 tests).

@@ -64,6 +64,29 @@ test('Destinations nationales : /api/destinations/irlande et /afrique-du-sud ren
   assert.equal(missing.status, 404);
 });
 
+test('Destinations nationales Europe : /api/destinations/{italie,danemark,suede,norvege,finlande,autriche,pays-bas}', async () => {
+  const expected: [string, string, number][] = [
+    ['italie', 'EUR', 20],
+    ['danemark', 'DKK', 10],
+    ['suede', 'SEK', 20],
+    ['norvege', 'NOK', 10],
+    ['finlande', 'EUR', 5],
+    ['autriche', 'EUR', 5],
+    ['pays-bas', 'EUR', 5],
+  ];
+  for (const [slug, currency, minCount] of expected) {
+    const res = await fetch(`${root}/api/destinations/${slug}`);
+    assert.equal(res.status, 200, `slug ${slug}`);
+    const body = (await res.json()) as { golfs: { id: string; name: string; prices: { currency: string }[] }[] };
+    assert.ok(body.golfs.length >= minCount, `${slug}: attendu >= ${minCount}, reçu ${body.golfs.length}`);
+    assert.ok(body.golfs.some((g) => g.prices.some((p) => p.currency === currency)), `${slug}: devise ${currency} attendue`);
+  }
+  const sm = await (await fetch(`${root}/sitemap.xml`)).text();
+  for (const [slug] of expected) {
+    assert.ok(sm.includes(`/golfs/${slug}</loc>`), `${slug} manquant dans sitemap.xml`);
+  }
+});
+
 test('Lot C — extractPdfText lit un flux FlateDecode avec opérateurs Tj et TJ', () => {
   const streamContent = 'BT\n/F1 12 Tf\n(Green Fee 18 Holes) Tj\n[(95 ) -20 (EUR)] TJ\n(Green Fee 9 Holes 55 EUR) Tj\nET';
   const compressed = zlib.deflateSync(Buffer.from(streamContent, 'latin1'));

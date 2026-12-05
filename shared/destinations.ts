@@ -5,7 +5,7 @@ export interface SeoDestination {
   lon: number;
   radiusKm: 10 | 25 | 50 | 100;
   /** Liste nationale de fiches vérifiées (lecture seule) pour couvrir tout le pays au-delà d'un rayon de 100 km. */
-  curatedSet?: 'IE' | 'ZA';
+  curatedSet?: 'IE' | 'ZA' | 'IT' | 'DK' | 'SE' | 'NO' | 'FI' | 'AT' | 'NL';
   name: { fr: string; en: string; es: string };
   summary: { fr: string; en: string; es: string };
 }
@@ -160,6 +160,20 @@ export const SEO_DESTINATIONS: SeoDestination[] = [
     },
   },
   {
+    slug: 'italie',
+    country: 'IT',
+    lat: 43.77,
+    lon: 11.25,
+    radiusKm: 100,
+    curatedSet: 'IT',
+    name: { fr: 'Italie', en: 'Italy', es: 'Italia' },
+    summary: {
+      fr: 'Parcours vérifiés en Italie (Toscane, Vénétie, Lombardie, Piémont, Latium : Terme di Saturnia, Castello di Spessa, Cervino, Venezia…) avec grilles officielles en EUR.',
+      en: 'Verified golf courses across Italy (Tuscany, Veneto, Lombardy, Piedmont, Lazio: Terme di Saturnia, Castello di Spessa, Cervino, Venezia…) with official EUR green fees.',
+      es: 'Campos verificados en Italia (Toscana, Véneto, Lombardía, Piamonte, Lacio) con tarifas oficiales en EUR.',
+    },
+  },
+  {
     slug: 'rome',
     country: 'IT',
     lat: 41.9028,
@@ -183,6 +197,90 @@ export const SEO_DESTINATIONS: SeoDestination[] = [
       fr: 'Parcours en Flandres et autour de Bruxelles/Lille avec tarifs visiteurs vérifiés.',
       en: 'Golf courses in Flanders and around Brussels & Lille with verified visitor green fees.',
       es: 'Campos de golf en Flandes y alrededores de Bruselas con tarifas verificadas.',
+    },
+  },
+  {
+    slug: 'pays-bas',
+    country: 'NL',
+    lat: 52.13,
+    lon: 5.29,
+    radiusKm: 100,
+    curatedSet: 'NL',
+    name: { fr: 'Pays-Bas', en: 'Netherlands', es: 'Países Bajos' },
+    summary: {
+      fr: 'Parcours vérifiés aux Pays-Bas (Utrecht, Hollande, Brabant, Drenthe…) avec tarifs visiteurs officiels en EUR.',
+      en: 'Verified golf courses across the Netherlands (Utrecht, Holland, Brabant, Drenthe…) with official visitor EUR green fees.',
+      es: 'Campos verificados en los Países Bajos con tarifas oficiales de visitante en EUR.',
+    },
+  },
+  {
+    slug: 'autriche',
+    country: 'AT',
+    lat: 47.7,
+    lon: 14.3,
+    radiusKm: 100,
+    curatedSet: 'AT',
+    name: { fr: 'Autriche', en: 'Austria', es: 'Austria' },
+    summary: {
+      fr: 'Parcours alpins et clubs autrichiens (Vienne, Tyrol, Haute-Autriche, Styrie : Schönborn, Mieminger Plateau, Ennstal, Gutenhof…) avec tarifs officiels en EUR.',
+      en: 'Alpine and championship courses across Austria (Vienna, Tyrol, Upper Austria, Styria) with official EUR visitor rates.',
+      es: 'Campos alpinos y clubes de Austria con tarifas oficiales de visitante en EUR.',
+    },
+  },
+  {
+    slug: 'danemark',
+    country: 'DK',
+    lat: 56.0,
+    lon: 10.2,
+    radiusKm: 100,
+    curatedSet: 'DK',
+    name: { fr: 'Danemark', en: 'Denmark', es: 'Dinamarca' },
+    summary: {
+      fr: 'Parcours vérifiés au Danemark (Jutland, Fionie, Seeland) avec tarifs visiteurs officiels en DKK.',
+      en: 'Verified golf courses across Denmark (Jutland, Funen, Zealand) with official visitor green fees in DKK.',
+      es: 'Campos verificados en Dinamarca con tarifas oficiales de visitante en DKK.',
+    },
+  },
+  {
+    slug: 'suede',
+    country: 'SE',
+    lat: 58.6,
+    lon: 15.2,
+    radiusKm: 100,
+    curatedSet: 'SE',
+    name: { fr: 'Suède', en: 'Sweden', es: 'Suecia' },
+    summary: {
+      fr: 'Parcours vérifiés en Suède (Stockholm, Scanie, Göteborg, côte ouest) avec tarifs visiteurs officiels en SEK.',
+      en: 'Verified golf courses across Sweden (Stockholm, Skåne, Gothenburg, West Coast) with official visitor green fees in SEK.',
+      es: 'Campos verificados en Suecia con tarifas oficiales de visitante en SEK.',
+    },
+  },
+  {
+    slug: 'norvege',
+    country: 'NO',
+    lat: 59.91,
+    lon: 10.75,
+    radiusKm: 100,
+    curatedSet: 'NO',
+    name: { fr: 'Norvège', en: 'Norway', es: 'Noruega' },
+    summary: {
+      fr: 'Parcours vérifiés en Norvège (Oslo, fjords de l’Ouest, Østfold : Grini, Haga, Asker, Lommedalen…) avec grilles officielles en NOK.',
+      en: 'Verified golf courses across Norway (Oslo, Western Fjords, Østfold: Grini, Haga, Asker, Lommedalen…) with official NOK green fees.',
+      es: 'Campos verificados en Noruega con tarifas oficiales en NOK.',
+    },
+  },
+  {
+    slug: 'finlande',
+    country: 'FI',
+    lat: 61.2,
+    lon: 25.0,
+    radiusKm: 100,
+    curatedSet: 'FI',
+    name: { fr: 'Finlande', en: 'Finland', es: 'Finlandia' },
+    summary: {
+      fr: 'Parcours vérifiés en Finlande (Helsinki, lacs de Finlande centrale : Ringside, Himos, Virvik, KoskiGolf…) avec tarifs officiels en EUR.',
+      en: 'Verified golf courses across Finland (Helsinki, Lakeland: Ringside, Himos, Virvik, KoskiGolf…) with official EUR green fees.',
+      es: 'Campos verificados en Finlandia con tarifas oficiales en EUR.',
     },
   },
   {

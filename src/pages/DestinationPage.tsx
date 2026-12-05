@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Compass, ExternalLink, MapPin, Star } from 'lucide-react';
+import { ArrowLeft, Compass, ExternalLink, MapPin, Search, ShieldCheck, Star, X } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { SEO_DESTINATIONS, SEO_DESTINATIONS_BY_SLUG } from '../../shared/destinations';
 import { isLiveBookingUrl, realBookingUrl } from '../../shared/engines';
@@ -29,6 +30,10 @@ const COPY = {
     withPrices: (n: number) => `${n} avec tarif`,
     liveLabel: 'Temps réel',
     onlineLabel: 'Résa en ligne',
+    verifiedClub: 'Confirmé par le club',
+    filterPlaceholder: 'Filtrer par nom, ville ou note…',
+    noMatch: 'Aucun parcours ne correspond à ce filtre.',
+    resetFilter: 'Effacer les filtres',
     from: 'dès',
     checkedOn: (d: string) => `Relevé le ${d}`,
     notFound: 'Destination introuvable',
@@ -48,6 +53,10 @@ const COPY = {
     withPrices: (n: number) => `${n} with rates`,
     liveLabel: 'Live',
     onlineLabel: 'Online booking',
+    verifiedClub: 'Confirmed by club',
+    filterPlaceholder: 'Filter by name, city or note…',
+    noMatch: 'No courses match this filter.',
+    resetFilter: 'Clear filters',
     from: 'from',
     checkedOn: (d: string) => `Checked ${d}`,
     notFound: 'Destination not found',
@@ -67,6 +76,10 @@ const COPY = {
     withPrices: (n: number) => `${n} con tarifa`,
     liveLabel: 'Tiempo real',
     onlineLabel: 'Reserva online',
+    verifiedClub: 'Confirmado por el club',
+    filterPlaceholder: 'Filtrar por nombre, ciudad o nota…',
+    noMatch: 'Ningún campo coincide con este filtro.',
+    resetFilter: 'Limpiar filtros',
     from: 'desde',
     checkedOn: (d: string) => `Consultado el ${d}`,
     notFound: 'Destino no encontrado',
@@ -131,6 +144,9 @@ export function DestinationPage() {
   const navigate = useNavigate();
   const c = COPY[lang] ?? COPY.fr;
   const dest = slug ? SEO_DESTINATIONS_BY_SLUG.get(slug.toLowerCase()) : undefined;
+  const [filterText, setFilterText] = useState('');
+  const [onlyOnline, setOnlyOnline] = useState(false);
+  const [onlyVerified, setOnlyVerified] = useState(false);
 
   const q = useQuery({
     queryKey: ['dest-golfs', dest?.slug],
@@ -176,6 +192,7 @@ export function DestinationPage() {
 
   const golfs = (q.data?.golfs ?? []).slice().sort((a, b) => {
     const score = (g: typeof a) =>
+      (g.priceReliability === 'verified' ? 8 : 0) +
       (isLiveBookingUrl(g.bookingUrl) ? 4 : 0) +
       (g.prices.length > 0 ? 2 : 0) +
       (realBookingUrl(g.bookingUrl, g.website) ? 1 : 0);
@@ -184,7 +201,19 @@ export function DestinationPage() {
   });
   const pricedCount = golfs.filter((g) => g.prices.length > 0 || isLiveBookingUrl(g.bookingUrl)).length;
   const liveCount = golfs.filter((g) => isLiveBookingUrl(g.bookingUrl)).length;
-  const others = SEO_DESTINATIONS.filter((d) => d.slug !== dest.slug).slice(0, 8);
+  const onlineCount = golfs.filter((g) => isLiveBookingUrl(g.bookingUrl) || Boolean(realBookingUrl(g.bookingUrl, g.website))).length;
+  const verifiedCount = golfs.filter((g) => g.priceReliability === 'verified').length;
+  const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const needle = fold(filterText.trim());
+  const filteredGolfs = golfs.filter((g) => {
+    if (onlyOnline && !isLiveBookingUrl(g.bookingUrl) && !realBookingUrl(g.bookingUrl, g.website)) return false;
+    if (onlyVerified && g.priceReliability !== 'verified') return false;
+    if (!needle) return true;
+    const hay = fold([g.name, g.address ?? '', ...g.prices.map((p) => p.note ?? '')].join(' '));
+    return hay.includes(needle);
+  });
+  const hasActiveFilter = Boolean(needle) || onlyOnline || onlyVerified;
+  const others = SEO_DESTINATIONS.filter((d) => d.slug !== dest.slug).slice(0, 10);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 pb-20">
@@ -231,9 +260,75 @@ export function DestinationPage() {
           </ul>
         )}
 
+        {q.data && golfs.length > 3 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="frost flex h-10 min-w-[200px] flex-1 items-center gap-2 rounded-full px-3.5">
+              <Search className="size-4 shrink-0 text-muted" aria-hidden />
+              <input
+                type="search"
+                value={filterText}
+                onChange={(e) => setFilterText(e.target.value)}
+                placeholder={c.filterPlaceholder}
+                aria-label={c.filterPlaceholder}
+                className="min-w-0 flex-1 bg-transparent text-sm focus:outline-none"
+              />
+              {filterText && (
+                <button type="button" onClick={() => setFilterText('')} aria-label={c.resetFilter} className="text-muted hover:text-ink">
+                  <X className="size-4" aria-hidden />
+                </button>
+              )}
+            </label>
+            {onlineCount > 0 && (
+              <button
+                type="button"
+                aria-pressed={onlyOnline}
+                onClick={() => setOnlyOnline((v) => !v)}
+                className={
+                  onlyOnline
+                    ? 'h-9 rounded-full border border-fairway-700 bg-fairway-700 px-3 text-xs font-semibold text-white dark:border-fairway-300 dark:bg-fairway-300 dark:text-fairway-950'
+                    : 'h-9 rounded-full border border-line bg-white/75 px-3 text-xs font-semibold text-muted hover:text-ink dark:bg-white/10'
+                }
+              >
+                {c.onlineLabel} ({onlineCount})
+              </button>
+            )}
+            {verifiedCount > 0 && (
+              <button
+                type="button"
+                aria-pressed={onlyVerified}
+                onClick={() => setOnlyVerified((v) => !v)}
+                className={
+                  onlyVerified
+                    ? 'inline-flex h-9 items-center gap-1 rounded-full border border-fairway-700 bg-fairway-700 px-3 text-xs font-semibold text-white dark:border-fairway-300 dark:bg-fairway-300 dark:text-fairway-950'
+                    : 'inline-flex h-9 items-center gap-1 rounded-full border border-line bg-white/75 px-3 text-xs font-semibold text-muted hover:text-ink dark:bg-white/10'
+                }
+              >
+                <ShieldCheck className="size-3.5" aria-hidden /> {c.verifiedClub} ({verifiedCount})
+              </button>
+            )}
+          </div>
+        )}
+
+        {q.data && hasActiveFilter && filteredGolfs.length === 0 && (
+          <GlassCard className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm text-muted">
+            <span>{c.noMatch}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setFilterText('');
+                setOnlyOnline(false);
+                setOnlyVerified(false);
+              }}
+              className={buttonClass('secondary', 'sm')}
+            >
+              {c.resetFilter}
+            </button>
+          </GlassCard>
+        )}
+
         {q.data && (
           <ul className="space-y-2">
-            {(dest.curatedSet ? golfs : golfs.slice(0, 80)).map((g) => {
+            {(dest.curatedSet ? filteredGolfs : filteredGolfs.slice(0, 80)).map((g) => {
               const fee = cheapestGreenFee(g, convert);
               const live = isLiveBookingUrl(g.bookingUrl);
               const hasOnline = Boolean(realBookingUrl(g.bookingUrl, g.website));
@@ -248,6 +343,11 @@ export function DestinationPage() {
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="truncate font-semibold text-ink">{g.name}</h2>
+                        {g.priceReliability === 'verified' && (
+                          <Badge tone="green">
+                            <ShieldCheck className="size-3" aria-hidden /> {c.verifiedClub}
+                          </Badge>
+                        )}
                         {live && <Badge tone="green">{c.liveLabel}</Badge>}
                         {!live && hasOnline && <Badge>{c.onlineLabel}</Badge>}
                       </div>

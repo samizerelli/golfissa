@@ -6,7 +6,11 @@ import { realBookingUrl } from '../../shared/engines.ts';
 import { CURRENCIES, RADII_KM, type GolfSummary, type PriceRow, type Rating } from '../../shared/types.ts';
 import { requireUser } from '../auth/session.ts';
 import type { CuratedGolf } from '../db/curated.ts';
+import { CURATED_GOLFS } from '../db/curatedData.ts';
+import { CURATED_EU_NORTH } from '../db/curatedEuNorth.ts';
 import { CURATED_IE } from '../db/curatedIE.ts';
+import { CURATED_IT } from '../db/curatedIT.ts';
+import { CURATED_NORDIC } from '../db/curatedNordic.ts';
 import { CURATED_ZA } from '../db/curatedZA.ts';
 import { db } from '../db/index.ts';
 import { isLat, isLon } from '../lib/geo.ts';
@@ -41,12 +45,41 @@ publicRouter.get('/golfs', async (req, res) => {
   res.set('Cache-Control', 'no-store').json(data);
 });
 
-const CURATED_SETS: Record<'IE' | 'ZA', readonly CuratedGolf[]> = {
-  IE: CURATED_IE,
-  ZA: CURATED_ZA,
-};
+function curatedSetFor(code: NonNullable<import('../../shared/destinations.ts').SeoDestination['curatedSet']>): readonly CuratedGolf[] {
+  switch (code) {
+    case 'IE':
+      return CURATED_IE;
+    case 'ZA':
+      return CURATED_ZA;
+    case 'IT': {
+      const seen = new Set(CURATED_IT.map((g) => g.id));
+      const extra = CURATED_GOLFS.filter(
+        (g) =>
+          !seen.has(g.id) &&
+          g.lat >= 36.5 &&
+          g.lat <= 47.1 &&
+          g.lon >= 6.6 &&
+          g.lon <= 18.6 &&
+          Boolean(g.website?.includes('.it/') || g.website?.endsWith('.it') || g.phone?.startsWith('+39')),
+      );
+      return [...CURATED_IT, ...extra];
+    }
+    case 'DK':
+      return CURATED_NORDIC.filter((g) => g.prices?.some((p) => p.currency === 'DKK') || g.website?.includes('.dk'));
+    case 'SE':
+      return CURATED_NORDIC.filter((g) => g.prices?.some((p) => p.currency === 'SEK') || g.website?.includes('.se'));
+    case 'NO':
+      return CURATED_EU_NORTH.filter((g) => g.prices?.some((p) => p.currency === 'NOK') || g.website?.includes('.no'));
+    case 'FI':
+      return CURATED_EU_NORTH.filter((g) => !g.prices?.some((p) => p.currency === 'NOK') && (g.lat >= 59.5 || g.website?.includes('.fi')));
+    case 'AT':
+      return CURATED_EU_NORTH.filter((g) => !g.prices?.some((p) => p.currency === 'NOK') && g.lat <= 49.1);
+    case 'NL':
+      return CURATED_EU_NORTH.filter((g) => !g.prices?.some((p) => p.currency === 'NOK') && g.lat > 49.1 && g.lat < 59.5);
+  }
+}
 
-/** Parcours d'une destination SEO (`/golfs/:slug`) : fiches vérifiées nationales en lecture seule (IE / ZA) ou rayon géo. */
+/** Parcours d'une destination SEO (`/golfs/:slug`) : fiches vérifiées nationales en lecture seule ou rayon géo. */
 publicRouter.get('/destinations/:slug', async (req, res) => {
   const slug = String(req.params.slug ?? '').trim().toLowerCase();
   const dest = SEO_DESTINATIONS_BY_SLUG.get(slug);
@@ -58,7 +91,7 @@ publicRouter.get('/destinations/:slug', async (req, res) => {
     return res.set('Cache-Control', 'public, max-age=600').json(data);
   }
 
-  const source = CURATED_SETS[dest.curatedSet];
+  const source = curatedSetFor(dest.curatedSet);
   const ids = source.map((g) => g.id);
   const [reviewRows, communityMap] = await Promise.all([
     ids.length

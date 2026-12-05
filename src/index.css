@@ -622,10 +622,12 @@ h3 {
   }
 }
 
-/* Supprime les fines lignes entre tuiles (arrondis sub-pixel accentués par le filtre de couleur) */
+/* Supprime les fines lignes blanches entre tuiles (arrondis sub-pixel sur écrans Android/HiDPI + filtre couleur) */
 .leaflet-tile-container img.leaflet-tile {
-  width: 256.6px !important;
-  height: 256.6px !important;
+  width: 257.5px !important;
+  height: 257.5px !important;
+  margin: -0.75px 0 0 -0.75px;
+  backface-visibility: hidden;
 }
 
 /* ───────────── Intro « I wanna play » ───────────── */

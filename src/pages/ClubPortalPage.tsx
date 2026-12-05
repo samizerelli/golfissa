@@ -147,7 +147,7 @@ export function ClubPortalPage() {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto w-full max-w-2xl space-y-4 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-14 sm:px-4">
+      <div className="mx-auto w-full max-w-2xl space-y-4 px-3 pt-[max(0.75rem,var(--gf-safe-top))] pb-14 sm:px-4">
         <div className="flex items-center justify-between gap-2">
           <Link to={backHref} className="glass glass-interactive inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold">
             <ArrowLeft className="size-4" aria-hidden /> {t('clubPortal.backToGolf')}

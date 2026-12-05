@@ -8,7 +8,7 @@ export function ProfilePage() {
   const { t } = useI18n();
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto w-full max-w-xl space-y-4 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-32">
+      <div className="mx-auto w-full max-w-xl space-y-4 px-4 pt-[max(1.25rem,var(--gf-safe-top))] pb-32">
         <BackLink home />
         <header className="flex items-center gap-3">
           <Logo className="size-11" />

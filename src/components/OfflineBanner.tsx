@@ -21,7 +21,7 @@ export function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="glass fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-[3000] mx-auto flex max-w-md items-center gap-3 rounded-[20px] px-4 py-3 text-sm shadow-lg"
+      className="glass fixed inset-x-3 top-[max(0.75rem,var(--gf-safe-top))] z-[3000] mx-auto flex max-w-md items-center gap-3 rounded-[20px] px-4 py-3 text-sm shadow-lg"
     >
       <WifiOff className="size-5 shrink-0 text-muted" aria-hidden />
       <span>

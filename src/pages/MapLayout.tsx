@@ -16,7 +16,7 @@ import { useI18n } from '../i18n';
 import { api } from '../lib/api';
 import { trackEvent } from '../lib/analytics';
 import { pricePerPerson } from '../lib/criteria';
-import { isNative } from '../lib/platform';
+import { isNative, registerBackHandler } from '../lib/platform';
 import { cheapestGreenFee, isOutsideDatedPrices } from '../lib/prices';
 import { useSettings } from '../lib/settings';
 import { useMediaQuery } from '../lib/useMediaQuery';
@@ -117,6 +117,15 @@ export function MapLayout() {
     // Recherche : la liste d'abord, avec une bande de carte au-dessus ; invitation : plein écran
     if (!desktop) setSnap(inviteId ? 'full' : 'half');
   }, [inviteId, desktop]);
+
+  // Bouton retour Android : si le tiroir liste est en plein écran sur l'accueil, le ramener à mi-hauteur avant de quitter
+  useEffect(() => {
+    if (desktop || inviteId || snap !== 'full') return;
+    return registerBackHandler(() => {
+      setSnap('half');
+      return true;
+    });
+  }, [desktop, inviteId, snap]);
 
   const golfsOnMap = useMemo(() => (inviteId ? (inviteGolf ? [inviteGolf] : []) : visible), [inviteId, inviteGolf, visible]);
   const insets = useMemo(
@@ -234,7 +243,7 @@ export function MapLayout() {
           {filtersOnTop && (
             <div
               ref={topBarRef}
-              className="absolute inset-x-0 top-0 z-[1001] mx-auto max-w-[640px] px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2"
+              className="absolute inset-x-0 top-0 z-[1001] mx-auto max-w-[640px] px-3 pt-[max(0.5rem,var(--gf-safe-top))] pb-2"
             >
               <MobileSearchBar scrollTop={sheetScroll} />
             </div>

@@ -6,7 +6,7 @@ import { useI18n } from '../i18n';
 function Page({ title, children }: { title: string; children: ReactNode }) {
   const { t, lang } = useI18n();
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto pt-[env(safe-area-inset-top)]">
+    <div className="min-h-0 flex-1 overflow-y-auto pt-[var(--gf-safe-top)]">
       <div className="mx-auto w-[calc(100%-1.5rem)] max-w-2xl pt-2">
         <BackLink />
       </div>

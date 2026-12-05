@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { downloadIcs } from '../lib/calendar';
 import { canPickContact, loadDeviceContacts, mailLink, pickContact, searchDeviceContacts, smsLink, whatsappLink, type ExternalGuest } from '../lib/contacts';
-import { isNative, PUBLIC_ORIGIN } from '../lib/platform';
+import { isAndroid, isNative, PUBLIC_ORIGIN, registerBackHandler } from '../lib/platform';
 import { shareLink } from '../lib/share';
 import { useAuth } from '../lib/auth';
 import { enablePush, lastPushError, pushState, retryPush, type PushState } from '../lib/push';
@@ -649,7 +649,14 @@ function FriendMoreMenu({ id, name, onDone }: { id: string; name: string | null;
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    const unregBack = registerBackHandler(() => {
+      setOpen(false);
+      return true;
+    });
+    return () => {
+      unregBack();
+      document.removeEventListener('keydown', onKey);
+    };
   }, [open]);
   return (
     <div className="relative">
@@ -787,7 +794,7 @@ export function PushCard({ showOn = false, hint }: { showOn?: boolean; hint?: st
   useEffect(() => {
     void pushState().then(setState);
   }, []);
-  if (state === 'denied') return <Notice>{t('push.denied')}</Notice>;
+  if (state === 'denied') return <Notice>{t(isAndroid() ? 'push.deniedAndroid' : 'push.denied')}</Notice>;
   // Autorisation donnée : on affiche l'état (et l'erreur éventuelle de l'enregistrement, avec « Réessayer »)
   if (state === 'granted' || state === 'retrying' || state === 'retryError') {
     const failed = state === 'retryError' || (state === 'granted' && !!lastPushError);
@@ -844,9 +851,11 @@ export function ShareAppCard() {
   const [copied, setCopied] = useState(false);
   const share = async () => {
     haptic();
-    const text = t('shareApp.message', { web: PUBLIC_ORIGIN });
-    if ((await shareLink({ title: 'GolFissa', text, url: APP_STORE_URL })) !== 'unsupported') return;
-    await navigator.clipboard.writeText(`${text}\n${APP_STORE_URL}`).catch(() => undefined);
+    const android = isAndroid();
+    const targetUrl = android ? PUBLIC_ORIGIN : APP_STORE_URL;
+    const text = android ? t('shareApp.messageAndroid', { web: PUBLIC_ORIGIN }) : t('shareApp.message', { web: PUBLIC_ORIGIN });
+    if ((await shareLink({ title: 'GolFissa', text, url: targetUrl })) !== 'unsupported') return;
+    await navigator.clipboard.writeText(`${text}\n${targetUrl}`).catch(() => undefined);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };

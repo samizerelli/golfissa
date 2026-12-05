@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../i18n';
-import { isNative } from '../lib/platform';
+import { isNative, registerBackHandler } from '../lib/platform';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 export { cx };
@@ -149,7 +149,12 @@ export function Dialog({ open, onClose, title, children, footer }: { open: boole
       }
     };
     document.addEventListener('keydown', onKey);
+    const unregBack = registerBackHandler(() => {
+      onClose();
+      return true;
+    });
     return () => {
+      unregBack();
       document.removeEventListener('keydown', onKey);
       prev?.focus();
     };
@@ -166,7 +171,7 @@ export function Dialog({ open, onClose, title, children, footer }: { open: boole
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="glass glass-strong animate-rise relative flex max-h-[90dvh] w-full flex-col rounded-t-[28px] pb-[env(safe-area-inset-bottom)] sm:max-w-lg sm:rounded-[28px]"
+        className="glass glass-strong animate-rise relative flex max-h-[90dvh] w-full flex-col rounded-t-[28px] pb-[var(--gf-safe-bottom)] sm:max-w-lg sm:rounded-[28px]"
       >
         <div className="flex items-center justify-between px-5 pt-4 pb-2">
           <h2 id={titleId} className="text-xl font-semibold">

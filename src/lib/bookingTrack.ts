@@ -1,7 +1,7 @@
 import type { Currency } from '../../shared/types';
 import { trackEvent } from './analytics';
 import { api, type BookingChannel } from './api';
-import { isNative } from './platform';
+import { nativePlatform } from './platform';
 
 const SID_KEY = 'gf.sid';
 const PENDING_KEY = 'gf.pendingBooking';
@@ -109,7 +109,7 @@ export function startBookingAttempt(input: {
       golfId: input.golfId,
       golfName: input.golfName,
       channel: input.channel,
-      platform: isNative() ? 'ios' : 'web',
+      platform: nativePlatform(),
       sessionId,
       playDate: input.playDate ?? null,
       timeFrom: input.timeFrom ?? null,

@@ -8,6 +8,7 @@ import { api, type Notification } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { clearJoinCode, pendingJoinCode } from '../lib/joinCode';
+import { registerBackHandler } from '../lib/platform';
 import { ContactBody, FavoritesBody, FriendsBody, NotificationsBody, OutingsBody, AccountBody, notifText } from './RailPanels';
 import { buttonClass, cx, haptic } from './ui';
 
@@ -50,8 +51,15 @@ function RailPanel({ k, onClose }: { k: PanelKey; onClose: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     document.addEventListener('keydown', onKey);
+    const unregBack = registerBackHandler(() => {
+      onClose();
+      return true;
+    });
     ref.current?.querySelector<HTMLElement>('button, a, input')?.focus();
-    return () => document.removeEventListener('keydown', onKey);
+    return () => {
+      unregBack();
+      document.removeEventListener('keydown', onKey);
+    };
   }, [onClose, k]);
 
   const previewKey = k === 'outings' || k === 'friends' || k === 'notifications' ? k : null;
@@ -104,7 +112,7 @@ function RailPanel({ k, onClose }: { k: PanelKey; onClose: () => void }) {
       aria-label={t(item.label)}
       className={cx(
         'glass glass-strong animate-rise flex flex-col',
-        desktop ? 'fixed top-4 right-[92px] bottom-4 z-[1300] w-[380px] rounded-[28px]' : 'safe-x fixed bottom-0 z-[1600] max-h-[88dvh] rounded-t-[28px] pb-[env(safe-area-inset-bottom)]',
+        desktop ? 'fixed top-4 right-[92px] bottom-4 z-[1300] w-[380px] rounded-[28px]' : 'safe-x fixed bottom-0 z-[1600] max-h-[88dvh] rounded-t-[28px] pb-[var(--gf-safe-bottom)]',
       )}
     >
       <div className="flex items-center justify-between px-5 pt-4 pb-2">
@@ -206,7 +214,7 @@ export function ActionRail() {
             setOpen(toast.type.startsWith('friend_') ? 'friends' : 'outings');
             setToast(null);
           }}
-          className="glass fixed top-[max(0.75rem,env(safe-area-inset-top))] left-1/2 z-[1400] flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2 rounded-[18px] px-4 py-3 text-left text-sm font-semibold shadow-lg"
+          className="glass fixed top-[max(0.75rem,var(--gf-safe-top))] left-1/2 z-[1400] flex w-[min(92vw,420px)] -translate-x-1/2 items-center gap-2 rounded-[18px] px-4 py-3 text-left text-sm font-semibold shadow-lg"
         >
           <Bell className="size-4 shrink-0 text-fairway-700 dark:text-fairway-300" aria-hidden />
           <span className="min-w-0 flex-1">{notifText(toast, t, locale)}</span>
@@ -218,7 +226,7 @@ export function ActionRail() {
           'glass glass-refract fixed z-[1250] flex rounded-full p-1.5',
           desktop
             ? 'top-1/2 right-4 -translate-y-1/2 flex-col gap-1'
-            : 'rail-mobile bottom-[max(0.75rem,env(safe-area-inset-bottom))] max-w-[calc(100vw-16px)] -translate-x-1/2 flex-row gap-0.5',
+            : 'rail-mobile bottom-[max(0.75rem,var(--gf-safe-bottom))] max-w-[calc(100vw-16px)] -translate-x-1/2 flex-row gap-0.5',
         )}
       >
         {ITEMS.map(({ key, Icon, label, shortLabel }) => {

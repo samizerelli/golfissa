@@ -66,7 +66,7 @@ export function InvitationPage() {
 
   return (
     <div className="intro relative min-h-0 flex-1 overflow-y-auto text-white">
-      <div className="mx-auto flex min-h-full w-full max-w-md flex-col gap-5 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div className="mx-auto flex min-h-full w-full max-w-md flex-col gap-5 px-5 pt-[max(1.5rem,var(--gf-safe-top))] pb-[max(1.5rem,var(--gf-safe-bottom))]">
         <div className="flex items-center justify-between gap-3">
           <Link to="/" className="flex items-center gap-2 rounded-full" aria-label="GolFissa">
             <Logo className="size-9" />

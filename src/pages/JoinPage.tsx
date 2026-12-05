@@ -47,7 +47,7 @@ export function JoinPage() {
 
   const back = `/rejoindre/${encodeURIComponent(code)}`;
   return (
-    <div className="mx-auto w-full max-w-md space-y-5 overflow-y-auto p-5 pt-[max(1.5rem,env(safe-area-inset-top))]">
+    <div className="mx-auto w-full max-w-md space-y-5 overflow-y-auto p-5 pt-[max(1.5rem,var(--gf-safe-top))]">
       <Logo />
       {info.isError ? (
         <Notice tone="error">{t('join.invalid')}</Notice>

@@ -57,6 +57,7 @@ const PLATFORMS: { value: StatsPlatform; label: string }[] = [
   { value: 'all', label: 'Tout' },
   { value: 'web', label: 'Web' },
   { value: 'ios', label: 'iOS' },
+  { value: 'android', label: 'Android' },
 ];
 
 type TabKey = 'overview' | 'geo' | 'coverage' | 'clubs' | 'bookings' | 'live';
@@ -284,7 +285,9 @@ export function AdminStats() {
                     <tbody className="divide-y divide-line tabular-nums">
                       {ov.byPlatform.map((p) => (
                         <tr key={p.platform}>
-                          <td className="py-2 pr-3 font-semibold">{p.platform === 'ios' ? 'App iOS' : 'Site Web'}</td>
+                          <td className="py-2 pr-3 font-semibold">
+                            {p.platform === 'ios' ? 'App iOS' : p.platform === 'android' ? 'App Android' : 'Site Web'}
+                          </td>
                           <td className="px-2 py-2 text-right">{p.activeInstalls}</td>
                           <td className="px-2 py-2 text-right">{p.sessions}</td>
                           <td className="px-2 py-2 text-right">{p.searches}</td>
@@ -569,7 +572,11 @@ export function AdminStats() {
             <Kpi label="Confirmées" value={bk.summary.confirmed} sub={`${bk.summary.notBooked} non réservées`} />
             <Kpi label="Conversion" value={`${bk.summary.conversionRate} %`} sub="Confirmées / tentatives" />
             <Kpi label="Invitations amis" value={bk.summary.withInvites} sub="Parties créées après résa" />
-            <Kpi label="Web / iOS" value={`${bk.summary.webCount} / ${bk.summary.iosCount}`} sub="Répartition plateforme" />
+            <Kpi
+              label="Web / iOS / Android"
+              value={`${bk.summary.webCount} / ${bk.summary.iosCount} / ${bk.summary.androidCount ?? 0}`}
+              sub="Répartition plateforme"
+            />
           </section>
 
           <div className="grid gap-4 lg:grid-cols-2">
@@ -700,7 +707,7 @@ export function AdminStats() {
                           {new Date(e.createdAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
                         </td>
                         <td className="px-2 py-2">
-                          <Badge tone={e.platform === 'ios' ? 'green' : 'neutral'}>{e.platform.toUpperCase()}</Badge>
+                          <Badge tone={e.platform === 'ios' || e.platform === 'android' ? 'green' : 'neutral'}>{e.platform.toUpperCase()}</Badge>
                         </td>
                         <td className="px-2 py-2 text-xs whitespace-nowrap text-muted">{geoStr}</td>
                         <td className="px-2 py-2 font-medium">{EVENT_LABEL[e.eventType] ?? e.eventType}</td>

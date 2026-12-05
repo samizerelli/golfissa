@@ -24,7 +24,7 @@ export function SupportPage() {
     send.mutate();
   };
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto pt-[env(safe-area-inset-top)]">
+    <div className="min-h-0 flex-1 overflow-y-auto pt-[var(--gf-safe-top)]">
       <div className="mx-auto w-[calc(100%-1.5rem)] max-w-2xl space-y-4 pt-2 pb-32">
         <BackLink />
         <h1 className="text-[28px] leading-tight">{t('help.title')}</h1>

@@ -573,7 +573,7 @@ export function GolfPage() {
 
   if (q.isLoading) {
     return (
-      <div className="mx-auto w-full max-w-2xl space-y-3 overflow-y-auto px-3 pt-[max(0.75rem,env(safe-area-inset-top))]" aria-busy="true">
+      <div className="mx-auto w-full max-w-2xl space-y-3 overflow-y-auto px-3 pt-[max(0.75rem,var(--gf-safe-top))]" aria-busy="true">
         {back}
         <div className="skeleton h-28 w-full rounded-[24px]" />
         <div className="skeleton h-32 w-full rounded-[24px]" />
@@ -600,7 +600,7 @@ export function GolfPage() {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <article className="mx-auto w-full max-w-2xl space-y-3.5 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-12 sm:px-4" aria-labelledby="golf-title">
+      <article className="mx-auto w-full max-w-2xl space-y-3.5 px-3 pt-[max(0.75rem,var(--gf-safe-top))] pb-12 sm:px-4" aria-labelledby="golf-title">
         {hasPhoto ? (
           <div className="relative">
             <GolfPhoto

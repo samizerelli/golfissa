@@ -1,4 +1,4 @@
-import { isNative } from './platform';
+import { isAndroid, isIOS, nativePlatform } from './platform';
 
 const BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '') + '/api';
 const INSTALL_KEY = 'gf.iid';
@@ -93,9 +93,9 @@ export function flushAnalytics(keepalive = false) {
   const payload = {
     installId: getInstallId(),
     sessionId: getAnalyticsSessionId(),
-    platform: isNative() ? ('ios' as const) : ('web' as const),
+    platform: nativePlatform(),
     lang: typeof navigator !== 'undefined' ? (navigator.language || '').slice(0, 16) : null,
-    appVersion: isNative() ? '1.0.4' : 'web',
+    appVersion: isAndroid() ? '1.0.0' : isIOS() ? '1.0.5' : 'web',
     events: batch,
   };
   try {

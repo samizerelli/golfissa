@@ -25,10 +25,10 @@ function heights(topOffset = 0) {
   return { peek: SHEET_PEEK, half: Math.round(vh * SHEET_LIST_RATIO), full: Math.round(vh - Math.max(64, safeTop() + 16)) };
 }
 
-/** Hauteur de la zone sûre du haut (encoche), lue depuis env(safe-area-inset-top) */
+/** Hauteur de la zone sûre du haut (encoche / barre d'état), lue depuis --gf-safe-top (Android + iOS) */
 function safeTop() {
   const probe = document.createElement('div');
-  probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none';
+  probe.style.cssText = 'position:fixed;top:0;height:var(--gf-safe-top,env(safe-area-inset-top,0px));visibility:hidden;pointer-events:none';
   document.body.appendChild(probe);
   const h = probe.getBoundingClientRect().height;
   probe.remove();
@@ -139,7 +139,7 @@ export function BottomSheet({
         data-scroll
         onScroll={(e) => onBodyScroll?.(e.currentTarget.scrollTop)}
         className={cx(
-          'min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pt-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))]',
+          'min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pt-3 pb-[calc(5.5rem+var(--gf-safe-bottom))]',
           lightBody && 'courses-surface rounded-t-[22px] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]',
         )}
       >

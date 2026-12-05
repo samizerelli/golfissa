@@ -585,6 +585,39 @@ export const api = {
         `/admin/golfs/${encodeURIComponent(id)}/club-portal-link`,
         { method: 'POST', body: JSON.stringify(body ?? {}) },
       ),
+    searchGolfs: (qStr: string) =>
+      request<
+        {
+          id: string;
+          name: string;
+          country: string | null;
+          address: string | null;
+          website: string | null;
+          email: string | null;
+          priceReliability: string;
+          priceCount: number;
+          inCurated: boolean;
+        }[]
+      >(`/admin/golfs-search?${new URLSearchParams({ q: qStr })}`),
+    clubPortalOverview: () =>
+      request<{
+        summary: { activeLinks: number; usedLinks: number; expiredLinks: number; verifiedClubs: number };
+        links: {
+          tokenHash: string;
+          golfId: string;
+          golfName: string | null;
+          email: string;
+          domain: string;
+          createdAt: string;
+          expiresAt: string;
+          usedAt: string | null;
+          status: 'active' | 'used' | 'expired';
+          isAdminInvite: boolean;
+        }[];
+        updates: { id: number; email: string; message: string; createdAt: string; handledAt: string | null }[];
+      }>('/admin/club-portal/overview'),
+    revokeClubPortalLink: (tokenHash: string) =>
+      request<{ ok: true }>(`/admin/club-portal/links/${encodeURIComponent(tokenHash)}`, { method: 'DELETE' }),
     deleteReview: (id: number) => request<{ ok: true }>(`/admin/reviews/${id}`, { method: 'DELETE' }),
     users: (q = '') =>
       request<{ id: string; email: string; name: string | null; role: 'user' | 'admin'; createdAt: string; lastLoginAt: string | null; hasPassword: boolean; pushDevices?: number }[]>(

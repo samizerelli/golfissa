@@ -278,4 +278,42 @@ test('portail Club admin 1-clic : génère un lien privé 30j pour un golf du r�
   // 6. Lien privé consommé après enregistrement
   const reuse = await fetch(`${base}/api/club-portal/session?token=${encodeURIComponent(token)}`);
   assert.equal(reuse.status, 401);
+
+  // 7. Cockpit admin : recherche parmi world_golfs + suivi des liens + révocation d'un lien actif
+  const searchRes = await fetch(`${base}/api/admin/golfs-search?q=Waterville`, { headers: { Cookie: cookie } });
+  assert.equal(searchRes.status, 200);
+  const hits = (await searchRes.json()) as { id: string; name: string; priceReliability: string }[];
+  assert.ok(hits.some((h) => h.id === 'osm-w888777666' && h.priceReliability === 'verified'));
+
+  const freshLinkRes = await fetch(`${base}/api/admin/golfs/osm-w888777666/club-portal-link`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-GF-CSRF': '1', Cookie: cookie },
+    body: JSON.stringify({}),
+  });
+  const freshUrl = ((await freshLinkRes.json()) as { url: string }).url;
+  const freshToken = new URL(freshUrl).searchParams.get('token')!;
+
+  const ovRes = await fetch(`${base}/api/admin/club-portal/overview`, { headers: { Cookie: cookie } });
+  assert.equal(ovRes.status, 200);
+  const ov = (await ovRes.json()) as {
+    summary: { activeLinks: number; usedLinks: number; verifiedClubs: number };
+    links: { tokenHash: string; golfId: string; status: string }[];
+    updates: { id: number; message: string }[];
+  };
+  assert.ok(ov.summary.activeLinks >= 1);
+  assert.ok(ov.summary.usedLinks >= 1);
+  assert.ok(ov.summary.verifiedClubs >= 1);
+  assert.ok(ov.updates.some((u) => u.message.includes('Waterville Demo Links')));
+
+  const activeEntry = ov.links.find((l) => l.golfId === 'osm-w888777666' && l.status === 'active');
+  assert.ok(activeEntry);
+  const revRes = await fetch(`${base}/api/admin/club-portal/links/${activeEntry!.tokenHash}`, {
+    method: 'DELETE',
+    headers: { 'X-GF-CSRF': '1', Cookie: cookie },
+  });
+  assert.equal(revRes.status, 200);
+
+  // Le lien révoqué est immédiatement refusé (401)
+  const revokedSess = await fetch(`${base}/api/club-portal/session?token=${encodeURIComponent(freshToken)}`);
+  assert.equal(revokedSess.status, 401);
 });

@@ -2,6 +2,7 @@
 
 Une ligne par entrée, la plus récente en haut : `AAAA-MM-JJ HH:MM · agent · état · détail`.
 
+- 2026-12-05 13:29 · Antigravity · FAIT · (3) Cockpit Portail Clubs (`/admin/portail-clubs`) : recherche instantanée parmi les 29 800+ golfs pour générer un lien privé 30 j en 1 clic, suivi des liens (actifs / utilisés / expirés + révocation) et historique des mises à jour soumises par les clubs (89/89 tests).
 - 2026-12-05 13:26 · Antigravity · FAIT · (2) Badge « Confirmé par le club » (`priceReliability === 'verified'`) sur les cartes résultats, la fiche golf et `choiceNote()` (`Tarif vérifié le …` au lieu de `Tarif indicatif`, 89/89 tests).
 - 2026-12-05 13:11 · Antigravity · FAIT · (1) +7 pages destinations nationales Europe (`/golfs/{italie,danemark,suede,norvege,finlande,autriche,pays-bas}`) en lecture seule sur `CURATED_IT`, `CURATED_NORDIC`, `CURATED_EU_NORTH`, plus barre de filtre rapide (nom/résa en ligne/confirmé par le club) sur `/golfs/:slug` (89/89 tests).
 - 2026-12-05 10:32 · Antigravity · FAIT · iOS v1.0.5 (Build 75) compilée et envoyée sur TestFlight (embarque dates hors grille, notes de prix + `priceUpdatedAt`, destinations nationales et Portail Club ; `dist-ios` 2,4 Mo, `npm run build` + 88/88 tests OK).

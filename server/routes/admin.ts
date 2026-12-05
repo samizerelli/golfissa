@@ -87,6 +87,179 @@ adminRouter.post('/golfs/:id/club-portal-link', async (req, res) => {
   });
 });
 
+/** Recherche rapide d'un parcours par nom ou ID parmi les fiches curatées et les 29 800+ golfs mondiaux. */
+adminRouter.get('/golfs-search', async (req, res) => {
+  const raw = String(req.query.q ?? '').trim();
+  if (raw.length < 2) return res.json([]);
+  const lower = raw.toLowerCase();
+  const escaped = lower.replace(/[%_\\]/g, '\\$&');
+  const prefix = `${escaped}%`;
+  const contains = `%${escaped}%`;
+
+  const [curated, world] = await Promise.all([
+    db.all<{
+      id: string;
+      name: string | null;
+      address: string | null;
+      website: string | null;
+      email: string | null;
+      priceReliability: string;
+      priceCount: number;
+    }>(
+      `SELECT g.id, g.name, g.address, g.website, g.email, g.price_reliability AS "priceReliability",
+              (SELECT COUNT(*)::int FROM prices p WHERE p.golf_id = g.id) AS "priceCount"
+       FROM golfs g
+       WHERE g.is_demo = 0 AND (LOWER(COALESCE(g.name, '')) LIKE ? ESCAPE '\\' OR LOWER(g.id) = ?)
+       ORDER BY CASE WHEN LOWER(g.id) = ? THEN 0 WHEN LOWER(COALESCE(g.name, '')) LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END, LENGTH(COALESCE(g.name, '')) ASC
+       LIMIT 20`,
+      contains,
+      lower,
+      lower,
+      prefix,
+    ),
+    db.all<{
+      id: string;
+      name: string;
+      country: string | null;
+      address: string | null;
+      website: string | null;
+      email: string | null;
+    }>(
+      `SELECT id, name, country, address, website, email
+       FROM world_golfs
+       WHERE LOWER(name) LIKE ? ESCAPE '\\' OR LOWER(id) = ?
+       ORDER BY CASE WHEN LOWER(id) = ? THEN 0 WHEN LOWER(name) LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END, (website IS NOT NULL) DESC, LENGTH(name) ASC
+       LIMIT 25`,
+      contains,
+      lower,
+      lower,
+      prefix,
+    ),
+  ]);
+
+  const seen = new Set<string>();
+  const out: {
+    id: string;
+    name: string;
+    country: string | null;
+    address: string | null;
+    website: string | null;
+    email: string | null;
+    priceReliability: string;
+    priceCount: number;
+    inCurated: boolean;
+  }[] = [];
+
+  for (const g of curated) {
+    seen.add(g.id);
+    out.push({
+      id: g.id,
+      name: g.name || g.id,
+      country: null,
+      address: g.address,
+      website: g.website,
+      email: g.email,
+      priceReliability: g.priceReliability,
+      priceCount: g.priceCount,
+      inCurated: true,
+    });
+  }
+  for (const w of world) {
+    if (seen.has(w.id)) {
+      const existing = out.find((x) => x.id === w.id);
+      if (existing && !existing.country) existing.country = w.country;
+      continue;
+    }
+    seen.add(w.id);
+    out.push({
+      id: w.id,
+      name: w.name,
+      country: w.country,
+      address: w.address,
+      website: w.website,
+      email: w.email,
+      priceReliability: 'unknown',
+      priceCount: 0,
+      inCurated: false,
+    });
+    if (out.length >= 25) break;
+  }
+  res.set('Cache-Control', 'no-store').json(out);
+});
+
+/** Vue de suivi du Portail Club : liens privés générés (actifs / utilisés / expirés) et mises à jour soumises par les clubs. */
+adminRouter.get('/club-portal/overview', async (_req, res) => {
+  const [tokenRows, updateRows, verifiedRow] = await Promise.all([
+    db.all<{
+      tokenHash: string;
+      golfId: string;
+      golfName: string | null;
+      email: string;
+      domain: string;
+      createdAt: string;
+      expiresAt: string;
+      usedAt: string | null;
+    }>(
+      `SELECT t.token_hash AS "tokenHash", t.golf_id AS "golfId",
+              COALESCE(g.name, w.name) AS "golfName",
+              t.email, t.domain, t.created_at AS "createdAt", t.expires_at AS "expiresAt", t.used_at AS "usedAt"
+       FROM club_claim_tokens t
+       LEFT JOIN golfs g ON g.id = t.golf_id
+       LEFT JOIN world_golfs w ON w.id = t.golf_id
+       ORDER BY t.created_at DESC
+       LIMIT 100`,
+    ),
+    db.all<{ id: number; email: string; message: string; createdAt: string; handledAt: string | null }>(
+      `SELECT id, email, message, created_at AS "createdAt", handled_at AS "handledAt"
+       FROM contact_messages
+       WHERE topic = 'club_portal'
+       ORDER BY created_at DESC
+       LIMIT 50`,
+    ),
+    db.get<{ cnt: number }>("SELECT COUNT(*)::int AS cnt FROM golfs WHERE is_demo = 0 AND price_reliability = 'verified'"),
+  ]);
+
+  const now = Date.now();
+  let activeLinks = 0;
+  let usedLinks = 0;
+  let expiredLinks = 0;
+  const links = tokenRows.map((r) => {
+    const status: 'used' | 'active' | 'expired' = r.usedAt
+      ? 'used'
+      : new Date(r.expiresAt).getTime() > now
+        ? 'active'
+        : 'expired';
+    if (status === 'active') activeLinks++;
+    else if (status === 'used') usedLinks++;
+    else expiredLinks++;
+    return {
+      ...r,
+      status,
+      isAdminInvite: r.email === ADMIN_INVITE_EMAIL,
+    };
+  });
+
+  res.set('Cache-Control', 'no-store').json({
+    summary: {
+      activeLinks,
+      usedLinks,
+      expiredLinks,
+      verifiedClubs: verifiedRow?.cnt ?? 0,
+    },
+    links,
+    updates: updateRows,
+  });
+});
+
+/** Révoque immédiatement un lien Portail Club actif non utilisé. */
+adminRouter.delete('/club-portal/links/:hash', async (req, res) => {
+  const hash = String(req.params.hash ?? '').trim();
+  if (!/^[a-f0-9]{64}$/i.test(hash)) return res.status(400).json({ error: 'invalid_hash' });
+  const r = await db.run('UPDATE club_claim_tokens SET expires_at = now() WHERE token_hash = ? AND used_at IS NULL', hash);
+  if (!r.changes) return res.status(404).json({ error: 'not_found' });
+  res.json({ ok: true });
+});
+
 adminRouter.delete('/reviews/:id', async (req, res) => {
   await deleteReview(Number(req.params.id));
   res.json({ ok: true });

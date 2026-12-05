@@ -537,6 +537,7 @@ export const en: Dict = {
   'price.converted': 'Converted from {c} at the ECB rate of {date} — approximate amount',
   'price.forDate': 'For your date',
   'price.greenFees': 'Green fees',
+  'price.officialSource': 'Source: official club rates page',
   'price.fromTime': 'from {t}',
   'price.untilTime': 'until {t}',
   'price.period': '{a} – {b}',

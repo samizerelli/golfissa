@@ -18,7 +18,7 @@ import { startBookingAttempt } from '../lib/bookingTrack';
 import { haversineKm } from '../lib/geo';
 import { golfName, vtName } from '../lib/golf';
 import { directionsUrl, internationalDigits as whatsappNumber, telHref } from '../lib/links';
-import { isOutsideDatedPrices } from '../lib/prices';
+import { formatMonthDay, formatObservedDate, isOutsideDatedPrices, priceRowMatchesDate } from '../lib/prices';
 import { useSeo } from '../lib/seo';
 import { useSettings } from '../lib/settings';
 import { useSearch } from '../state/search';
@@ -233,6 +233,92 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
               <ExternalLink className="size-4 opacity-60" aria-hidden />
             </a>
           )}
+        </div>
+      )}
+    </GlassCard>
+  );
+}
+
+/** Grille des tarifs publiés du club : affiche chaque ligne avec période/créneau, sa note complète et la date de relevé. */
+function PublishedPricesSection({ golf }: { golf: GolfDetail }) {
+  const { t, locale } = useI18n();
+  const { money } = useSettings();
+  const { criteria } = useSearch();
+  if (golf.access === 'members') return null;
+  const rows = golf.prices.filter((p) => p.amount > 0);
+  if (!rows.length) return null;
+
+  const searchDate = new Date(`${criteria.date}T12:00:00`);
+  const matches = rows.map((p) => priceRowMatchesDate(p, golf.highSeasonMonths, searchDate));
+  const highlightMatches = rows.length > 1 && matches.some(Boolean) && !matches.every(Boolean);
+  const updatedStr = golf.priceUpdatedAt ? formatObservedDate(golf.priceUpdatedAt, locale) : null;
+  const updatedLabel = updatedStr
+    ? golf.priceReliability === 'verified'
+      ? t('price.verifiedOn', { date: updatedStr })
+      : t('price.observed', { d: updatedStr })
+    : t('price.indicativeShort');
+
+  return (
+    <GlassCard role="region" aria-labelledby="s-prices" className="space-y-3 p-4 sm:p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+        <h2 id="s-prices" className="text-lg font-semibold">
+          {t('price.greenFees')}
+        </h2>
+        <span className="text-xs text-muted">{updatedLabel}</span>
+      </div>
+
+      <ul className="divide-y divide-[var(--line)]">
+        {rows.map((p, idx) => {
+          const v = money(p.amount, p.currency);
+          const period =
+            p.fromDate && p.toDate
+              ? t('price.period', { a: formatMonthDay(p.fromDate, locale), b: formatMonthDay(p.toDate, locale) })
+              : p.fromDate
+                ? t('price.fromTime', { t: formatMonthDay(p.fromDate, locale) })
+                : p.toDate
+                  ? t('price.untilTime', { t: formatMonthDay(p.toDate, locale) })
+                  : p.season !== 'all'
+                    ? t(p.season === 'high' ? 'price.high' : 'price.low')
+                    : null;
+          const dayLabel = p.dayType !== 'all' ? t(p.dayType === 'weekday' ? 'price.weekday' : 'price.weekend') : null;
+          const timeLabel =
+            p.fromTime && p.toTime
+              ? `${p.fromTime}–${p.toTime}`
+              : p.fromTime
+                ? t('price.fromTime', { t: p.fromTime })
+                : p.toTime
+                  ? t('price.untilTime', { t: p.toTime })
+                  : null;
+          const meta = [period, dayLabel, timeLabel].filter(Boolean).join(' · ');
+          const active = highlightMatches && matches[idx];
+          return (
+            <li key={`${p.category}-${p.fromDate ?? p.season}-${p.dayType}-${p.fromTime ?? ''}-${idx}`} className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-sm font-semibold text-ink">{t(`price.cat.${p.category}` as const)}</span>
+                  {active && <Badge tone="green">{t('price.forDate')}</Badge>}
+                </div>
+                {meta && <p className="text-xs text-muted">{meta}</p>}
+                {p.note?.trim() && <p className="text-xs leading-relaxed text-ink/85 dark:text-white/80">{p.note.trim()}</p>}
+              </div>
+              <span className="shrink-0 text-right text-base font-semibold tabular-nums text-ink" title={v.original}>
+                {v.text}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+
+      {golf.pricingUrl && (
+        <div className="border-t border-[var(--line)] pt-2.5">
+          <a
+            href={golf.pricingUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-xs font-medium text-link hover:underline"
+          >
+            {t('price.officialSource')} <ExternalLink className="size-3.5" aria-hidden />
+          </a>
         </div>
       )}
     </GlassCard>
@@ -577,6 +663,8 @@ export function GolfPage() {
         </GlassCard>
 
         <BookPricesSection golf={g} />
+
+        <PublishedPricesSection golf={g} />
 
         <CommunityPriceSection golf={g} autoOpen={reportPriceParam} />
 

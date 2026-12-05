@@ -244,23 +244,24 @@ export function cheaperElsewhere(golf: GolfSummary, c: Criteria, liveAvail?: Ava
  */
 export function choiceNote(
   c: Pick<BookingChoice, 'amount' | 'live' | 'note' | 'observedFor'>,
-  lang: string,
+  _lang: string,
   locale: string,
   t: (k: 'price.observed' | 'price.indicative' | 'price.liveShort', v?: { d?: string }) => string,
 ): string {
   if (c.amount == null) return '';
   if (c.live) return t('price.liveShort');
-  const note = c.note ?? '';
+  const note = (c.note ?? '').trim();
   const m = note.match(/relevé le (\d{2}\/\d{2}\/\d{4})/);
   if (m) {
     const head = note.split(/ — |, relevé le /)[0].trim();
-    const extra = lang === 'fr' && head && !head.startsWith('Prix') && !head.includes('relevé') ? `${head} · ` : '';
+    const extra = head && !head.startsWith('Prix') && !head.includes('relevé') ? `${head} · ` : '';
     return `${extra}${t('price.observed', { d: m[1] })}`;
   }
+  const cleanNote = note && !note.startsWith('Prix ') && !note.includes('relevé') ? `${note} · ` : '';
   if (c.observedFor) {
     const d = new Date(`${c.observedFor.slice(0, 10)}T12:00:00`);
     const dateStr = Number.isNaN(d.getTime()) ? c.observedFor.slice(0, 10) : d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
-    return t('price.observed', { d: dateStr });
+    return `${cleanNote}${t('price.observed', { d: dateStr })}`;
   }
-  return t('price.indicative');
+  return `${cleanNote}${t('price.indicative')}`;
 }

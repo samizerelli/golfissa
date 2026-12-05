@@ -93,3 +93,30 @@ export function cheapestGreenFee(g: GolfSummary, convert: (a: number, from: Curr
   const eur = (p: PriceRow) => convert(p.amount, p.currency, 'EUR') ?? p.amount;
   return g.prices.filter((p) => p.category === cat).sort((a, b) => eur(a) - eur(b))[0] ?? null;
 }
+
+/** Formate une date `MM-JJ` en date lisible courte (ex. `04-01` → `1 avr.`). */
+export function formatMonthDay(mmdd: string, locale: string): string {
+  const m = mmdd.match(/^(\d{2})-(\d{2})$/);
+  if (!m) return mmdd;
+  const d = new Date(`2026-${m[1]}-${m[2]}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return mmdd;
+  return d.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+}
+
+/** Formate une date ISO `AAAA-MM-JJ` (ex. `priceUpdatedAt`) selon la locale (ex. `05/12/2026`). */
+export function formatObservedDate(isoDate: string, locale: string): string {
+  const d = new Date(`${isoDate.slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return isoDate.slice(0, 10);
+  return d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+/** Vrai si une ligne de prix correspond à la date cherchée (période datée, type de jour, saison). */
+export function priceRowMatchesDate(p: PriceRow, highSeasonMonths: number[], date: Date): boolean {
+  if (!inDateRange(p, date)) return false;
+  if (p.dayType !== 'all' && p.dayType !== dayTypeFor(date)) return false;
+  if (!p.fromDate && !p.toDate && p.season !== 'all') {
+    const s = seasonFor(highSeasonMonths, date);
+    if (s !== null && p.season !== s) return false;
+  }
+  return true;
+}

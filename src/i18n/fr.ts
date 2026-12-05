@@ -535,6 +535,7 @@ export const fr = {
   'price.converted': 'Converti depuis {c} au taux BCE du {date} — montant approximatif',
   'price.forDate': 'Pour votre date',
   'price.greenFees': 'Green fees',
+  'price.officialSource': 'Source : page tarifs du club',
   'price.fromTime': 'dès {t}',
   'price.untilTime': "jusqu'à {t}",
   'price.period': 'du {a} au {b}',

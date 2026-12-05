@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GolfSummary, PriceRow } from '../../shared/types.ts';
-import { applicablePrices, inDateRange, isOutsideDatedPrices, priceFor } from '../../src/lib/prices.ts';
+import { applicablePrices, formatMonthDay, formatObservedDate, inDateRange, isOutsideDatedPrices, priceFor, priceRowMatchesDate } from '../../src/lib/prices.ts';
 
 const row = (p: Partial<PriceRow> & Pick<PriceRow, 'amount'>): PriceRow => ({ category: 'green_fee_18', season: 'all', dayType: 'all', currency: 'EUR', ...p });
 const d = (s: string) => new Date(`${s}T10:00:00`);
@@ -615,4 +615,18 @@ test('dates hors grille : aucune fuite de tarif hors période (Portmarnock, Dook
   const summer = { ...winter, date: '2026-06-15' };
   assert.deepEqual(bookingChoices(portmarnock as never, winter), []);
   assert.equal(bookingChoices(portmarnock as never, summer).find((x) => x.kind === 'club')?.amount, 480);
+});
+
+test('notes de prix lisibles : choiceNote conserve la note complète + priceUpdatedAt et aides de formatage', async () => {
+  const { choiceNote } = await import('../../src/lib/booking.ts');
+  const t = (k: 'price.observed' | 'price.indicative' | 'price.liveShort', v?: { d?: string }) =>
+    k === 'price.observed' ? `Tarif indicatif · relevé le ${v?.d ?? ''}` : k === 'price.liveShort' ? 'En direct' : 'Tarif indicatif';
+  const note = 'Visiteur international, été (membre Golf Ireland : €60)';
+  const out = choiceNote({ amount: 180, live: false, note, observedFor: '2026-12-05' }, 'fr', 'fr-FR', t);
+  assert.ok(out.includes(note), `note attendue dans "${out}"`);
+  assert.ok(out.includes('05/12/2026'), `date de relevé attendue dans "${out}"`);
+  assert.equal(formatObservedDate('2026-12-05', 'fr-FR'), '05/12/2026');
+  assert.match(formatMonthDay('04-01', 'fr-FR'), /1.*avr/i);
+  assert.equal(priceRowMatchesDate(row({ amount: 260, fromDate: '04-20', toDate: '10-19', dayType: 'weekday' }), [], d('2026-07-15')), true);
+  assert.equal(priceRowMatchesDate(row({ amount: 260, fromDate: '04-20', toDate: '10-19', dayType: 'weekday' }), [], d('2026-12-05')), false);
 });

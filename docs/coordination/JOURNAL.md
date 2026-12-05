@@ -2,6 +2,7 @@
 
 Une ligne par entrée, la plus récente en haut : `AAAA-MM-JJ HH:MM · agent · état · détail`.
 
+- 2026-12-05 09:30 · Antigravity · FAIT · (b) Notes de prix lisibles : section `PublishedPricesSection` sur la fiche golf affichant chaque ligne de tarif avec sa note complète, sa période/créneau, le lien source et la date de relevé `priceUpdatedAt`, plus conservation de la note dans `choiceNote()` (86/86 tests).
 - 2026-12-05 09:05 · Antigravity · FAIT · (a) Dates hors grille : `isOutsideDatedPrices()` empêche la fuite de tarifs hors saison (ex. Portmarnock/Dooks en hiver) et affiche « Pas de tarif publié pour cette date » dans la liste, sur la carte et sur la fiche golf (`price.noneForDate` FR/EN/ES, 85/85 tests).
 - 2026-12-05 · Claude · FAIT · Italie : 21 golfs vérifiés (`server/db/curatedIT.ts`, enregistré dans `curatedData.ts` entre `CURATED_IE` et `CURATED_SHOWCASE`). Irlande : 53 golfs au total. 7 domaines rachetés retirés du répertoire mondial (casino, paris, domaine à vendre…), `WORLD_DATA_VERSION` → v15. 14 e-mails aux golfs irlandais sans tarif public envoyés par le propriétaire.
 - 2026-12-05 · Claude · FAIT · Piste B appliquée sur `server/data/world-golfs.ndjson.gz` : 501 sites officiels, 117 grilles de prix contrôlées, 78 liens de réservation ; 7 domaines rachetés retirés (blogs de paris, jeux d'argent, boutiques). `WORLD_DATA_VERSION` → `world-2026-12-05-v14`. Gain « Golfs relevés » : +124.

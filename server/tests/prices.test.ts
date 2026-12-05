@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GolfSummary, PriceRow } from '../../shared/types.ts';
-import { applicablePrices, inDateRange, priceFor } from '../../src/lib/prices.ts';
+import { applicablePrices, inDateRange, isOutsideDatedPrices, priceFor } from '../../src/lib/prices.ts';
 
 const row = (p: Partial<PriceRow> & Pick<PriceRow, 'amount'>): PriceRow => ({ category: 'green_fee_18', season: 'all', dayType: 'all', currency: 'EUR', ...p });
 const d = (s: string) => new Date(`${s}T10:00:00`);
@@ -156,6 +156,7 @@ test('club avec moteur de réservation en ligne : jamais « Voir le prix » quan
   for (const g of await curatedSummaries()) {
     if (!g.bookingUrl || isLiveBookingUrl(g.bookingUrl)) continue;
     for (const date of ['2026-02-10', '2026-07-15', '2026-12-02']) {
+      if (isOutsideDatedPrices(g.prices, new Date(`${date}T12:00:00`))) continue;
       const c = { date, timeFrom: '08:30', timeTo: '13:30', holes: 'any' as const, minRating: 0 as const, players: 2, hideUnknown: false };
       const club = bookingChoices(g, c).find((x) => x.kind === 'club' || x.kind === 'club_online');
       if (!club || club.amount == null) missing.push(`${g.name} (${date})`);
@@ -580,4 +581,38 @@ test('GORA : ligne « Rakuten GORA » séparée, jamais présentée comme le pri
   assert.equal(g?.url, 'https://gora.golf.rakuten.co.jp/rsv/777');
   assert.equal(g?.amount, 9800);
   assert.equal(list.find((x) => x.kind === 'club')?.amount ?? null, null);
+});
+
+test('dates hors grille : aucune fuite de tarif hors période (Portmarnock, Dooks) vs grille couverte (Connemara)', async () => {
+  const { bookingChoices } = await import('../../src/lib/booking.ts');
+  const portmarnockPrices = [
+    row({ amount: 530, fromDate: '04-01', toDate: '09-30', note: 'Championship (fermé aux visiteurs d’octobre à mars)' }),
+    row({ amount: 480, fromDate: '04-01', toDate: '09-30', note: '18 trous hors Championship' }),
+  ];
+  const dooksPrices = [
+    row({ amount: 200, fromDate: '04-01', toDate: '04-19' }),
+    row({ amount: 260, fromDate: '04-20', toDate: '10-19', dayType: 'weekday' }),
+    row({ amount: 280, fromDate: '04-20', toDate: '10-19', dayType: 'weekend' }),
+  ];
+  const connemaraPrices = [
+    row({ amount: 220, fromDate: '04-01', toDate: '10-31' }),
+    row({ amount: 160, fromDate: '11-01', toDate: '03-31' }),
+  ];
+  assert.equal(isOutsideDatedPrices(portmarnockPrices, d('2026-12-05')), true);
+  assert.equal(isOutsideDatedPrices(portmarnockPrices, d('2026-06-15')), false);
+  assert.equal(isOutsideDatedPrices(dooksPrices, d('2026-12-05')), true);
+  assert.equal(isOutsideDatedPrices(dooksPrices, d('2026-04-15')), false);
+  assert.equal(isOutsideDatedPrices(connemaraPrices, d('2026-12-05')), false);
+  assert.equal(isOutsideDatedPrices([row({ amount: 500, season: 'high' })], d('2026-12-05')), false);
+
+  const portmarnock = {
+    id: 'osm-w28277942', name: 'Portmarnock Golf Club', lat: 53.4, lon: -6.12, holes: 27, par: 72, photo: null, phone: null,
+    website: 'https://www.portmarnockgolfclub.ie/', bookingUrl: null, pricingUrl: null, address: null, openingHours: null, rating: null,
+    prices: portmarnockPrices, priceReliability: 'indicative' as const, priceUpdatedAt: '2026-12-05', highSeasonMonths: [],
+    services: {}, isDemo: false, curated: true, offers: [],
+  };
+  const winter = { date: '2026-12-05', timeFrom: '09:00', timeTo: '12:00', holes: 'any' as const, minRating: 0 as const, players: 2, hideUnknown: false };
+  const summer = { ...winter, date: '2026-06-15' };
+  assert.deepEqual(bookingChoices(portmarnock as never, winter), []);
+  assert.equal(bookingChoices(portmarnock as never, summer).find((x) => x.kind === 'club')?.amount, 480);
 });

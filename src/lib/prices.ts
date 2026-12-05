@@ -28,6 +28,18 @@ export function inDateRange(p: Pick<PriceRow, 'fromDate' | 'toDate'>, date: Date
 }
 
 /**
+ * Vrai lorsque toutes les lignes de prix publiées portent une période datée (fromDate / toDate)
+ * et qu'aucune ne couvre la date cherchée (ex. Portmarnock fermé aux visiteurs d'octobre à mars,
+ * Dooks réservé aux membres de mi-octobre à fin mars).
+ */
+export function isOutsideDatedPrices(prices: PriceRow[], date: Date): boolean {
+  const positive = prices.filter((p) => p.amount > 0);
+  if (!positive.length) return false;
+  if (!positive.every((p) => Boolean(p.fromDate || p.toDate))) return false;
+  return !positive.some((p) => inDateRange(p, date));
+}
+
+/**
  * Toutes les lignes applicables à une date avec la meilleure spécificité (période datée, saison, type de jour).
  * Plusieurs lignes = plusieurs parcours ou formules au même moment (ex. Campo Norte / Campo Sur).
  */

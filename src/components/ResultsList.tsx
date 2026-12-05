@@ -6,6 +6,7 @@ import { useI18n } from '../i18n';
 import type { ApiError } from '../lib/api';
 import { bookingChoices, cheaperElsewhere } from '../lib/booking';
 import { pricePerPerson, type GolfMatch } from '../lib/criteria';
+import { isOutsideDatedPrices } from '../lib/prices';
 import { formatIntervals, intervalsOn, parseHours, useHoursLib } from '../lib/hours';
 import { telHref, whatsappMobile } from '../lib/links';
 import { useSettings } from '../lib/settings';
@@ -59,11 +60,18 @@ function hasAnyPrice(golf: GolfSummary): boolean {
 }
 
 /**
- * Mention à la place du prix quand aucun tarif ne correspond : « Complet » si le club publie des tarifs
- * mais aucun pour ce créneau / ces filtres, « Contacter le club » s'il est joignable, sinon « Infos à vérifier ».
+ * Mention à la place du prix quand aucun tarif ne correspond : « Pas de tarif publié pour cette date » si toutes
+ * les lignes de prix du club sont datées et hors période, sinon « Complet », « Contacter le club » ou « Infos à vérifier ».
  */
-function NoPriceLabel({ golf, compact = false }: { golf: GolfSummary; compact?: boolean }) {
+function NoPriceLabel({ golf, criteria, compact = false }: { golf: GolfSummary; criteria: Criteria; compact?: boolean }) {
   const { t } = useI18n();
+  if (isOutsideDatedPrices(golf.prices, new Date(`${criteria.date}T12:00:00`))) {
+    return (
+      <span className={cx('ml-auto shrink-0 text-right text-muted', compact ? 'max-w-[140px] text-[10.5px] leading-tight' : 'max-w-[180px] text-xs leading-tight')}>
+        {t('price.noneForDate')}
+      </span>
+    );
+  }
   return (
     <span className={cx('ml-auto shrink-0 text-right whitespace-nowrap text-muted', compact ? 'text-[11px] leading-none' : 'text-xs leading-tight')}>
       {hasAnyPrice(golf) ? t('status.full') : golf.phone || golf.email || golf.website || golf.bookingUrl ? t('price.contactClub') : t('price.noInfo')}
@@ -116,7 +124,7 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
   if (inCard) {
     const best = lowestCardPrice(golf, criteria, avail, convert);
     if (!best) {
-      return <NoPriceLabel golf={golf} />;
+      return <NoPriceLabel golf={golf} criteria={criteria} />;
     }
     const v = money(best.amount, best.currency);
     if (best.community) {
@@ -161,10 +169,13 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
         {clubFallback.kind === 'platform' && <span className="block text-[11px] text-muted">{clubFallback.name}</span>}
       </span>
     );
-  if (!primary)
+  if (!primary) {
+    const outsideDated = isOutsideDatedPrices(golf.prices, new Date(`${criteria.date}T12:00:00`));
     return (
       <span className="flex flex-col items-end gap-1 text-right">
-        <span className={cx('font-semibold', large ? 'text-lg' : 'text-sm')}>{t('s2.priceToConfirm')}</span>
+        <span className={cx('font-semibold', large ? 'text-lg' : 'text-sm')}>
+          {outsideDated ? t('price.noneForDate') : t('s2.priceToConfirm')}
+        </span>
         {golf.phone && (
           <a href={telHref(golf.phone)} onClick={(e) => e.stopPropagation()} className="inline-flex h-9 items-center gap-1 rounded-full px-2 text-xs font-semibold text-link hover:underline">
             <Phone className="size-3.5" aria-hidden /> {t('action.call')}
@@ -172,6 +183,7 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
         )}
       </span>
     );
+  }
   const v = money(primary.amount, primary.currency);
   const window = primary.category === 'twilight' && primary.fromTime ? t('s2.twilightFrom', { t: primary.fromTime }) : primary.fromTime || primary.toTime ? t('s2.window', { a: primary.fromTime ?? '', b: primary.toTime ?? '' }) : null;
   return (
@@ -256,7 +268,7 @@ function CompactPrice({ golf, criteria, avail }: { golf: GolfSummary; criteria: 
   const shown = lowestCardPrice(golf, criteria, avail, convert);
   if (!shown) {
     // Aucun tarif publié : on le dit clairement (jamais de faux prix ni de « €--.-- »)
-    return <NoPriceLabel golf={golf} compact />;
+    return <NoPriceLabel golf={golf} criteria={criteria} compact />;
   }
   if (shown.community) {
     const dateStr = shortDayMonth(shown.community.playedOn, locale);

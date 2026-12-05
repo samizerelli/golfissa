@@ -2,7 +2,7 @@ import { realBookingUrl } from '../../shared/engines';
 import type { Availability, BookingOffer, Currency, GolfSummary } from '../../shared/types';
 import type { Criteria } from '../state/search';
 import { pricePerPerson } from './criteria';
-import { cheapestGreenFee } from './prices';
+import { cheapestGreenFee, isOutsideDatedPrices } from './prices';
 
 /**
  * Lien de réservation pré-rempli : ouvre la page de disponibilités du golf directement sur la date,
@@ -156,8 +156,9 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
       cheapest: false,
     });
   if (club) {
+    const outsideDated = isOutsideDatedPrices(golf.prices, new Date(`${c.date}T12:00:00`));
     const p = pricePerPerson(golf, c);
-    const fallback = !p && liveMin == null ? cheapestGreenFee(golf, (a) => a) : null;
+    const fallback = !p && liveMin == null && !outsideDated ? cheapestGreenFee(golf, (a) => a) : null;
     const amount = liveMin ?? p?.amount ?? fallback?.amount ?? null;
     const currency: Currency = liveMin != null ? liveCurrency : (p?.currency ?? fallback?.currency ?? 'EUR');
     const basis: BookingChoice['basis'] = liveMin != null || p ? 'date' : fallback ? 'observed' : 'none';

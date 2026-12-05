@@ -18,6 +18,7 @@ import { startBookingAttempt } from '../lib/bookingTrack';
 import { haversineKm } from '../lib/geo';
 import { golfName, vtName } from '../lib/golf';
 import { directionsUrl, internationalDigits as whatsappNumber, telHref } from '../lib/links';
+import { isOutsideDatedPrices } from '../lib/prices';
 import { useSeo } from '../lib/seo';
 import { useSettings } from '../lib/settings';
 import { useSearch } from '../state/search';
@@ -37,6 +38,7 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
   });
   const liveAvail = liveQ.data?.[golf.id];
   const choices = bookingChoices(golf, criteria, liveAvail, convert);
+  const outsideDated = isOutsideDatedPrices(golf.prices, new Date(`${criteria.date}T12:00:00`));
   const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
 
   const wa = whatsappNumber(golf.phone);
@@ -96,6 +98,12 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
         <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-fairway-700 dark:text-fairway-300">
           <CalendarCheck className="size-4" aria-hidden />
           {tp('s2.teeTimesFree', liveAvail.count, { t: liveAvail.firstApprox ? `~${liveAvail.first}` : liveAvail.first })}
+        </p>
+      )}
+      {outsideDated && liveAvail?.status !== 'available' && (
+        <p className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
+          <CalendarClock className="size-4 shrink-0" aria-hidden />
+          {t('price.noneForDate')}
         </p>
       )}
 

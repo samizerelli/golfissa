@@ -15,8 +15,9 @@ import { haptic } from '../components/ui';
 import { useI18n } from '../i18n';
 import { api } from '../lib/api';
 import { trackEvent } from '../lib/analytics';
+import { pricePerPerson } from '../lib/criteria';
 import { isNative } from '../lib/platform';
-import { cheapestGreenFee } from '../lib/prices';
+import { cheapestGreenFee, isOutsideDatedPrices } from '../lib/prices';
 import { useSettings } from '../lib/settings';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { useResults } from '../lib/useResults';
@@ -85,7 +86,7 @@ export function MapLayout() {
   const mid = useMediaQuery('(min-width: 1280px)');
   const invite = useMatch('/inviter/:id');
   const inviteId = invite?.params.id ? decodeURIComponent(invite.params.id) : null;
-  const { origin, radius, fitTrigger, viewport, setViewport, selectedId, setSelectedId, hoverId, mapHint } = useSearch();
+  const { origin, radius, criteria, fitTrigger, viewport, setViewport, selectedId, setSelectedId, hoverId, mapHint } = useSearch();
   const { visible, all, avail } = useResults();
   const { money, convert } = useSettings();
   const cardRefs = useRef(new Map<string, HTMLElement>());
@@ -138,7 +139,8 @@ export function MapLayout() {
       const list: { amount: number; currency: Currency }[] = [];
       const a = avail?.[g.id];
       if (a?.status === 'available' && a.minPrice != null) list.push({ amount: a.minPrice, currency: a.currency ?? 'EUR' });
-      const p = cheapestGreenFee(g, convert);
+      const outsideDated = isOutsideDatedPrices(g.prices, new Date(`${criteria.date}T12:00:00`));
+      const p = pricePerPerson(g, criteria) ?? (!outsideDated ? cheapestGreenFee(g, convert) : null);
       if (p) list.push({ amount: p.amount, currency: p.currency });
       for (const o of g.offers ?? []) {
         if (o.amount != null) list.push({ amount: o.amount, currency: o.currency });
@@ -158,7 +160,7 @@ export function MapLayout() {
       }
       return money(best.amount, best.currency).text;
     },
-    [money, convert, avail],
+    [money, convert, avail, criteria],
   );
 
   // Clic sur un marqueur : la carte correspondante de la liste est mise en surbrillance et amenée à l'écran

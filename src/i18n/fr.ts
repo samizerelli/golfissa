@@ -523,6 +523,7 @@ export const fr = {
 
   'price.greenFee': 'Green fee',
   'price.notProvided': 'Tarif non communiqué',
+  'price.noneForDate': 'Pas de tarif publié pour cette date',
   'price.contactClub': 'Contacter le club',
   'price.noInfo': 'Infos à vérifier',
   'price.observed': 'Tarif indicatif · relevé le {d}',

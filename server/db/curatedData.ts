@@ -2,6 +2,7 @@ import type { CuratedGolf } from './curated.ts';
 import { CURATED_WAVE5 } from './curatedWave5.ts';
 import { CURATED_WAVE6 } from './curatedWave6.ts';
 import { CURATED_ZA } from './curatedZA.ts';
+import { CURATED_IE } from './curatedIE.ts';
 
 /**
  * Données relevées sur les sites officiels et les pages publiques de réservation des golfs (voir curated.ts).
@@ -6064,4 +6065,4 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
 
 ];
 
-export const CURATED_GOLFS: CuratedGolf[] = [...CORE_CURATED_GOLFS, ...CURATED_WAVE5, ...CURATED_WAVE6, ...CURATED_ZA];
+export const CURATED_GOLFS: CuratedGolf[] = [...CORE_CURATED_GOLFS, ...CURATED_WAVE5, ...CURATED_WAVE6, ...CURATED_ZA, ...CURATED_IE];

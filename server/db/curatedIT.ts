@@ -383,7 +383,7 @@ export const CURATED_IT: CuratedGolf[] = [
     priceReliability: 'verified',
     priceUpdatedAt: '2026-12-05',
     prices: [
-      { category: 'green_fee_18', amount: 90, currency: 'EUR', dayType: 'weekday', note: 'Tarifs 2027 envoyés par le club le 05/12/2026 : visiteur extérieur, jour ouvrable (clients de l’hôtel : −20 %) ; réservation par e-mail à golf@termedisaturnia.it' },
+      { category: 'green_fee_18', amount: 90, currency: 'EUR', dayType: 'weekday', note: 'Tarifs 2027 envoyés par le club le 05/12/2026 et confirmés pour toute l’année 2027 : visiteur extérieur, jour ouvrable (clients de l’hôtel : −20 %) ; réservation par e-mail à golf@termedisaturnia.it' },
       { category: 'green_fee_18', amount: 110, currency: 'EUR', dayType: 'weekend', note: 'Tarifs 2027 : visiteur extérieur, week-end et jours fériés' },
       { category: 'green_fee_9', amount: 55, currency: 'EUR', dayType: 'weekday', note: 'Tarifs 2027 : 9 trous, jour ouvrable' },
       { category: 'green_fee_9', amount: 65, currency: 'EUR', dayType: 'weekend', note: 'Tarifs 2027 : 9 trous, week-end et jours fériés' },

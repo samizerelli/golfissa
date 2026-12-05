@@ -532,6 +532,8 @@ export const fr = {
   'price.liveShort': 'En direct',
   'price.verified': 'Tarif vérifié',
   'price.verifiedOn': 'Tarif vérifié le {date}',
+  'price.verifiedClubShort': 'Confirmé par le club',
+  'price.verifiedClubTitle': 'Tarifs confirmés directement par le club',
   'price.converted': 'Converti depuis {c} au taux BCE du {date} — montant approximatif',
   'price.forDate': 'Pour votre date',
   'price.greenFees': 'Green fees',

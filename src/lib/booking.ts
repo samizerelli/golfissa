@@ -103,6 +103,8 @@ export interface BookingChoice {
   basis: 'date' | 'observed' | 'none';
   /** True uniquement quand le prix vient d'une lecture temps réel du moteur de réservation du club */
   live: boolean;
+  /** True quand la grille tarifaire a été confirmée directement par le club */
+  verified?: boolean;
   observedFor: string | null;
   note: string | null;
   /** Date, joueurs… repris par la page ouverte */
@@ -174,6 +176,7 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
       currency,
       basis,
       live: liveMin != null,
+      verified: liveMin == null && golf.priceReliability === 'verified',
       observedFor: liveMin != null ? null : (golf.priceUpdatedAt ?? null),
       note: p?.note ?? fallback?.note ?? null,
       prefilled: club.filled.date,
@@ -243,10 +246,13 @@ export function cheaperElsewhere(golf: GolfSummary, c: Criteria, liveAvail?: Ava
  *   relevé sur le site officiel, un PDF ou une plateforme (traduit en FR/EN/ES).
  */
 export function choiceNote(
-  c: Pick<BookingChoice, 'amount' | 'live' | 'note' | 'observedFor'>,
+  c: Pick<BookingChoice, 'amount' | 'live' | 'verified' | 'note' | 'observedFor'>,
   _lang: string,
   locale: string,
-  t: (k: 'price.observed' | 'price.indicative' | 'price.liveShort', v?: { d?: string }) => string,
+  t: (
+    k: 'price.observed' | 'price.indicative' | 'price.liveShort' | 'price.verified' | 'price.verifiedOn',
+    v?: { d?: string; date?: string },
+  ) => string,
 ): string {
   if (c.amount == null) return '';
   if (c.live) return t('price.liveShort');
@@ -255,13 +261,13 @@ export function choiceNote(
   if (m) {
     const head = note.split(/ — |, relevé le /)[0].trim();
     const extra = head && !head.startsWith('Prix') && !head.includes('relevé') ? `${head} · ` : '';
-    return `${extra}${t('price.observed', { d: m[1] })}`;
+    return c.verified ? `${extra}${t('price.verifiedOn', { date: m[1] })}` : `${extra}${t('price.observed', { d: m[1] })}`;
   }
   const cleanNote = note && !note.startsWith('Prix ') && !note.includes('relevé') ? `${note} · ` : '';
   if (c.observedFor) {
     const d = new Date(`${c.observedFor.slice(0, 10)}T12:00:00`);
     const dateStr = Number.isNaN(d.getTime()) ? c.observedFor.slice(0, 10) : d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
-    return `${cleanNote}${t('price.observed', { d: dateStr })}`;
+    return c.verified ? `${cleanNote}${t('price.verifiedOn', { date: dateStr })}` : `${cleanNote}${t('price.observed', { d: dateStr })}`;
   }
-  return `${cleanNote}${t('price.indicative')}`;
+  return c.verified ? `${cleanNote}${t('price.verified')}` : `${cleanNote}${t('price.indicative')}`;
 }

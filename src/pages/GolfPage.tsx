@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Building2, CalendarCheck, CalendarClock, Check, Copy, ExternalLink, Link2, Lock, Globe, Mail, MapPin, MessageCircle, Navigation, Pencil, Phone, Search, Tag } from 'lucide-react';
+import { ArrowLeft, Building2, CalendarCheck, CalendarClock, Check, Copy, ExternalLink, Link2, Lock, Globe, Mail, MapPin, MessageCircle, Navigation, Pencil, Phone, Search, ShieldCheck, Tag } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { isLiveBookingUrl } from '../../shared/engines';
 import { CURRENCIES, type Currency, type GolfDetail } from '../../shared/types';
@@ -264,7 +264,16 @@ function PublishedPricesSection({ golf }: { golf: GolfDetail }) {
         <h2 id="s-prices" className="text-lg font-semibold">
           {t('price.greenFees')}
         </h2>
-        <span className="text-xs text-muted">{updatedLabel}</span>
+        <span
+          className={cx(
+            'inline-flex items-center gap-1 text-xs',
+            golf.priceReliability === 'verified' ? 'font-semibold text-fairway-700 dark:text-fairway-300' : 'text-muted',
+          )}
+          title={golf.priceReliability === 'verified' ? t('price.verifiedClubTitle') : undefined}
+        >
+          {golf.priceReliability === 'verified' && <ShieldCheck className="size-3.5 shrink-0" aria-hidden />}
+          {updatedLabel}
+        </span>
       </div>
 
       <ul className="divide-y divide-[var(--line)]">
@@ -624,9 +633,14 @@ export function GolfPage() {
         )}
 
         <GlassCard strong className={cx('relative space-y-2 p-4 sm:p-5', hasPhoto && 'mx-1.5 -mt-12 sm:mx-4')}>
-          {(g.isDemo || g.holes || g.par || g.access === 'members') && (
+          {(g.isDemo || g.holes || g.par || g.access === 'members' || g.priceReliability === 'verified') && (
             <div className="flex flex-wrap gap-1.5">
               {g.access === 'members' && <StatusBadge status="members" />}
+              {g.priceReliability === 'verified' && g.access !== 'members' && (
+                <Badge tone="green">
+                  <ShieldCheck className="size-3" aria-hidden /> {t('price.verifiedClubShort')}
+                </Badge>
+              )}
               {g.isDemo && <Badge tone="demo">{t('demo.notice')}</Badge>}
               {g.holes && <Badge>{t('card.holes', { n: g.holes })}</Badge>}
               {g.par && <Badge>{t('card.par', { n: g.par })}</Badge>}

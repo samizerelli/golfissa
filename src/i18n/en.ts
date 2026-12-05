@@ -534,6 +534,8 @@ export const en: Dict = {
   'price.liveShort': 'Live',
   'price.verified': 'Verified price',
   'price.verifiedOn': 'Price verified on {date}',
+  'price.verifiedClubShort': 'Confirmed by club',
+  'price.verifiedClubTitle': 'Rates confirmed directly by the club',
   'price.converted': 'Converted from {c} at the ECB rate of {date} — approximate amount',
   'price.forDate': 'For your date',
   'price.greenFees': 'Green fees',

@@ -1,4 +1,4 @@
-import { CalendarClock, Car, ChevronRight, CircleHelp, Compass, Heart, Lock, Mail, MapPin, MessageCircle, Phone, PhoneCall, Search, Star, X } from 'lucide-react';
+import { CalendarClock, Car, ChevronRight, CircleHelp, Compass, Heart, Lock, Mail, MapPin, MessageCircle, Phone, PhoneCall, Search, ShieldCheck, Star, X } from 'lucide-react';
 import { Fragment, forwardRef, useRef, useState, type CSSProperties, type MouseEvent, type MutableRefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RADII_KM, type Availability, type CommunityPrice, type Currency, type GolfSummary, type RadiusKm, type TravelInfo } from '../../shared/types';
@@ -136,15 +136,28 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
         </span>
       );
     }
+    const verifiedClub = !best.live && golf.priceReliability === 'verified';
     return (
-      <span className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap" title={best.live ? undefined : t('price.indicative')}>
+      <span
+        className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap"
+        title={best.live ? undefined : verifiedClub ? t('price.verifiedClubTitle') : t('price.indicative')}
+      >
         <span className="text-xs text-muted">{t('s2.from')} </span>
         <span className="text-lg font-semibold tracking-tight tabular-nums" title={v.converted ? v.original : undefined}>
           {v.text}
         </span>
         <span className="text-xs text-muted"> {t('s2.perPerson')}</span>
-        <span className={cx('block text-[10px] font-medium', best.live ? 'text-fairway-700 dark:text-fairway-300' : 'text-muted')}>
-          {best.live ? t('price.liveShort') : t('price.indicativeShort')}
+        <span className={cx('block text-[10px] font-medium', best.live || verifiedClub ? 'text-fairway-700 dark:text-fairway-300' : 'text-muted')}>
+          {best.live ? (
+            t('price.liveShort')
+          ) : verifiedClub ? (
+            <span className="inline-flex items-center gap-0.5">
+              <ShieldCheck className="size-2.5" aria-hidden />
+              {t('price.verifiedClubShort')}
+            </span>
+          ) : (
+            t('price.indicativeShort')
+          )}
         </span>
       </span>
     );
@@ -279,13 +292,26 @@ function CompactPrice({ golf, criteria, avail }: { golf: GolfSummary; criteria: 
       </span>
     );
   }
+  const verifiedClub = !shown.live && golf.priceReliability === 'verified';
   return (
-    <span className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap" title={shown.live ? undefined : t('price.indicative')}>
+    <span
+      className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap"
+      title={shown.live ? undefined : verifiedClub ? t('price.verifiedClubTitle') : t('price.indicative')}
+    >
       <span className="text-[10px] text-muted">{t('s2.from')} </span>
       <span className="text-[15px] font-semibold tracking-tight tabular-nums">{money(shown.amount, shown.currency).text}</span>
       <span className="text-[10px] text-muted"> {t('s2.perPerson')}</span>
-      <span className={cx('block text-[9px] font-medium', shown.live ? 'text-fairway-700 dark:text-fairway-300' : 'text-muted')}>
-        {shown.live ? t('price.liveShort') : t('price.indicativeShort')}
+      <span className={cx('block text-[9px] font-medium', shown.live || verifiedClub ? 'text-fairway-700 dark:text-fairway-300' : 'text-muted')}>
+        {shown.live ? (
+          t('price.liveShort')
+        ) : verifiedClub ? (
+          <span className="inline-flex items-center gap-0.5">
+            <ShieldCheck className="size-2.5" aria-hidden />
+            {t('price.verifiedClubShort')}
+          </span>
+        ) : (
+          t('price.indicativeShort')
+        )}
       </span>
     </span>
   );

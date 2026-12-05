@@ -618,13 +618,34 @@ test('dates hors grille : aucune fuite de tarif hors période (Portmarnock, Dook
 });
 
 test('notes de prix lisibles : choiceNote conserve la note complète + priceUpdatedAt et aides de formatage', async () => {
-  const { choiceNote } = await import('../../src/lib/booking.ts');
-  const t = (k: 'price.observed' | 'price.indicative' | 'price.liveShort', v?: { d?: string }) =>
-    k === 'price.observed' ? `Tarif indicatif · relevé le ${v?.d ?? ''}` : k === 'price.liveShort' ? 'En direct' : 'Tarif indicatif';
+  const { bookingChoices, choiceNote } = await import('../../src/lib/booking.ts');
+  const t = (
+    k: 'price.observed' | 'price.indicative' | 'price.liveShort' | 'price.verified' | 'price.verifiedOn',
+    v?: { d?: string; date?: string },
+  ) =>
+    k === 'price.observed'
+      ? `Tarif indicatif · relevé le ${v?.d ?? ''}`
+      : k === 'price.verifiedOn'
+        ? `Tarif vérifié le ${v?.date ?? ''}`
+        : k === 'price.verified'
+          ? 'Tarif vérifié'
+          : k === 'price.liveShort'
+            ? 'En direct'
+            : 'Tarif indicatif';
   const note = 'Visiteur international, été (membre Golf Ireland : €60)';
   const out = choiceNote({ amount: 180, live: false, note, observedFor: '2026-12-05' }, 'fr', 'fr-FR', t);
   assert.ok(out.includes(note), `note attendue dans "${out}"`);
   assert.ok(out.includes('05/12/2026'), `date de relevé attendue dans "${out}"`);
+  const verifiedOut = choiceNote({ amount: 140, live: false, verified: true, note: 'Tarif 2027', observedFor: '2026-12-05' }, 'fr', 'fr-FR', t);
+  assert.equal(verifiedOut, 'Tarif 2027 · Tarif vérifié le 05/12/2026');
+  const verifiedGolf = {
+    id: 'osm-w1', name: 'Terme di Saturnia', lat: 42.65, lon: 11.51, holes: 18, par: 72, photo: null, phone: null,
+    website: 'https://www.termedisaturnia.it/', bookingUrl: null, pricingUrl: null, address: null, openingHours: null, rating: null,
+    prices: [row({ amount: 120, note: 'Confirmé par le club' })], priceReliability: 'verified' as const, priceUpdatedAt: '2026-12-05',
+    highSeasonMonths: [], services: {}, isDemo: false, curated: true, offers: [],
+  };
+  const ch = bookingChoices(verifiedGolf as never, { date: '2026-12-10', timeFrom: '09:00', timeTo: '12:00', holes: 'any', minRating: 0, players: 2, hideUnknown: false });
+  assert.equal(ch[0]?.verified, true);
   assert.equal(formatObservedDate('2026-12-05', 'fr-FR'), '05/12/2026');
   assert.match(formatMonthDay('04-01', 'fr-FR'), /1.*avr/i);
   assert.equal(priceRowMatchesDate(row({ amount: 260, fromDate: '04-20', toDate: '10-19', dayType: 'weekday' }), [], d('2026-07-15')), true);

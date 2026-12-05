@@ -24,7 +24,8 @@
     "check:data": "tsx scripts/check-i18n.mts && tsx scripts/check-curated.mts",
     "check": "tsc -b && npm test && npm run check:data",
     "android:sync": "npm run build:ios && cap sync android",
-    "android:open": "cap open android"
+    "android:open": "cap open android",
+    "android:bundle": "npm run android:sync && cd android && ./gradlew bundleRelease"
   },
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "8.0.1",

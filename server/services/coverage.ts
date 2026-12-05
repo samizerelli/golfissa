@@ -50,6 +50,12 @@ export const ZONES: Zone[] = [
   { name: 'France', country: 'FR', box: [42.3, 51.2, -5.2, 8.3], osmGolfs: 934, target: true },
   { name: 'France', country: 'FR', box: [41.3, 43.1, 8.5, 9.6], osmGolfs: 934 },
   { name: 'Italie', country: 'IT', box: [36.6, 47.1, 6.6, 18.6], osmGolfs: 352, target: true },
+  // Danemark avant la Suède, découpé pour laisser à la Suède la côte du Kattegat (Göteborg, Halland) et la Scanie
+  { name: 'Danemark', country: 'DK', box: [54.55, 57.8, 8.0, 11.3], osmGolfs: 191, target: true }, // Jutland, Læsø, Anholt
+  { name: 'Danemark', country: 'DK', box: [54.55, 55.95, 10.0, 12.69] }, // Fionie, Seeland, Copenhague, Lolland-Falster (sans l'île suédoise de Ven)
+  { name: 'Danemark', country: 'DK', box: [55.95, 56.15, 11.0, 12.63] }, // Seeland nord (Helsingør), sans Helsingborg
+  { name: 'Danemark', country: 'DK', box: [54.95, 55.35, 14.6, 15.25] }, // Bornholm
+  { name: 'Suède', country: 'SE', box: [55.3, 69.1, 11.0, 24.2], osmGolfs: 453, target: true },
   { name: 'Belek', country: 'TR', box: [36.7, 37.0, 30.6, 31.5], osmGolfs: 12, target: true },
   { name: 'Floride', country: 'US', box: [24.4, 31.0, -87.7, -80.0], osmGolfs: 708, target: true },
   { name: 'Arizona', country: 'US', box: [31.3, 37.0, -114.8, -109.0], osmGolfs: 369, target: true },

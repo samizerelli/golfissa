@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import { Outlet, useMatch, useOutletContext, useSearchParams } from 'react-router-dom';
+import { Link, Outlet, useMatch, useOutletContext, useSearchParams } from 'react-router-dom';
 import type { Currency, GolfSummary } from '../../shared/types';
 import { ActionRail } from '../components/ActionRail';
 import { SectionBoundary } from '../components/ErrorBoundary';
@@ -15,6 +15,7 @@ import { haptic } from '../components/ui';
 import { useI18n } from '../i18n';
 import { api } from '../lib/api';
 import { trackEvent } from '../lib/analytics';
+import { isNative } from '../lib/platform';
 import { cheapestGreenFee } from '../lib/prices';
 import { useSettings } from '../lib/settings';
 import { useMediaQuery } from '../lib/useMediaQuery';
@@ -214,8 +215,16 @@ export function MapLayout() {
           <div data-scroll className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-4">
             {content}
           </div>
-          <footer className="border-t border-fairway-700/15 px-5 py-2.5 text-center text-[11px] font-medium text-muted dark:border-fairway-300/15">
-            {t('footer.copyright')}
+          <footer className="flex items-center justify-center gap-2 border-t border-fairway-700/15 px-5 py-2.5 text-center text-[11px] font-medium text-muted dark:border-fairway-300/15">
+            <span>{t('footer.copyright')}</span>
+            {!isNative() && (
+              <>
+                <span aria-hidden>·</span>
+                <Link to="/golfs" className="underline-offset-2 hover:text-ink hover:underline">
+                  {t('s2.quickCities')}
+                </Link>
+              </>
+            )}
           </footer>
         </aside>
       ) : (

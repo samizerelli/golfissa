@@ -18,6 +18,7 @@ import { startBookingAttempt } from '../lib/bookingTrack';
 import { haversineKm } from '../lib/geo';
 import { golfName, vtName } from '../lib/golf';
 import { directionsUrl, internationalDigits as whatsappNumber, telHref } from '../lib/links';
+import { useSeo } from '../lib/seo';
 import { useSettings } from '../lib/settings';
 import { useSearch } from '../state/search';
 
@@ -402,6 +403,42 @@ export function GolfPage() {
     if (!q.data) return;
     trackEvent({ type: 'golf_view', golfId: q.data.id, golfName: q.data.name || null });
   }, [q.data?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const seoGolf = q.data;
+  const seoMinPrice = seoGolf?.prices?.filter((p) => p.amount > 0).sort((a, b) => a.amount - b.amount)[0] ?? null;
+  const seoName = seoGolf ? golfName(seoGolf, t('card.unnamed')) : null;
+  useSeo({
+    title: seoName ? `${seoName} — Green fees & tee times | GolFissa` : null,
+    description: seoGolf && seoName
+      ? [
+          seoName,
+          seoGolf.holes ? `${seoGolf.holes} holes` : null,
+          seoMinPrice ? `${t('s2.from')} ${Math.round(seoMinPrice.amount)} ${seoMinPrice.currency}` : null,
+          seoGolf.rating ? `${seoGolf.rating.average}/5` : null,
+          seoGolf.address || null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : null,
+    canonicalPath: seoGolf ? `/golf/${encodeURIComponent(seoGolf.id)}` : null,
+    jsonLd:
+      seoGolf && seoName
+        ? {
+            '@context': 'https://schema.org',
+            '@type': 'GolfCourse',
+            name: seoName,
+            url: `https://www.golfissa.com/golf/${encodeURIComponent(seoGolf.id)}`,
+            geo: { '@type': 'GeoCoordinates', latitude: seoGolf.lat, longitude: seoGolf.lon },
+            ...(seoGolf.address ? { address: seoGolf.address } : {}),
+            ...(seoGolf.phone ? { telephone: seoGolf.phone } : {}),
+            ...(seoGolf.website ? { sameAs: seoGolf.website } : {}),
+            ...(seoMinPrice ? { priceRange: `${Math.round(seoMinPrice.amount)} ${seoMinPrice.currency}` } : {}),
+            ...(seoGolf.rating && seoGolf.rating.count > 0
+              ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: seoGolf.rating.average, reviewCount: seoGolf.rating.count } }
+              : {}),
+          }
+        : null,
+  });
 
   const fromApp = hasAppHistory();
   const backLabel = fromApp ? t('nav.back') : t('detail.back');

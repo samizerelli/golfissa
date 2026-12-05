@@ -1,4 +1,4 @@
-import { isLiveBookingUrl } from '../../shared/engines.ts';
+import { isLiveBookingUrl, realBookingUrl } from '../../shared/engines.ts';
 import type {
   CommunityPrice,
   GolfDetail,
@@ -51,6 +51,12 @@ const EXCLUDED_OSM_IDS = new Set([
   'osm-w482619986', // Polygone OSM générique nommé "Golf" (78 km de Genève)
   'osm-w275854809', // Parcours Brunehaut (sous-parcours de Golf Club Enghien)
   'osm-w32237231', // Parcours Arenberg (sous-parcours de Golf Club Enghien)
+  'osm-w1190592411', // Bagatelle Golf Park (Île Maurice — fermé définitivement)
+  'osm-n2999833115', // Golf World (Île Maurice — non parcours)
+  'osm-w81088632', // United Golf Resort (Murcie — parcours fermé)
+  'osm-n469206933', // La Tercia Golf Resort (Murcie — parcours fermé)
+  'osm-w95233235', // Jardin Agdal (Fès — jardin public, pas un golf)
+  'osm-n11197636959', // Royal Golf de Meknès (doublon OSM de osm-w592218297)
 ]);
 
 const AUTO_EXTRACT_TTL_MS = 14 * 24 * 3600_000;
@@ -109,9 +115,6 @@ async function cachedAutoByIds(ids: string[]): Promise<Map<string, AutoSiteCache
 }
 
 const autoInflight = new Map<string, Promise<AutoSiteCache>>();
-
-/** Vrai si le club a déjà un moteur temps réel (Golfmanager, TeeItUp, BRS Golf). */
-const isLiveGolfmanagerUrl = isLiveBookingUrl;
 
 async function autoExtractOne(id: string, website: string, budgetMs: number): Promise<AutoSiteCache> {
   const existing = autoInflight.get(id);
@@ -290,6 +293,8 @@ function merge(
   const pick = <T>(a: T | null | undefined, b: T | null | undefined) => (a ?? b ?? null) as T | null;
   const photos = json<string[]>(row?.photos, []);
   const mergedPrices = prices.length ? prices : (osm?.prices ?? []);
+  const website = pick(row?.website, osm?.website);
+  const bookingUrl = realBookingUrl(row?.booking_url, website) ?? realBookingUrl(osm?.bookingUrl, website) ?? null;
   return {
     id: row?.id ?? osm!.id,
     name: pick(row?.name, osm?.name) ?? '',
@@ -300,8 +305,8 @@ function merge(
     photo: photos[0] ?? osm?.photo ?? null,
     phone: pick(row?.phone, osm?.phone),
     email: pick(row?.email, osm?.email),
-    website: pick(row?.website, osm?.website),
-    bookingUrl: row?.booking_url ?? osm?.bookingUrl ?? null,
+    website,
+    bookingUrl,
     pricingUrl: row?.pricing_url ?? osm?.pricingUrl ?? null,
     address: pick(row?.address, osm?.address),
     openingHours: pick(row?.opening_hours, osm?.openingHours),
@@ -454,30 +459,9 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
     golfs = deduped;
   }
 
-  // Enrichissement automatique en cache (14 j) sur les sites officiels des parcours sans tarif ni moteur temps réel.
-  // Les clubs privés, ceux déjà tarifés (grille ou offre) et ceux reliés en temps réel (Golfmanager) ne sont jamais rescrapés.
-  // Chaque site expire en 2,4 s avec mise en cache négative garantie avant la fin de la fonction serverless.
-  if (config.databasePath !== ':memory:') {
-    const candidates = golfs
-      .filter((g) => {
-        if (!g.website || autoMap.has(g.id) || g.access === 'members') return false;
-        if (isLiveGolfmanagerUrl(g.bookingUrl)) return false;
-        const hasPrice = g.prices.length > 0 || g.offers.some((o) => o.amount != null);
-        return !hasPrice || !g.bookingUrl;
-      })
-      .slice(0, 5);
-    if (candidates.length) {
-      await Promise.race([
-        Promise.all(
-          candidates.map(async (g) => {
-            const entry = await autoExtractOne(g.id, g.website!, 2400);
-            autoMap.set(g.id, entry);
-          }),
-        ),
-        new Promise((r) => setTimeout(r, 2800)),
-      ]);
-    }
-  }
+  // Enrichissement en cache uniquement sur la recherche de liste : le répertoire mondial (`world_golfs`)
+  // embarque déjà les 15 349 sites scannés hors-ligne. Ne jamais bloquer `/api/golfs` 2,8 s sur du scraping
+  // synchrone ; l'extraction à la volée reste active sur la fiche détail `getGolf(id)` (et en arrière-plan).
   golfs = golfs.map((g) => applyAutoExtract(g, autoMap.get(g.id)));
 
   return { golfs, stale, osmUnavailable };
@@ -519,7 +503,7 @@ export async function getGolf(id: string): Promise<GolfDetail | null> {
   base = applyGooglePlace(base, matchGooglePlace(base, gPlaces));
   if (base.name) base = { ...base, name: toLatinName(base.name) };
   let auto = autoMap.get(id);
-  if (!auto && config.databasePath !== ':memory:' && base.website && base.prices.length === 0) {
+  if (!auto && config.databasePath !== ':memory:' && base.website && base.prices.length === 0 && !isLiveBookingUrl(base.bookingUrl)) {
     auto = await Promise.race([
       autoExtractOne(id, base.website, 3200),
       new Promise<undefined>((r) => setTimeout(() => r(undefined), 3500)),

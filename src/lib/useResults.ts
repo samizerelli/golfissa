@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
-import { isLiveBookingUrl } from '../../shared/engines';
+import { isLiveBookingUrl, realBookingUrl } from '../../shared/engines';
 import type { Availability, GolfSummary, TravelInfo } from '../../shared/types';
 import { useSearch, type Criteria } from '../state/search';
 import { trackSearch } from './analytics';
@@ -15,7 +15,7 @@ import { useSettings } from './settings';
 /** Un club est réservable en ligne s'il dispose d'un moteur de réservation ou d'au moins une plateforme partenaire. */
 export function hasOnlineBooking(g: GolfSummary) {
   if (g.access === 'members') return false;
-  return Boolean(g.bookingUrl || g.offers?.some((o) => o.platform !== 'club_online' && o.ref));
+  return Boolean(realBookingUrl(g.bookingUrl, g.website) || g.offers?.some((o) => o.platform !== 'club_online' && o.ref));
 }
 
 /**

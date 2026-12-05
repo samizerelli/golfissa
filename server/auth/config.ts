@@ -9,37 +9,26 @@ import { db } from '../db/index.ts';
 import { PostgresAdapter } from './adapter.ts';
 import { magicLinkEmail } from './emails.ts';
 import { sendMail } from './mailer.ts';
+import { bumpRateLimit, isRateLimited, resetRateLimit } from '../lib/rateLimit.ts';
 import { verifyPassword } from './password.ts';
 
-/** Échecs de connexion par e-mail (en mémoire) : 8 essais / 15 min, puis blocage temporaire. */
-const failures = new Map<string, { n: number; until: number }>();
-const blocked = (email: string) => {
-  const f = failures.get(email);
-  return !!f && f.until > Date.now() && f.n >= 8;
-};
-function fail(email: string) {
-  const f = failures.get(email);
-  const fresh = !f || f.until < Date.now();
-  failures.set(email, { n: fresh ? 1 : f!.n + 1, until: Date.now() + 15 * 60_000 });
-}
-
 /**
- * Vérifie e-mail + mot de passe (site et app iOS), avec la même protection contre les essais répétés.
- * Renvoie l'utilisateur, ou null.
+ * Vérifie e-mail + mot de passe (site et app iOS), avec blocage temporaire persistant en base
+ * (8 essais / 15 min, empreinte SHA-256 uniquement — efficace même entre instances serverless).
  */
 export async function checkCredentials(rawEmail: unknown, rawPassword: unknown) {
   const email = String(rawEmail ?? '').trim().toLowerCase();
   const password = String(rawPassword ?? '');
-  if (!email || !password || blocked(email)) return null;
+  if (!email || !password || (await isRateLimited('login_fail', email, 8))) return null;
   const u = await db.get<{ id: string; email: string; name: string | null; password_hash: string | null }>(
     'SELECT id, email, name, password_hash FROM users WHERE email = ?',
     email,
   );
   if (!u || !(await verifyPassword(password, u.password_hash))) {
-    fail(email);
+    await bumpRateLimit('login_fail', email, 8, 15 * 60_000);
     return null;
   }
-  failures.delete(email);
+  await resetRateLimit('login_fail', email);
   return { id: u.id, email: u.email, name: u.name };
 }
 

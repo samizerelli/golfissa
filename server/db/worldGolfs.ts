@@ -11,12 +11,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import type { PlaceSuggestion, PriceRow } from '../../shared/types.ts';
-import { config } from '../config.ts';
 import { parseOsmId, type OsmGolf } from '../services/osm.ts';
 import { db } from './index.ts';
 
-/** Incrémenter à chaque mise à jour majeure de `public/data/world-golfs.ndjson.gz` pour déclencher la resynchro auto en production. */
-export const WORLD_DATA_VERSION = 'world-2026-12-04-v12';
+/** Incrémenter à chaque mise à jour majeure de `server/data/world-golfs.ndjson.gz` pour déclencher la resynchro auto en production. */
+export const WORLD_DATA_VERSION = 'world-2026-12-05-v13';
 
 export interface WorldGolfRecord {
   id: string;
@@ -269,12 +268,13 @@ export function parseWorldNdjsonGz(gz: Buffer): WorldGolfRecord[] {
 
 let cachedDataset: { records: WorldGolfRecord[]; at: number } | null = null;
 
-/** Charge le jeu mondial compressé depuis le disque (local) ou le CDN du site (Netlify). */
-export async function loadWorldDataset(originUrl?: string): Promise<WorldGolfRecord[]> {
+/** Charge le jeu mondial compressé depuis le disque (local et bundle serveur Netlify `included_files`, jamais exposé publiquement). */
+export async function loadWorldDataset(_originUrl?: string): Promise<WorldGolfRecord[]> {
   if (cachedDataset && Date.now() - cachedDataset.at < 10 * 60_000) return cachedDataset.records;
   const candidates = [
+    path.resolve('./server/data/world-golfs.ndjson.gz'),
+    path.resolve(import.meta.dirname, '../data/world-golfs.ndjson.gz'),
     path.resolve('./public/data/world-golfs.ndjson.gz'),
-    path.resolve('./dist/data/world-golfs.ndjson.gz'),
   ];
   for (const file of candidates) {
     if (fs.existsSync(file)) {
@@ -283,16 +283,7 @@ export async function loadWorldDataset(originUrl?: string): Promise<WorldGolfRec
       return records;
     }
   }
-  const base = (originUrl || config.appUrl).replace(/\/$/, '');
-  const res = await fetch(`${base}/data/world-golfs.ndjson.gz`, {
-    headers: { 'User-Agent': config.userAgent },
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!res.ok) throw new Error(`Dataset mondial introuvable (${res.status})`);
-  const buf = Buffer.from(await res.arrayBuffer());
-  const records = parseWorldNdjsonGz(buf);
-  cachedDataset = { records, at: Date.now() };
-  return records;
+  throw new Error('Dataset mondial introuvable (server/data/world-golfs.ndjson.gz)');
 }
 
 export async function worldSummary(): Promise<{ golfs: number; countries: number; withWebsite: number; updatedAt: string | null }> {

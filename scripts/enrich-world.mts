@@ -9,7 +9,7 @@
  *
  * Usage :
  *   npx tsx scripts/enrich-world.mts scan  <resultats.jsonl> US,GB,IE,AU,NZ,CA [parallélisme=24]
- *   npx tsx scripts/enrich-world.mts merge <resultats.jsonl>   (met à jour public/data/world-golfs.ndjson.gz)
+ *   npx tsx scripts/enrich-world.mts merge <resultats.jsonl>   (met à jour server/data/world-golfs.ndjson.gz)
  */
 import fs from 'node:fs';
 import zlib from 'node:zlib';
@@ -18,7 +18,7 @@ import { isPlausiblePrice } from '../server/lib/priceBounds.ts';
 import { extractFromSite, type PriceFinding } from '../server/services/siteExtract.ts';
 import { isLiveBookingUrl } from '../shared/engines.ts';
 
-const WORLD = 'public/data/world-golfs.ndjson.gz';
+const WORLD = 'server/data/world-golfs.ndjson.gz';
 const [mode, outPath, countriesArg, parArg] = process.argv.slice(2);
 if (!mode || !outPath) {
   console.error('Usage : enrich-world.mts scan|merge|clean <resultats.jsonl|-> [pays] [parallélisme]');

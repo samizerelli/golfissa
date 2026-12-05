@@ -20,6 +20,8 @@ const HomeScreen = named(() => import('./pages/MapLayout'), 'HomeScreen');
 const InviteRoute = named(() => import('./pages/MapLayout'), 'InviteRoute');
 const JoinPage = named(() => import('./pages/JoinPage'), 'JoinPage');
 const GolfPage = named(() => import('./pages/GolfPage'), 'GolfPage');
+const DestinationsIndexPage = named(() => import('./pages/DestinationPage'), 'DestinationsIndexPage');
+const DestinationPage = named(() => import('./pages/DestinationPage'), 'DestinationPage');
 const ClubPortalPage = named(() => import('./pages/ClubPortalPage'), 'ClubPortalPage');
 const InvitationPage = named(() => import('./pages/InvitationPage'), 'InvitationPage');
 const FavoritesPage = named(() => import('./pages/FavoritesPage'), 'FavoritesPage');
@@ -107,6 +109,8 @@ export default function App() {
             <Route path="/invitation/:token" element={<InvitationPage />} />
             <Route path="/rejoindre/:code" element={<JoinPage />} />
             <Route path="/golf/:id" element={<GolfPage />} />
+            <Route path="/golfs" element={<DestinationsIndexPage />} />
+            <Route path="/golfs/:slug" element={<DestinationPage />} />
             <Route path="/gerer/:id" element={<ClubPortalPage />} />
             <Route path="/favoris" element={<FavoritesPage />} />
             <Route path="/profil" element={<ProfilePage />} />

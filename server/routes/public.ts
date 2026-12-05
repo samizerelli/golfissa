@@ -6,7 +6,7 @@ import { requireUser } from '../auth/session.ts';
 import { db } from '../db/index.ts';
 import { isLat, isLon } from '../lib/geo.ts';
 import { parse } from '../lib/http-helpers.ts';
-import { rateLimit } from '../lib/rateLimit.ts';
+import { dbRateLimit, rateLimit } from '../lib/rateLimit.ts';
 import { autocomplete, reverse } from '../services/geocode.ts';
 import { geoip } from '../services/geoip.ts';
 import { addReview, getGolf, getReviews, searchGolfs } from '../services/golfs.ts';
@@ -113,7 +113,7 @@ publicRouter.get('/rates', async (_req, res) => {
 
 publicRouter.get('/golfs/:id/reviews', async (req, res) => res.json(await getReviews(req.params.id)));
 
-publicRouter.post('/golfs/:id/reviews', rateLimit(5, 3600_000), async (req, res) => {
+publicRouter.post('/golfs/:id/reviews', dbRateLimit('reviews', 5, 3600_000), async (req, res) => {
   const author = String(req.body?.author ?? '').trim().slice(0, 60);
   const comment = String(req.body?.comment ?? '').trim().slice(0, 2000);
   const rating = Number(req.body?.rating);
@@ -131,13 +131,13 @@ publicRouter.post('/golfs/:id/reviews', rateLimit(5, 3600_000), async (req, res)
 const bookingAttemptInput = z.object({
   golfId: z.string().regex(/^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+|curated-[\w-]+)$/),
   golfName: z.string().trim().min(1).max(200),
-  channel: z.enum(['club_online', 'greenfee365', 'leadingcourses', 'golfscape', 'golfnow', 'website', 'search', 'email', 'whatsapp', 'phone']),
+  channel: z.enum(['club_online', 'gora', 'greenfee365', 'leadingcourses', 'golfscape', 'golfnow', 'website', 'search', 'email', 'whatsapp', 'phone']),
   platform: z.enum(['web', 'ios']).default('web'),
   sessionId: z.string().trim().min(8).max(80),
   playDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   timeFrom: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
   players: z.number().int().min(1).max(16).nullable().optional(),
-  estimatedPrice: z.number().min(0).max(5000).nullable().optional(),
+  estimatedPrice: z.number().min(0).max(2_000_000).nullable().optional(),
   currency: z.enum(CURRENCIES).nullable().optional(),
 });
 
@@ -228,7 +228,7 @@ const paidPriceInput = z.object({
 });
 
 // Prix payé partagé par un golfeur (anonyme, borné par devise, médiane dès 3 retours)
-publicRouter.post('/golfs/:id/paid-price', rateLimit(10, 3600_000), async (req, res) => {
+publicRouter.post('/golfs/:id/paid-price', dbRateLimit('paid_price', 10, 3600_000), async (req, res) => {
   const golfId = String(req.params.id);
   if (!/^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+|curated-[\w-]+)$/.test(golfId)) {
     return res.status(400).json({ error: 'invalid_id' });

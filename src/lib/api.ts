@@ -234,6 +234,7 @@ const q = (o: Record<string, string | number>) => new URLSearchParams(Object.ent
 
 export type BookingChannel =
   | 'club_online'
+  | 'gora'
   | 'greenfee365'
   | 'leadingcourses'
   | 'golfscape'
@@ -596,9 +597,24 @@ export const api = {
     extract: (golfId: string, url?: string) => request<SiteExtraction>('/admin/extract', { method: 'POST', body: JSON.stringify({ golfId, url }) }),
     latestExtraction: (golfId: string) => request<SiteExtraction | null>(`/admin/extractions/latest/${encodeURIComponent(golfId)}`),
     extractions: (status: 'pending' | 'applied' | 'dismissed' = 'pending') =>
-      request<{ id: number; golfId: string; golfName: string | null; site: string; priceCount: number; suggestedCount: number; status: string; createdAt: string }[]>(
-        `/admin/extractions?status=${status}`,
-      ),
+      request<
+        {
+          id: number;
+          golfId: string;
+          golfName: string | null;
+          site: string;
+          priceCount: number;
+          suggestedCount: number;
+          status: string;
+          createdAt: string;
+          bookingUrl: string | null;
+          pricingUrl: string | null;
+          suggestedPrices: PriceRow[];
+          usedPdf: boolean;
+        }[]
+      >(`/admin/extractions?status=${status}`),
+    applyExtraction: (id: number) =>
+      request<{ ok: true; appliedPrices: number; bookingUrl: string | null }>(`/admin/extractions/${id}/apply`, { method: 'POST' }),
     setExtractionStatus: (id: number, status: 'applied' | 'dismissed') =>
       request<{ ok: true }>(`/admin/extractions/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) }),
     validateHours: (value: string) =>

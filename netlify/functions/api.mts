@@ -78,5 +78,5 @@ export default async (req: Request, context: { ip?: string; waitUntil?: (p: Prom
   return new Response(res.body, { status: res.status, headers: res.headers });
 };
 
-// Universal Links (app iOS) : fichier d'association servi par l'API, voir server/routes/push.ts
-export const config = { path: ['/api/*', '/.well-known/apple-app-site-association'] };
+// Universal Links (app iOS) & sitemap SEO dynamique servis par l'API
+export const config = { path: ['/api/*', '/.well-known/apple-app-site-association', '/sitemap.xml'] };

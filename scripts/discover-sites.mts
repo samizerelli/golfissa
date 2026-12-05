@@ -19,7 +19,7 @@ import zlib from 'node:zlib';
 import { fetchText } from '../server/lib/fetchText.ts';
 import { robotsAllows } from '../server/lib/robots.ts';
 
-const WORLD = 'public/data/world-golfs.ndjson.gz';
+const WORLD = 'server/data/world-golfs.ndjson.gz';
 const [mode, a1, a2, a3, a4] = process.argv.slice(2);
 
 interface W {

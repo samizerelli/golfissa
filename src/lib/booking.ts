@@ -1,3 +1,4 @@
+import { realBookingUrl } from '../../shared/engines';
 import type { Availability, BookingOffer, Currency, GolfSummary } from '../../shared/types';
 import type { Criteria } from '../state/search';
 import { pricePerPerson } from './criteria';
@@ -74,6 +75,16 @@ export function prefilledBookingUrl(raw: string, p: BookingPrefill): PrefilledLi
     return { url: u.href, filled: { date: true, players: false, halfDay: false } };
   }
 
+  if (/(^|\.)chronogolf\.(?:com|ca|eu|fr)$/i.test(u.hostname) && /^\/club\//i.test(u.pathname)) {
+    u.searchParams.set('date', p.date);
+    return { url: u.href, filled: { date: true, players: false, halfDay: false } };
+  }
+
+  if (/(^|\.)cps\.golf$/i.test(u.hostname) && !/login/i.test(u.pathname)) {
+    u.searchParams.set('date', p.date);
+    return { url: u.href, filled: { date: true, players: false, halfDay: false } };
+  }
+
   return none;
 }
 
@@ -121,7 +132,8 @@ export type ToBase = (amount: number, currency: Currency) => number | null;
 
 export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Availability, toBase?: ToBase): BookingChoice[] {
   const prefill = { date: c.date, timeFrom: c.timeFrom, timeTo: c.timeTo, players: c.players };
-  const club = golf.bookingUrl ? prefilledBookingUrl(golf.bookingUrl, prefill) : golf.website ? { url: golf.website, filled: { date: false, players: false, halfDay: false } } : null;
+  const bookingHref = realBookingUrl(golf.bookingUrl, golf.website);
+  const club = bookingHref ? prefilledBookingUrl(bookingHref, prefill) : golf.website ? { url: golf.website, filled: { date: false, players: false, halfDay: false } } : null;
   const list: BookingChoice[] = [];
   // Rakuten GORA : prix d'une plateforme, jamais présenté comme le prix du club (ligne séparée, lien GORA uniquement)
   const gora = liveAvail?.status === 'available' && liveAvail.source === 'gora' ? liveAvail : null;
@@ -152,7 +164,7 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
     // Ligne « Voir le prix » seulement quand elle apporte quelque chose : jamais à côté d'un prix relevé sur le
     // moteur du club (doublon), ni pour un simple site vitrine sans tarif (le bouton « Site web » de la fiche suffit)
     const clubOnlinePriced = (golf.offers ?? []).some((o) => o.platform === 'club_online' && o.amount != null);
-    if (amount != null || (golf.bookingUrl && !clubOnlinePriced)) list.push({
+    if (amount != null || (bookingHref && !clubOnlinePriced)) list.push({
       key: 'club',
       kind: 'club',
       name: golf.name,

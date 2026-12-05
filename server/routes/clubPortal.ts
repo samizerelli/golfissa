@@ -7,7 +7,7 @@ import { config } from '../config.ts';
 import { db } from '../db/index.ts';
 import { parse } from '../lib/http-helpers.ts';
 import { isPlausiblePrice } from '../lib/priceBounds.ts';
-import { rateLimit } from '../lib/rateLimit.ts';
+import { dbRateLimit, rateLimit } from '../lib/rateLimit.ts';
 import { isValidOpeningHours } from '../lib/validate.ts';
 import { AUTO_KEY_PREFIX, getEditable, getGolf, saveGolf } from '../services/golfs.ts';
 
@@ -202,7 +202,7 @@ clubPortalRouter.get('/club-portal/info/:id', rateLimit(60, 60_000), async (req,
 });
 
 /** Demande d'un lien magique à usage unique (vérification stricte sur le domaine officiel du club). */
-clubPortalRouter.post('/club-portal/request', rateLimit(5, 3600_000), async (req, res) => {
+clubPortalRouter.post('/club-portal/request', dbRateLimit('club_req', 5, 3600_000), async (req, res) => {
   const b = parse(
     z.object({
       golfId: z.string().regex(GOLF_ID_RE),
@@ -284,7 +284,7 @@ clubPortalRouter.get('/club-portal/session', rateLimit(30, 3600_000), async (req
 });
 
 /** Enregistre les tarifs / liens envoyés par un gestionnaire vérifié, consomme le jeton et journalise pour l'admin. */
-clubPortalRouter.post('/club-portal/save', rateLimit(10, 3600_000), async (req, res) => {
+clubPortalRouter.post('/club-portal/save', dbRateLimit('club_save', 10, 3600_000), async (req, res) => {
   const b = parse(clubSaveSchema, req.body, res);
   if (!b) return;
   const hash = tokenHash(b.token);

@@ -1,7 +1,10 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
 # Déploiement Netlify : site (Vite) + API (Netlify Function « api », voir netlify/functions/api.mts)
 [build]
   command = "npm run build"
   publish = "dist"
+  # Ne pas déclencher un build web (15 crédits) si seuls les fichiers iOS ou la doc ont changé
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':!ios' ':!*.md'"
 
 [build.environment]
   # node:sqlite (utilisé par l'API) exige Node 22.13 ou plus récent
@@ -11,6 +14,13 @@
   directory = "netlify/functions"
   # PGlite ne sert qu'en local : jamais embarqué dans la fonction (en ligne, c'est Netlify Database)
   external_node_modules = ["@electric-sql/pglite"]
+
+# Jeu de données mondial embarqué uniquement côté serveur (jamais exposé publiquement ni dans l'app iOS)
+[functions."sync-world"]
+  included_files = ["server/data/world-golfs.ndjson.gz"]
+
+[functions."api"]
+  included_files = ["server/data/world-golfs.ndjson.gz"]
 
 # Fichier d'une ancienne version absent : vraie erreur 404 (et non la page d'accueil), l'app se recharge alors
 [[redirects]]
@@ -71,6 +81,16 @@
 
 [[redirects]]
   from = "/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/golfs"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/golfs/*"
   to = "/index.html"
   status = 200
 

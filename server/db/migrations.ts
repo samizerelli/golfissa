@@ -494,6 +494,18 @@ ALTER TABLE world_golfs ADD COLUMN IF NOT EXISTS prices TEXT NOT NULL DEFAULT '[
 CREATE INDEX IF NOT EXISTS world_golfs_booking ON world_golfs (booking_url) WHERE booking_url IS NOT NULL;
 `,
   },
+  {
+    id: 24,
+    name: 'limitation de débit persistante en base (empreinte SHA-256 uniquement, aucune IP ni e-mail en clair)',
+    sql: `
+CREATE TABLE IF NOT EXISTS rate_limits (
+  k TEXT PRIMARY KEY,
+  hits INTEGER NOT NULL,
+  reset_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rate_limits_reset ON rate_limits (reset_at);
+`,
+  },
 ];
 
 interface MigDriver {

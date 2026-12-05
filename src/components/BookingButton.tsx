@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ExternalLink, Globe, Mail, MessageCircle, Minus, Phone, Plus, Search, Ticket } from 'lucide-react';
 import { useState, type MouseEvent, type ReactNode } from 'react';
+import { realBookingUrl } from '../../shared/engines';
 import type { Availability, Currency, GolfSummary } from '../../shared/types';
 import { useI18n } from '../i18n';
 import { api, type BookingChannel } from '../lib/api';
@@ -19,7 +20,7 @@ const toTime = (d: Date) => `${pad(d.getHours())}:${pad(Math.floor(d.getMinutes(
 export function choiceChannel(c: BookingChoice): BookingChannel {
   if (c.kind === 'platform') {
     const p = c.key.split('-')[0];
-    if (p === 'greenfee365' || p === 'leadingcourses' || p === 'golfscape' || p === 'golfnow') return p;
+    if (p === 'gora' || p === 'greenfee365' || p === 'leadingcourses' || p === 'golfscape' || p === 'golfnow') return p;
   }
   if (c.kind === 'club_online') return 'club_online';
   return 'website';
@@ -103,7 +104,8 @@ export function BookingButton({
   const golfLabel = holesLabel ? `${golf.name} (${holesLabel})` : golf.name;
   const subject = t('book.subject', { date: niceDate, time });
   const body = t('book.body', { players, date: niceDate, time, golf: golfLabel });
-  const nothing = !golf.bookingUrl && !golf.website && !email && !phone;
+  const bookingHref = realBookingUrl(golf.bookingUrl, golf.website);
+  const nothing = !bookingHref && !golf.website && !email && !phone;
 
   const track = (
     channel: BookingChannel,
@@ -161,8 +163,8 @@ export function BookingButton({
     );
   }
 
-  if (golf.bookingUrl) {
-    const link = prefilledBookingUrl(golf.bookingUrl, { date: criteria.date, timeFrom: criteria.timeFrom, timeTo: criteria.timeTo, players: criteria.players });
+  if (bookingHref) {
+    const link = prefilledBookingUrl(bookingHref, { date: criteria.date, timeFrom: criteria.timeFrom, timeTo: criteria.timeTo, players: criteria.players });
     const when = new Date(`${criteria.date}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
     const primaryChoice = choices[0];
     return (
@@ -185,7 +187,7 @@ export function BookingButton({
     );
   }
 
-  if (!golf.bookingUrl && !phone && !email && golf.website) {
+  if (!bookingHref && !phone && !email && golf.website) {
     const siteCls = compact
       ? 'inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full bg-card-2 px-2.5 text-xs font-semibold text-link whitespace-nowrap transition-transform active:scale-95 hover:underline'
       : cx(buttonClass('secondary', size), fullWidth && 'h-13 w-full text-base');

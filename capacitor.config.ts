@@ -21,7 +21,8 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 3800, // +3 s : le temps que la géolocalisation se fasse
+      // Plafond court (1,4 s) + masquage anticipé par code dans src/lib/native.ts dès le 1er rendu
+      launchShowDuration: 1400,
       launchAutoHide: true,
       backgroundColor: '#0e2a20',
       showSpinner: false,

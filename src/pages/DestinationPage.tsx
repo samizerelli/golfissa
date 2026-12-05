@@ -1,0 +1,285 @@
+import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft, Compass, ExternalLink, MapPin, Star } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { SEO_DESTINATIONS, SEO_DESTINATIONS_BY_SLUG } from '../../shared/destinations';
+import { isLiveBookingUrl, realBookingUrl } from '../../shared/engines';
+import { GlassCard } from '../components/glass';
+import { Logo } from '../components/Logo';
+import { Badge, buttonClass } from '../components/ui';
+import { useI18n } from '../i18n';
+import { api } from '../lib/api';
+import { cheapestGreenFee } from '../lib/prices';
+import { useSeo } from '../lib/seo';
+import { useSettings } from '../lib/settings';
+import { useSearch } from '../state/search';
+
+const COPY = {
+  fr: {
+    dirTitle: 'Destinations golf dans le monde | GolFissa',
+    dirDesc: 'Comparez les green fees et départs en ligne dans 30 destinations golf incontournables : Marbella, Algarve, Majorque, Genève, Écosse, Miami, Dubaï, Tokyo…',
+    dirHeading: 'Destinations golf',
+    dirSub: 'Explorez nos 30 destinations phares (sur 29 814 parcours dans 191 pays) avec tarifs officiels et réservations directes à 0 % de commission.',
+    exploreMap: 'Explorer sur la carte',
+    allDestinations: 'Toutes les destinations',
+    coursesFound: (n: number) => `${n} parcours dans un rayon de`,
+    withPrices: (n: number) => `${n} avec tarif`,
+    liveLabel: 'Temps réel',
+    onlineLabel: 'Résa en ligne',
+    from: 'dès',
+    notFound: 'Destination introuvable',
+    backHome: 'Retour à la carte',
+    otherDest: 'Autres destinations populaires',
+  },
+  en: {
+    dirTitle: 'Worldwide Golf Destinations | GolFissa',
+    dirDesc: 'Compare green fees and direct online tee times across 30 top golf destinations: Marbella, Algarve, Mallorca, Geneva, Scotland, Miami, Dubai, Tokyo…',
+    dirHeading: 'Golf destinations',
+    dirSub: 'Explore our 30 flagship destinations (out of 29,814 courses across 191 countries) with verified green fees and 0% commission direct bookings.',
+    exploreMap: 'Explore on the map',
+    allDestinations: 'All destinations',
+    coursesFound: (n: number) => `${n} courses within`,
+    withPrices: (n: number) => `${n} with rates`,
+    liveLabel: 'Live',
+    onlineLabel: 'Online booking',
+    from: 'from',
+    notFound: 'Destination not found',
+    backHome: 'Back to map',
+    otherDest: 'Other popular destinations',
+  },
+  es: {
+    dirTitle: 'Destinos de golf en el mundo | GolFissa',
+    dirDesc: 'Compara green fees y horarios online en 30 destinos top: Marbella, Algarve, Mallorca, Ginebra, Escocia, Miami, Dubái, Tokio…',
+    dirHeading: 'Destinos de golf',
+    dirSub: 'Explora nuestros 30 destinos destacados (de 29 814 campos en 191 países) con tarifas oficiales y reserva directa sin comisiones.',
+    exploreMap: 'Explorar en el mapa',
+    allDestinations: 'Todos los destinos',
+    coursesFound: (n: number) => `${n} campos en un radio de`,
+    withPrices: (n: number) => `${n} con tarifa`,
+    liveLabel: 'Tiempo real',
+    onlineLabel: 'Reserva online',
+    from: 'desde',
+    notFound: 'Destino no encontrado',
+    backHome: 'Volver al mapa',
+    otherDest: 'Otros destinos populares',
+  },
+} as const;
+
+export function DestinationsIndexPage() {
+  const { lang } = useI18n();
+  const c = COPY[lang] ?? COPY.fr;
+  useSeo({ title: c.dirTitle, description: c.dirDesc, canonicalPath: '/golfs' });
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 pb-20">
+      <div className="mx-auto max-w-4xl space-y-5">
+        <header className="flex items-center justify-between gap-3">
+          <Link to="/" className="inline-flex items-center gap-2 text-sm font-semibold text-link hover:underline">
+            <ArrowLeft className="size-4" aria-hidden /> {c.backHome}
+          </Link>
+          <Link to="/" className="inline-flex items-center gap-2">
+            <Logo className="size-8" />
+            <span className="font-semibold tracking-tight">
+              Gol<span className="text-gold-ink">Fissa</span>
+            </span>
+          </Link>
+        </header>
+
+        <GlassCard className="space-y-2 p-5 sm:p-6">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{c.dirHeading}</h1>
+          <p className="text-sm text-muted">{c.dirSub}</p>
+        </GlassCard>
+
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {SEO_DESTINATIONS.map((d) => (
+            <li key={d.slug}>
+              <Link
+                to={`/golfs/${d.slug}`}
+                className="frost glass-interactive flex h-full flex-col justify-between gap-2 rounded-[22px] p-4"
+              >
+                <div className="space-y-1">
+                  <h2 className="font-semibold text-ink">{d.name[lang] ?? d.name.fr}</h2>
+                  <p className="text-xs leading-relaxed text-muted">{d.summary[lang] ?? d.summary.fr}</p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-fairway-700 dark:text-fairway-300">
+                  <MapPin className="size-3.5" aria-hidden /> {d.radiusKm} km →
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+export function DestinationPage() {
+  const { slug } = useParams();
+  const { lang, locale } = useI18n();
+  const { money, convert } = useSettings();
+  const { setOrigin, setRadius } = useSearch();
+  const navigate = useNavigate();
+  const c = COPY[lang] ?? COPY.fr;
+  const dest = slug ? SEO_DESTINATIONS_BY_SLUG.get(slug.toLowerCase()) : undefined;
+
+  const q = useQuery({
+    queryKey: ['dest-golfs', dest?.slug],
+    queryFn: () => api.golfs(dest!.lat, dest!.lon, dest!.radiusKm),
+    enabled: !!dest,
+    staleTime: 10 * 60_000,
+  });
+
+  const destName = dest ? (dest.name[lang] ?? dest.name.fr) : c.notFound;
+  const destDesc = dest ? (dest.summary[lang] ?? dest.summary.fr) : c.dirDesc;
+
+  useSeo({
+    title: dest ? `Golf ${destName} — Green fees & tee times | GolFissa` : `${c.notFound} | GolFissa`,
+    description: destDesc,
+    canonicalPath: dest ? `/golfs/${dest.slug}` : '/golfs',
+    jsonLd: dest
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: `Golf ${destName}`,
+          description: destDesc,
+          url: `https://www.golfissa.com/golfs/${dest.slug}`,
+        }
+      : null,
+  });
+
+  if (!dest) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-4 p-6 text-center">
+        <h1 className="text-2xl font-bold">{c.notFound}</h1>
+        <Link to="/golfs" className={buttonClass('primary')}>
+          {c.allDestinations}
+        </Link>
+      </div>
+    );
+  }
+
+  const openOnMap = () => {
+    setOrigin({ lat: dest.lat, lon: dest.lon, label: destName, source: 'search' });
+    setRadius(dest.radiusKm);
+    navigate('/');
+  };
+
+  const golfs = (q.data?.golfs ?? []).slice().sort((a, b) => {
+    const score = (g: typeof a) =>
+      (isLiveBookingUrl(g.bookingUrl) ? 4 : 0) +
+      (g.prices.length > 0 ? 2 : 0) +
+      (realBookingUrl(g.bookingUrl, g.website) ? 1 : 0);
+    return score(b) - score(a) || (a.distanceKm ?? 999) - (b.distanceKm ?? 999);
+  });
+  const pricedCount = golfs.filter((g) => g.prices.length > 0 || isLiveBookingUrl(g.bookingUrl)).length;
+  const liveCount = golfs.filter((g) => isLiveBookingUrl(g.bookingUrl)).length;
+  const others = SEO_DESTINATIONS.filter((d) => d.slug !== dest.slug).slice(0, 8);
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 pb-20">
+      <div className="mx-auto max-w-4xl space-y-5">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <Link to="/golfs" className="inline-flex items-center gap-1.5 text-sm font-semibold text-link hover:underline">
+            <ArrowLeft className="size-4" aria-hidden /> {c.allDestinations}
+          </Link>
+          <Link to="/" className="inline-flex items-center gap-2">
+            <Logo className="size-8" />
+            <span className="font-semibold tracking-tight">
+              Gol<span className="text-gold-ink">Fissa</span>
+            </span>
+          </Link>
+        </header>
+
+        <GlassCard className="space-y-4 p-5 sm:p-6">
+          <div className="space-y-1.5">
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Golf · {destName}</h1>
+            <p className="text-sm leading-relaxed text-muted">{destDesc}</p>
+          </div>
+          {q.data && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+              <Badge>{c.coursesFound(golfs.length)} {dest.radiusKm} km</Badge>
+              {pricedCount > 0 && <Badge tone="green">{c.withPrices(pricedCount)}</Badge>}
+              {liveCount > 0 && <Badge tone="green">{liveCount} · {c.liveLabel}</Badge>}
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={openOnMap} className={buttonClass('primary')}>
+              <Compass className="size-4" aria-hidden /> {c.exploreMap}
+            </button>
+          </div>
+        </GlassCard>
+
+        {q.isLoading && (
+          <ul className="space-y-2" aria-busy="true">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <li key={i} className="frost h-20 rounded-[20px] p-4">
+                <div className="skeleton h-4 w-2/3" />
+                <div className="skeleton mt-2 h-3 w-1/3" />
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {q.data && (
+          <ul className="space-y-2">
+            {golfs.slice(0, 80).map((g) => {
+              const fee = cheapestGreenFee(g, convert);
+              const live = isLiveBookingUrl(g.bookingUrl);
+              const hasOnline = Boolean(realBookingUrl(g.bookingUrl, g.website));
+              return (
+                <li key={g.id}>
+                  <Link
+                    to={`/golf/${encodeURIComponent(g.id)}`}
+                    className="frost glass-interactive flex items-center justify-between gap-3 rounded-[20px] px-4 py-3"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="truncate font-semibold text-ink">{g.name}</h2>
+                        {live && <Badge tone="green">{c.liveLabel}</Badge>}
+                        {!live && hasOnline && <Badge>{c.onlineLabel}</Badge>}
+                      </div>
+                      <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted tabular-nums">
+                        {g.rating && (
+                          <span className="inline-flex items-center gap-0.5 font-semibold text-amber-700 dark:text-amber-300">
+                            <Star className="size-3 fill-amber-400 text-amber-500" aria-hidden />
+                            {g.rating.average.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+                          </span>
+                        )}
+                        {g.distanceKm != null && <span>{g.distanceKm.toLocaleString(locale)} km</span>}
+                        {g.holes && <span>{g.holes} holes</span>}
+                        {g.address && <span className="truncate">{g.address}</span>}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2 text-right">
+                      {fee && (
+                        <span className="whitespace-nowrap">
+                          <span className="text-[11px] text-muted">{c.from} </span>
+                          <span className="text-base font-semibold tabular-nums">{money(fee.amount, fee.currency).text}</span>
+                        </span>
+                      )}
+                      <ExternalLink className="size-4 text-muted" aria-hidden />
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        <section className="space-y-2 pt-2">
+          <h2 className="text-sm font-semibold tracking-wide text-muted uppercase">{c.otherDest}</h2>
+          <div className="flex flex-wrap gap-2">
+            {others.map((d) => (
+              <Link
+                key={d.slug}
+                to={`/golfs/${d.slug}`}
+                className="rounded-full border border-line bg-white/75 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-white dark:bg-white/10"
+              >
+                {d.name[lang] ?? d.name.fr}
+              </Link>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

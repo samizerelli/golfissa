@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, CircleAlert, Globe, Loader2, Search } from 'lucide-react';
+import { Check, CheckCircle2, CircleAlert, FileText, Globe, Loader2, Search, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { RADII_KM, type GolfSummary, type PlaceSuggestion, type RadiusKm } from '../../../shared/types';
@@ -29,7 +29,27 @@ export function AdminCollect() {
   const [loading, setLoading] = useState(false);
   const [state, setState] = useState<Record<string, RunState>>({});
   const [running, setRunning] = useState(false);
+  const [busyId, setBusyId] = useState<number | null>(null);
   const pending = useQuery({ queryKey: ['admin-extractions'], queryFn: () => api.admin.extractions('pending') });
+
+  const quickApply = async (id: number) => {
+    setBusyId(id);
+    try {
+      await api.admin.applyExtraction(id);
+      await qc.invalidateQueries({ queryKey: ['admin-extractions'] });
+    } finally {
+      setBusyId(null);
+    }
+  };
+  const quickDismiss = async (id: number) => {
+    setBusyId(id);
+    try {
+      await api.admin.setExtractionStatus(id, 'dismissed');
+      await qc.invalidateQueries({ queryKey: ['admin-extractions'] });
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const findPlaces = async () => {
     if (q.trim().length < 2) return;
@@ -167,22 +187,71 @@ export function AdminCollect() {
       )}
 
       <section className="glass glass-rounded space-y-3 p-5">
-        <h2 className="text-xl font-semibold">3. Propositions à vérifier ({pending.data?.length ?? 0})</h2>
+        <h2 className="text-xl font-semibold">3. File de validation rapide ({pending.data?.length ?? 0})</h2>
         {pending.data?.length === 0 && <p className="text-sm text-muted">Aucune proposition en attente.</p>}
         <ul className="divide-y divide-[var(--line)] text-sm">
-          {pending.data?.map((e) => (
-            <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-              <span>
-                <span className="font-medium">{e.golfName ?? e.golfId}</span>
-                <span className="block text-xs text-muted">
-                  {e.suggestedCount} tarif(s) proposé(s) · {new Date(e.createdAt).toLocaleString('fr-FR')}
-                </span>
-              </span>
-              <Link to={`/admin/golf/${encodeURIComponent(e.golfId)}`} className="rounded-full px-3 py-2 text-xs font-semibold text-link hover:underline">
-                Vérifier et publier →
-              </Link>
-            </li>
-          ))}
+          {pending.data?.map((e) => {
+            const busy = busyId === e.id;
+            const canApply = e.suggestedPrices.length > 0 || !!e.bookingUrl;
+            return (
+              <li key={e.id} className="space-y-2 py-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold">{e.golfName ?? e.golfId}</span>
+                      {e.usedPdf && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-500/25">
+                          <FileText className="size-3" aria-hidden /> PDF lu
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted">
+                      {e.suggestedCount} tarif(s) proposé(s) · {new Date(e.createdAt).toLocaleString('fr-FR')}
+                      {e.pricingUrl && (
+                        <>
+                          {' · '}
+                          <a href={e.pricingUrl} target="_blank" rel="noopener noreferrer" className="text-link underline">
+                            Source tarifs
+                          </a>
+                        </>
+                      )}
+                    </p>
+                    {e.suggestedPrices.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {e.suggestedPrices.map((p, i) => (
+                          <span key={i} className="rounded-full bg-card-2 px-2.5 py-0.5 text-xs font-semibold tabular-nums">
+                            {p.category.replace('green_fee_', '')} · {p.amount} {p.currency}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {e.bookingUrl && (
+                      <p className="truncate text-xs text-fairway-700 dark:text-fairway-300">
+                        Moteur :{' '}
+                        <a href={e.bookingUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                          {e.bookingUrl}
+                        </a>
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    {canApply && (
+                      <Button size="sm" variant="primary" disabled={busy} onClick={() => void quickApply(e.id)}>
+                        {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Check className="size-3.5" aria-hidden />}
+                        Publier en 1 clic
+                      </Button>
+                    )}
+                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => void quickDismiss(e.id)}>
+                      <X className="size-3.5" aria-hidden /> Ignorer
+                    </Button>
+                    <Link to={`/admin/golf/${encodeURIComponent(e.golfId)}`} className="rounded-full px-2.5 py-1.5 text-xs font-semibold text-link hover:underline">
+                      Modifier →
+                    </Link>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       </section>
     </div>

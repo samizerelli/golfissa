@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { jwtVerify, SignJWT } from 'jose';
 import { config } from '../config.ts';
 import { db } from '../db/index.ts';
-import { rateLimit } from '../lib/rateLimit.ts';
+import { dbRateLimit } from '../lib/rateLimit.ts';
 import { clean } from '../lib/moderation.ts';
 import { parse } from '../lib/http-helpers.ts';
 import { exchangeAppleCode, verifyAppleIdentity } from './apple.ts';
@@ -66,7 +66,7 @@ export const bearer = (authorization: string | undefined) => (authorization?.sta
 export const mobileRouter = Router();
 
 /** Connexion e-mail + mot de passe depuis l'app : renvoie un jeton (aucun cookie). */
-mobileRouter.post('/mobile/login', rateLimit(20, 15 * 60_000), async (req, res) => {
+mobileRouter.post('/mobile/login', dbRateLimit('mobile_login', 20, 15 * 60_000), async (req, res) => {
   const u = await checkCredentials(req.body?.email, req.body?.password);
   if (!u) return res.status(401).json({ error: 'invalid_credentials' });
   await issue(res, u.id, 'credentials');
@@ -91,7 +91,7 @@ const AppleBody = z.object({
  * « Se connecter avec Apple » : compte retrouvé par l'identifiant Apple, sinon par l'e-mail vérifié par Apple,
  * sinon créé (les conditions sont acceptées sur l'écran de connexion, comme pour l'inscription).
  */
-mobileRouter.post('/mobile/apple', rateLimit(20, 15 * 60_000), async (req, res) => {
+mobileRouter.post('/mobile/apple', dbRateLimit('mobile_apple', 20, 15 * 60_000), async (req, res) => {
   const b = parse(AppleBody, req.body, res);
   if (!b) return;
   const id = await verifyAppleIdentity(b.identityToken, b.nonce);

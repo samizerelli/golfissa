@@ -1,5 +1,4 @@
 /* Textes système de l'app (autorisation de localisation) */
 "NSLocationWhenInUseUsageDescription" = "GolFissa usa tu ubicación para mostrar los campos de golf cercanos y el tiempo de trayecto hasta cada uno. Nunca se guarda ni se comparte.";
-"NSLocationAlwaysAndWhenInUseUsageDescription" = "GolFissa solo usa tu ubicación mientras usas la app, para mostrar los campos de golf cercanos y el tiempo de trayecto hasta cada uno. Nunca se guarda ni se comparte.";
 "CFBundleDisplayName" = "GolFissa";
 "NSContactsUsageDescription" = "GolFissa busca en los contactos de tu iPhone para que elijas a quién invitar a una partida. Tu agenda nunca se copia en GolFissa: solo se envía el e-mail de la persona que decidas invitar, para avisarla en la app si tiene cuenta.";

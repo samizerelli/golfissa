@@ -1,6 +1,6 @@
 /**
  * Fonction Netlify d'arrière-plan (jusqu'à 15 min) : charge l'intégralité du répertoire mondial
- * (`public/data/world-golfs.ndjson.gz`, ~30 000 parcours dans 191 pays) dans Netlify Postgres (`world_golfs`).
+ * (`server/data/world-golfs.ndjson.gz`, embarqué via `included_files`, non exposé publiquement) dans Netlify Postgres (`world_golfs`).
  *
  * Déclenchée automatiquement une seule fois au démarrage de `api.mts` si `world_golfs` est vide,
  * protégée par secret interne (ADMIN_SESSION_SECRET / AUTH_SECRET).

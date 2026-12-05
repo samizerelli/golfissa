@@ -118,3 +118,27 @@ export function isLiveBookingUrl(url: string | null | undefined): boolean {
   // BRS Golf (Disallow: /api/*) et IntelligentGolf (Disallow: /visitorbooking/) sont exclus tant qu'aucun accord partenaire n'est conclu
   return teeitupAlias(url) != null || clubV1Target(url) != null;
 }
+
+/**
+ * Renvoie le lien de réservation s'il pointe réellement vers une page/un moteur de réservation,
+ * ou null s'il ne fait que répéter la page d'accueil du site vitrine du club.
+ */
+export function realBookingUrl(bookingUrl: string | null | undefined, website: string | null | undefined): string | null {
+  const b = bookingUrl?.trim();
+  if (!b) return null;
+  if (!website?.trim()) return b;
+  try {
+    const bu = new URL(b);
+    const wu = new URL(website.trim());
+    const bh = bu.hostname.replace(/^www\./i, '').toLowerCase();
+    const wh = wu.hostname.replace(/^www\./i, '').toLowerCase();
+    if (bh !== wh) return b;
+    const bp = bu.pathname.replace(/\/+$/, '');
+    const wp = wu.pathname.replace(/\/+$/, '');
+    // Même domaine + même chemin (ou racine nue) sans paramètres : c'est le site vitrine, pas un moteur de réservation
+    if (!bu.search && !bu.hash && (bp === '' || bp === wp)) return null;
+    return b;
+  } catch {
+    return b;
+  }
+}

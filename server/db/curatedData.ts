@@ -3,6 +3,7 @@ import { CURATED_WAVE5 } from './curatedWave5.ts';
 import { CURATED_WAVE6 } from './curatedWave6.ts';
 import { CURATED_ZA } from './curatedZA.ts';
 import { CURATED_IE } from './curatedIE.ts';
+import { CURATED_SHOWCASE } from './curatedShowcase.ts';
 
 /**
  * Données relevées sur les sites officiels et les pages publiques de réservation des golfs (voir curated.ts).
@@ -761,7 +762,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 36,
     phone: '+1-305-446-6800',
     website: 'https://www.coralgables.com/departments/CommunityRecreation/granada-golf-course',
-    bookingUrl: 'https://www.coralgables.com/departments/CommunityRecreation/granada-golf-course',
     pricingUrl: 'https://www.coralgables.com/departments/CommunityRecreation/granada-golf-course',
     services: { buggy: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
@@ -782,7 +782,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 71,
     phone: '+1 305 460 5364',
     website: 'https://www.biltmorehotel.com/golf/',
-    bookingUrl: 'https://www.biltmorehotel.com/golf/',
     pricingUrl: 'https://www.biltmorehotel.com/golf/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
@@ -803,7 +802,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 71,
     phone: '+1-305-805-5180',
     website: 'https://www.miamispringsgolfcourse.com/',
-    bookingUrl: 'https://www.miamispringsgolfcourse.com/',
     pricingUrl: 'https://www.miamispringsgolfcourse.com/',
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
@@ -850,7 +848,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 71,
     phone: '+1-305-795-2366',
     website: 'https://www.miamishoresgolf.com/',
-    bookingUrl: 'https://www.miamishoresgolf.com/',
     pricingUrl: 'https://www.miamishoresgolf.com/',
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
@@ -870,7 +867,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 72,
     phone: '+1-305-592-2000',
     website: 'https://www.trumpgolfdoral.com/blue-monster',
-    bookingUrl: 'https://www.trumpgolfdoral.com/blue-monster',
     pricingUrl: 'https://www.trumpgolfdoral.com/blue-monster',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
@@ -889,7 +885,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 72,
     phone: '+1-305-592-3300',
     website: 'https://www.cdsgolfclub.com/',
-    bookingUrl: 'https://www.cdsgolfclub.com/',
     pricingUrl: 'https://www.cdsgolfclub.com/',
     services: { buggy: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
@@ -932,7 +927,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 72,
     phone: '+1-305-820-8088',
     website: 'https://www.shulasgolfclub.com/',
-    bookingUrl: 'https://www.shulasgolfclub.com/',
     pricingUrl: 'https://www.shulasgolfclub.com/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
@@ -952,7 +946,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 70,
     phone: '+1 305-238-2922',
     website: 'https://golfpalmetto.com/',
-    bookingUrl: 'https://golfpalmetto.com/',
     pricingUrl: 'https://golfpalmetto.com/',
     services: { buggy: true, drivingRange: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
@@ -974,7 +967,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 72,
     phone: '+1-305-382-3930',
     website: 'https://www.miccosukeegolf.com/',
-    bookingUrl: 'https://www.miccosukeegolf.com/',
     pricingUrl: 'https://www.miccosukeegolf.com/',
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
@@ -993,7 +985,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 27,
     phone: '+1 512 477 4430',
     website: 'https://butlerpitchandputt.com/',
-    bookingUrl: 'https://butlerpitchandputt.com/',
     pricingUrl: 'https://butlerpitchandputt.com/',
     services: { clubRental: true, restaurant: true },
     priceUpdatedAt: '2026-11-29',
@@ -1052,7 +1043,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 71,
     phone: '+1-512-223-6677',
     website: 'https://www.playriversidegc.com/',
-    bookingUrl: 'https://www.playriversidegc.com/',
     pricingUrl: 'https://www.playriversidegc.com/',
     services: { buggy: true, drivingRange: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
@@ -1134,7 +1124,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.greyrockgolfandtennis.com/',
-    bookingUrl: 'https://www.greyrockgolfandtennis.com/',
     pricingUrl: 'https://www.greyrockgolfandtennis.com/',
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
@@ -1175,7 +1164,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://falconheadaustin.com/',
-    bookingUrl: 'https://falconheadaustin.com/',
     pricingUrl: 'https://falconheadaustin.com/',
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
@@ -1195,7 +1183,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 72,
     phone: '+1 512-248-2442',
     website: 'https://averyranch.com/',
-    bookingUrl: 'https://averyranch.com/',
     pricingUrl: 'https://averyranch.com/',
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
@@ -1214,7 +1201,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.blackhawkgolf.com/',
-    bookingUrl: 'https://www.blackhawkgolf.com/',
     pricingUrl: 'https://www.blackhawkgolf.com/',
     services: { buggy: true, drivingRange: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
@@ -1235,7 +1221,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://forestcreek.com/',
-    bookingUrl: 'https://forestcreek.com/',
     pricingUrl: 'https://forestcreek.com/',
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
@@ -1254,7 +1239,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 71,
     website: 'https://www.starranchgolf.com/',
-    bookingUrl: 'https://www.starranchgolf.com/',
     pricingUrl: 'https://www.starranchgolf.com/',
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
@@ -1273,7 +1257,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 71,
     website: 'https://www.golfplumcreek.com/',
-    bookingUrl: 'https://www.golfplumcreek.com/',
     pricingUrl: 'https://www.golfplumcreek.com/',
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
@@ -1294,7 +1277,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.crystalfallsgolf.com/',
-    bookingUrl: 'https://www.crystalfallsgolf.com/',
     pricingUrl: 'https://www.crystalfallsgolf.com/',
     services: { buggy: true, drivingRange: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
@@ -1315,7 +1297,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 72,
     phone: '+1 512 651 9850',
     website: 'https://www.teravistagolf.com/',
-    bookingUrl: 'https://www.teravistagolf.com/',
     pricingUrl: 'https://www.teravistagolf.com/',
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
@@ -1357,7 +1338,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 72,
     phone: '+34 952 412 767',
     website: 'https://www.laurogolf.com/',
-    bookingUrl: 'https://www.laurogolf.com/',
     pricingUrl: 'https://www.laurogolf.com/',
     highSeasonMonths: [3, 4, 5, 10, 11],
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
@@ -1484,7 +1464,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 72,
     phone: '+34 952 179 378',
     website: 'https://www.guadalhorce.com/',
-    bookingUrl: 'https://www.guadalhorce.com/',
     pricingUrl: 'https://www.guadalhorce.com/',
     highSeasonMonths: [3, 4, 5, 10, 11],
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
@@ -1505,7 +1484,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 72,
     phone: '+34 952 381 255',
     website: 'https://paradores.es/es/parador-de-malaga-golf',
-    bookingUrl: 'https://paradores.es/es/parador-de-malaga-golf',
     pricingUrl: 'https://paradores.es/es/parador-de-malaga-golf',
     highSeasonMonths: [3, 4, 5, 10, 11],
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
@@ -1526,7 +1504,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 72,
     phone: '+34 956 78 50 14',
     website: 'https://www.golfsotogrande.com/',
-    bookingUrl: 'https://www.golfsotogrande.com/',
     pricingUrl: 'https://www.golfsotogrande.com/',
     highSeasonMonths: [3, 4, 5, 9, 10, 11],
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
@@ -1547,7 +1524,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 71,
     phone: '+34 956 79 41 00',
     website: 'https://www.lacanadagolf.es/',
-    bookingUrl: 'https://www.lacanadagolf.es/',
     pricingUrl: 'https://www.lacanadagolf.es/',
     highSeasonMonths: [3, 4, 5, 10, 11],
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
@@ -1569,7 +1545,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 72,
     phone: '+34 956 78 52 52',
     website: 'https://www.lareservaclubsotogrande.com/golf/',
-    bookingUrl: 'https://www.lareservaclubsotogrande.com/golf/',
     pricingUrl: 'https://www.lareservaclubsotogrande.com/golf/',
     highSeasonMonths: [3, 4, 5, 9, 10, 11],
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
@@ -1590,7 +1565,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 71,
     phone: '+34 956 791 200',
     website: 'https://www.valderrama.com/',
-    bookingUrl: 'https://www.valderrama.com/',
     pricingUrl: 'https://www.valderrama.com/',
     highSeasonMonths: [3, 4, 5, 9, 10, 11],
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
@@ -1675,7 +1649,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 72,
     phone: '+34 952 40 40 00',
     website: 'https://www.anoretagolf.es/',
-    bookingUrl: 'https://www.anoretagolf.es/',
     pricingUrl: 'https://www.anoretagolf.es/',
     highSeasonMonths: [3, 4, 5, 10, 11],
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
@@ -1696,7 +1669,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 72,
     phone: '+34 951 060 354',
     website: 'https://www.golfantequera.com/',
-    bookingUrl: 'https://www.golfantequera.com/',
     pricingUrl: 'https://www.golfantequera.com/',
     highSeasonMonths: [3, 4, 5, 10, 11],
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
@@ -1716,7 +1688,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.arcosgolf.com/',
-    bookingUrl: 'https://www.arcosgolf.com/',
     pricingUrl: 'https://www.arcosgolf.com/',
     highSeasonMonths: [3, 4, 5, 10, 11],
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
@@ -1736,7 +1707,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 73,
     website: 'https://www.fairplaygolfhotel.com/',
-    bookingUrl: 'https://www.fairplaygolfhotel.com/',
     pricingUrl: 'https://www.fairplaygolfhotel.com/',
     highSeasonMonths: [3, 4, 5, 10, 11],
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
@@ -1757,7 +1727,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 72,
     phone: '+34 956 43 84 00',
     website: 'https://www.montenmedio.es/',
-    bookingUrl: 'https://www.montenmedio.es/',
     pricingUrl: 'https://www.montenmedio.es/',
     highSeasonMonths: [3, 4, 5, 10, 11],
     services: { buggy: true, drivingRange: true, restaurant: true, proShop: true },
@@ -1777,7 +1746,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 36,
     phone: '+34 952 81 81 50',
     website: 'https://www.golfdamadenoche.es/',
-    bookingUrl: 'https://www.golfdamadenoche.es/',
     pricingUrl: 'https://www.golfdamadenoche.es/',
     services: { drivingRange: true, restaurant: true },
     priceUpdatedAt: '2026-11-29',
@@ -1807,7 +1775,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 27,
     phone: '+34 952 904 233',
     website: 'http://www.elcampanarionet.com/',
-    bookingUrl: 'http://www.elcampanarionet.com/',
     services: { restaurant: true },
     priceUpdatedAt: '2026-11-29',
     prices: [
@@ -1823,7 +1790,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 27,
     phone: '+34 952 933 362',
     website: 'https://www.lasiestagolf.es/',
-    bookingUrl: 'https://www.lasiestagolf.es/',
     services: { restaurant: true },
     priceUpdatedAt: '2026-11-29',
     prices: [
@@ -1853,7 +1819,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 29,
     phone: '+34 952 88 53 13',
     website: 'https://www.laresina.net/',
-    bookingUrl: 'https://www.laresina.net/',
     services: { restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-29',
     prices: [
@@ -1869,7 +1834,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     par: 27,
     phone: '+34 951 909 490',
     website: 'https://miguelangeljimenezgolfacademy.com/',
-    bookingUrl: 'https://miguelangeljimenezgolfacademy.com/',
     services: { drivingRange: true, restaurant: true },
     priceUpdatedAt: '2026-11-29',
     prices: [
@@ -1884,7 +1848,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 33,
     website: 'https://clubelcandado.com/',
-    bookingUrl: 'https://clubelcandado.com/',
     services: { drivingRange: true, restaurant: true },
     priceUpdatedAt: '2026-11-29',
     prices: [
@@ -1905,7 +1868,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 36,
     website: 'https://www.adcitygolf.com/',
-    bookingUrl: 'https://www.adcitygolf.com/',
     services: { drivingRange: true, restaurant: true, proShop: true, clubRental: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -1923,7 +1885,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.viyagolf.com/saadiyat/',
-    bookingUrl: 'https://www.viyagolf.com/saadiyat/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -1941,7 +1902,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 27,
     par: 72,
     website: 'https://www.adgolfclub.abudhabi/',
-    bookingUrl: 'https://www.adgolfclub.abudhabi/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -1959,7 +1919,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.viyagolf.com/yaslinks/',
-    bookingUrl: 'https://www.viyagolf.com/yaslinks/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -1975,7 +1934,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 71,
     website: 'https://alghazalgolf.ae/',
-    bookingUrl: 'https://alghazalgolf.ae/',
     services: { drivingRange: true, restaurant: true, proShop: true, clubRental: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -1994,7 +1952,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 36,
     website: 'https://www.viyagolf.com/yasacres/',
-    bookingUrl: 'https://www.viyagolf.com/yasacres/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2014,7 +1971,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 36,
     website: 'https://www.meydangolf.com/',
-    bookingUrl: 'https://www.meydangolf.com/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2032,7 +1988,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 71,
     website: 'https://www.dubaigolf.com/dubai-creek-golf-yacht-club/',
-    bookingUrl: 'https://www.dubaigolf.com/dubai-creek-golf-yacht-club/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2051,7 +2006,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.dubaihillsgolfclub.com/',
-    bookingUrl: 'https://www.dubaihillsgolfclub.com/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2069,7 +2023,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.arabianranchesgolfdubai.com/',
-    bookingUrl: 'https://www.arabianranchesgolfdubai.com/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2087,7 +2040,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 36,
     par: 72,
     website: 'https://www.dubaigolf.com/emirates-golf-club/',
-    bookingUrl: 'https://www.dubaigolf.com/emirates-golf-club/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2105,7 +2057,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.elsclubdubai.com/',
-    bookingUrl: 'https://www.elsclubdubai.com/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2123,7 +2074,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 71,
     website: 'https://www.trumpgolfdubai.com/',
-    bookingUrl: 'https://www.trumpgolfdubai.com/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2142,7 +2092,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 36,
     par: 72,
     website: 'https://www.dubaigolf.com/jumeirah-golf-estates/',
-    bookingUrl: 'https://www.dubaigolf.com/jumeirah-golf-estates/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2160,7 +2109,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.montgomeriegolfclubdubai.com/',
-    bookingUrl: 'https://www.montgomeriegolfclubdubai.com/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2178,7 +2126,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 35,
     website: 'https://www.jaresortshotels.com/dubai/ja-the-resort/golf',
-    bookingUrl: 'https://www.jaresortshotels.com/dubai/ja-the-resort/golf',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2194,7 +2141,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 36,
     website: 'https://www.golfandshootingshj.com/',
-    bookingUrl: 'https://www.golfandshootingshj.com/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2213,7 +2159,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.golfgeneve.ch/',
-    bookingUrl: 'https://www.golfgeneve.ch/',
     services: { clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2228,7 +2173,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 71,
     website: 'https://www.golfbossey.com/',
-    bookingUrl: 'https://www.golfbossey.com/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2243,7 +2187,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 36,
     website: 'https://www.albatros-academy.com/',
-    bookingUrl: 'https://www.albatros-academy.com/',
     services: { drivingRange: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2259,7 +2202,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 27,
     website: 'https://www.golfvieillebatie.ch/',
-    bookingUrl: 'https://www.golfvieillebatie.ch/',
     services: { drivingRange: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2276,7 +2218,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 35,
     website: 'https://www.golfmanchette.fr/',
-    bookingUrl: 'https://www.golfmanchette.fr/',
     services: { drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2293,7 +2234,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 27,
     par: 72,
     website: 'https://www.golf-club-esery.com/',
-    bookingUrl: 'https://www.golf-club-esery.com/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2309,7 +2249,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 27,
     website: 'https://www.golfdeveigy.com/',
-    bookingUrl: 'https://www.golfdeveigy.com/',
     services: { drivingRange: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2325,7 +2264,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 35,
     website: 'https://www.jivahillgolf.com/',
-    bookingUrl: 'https://www.jivahillgolf.com/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2343,7 +2281,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 27,
     par: 72,
     website: 'https://www.golfmaisonblanche.fr/',
-    bookingUrl: 'https://www.golfmaisonblanche.fr/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2361,7 +2298,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 67,
     website: 'https://www.golfgonville.com/',
-    bookingUrl: 'https://www.golfgonville.com/',
     services: { drivingRange: true, restaurant: true, clubRental: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2380,7 +2316,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 27,
     website: 'https://golfdemachilly.com/',
-    bookingUrl: 'https://golfdemachilly.com/',
     services: { drivingRange: true, restaurant: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2413,7 +2348,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 35,
     website: 'https://www.golf-valserine.com/',
-    bookingUrl: 'https://www.golf-valserine.com/',
     services: { drivingRange: true, restaurant: true, clubRental: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2429,7 +2363,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 71,
     website: 'https://www.bonmont.com/',
-    bookingUrl: 'https://www.bonmont.com/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2445,7 +2378,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.golfdomaineimperial.com/',
-    bookingUrl: 'https://www.golfdomaineimperial.com/',
     services: { clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2460,7 +2392,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.migrosgolf.ch/fr/golf-parcs/signal-de-bougy',
-    bookingUrl: 'https://www.migrosgolf.ch/fr/golf-parcs/signal-de-bougy',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2478,7 +2409,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 31,
     website: 'https://www.golfdubelvedere.fr/',
-    bookingUrl: 'https://www.golfdubelvedere.fr/',
     services: { drivingRange: true, restaurant: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2496,7 +2426,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.domainemontsaintjean.com/',
-    bookingUrl: 'https://www.domainemontsaintjean.com/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2512,7 +2441,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.golfdurochat.com/',
-    bookingUrl: 'https://www.golfdurochat.com/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2529,7 +2457,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.evianresort.com/golf/',
-    bookingUrl: 'https://www.evianresort.com/golf/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2548,7 +2475,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 27,
     par: 72,
     website: 'https://www.legolfdesalpes.com/',
-    bookingUrl: 'https://www.legolfdesalpes.com/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2564,7 +2490,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://golflausanne.ch/',
-    bookingUrl: 'https://golflausanne.ch/',
     services: { clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2597,7 +2522,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.golfmontreux.ch/',
-    bookingUrl: 'https://www.golfmontreux.ch/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2620,7 +2544,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 27,
     website: 'https://www.golfschool-gent.be/',
-    bookingUrl: 'https://www.golfschool-gent.be/',
     services: { drivingRange: true, restaurant: true, lessons: true, clubRental: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2638,7 +2561,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     phone: '+32 9 282 54 11',
     email: 'caddiemaster@latemgolf.be',
     website: 'https://www.latemgolf.be/',
-    bookingUrl: 'https://www.latemgolf.be/',
     services: { clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2654,7 +2576,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 35,
     website: 'https://oost-vlaanderen.be/ontspannen/recreatiedomeinen/puyenbroeck/sporten/golf-puyenbroeck.html',
-    bookingUrl: 'https://oost-vlaanderen.be/ontspannen/recreatiedomeinen/puyenbroeck/sporten/golf-puyenbroeck.html',
     services: { drivingRange: true, restaurant: true, lessons: true, clubRental: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2669,7 +2590,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.dewoestekop.nl/',
-    bookingUrl: 'https://www.dewoestekop.nl/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2687,7 +2607,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.waregemgolf.be/',
-    bookingUrl: 'https://www.waregemgolf.be/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2703,7 +2622,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 36,
     par: 72,
     website: 'https://www.golfoudenaarde.be/',
-    bookingUrl: 'https://www.golfoudenaarde.be/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2719,7 +2637,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.golfclubdekluizen.be/',
-    bookingUrl: 'https://www.golfclubdekluizen.be/',
     services: { drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2735,7 +2652,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 27,
     par: 72,
     website: 'https://www.dammegolf.be/',
-    bookingUrl: 'https://www.dammegolf.be/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2751,7 +2667,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 36,
     website: 'https://www.wasegolf.be/',
-    bookingUrl: 'https://www.wasegolf.be/',
     services: { drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2767,7 +2682,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.golfoostburg.com/',
-    bookingUrl: 'https://www.golfoostburg.com/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2783,7 +2697,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 27,
     website: 'https://www.krokkebaas.be/',
-    bookingUrl: 'https://www.krokkebaas.be/',
     services: { drivingRange: true, restaurant: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2800,7 +2713,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 27,
     website: 'https://www.greenz-cadzandbad.nl/',
-    bookingUrl: 'https://www.greenz-cadzandbad.nl/',
     services: { restaurant: true, clubRental: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2815,7 +2727,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 35,
     website: 'https://www.golfpuurs.be/',
-    bookingUrl: 'https://www.golfpuurs.be/',
     services: { drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2833,7 +2744,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 36,
     par: 72,
     website: 'https://www.rzgc.be/',
-    bookingUrl: 'https://www.rzgc.be/',
     services: { clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2849,7 +2759,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 30,
     website: 'https://www.steenpoel.be/',
-    bookingUrl: 'https://www.steenpoel.be/',
     services: { drivingRange: true, restaurant: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2865,7 +2774,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 36,
     website: 'https://www.golfclubbeveren.be/',
-    bookingUrl: 'https://www.golfclubbeveren.be/',
     services: { drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2881,7 +2789,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://cleydael.be/',
-    bookingUrl: 'https://cleydael.be/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2897,7 +2804,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     website: 'https://www.golf-anderlecht.com/',
-    bookingUrl: 'https://www.golf-anderlecht.com/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2912,7 +2818,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 6,
     par: 18,
     website: 'https://www.antwerpgolfschool.be/',
-    bookingUrl: 'https://www.antwerpgolfschool.be/',
     services: { drivingRange: true, lessons: true, clubRental: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2928,7 +2833,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 27,
     par: 72,
     website: 'https://www.golfclubenghien.com/',
-    bookingUrl: 'https://www.golfclubenghien.com/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2944,7 +2848,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 36,
     website: 'https://www.dezeeuwsche.nl/',
-    bookingUrl: 'https://www.dezeeuwsche.nl/',
     services: { buggy: true, clubRental: true, drivingRange: true, restaurant: true, proShop: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2962,7 +2865,6 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 36,
     website: 'https://www.drieeycken.be/',
-    bookingUrl: 'https://www.drieeycken.be/',
     services: { drivingRange: true, restaurant: true, proShop: true, lessons: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -6065,4 +5967,4 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
 
 ];
 
-export const CURATED_GOLFS: CuratedGolf[] = [...CORE_CURATED_GOLFS, ...CURATED_WAVE5, ...CURATED_WAVE6, ...CURATED_ZA, ...CURATED_IE];
+export const CURATED_GOLFS: CuratedGolf[] = [...CORE_CURATED_GOLFS, ...CURATED_WAVE5, ...CURATED_WAVE6, ...CURATED_ZA, ...CURATED_IE, ...CURATED_SHOWCASE];

@@ -1,6 +1,6 @@
 /**
- * Tâche planifiée Netlify (toutes les 30 minutes) : envoie l'e-mail de notation en 1 clic (★★★★★)
- * aux joueurs 5 heures après le début de leur partie (ex. départ 09:00 → e-mail dès 14:00).
+ * Tâche planifiée Netlify (chaque heure) : envoie l'e-mail de notation en 1 clic (★★★★★)
+ * aux joueurs 5 heures après le début de leur partie (dans le fuseau horaire réel du parcours).
  */
 export default async () => {
   process.env.NODE_ENV ??= 'production';
@@ -10,4 +10,4 @@ export default async () => {
   return new Response(JSON.stringify(r), { headers: { 'content-type': 'application/json' } });
 };
 
-export const config = { schedule: '*/30 * * * *' };
+export const config = { schedule: '0 * * * *' };

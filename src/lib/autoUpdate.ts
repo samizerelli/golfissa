@@ -13,7 +13,7 @@ const scriptOf = (html: string) => /<script[^>]+src="(\/assets\/index-[^"]+\.js)
 
 const isProtectedRoute = () => {
   const p = location.pathname;
-  return p.startsWith('/admin') || p.startsWith('/inviter') || p.startsWith('/connexion');
+  return p.startsWith('/admin') || p.startsWith('/inviter') || p.startsWith('/connexion') || p.startsWith('/gerer');
 };
 
 export function watchForNewVersion() {

@@ -1,5 +1,5 @@
 /**
- * Importe le répertoire mondial compressé (public/data/world-golfs.ndjson.gz) dans Postgres (`world_golfs`).
+ * Importe le répertoire mondial compressé (server/data/world-golfs.ndjson.gz) dans Postgres (`world_golfs`).
  *
  * - En local (PGlite) : npx tsx scripts/import-world-osm.mts
  * - En production (Netlify Postgres) : NETLIFY_DB_URL=... npx tsx scripts/import-world-osm.mts
@@ -9,7 +9,7 @@ import path from 'node:path';
 import { db } from '../server/db/index.ts';
 import { importWorldBatch, parseWorldNdjsonGz, worldSummary } from '../server/db/worldGolfs.ts';
 
-const fileArg = process.argv[2] || './public/data/world-golfs.ndjson.gz';
+const fileArg = process.argv[2] || './server/data/world-golfs.ndjson.gz';
 const fullPath = path.resolve(fileArg);
 
 if (!fs.existsSync(fullPath)) {

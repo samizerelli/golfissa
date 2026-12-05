@@ -14,12 +14,13 @@ export async function initNative() {
   if (!isNative()) return;
   document.documentElement.classList.add('native-ios');
 
-  const [{ SecureStorage }, { StatusBar, Style }, { Browser }, { App }, { PushNotifications }] = await Promise.all([
+  const [{ SecureStorage }, { StatusBar, Style }, { Browser }, { App }, { PushNotifications }, { SplashScreen }] = await Promise.all([
     import('@aparajita/capacitor-secure-storage'),
     import('@capacitor/status-bar'),
     import('@capacitor/browser'),
     import('@capacitor/app'),
     import('@capacitor/push-notifications'),
+    import('@capacitor/splash-screen'),
   ]);
 
   // Notification reçue app ouverte : l'interface rafraîchit tout de suite amis, parties et notifications
@@ -48,6 +49,11 @@ export async function initNative() {
     clear: async () => {
       await SecureStorage.remove(TOKEN_KEY);
     },
+  });
+
+  // Masquer le splash natif dès que le trousseau et le premier rendu sont prêts (au lieu d'attendre une durée fixe)
+  requestAnimationFrame(() => {
+    void SplashScreen.hide({ fadeOutDuration: 200 }).catch(() => undefined);
   });
 
   // Barre d'état : texte clair sur fond sombre (thème sombre, intro verte), texte foncé sinon

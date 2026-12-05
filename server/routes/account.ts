@@ -8,6 +8,7 @@ import { config } from '../config.ts';
 import { db } from '../db/index.ts';
 import { decodeImageDataUrl } from '../lib/files.ts';
 import { parse, userRateLimit } from '../lib/http-helpers.ts';
+import { dbRateLimit } from '../lib/rateLimit.ts';
 import { clean } from '../lib/moderation.ts';
 import { revokeAppleFor } from '../auth/apple.ts';
 import { signExportToken, verifyExportToken } from '../auth/mobile.ts';
@@ -38,7 +39,7 @@ export const accountRouter = Router();
 accountRouter.get('/auth-providers', (_req, res) => res.json(authProviders()));
 
 /** Inscription e-mail + mot de passe (la connexion elle-même passe par Auth.js). */
-accountRouter.post('/account/register', userRateLimit('register', 10, 3600_000), async (req, res) => {
+accountRouter.post('/account/register', dbRateLimit('register', 10, 3600_000), async (req, res) => {
   const b = parse(
     z.object({
       email: z.string().trim().toLowerCase().email().max(200),

@@ -1,6 +1,6 @@
 /**
  * Tâche planifiée Netlify : rappel la veille des parties (voir server/services/reminders.ts).
- * 16:00 UTC = 18:00 en été, 17:00 en hiver (heure d'Espagne et de Suisse).
+ * Tourne toutes les 2 heures afin que chaque fuseau horaire du monde reçoive son rappel vers 17 h–19 h heure locale.
  */
 export default async () => {
   process.env.NODE_ENV ??= 'production';
@@ -10,4 +10,4 @@ export default async () => {
   return new Response(JSON.stringify(r), { headers: { 'content-type': 'application/json' } });
 };
 
-export const config = { schedule: '0 16 * * *' };
+export const config = { schedule: '0 */2 * * *' };

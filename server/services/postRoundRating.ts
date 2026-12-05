@@ -6,6 +6,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { mailEnabled, sendMail } from '../auth/mailer.ts';
 import { config } from '../config.ts';
 import { db } from '../db/index.ts';
+import { timeZoneForCoords } from '../lib/timezone.ts';
 
 type Lang = 'fr' | 'en' | 'es';
 
@@ -270,23 +271,44 @@ export function renderRatingConfirmationHtml(
 }
 
 /**
- * Envoie les e-mails de notation 1 clic aux joueurs dont la partie a commencé il y a >= 5 heures.
+ * Envoie les e-mails de notation 1 clic aux joueurs dont la partie a commencé il y a >= 5 heures
+ * (calculé dans le fuseau horaire réel du parcours via ses coordonnées).
  * Chaque partie n'est traitée qu'une seule fois (verrou atomique sur rated_email_at).
  */
-export async function sendPostRoundRatingEmails(now = new Date(), timeZone = 'Europe/Madrid') {
+export async function sendPostRoundRatingEmails(now = new Date(), defaultTimeZone = 'Europe/Madrid') {
   const canSend = mailEnabled() || !config.isProd;
   if (!canSend) return { outings: 0, sent: 0, skippedNoMailer: true };
 
-  const today = localParts(now, timeZone).date;
-  const yesterday = localParts(new Date(now.getTime() - 24 * 3600_000), timeZone).date;
+  // Fenêtre large (J-1, J, J+1 en UTC) pour couvrir tous les fuseaux horaires du globe (de Hawaï à la Nouvelle-Zélande)
+  const day = (deltaDays: number) => new Date(now.getTime() + deltaDays * 86_400_000).toISOString().slice(0, 10);
+  const dates = [day(-1), day(0), day(1)];
 
-  const candidates = await db.all<{ id: string; organizer_id: string; golf_id: string; golf_name: string; date: string; time_from: string }>(
-    "SELECT id, organizer_id, golf_id, golf_name, date, time_from FROM outings WHERE status = 'active' AND rated_email_at IS NULL AND date IN (?, ?)",
-    today,
-    yesterday,
+  const candidates = await db.all<{
+    id: string;
+    organizer_id: string;
+    golf_id: string;
+    golf_name: string;
+    date: string;
+    time_from: string;
+    lat: number | null;
+    lon: number | null;
+  }>(
+    `SELECT o.id, o.organizer_id, o.golf_id, o.golf_name, o.date, o.time_from,
+            COALESCE(o.golf_lat, g.lat, w.lat) AS lat,
+            COALESCE(o.golf_lon, g.lon, w.lon) AS lon
+     FROM outings o
+     LEFT JOIN golfs g ON g.id = o.golf_id
+     LEFT JOIN world_golfs w ON w.id = o.golf_id
+     WHERE o.status = 'active' AND o.rated_email_at IS NULL AND o.date IN (?, ?, ?)`,
+    dates[0],
+    dates[1],
+    dates[2],
   );
 
-  const due = candidates.filter((o) => isRoundFinished(o.date, o.time_from, now, DEFAULT_HOURS_AFTER, timeZone));
+  const due = candidates.filter((o) => {
+    const tz = timeZoneForCoords(o.lat, o.lon, defaultTimeZone);
+    return isRoundFinished(o.date, o.time_from, now, DEFAULT_HOURS_AFTER, tz);
+  });
   let sent = 0;
 
   for (const o of due) {

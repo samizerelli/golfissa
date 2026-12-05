@@ -10,6 +10,7 @@ import { clubPortalRouter } from './routes/clubPortal.ts';
 import { publicRouter } from './routes/public.ts';
 import { socialRouter } from './routes/social.ts';
 import { appleAppSiteAssociation, pushRouter } from './routes/push.ts';
+import { sitemapXml } from './routes/seo.ts';
 import { moderationRouter } from './routes/moderation.ts';
 import { rateLimit } from './lib/rateLimit.ts';
 
@@ -60,8 +61,9 @@ export function createApp(extra?: (app: express.Express) => void) {
   app.use('/api', rateLimit(240, 60_000));
   // Connexion (Auth.js) : /api/auth/signin, /callback, /session, /signout…
   app.use('/api/auth', rateLimit(40, 60_000), ExpressAuth(authConfig));
-  // Universal Links de l'app iOS (fichier d'association Apple)
+  // Universal Links de l'app iOS (fichier d'association Apple) & sitemap SEO dynamique
   app.get('/.well-known/apple-app-site-association', appleAppSiteAssociation);
+  app.get('/sitemap.xml', sitemapXml);
   // Connexion de l'app iOS par jeton (avant la protection CSRF, qui concerne les cookies du site)
   app.use('/api', mobileRouter);
   app.use('/api', csrfGuard, attachUser);

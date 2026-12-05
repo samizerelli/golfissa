@@ -5,8 +5,9 @@ import { db } from '../db/index.ts';
 import { assertAdminConfigured } from '../config.ts';
 import { isAdmin, login, logout, requireAdmin } from '../auth.ts';
 import { isValidOpeningHours, sanitizeGolf } from '../lib/validate.ts';
-import { deleteGolf, deleteReview, getEditable, getGolf, getReviews, listCurated, saveGolf } from '../services/golfs.ts';
-import { extractFromSite } from '../services/siteExtract.ts';
+import { realBookingUrl } from '../../shared/engines.ts';
+import { AUTO_KEY_PREFIX, deleteGolf, deleteReview, getEditable, getGolf, getReviews, listCurated, saveGolf, selectAutoPrices } from '../services/golfs.ts';
+import { extractFromSite, type Extraction } from '../services/siteExtract.ts';
 import { pushTest } from '../services/push.ts';
 import { coverageReport } from '../services/coverage.ts';
 import { importWorldBatch, loadWorldDataset, worldSummary } from '../db/worldGolfs.ts';
@@ -177,16 +178,83 @@ adminRouter.get('/extractions/latest/:golfId', async (req, res) => {
   res.json(r ? { id: r.id, status: r.status, createdAt: r.created_at, ...JSON.parse(r.data) } : null);
 });
 
-/** File de vérification */
+/** File de vérification rapide (inclut l'aperçu des tarifs suggérés + lien moteur pour validation en 1 clic). */
 adminRouter.get('/extractions', async (req, res) => {
   const status = ['pending', 'applied', 'dismissed'].includes(String(req.query.status)) ? String(req.query.status) : 'pending';
-  res.json(
-    await db.all(
-      `SELECT id, golf_id AS "golfId", golf_name AS "golfName", site, price_count AS "priceCount", suggested_count AS "suggestedCount", status, created_at AS "createdAt"
-       FROM site_extractions WHERE status = ? ORDER BY created_at DESC LIMIT 200`,
-      status,
-    ),
+  const rows = await db.all<{
+    id: number;
+    golfId: string;
+    golfName: string | null;
+    site: string;
+    priceCount: number;
+    suggestedCount: number;
+    status: string;
+    createdAt: string;
+    data: string;
+  }>(
+    `SELECT id, golf_id AS "golfId", golf_name AS "golfName", site, price_count AS "priceCount",
+            suggested_count AS "suggestedCount", status, created_at AS "createdAt", data
+     FROM site_extractions WHERE status = ? ORDER BY created_at DESC LIMIT 200`,
+    status,
   );
+  res.json(
+    rows.map(({ data, ...meta }) => {
+      let parsed: Extraction | null = null;
+      try {
+        parsed = JSON.parse(data) as Extraction;
+      } catch {
+        parsed = null;
+      }
+      return {
+        ...meta,
+        bookingUrl: parsed?.bookingUrl ?? null,
+        pricingUrl: parsed?.pricingUrl ?? null,
+        suggestedPrices: parsed ? selectAutoPrices(parsed.prices) : [],
+        usedPdf: Boolean(parsed?.pages?.some((p) => p.note === 'PDF' && p.status === 'ok')),
+      };
+    }),
+  );
+});
+
+/** Publication en 1 clic depuis la file `/admin/collecte` : applique les tarifs suggérés et liens sur la fiche. */
+adminRouter.post('/extractions/:id/apply', async (req, res) => {
+  const id = Number(req.params.id);
+  const row = await db.get<{ id: number; golf_id: string; site: string; data: string }>(
+    'SELECT id, golf_id, site, data FROM site_extractions WHERE id = ?',
+    id,
+  );
+  if (!row) return res.status(404).json({ error: 'not_found' });
+  const data = JSON.parse(row.data) as Extraction;
+  const editable = await getEditable(row.golf_id);
+  if (!editable) return res.status(404).json({ error: 'golf_not_found' });
+
+  const suggested = selectAutoPrices(data.prices);
+  const base = editable.golf;
+  const osm = editable.osm;
+  const website = base.website ?? osm?.website ?? row.site ?? null;
+  const bookingUrl = realBookingUrl(data.bookingUrl, website) ?? realBookingUrl(base.bookingUrl, website) ?? null;
+  const today = new Date().toISOString().slice(0, 10);
+
+  await saveGolf({
+    ...base,
+    name: base.name ?? osm?.name ?? null,
+    lat: base.lat ?? osm?.lat ?? null,
+    lon: base.lon ?? osm?.lon ?? null,
+    holes: base.holes ?? osm?.holes ?? data.holes ?? null,
+    par: base.par ?? osm?.par ?? null,
+    website,
+    bookingUrl,
+    pricingUrl: data.pricingUrl ?? base.pricingUrl ?? null,
+    phone: base.phone ?? osm?.phone ?? data.phones[0] ?? null,
+    email: base.email ?? osm?.email ?? data.emails[0] ?? null,
+    openingHours: base.openingHours ?? osm?.openingHours ?? data.openingHours ?? null,
+    prices: suggested.length ? suggested : base.prices,
+    priceReliability: suggested.length ? 'indicative' : base.priceReliability,
+    priceUpdatedAt: suggested.length || bookingUrl ? today : base.priceUpdatedAt,
+  });
+  await db.run('UPDATE site_extractions SET status = ? WHERE id = ?', 'applied', id);
+  await db.run('DELETE FROM api_cache WHERE key = ?', `${AUTO_KEY_PREFIX}${row.golf_id}`).catch(() => {});
+  res.json({ ok: true, appliedPrices: suggested.length, bookingUrl });
 });
 
 adminRouter.post('/extractions/:id/status', async (req, res) => {

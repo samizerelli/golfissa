@@ -8,7 +8,9 @@
  *   mélanger green fees, abonnements et cours, l'attribution d'un montant peut être ambiguë).
  */
 import type { Currency, PriceCategory, Season, DayType } from '../../shared/types.ts';
+import { config } from '../config.ts';
 import { fetchText } from '../lib/fetchText.ts';
+import { extractPdfText } from '../lib/pdfText.ts';
 import { robotsAllows } from '../lib/robots.ts';
 
 export interface PriceFinding {
@@ -41,7 +43,7 @@ const PRICE_LINK = /(green[-_ ]?fee|tarif|precio|rate|price|fees|preis|prijzen|t
 const BAD_PRICE_LINK = /(facebook\.com|instagram\.com|twitter\.com|x\.com|youtube\.com|linkedin\.com|birdie[-_ ]?book|greenkeeping|gastronomie|restaurant|proshop|pro-shop|membership|subscription|join[-_ ]?us|societ|corporate|wedding|function|event|news|blog|trophy|trophee|tournoi|turnier|competition|privacy|cookie|contact|impressum|datenschutz|careers|jobs|login|account|member[-_ ]?area)/i;
 const HOURS_LINK = /(horaire|horario|opening|hours|contact|contacto|öffnungs)/i;
 const BOOKING_HOST =
-  /(^|\.)(golfmanager\.com|chronogolf\.(com|eu|ca|fr)|viyagolf\.com|pccaddie\.net|albatros\.de|golfbox\.(dk|net)|i-golf\.be|book\.golf|foreupsoftware\.com|teesnap\.net|teeitup\.(com|golf)|brsgolf\.com|intelligentgolf\.co\.uk|hub\.clubv1\.com|golfback\.com|imaster\.golf|teeone\.golf|cps\.golf|membersports\.com|tenfore\.golf|golf18network\.com|quick18\.com|ezlinks\.com)$/i;
+  /(^|\.)(golfmanager\.com|chronogolf\.(com|eu|ca|fr)|viyagolf\.com|pccaddie\.net|albatros\.(de|eu)|golfbox\.(dk|net)|i-golf\.be|book\.golf|foreupsoftware\.com|teesnap\.net|teeitup\.(com|golf)|brsgolf\.com|intelligentgolf\.co\.uk|hub\.clubv1\.com|golfback\.com|imaster\.golf|teeone\.golf|cps\.golf|membersports\.com|tenfore\.golf|golf18network\.com|quick18\.com|ezlinks\.com|clubcaddie\.com|miclub\.com\.au|sweetspot\.io|nexxchange\.com|golfswitch\.com|primagolf\.fr|netgolf\.fr|ontee\.com|ciogolf\.com|tee-on\.com|dotgolf\.co\.nz|onegolf\.com\.au|e-golf4u\.nl|intogolf\.se|nexgolf\.fi|chelseareservations\.com)$/i;
 
 const NON_BOOKING_HOST = /^(?:cdn\d*\.|members\.brsgolf\.com$|default\.hub\.clubv1\.com$|[^.]+\.designmode\.intelligentgolf\.co\.uk$)/i;
 const NON_BOOKING_PATH = /(\.(?:jpe?g|png|gif|webp|svg|ico|css|js|pdf|woff2?)(?:$|\?)|^\/(?:widgets?(?:\/|$)|images\/|assets\/|static\/|login(?:\/|$)|account(?:\/|$)|opens(?:\/|$))|\/(?:members_home|opens_home)\.php|\/giftvouchers(?:\/|$)|\/widget(?:$|\?))/i;
@@ -601,8 +603,64 @@ export async function extractFromSite(siteUrl: string, budgetMs = 9000, countryH
     }
   };
 
+  const scanPdf = async (url: string) => {
+    const u = new URL(url);
+    if (!(await robotsAllows(u))) {
+      result.pages.push({ url, status: 'blocked', note: 'robots.txt' });
+      return;
+    }
+    try {
+      const res = await fetch(url, {
+        headers: { 'User-Agent': config.userAgent, Accept: 'application/pdf,*/*;q=0.5' },
+        signal: AbortSignal.timeout(Math.min(4000, Math.max(1200, left()))),
+      });
+      if (!res.ok) {
+        result.pages.push({ url, status: 'error', note: `HTTP ${res.status}` });
+        return;
+      }
+      const cl = Number(res.headers.get('content-length') ?? 0);
+      if (cl > 3_000_000) {
+        result.pages.push({ url, status: 'error', note: 'PDF > 3 Mo' });
+        return;
+      }
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length > 3_000_000) {
+        result.pages.push({ url, status: 'error', note: 'PDF > 3 Mo' });
+        return;
+      }
+      const plain = extractPdfText(buf);
+      result.pages.push({ url: res.url || url, status: 'ok', note: 'PDF' });
+      if (!plain) return;
+      result.holes ??= findHoles(plain);
+      const prices = findPrices(plain, res.url || url, countryHint);
+      if (prices.some((p) => p.suggested) && !result.pricingUrl) result.pricingUrl = res.url || url;
+      result.prices.push(...prices);
+    } catch (e) {
+      result.pages.push({ url, status: 'error', note: (e as Error).message });
+    }
+  };
+
+  const pdfCandidates = new Map<string, { url: URL; text: string }>();
+  const collectPdfs = (html: string, baseUrl: string) => {
+    const b = new URL(baseUrl);
+    for (const m of html.matchAll(/<a\b[^>]*href="([^"#]+)"[^>]*>([\s\S]*?)<\/a>/gi)) {
+      try {
+        const u = new URL(m[1], b);
+        const txt = m[2].replace(/<[^>]+>/g, ' ').trim();
+        if (!/\.pdf$/i.test(u.pathname)) continue;
+        if (BAD_PRICE_LINK.test(u.href) || BAD_PRICE_LINK.test(txt)) continue;
+        if (PRICE_LINK.test(u.pathname) || PRICE_LINK.test(txt)) {
+          pdfCandidates.set(u.href, { url: u, text: txt });
+        }
+      } catch {
+        /* ignore invalid URL */
+      }
+    }
+  };
+
   const home = await scan(siteUrl);
   if (home) {
+    collectPdfs(home.body, home.finalUrl);
     const base = new URL(home.finalUrl);
     const anchors = [...home.body.matchAll(/<a\b[^>]*href="([^"#]+)"[^>]*>([\s\S]*?)<\/a>/gi)]
       .map((m) => {
@@ -630,7 +688,18 @@ export async function extractFromSite(siteUrl: string, budgetMs = 9000, countryH
     for (const a of [...priceLinks, ...hourLinks]) {
       if (left() < 1200) break;
       await new Promise((r) => setTimeout(r, 150)); // politesse entre deux pages du même site
-      await scan(a.url.href);
+      const sub = await scan(a.url.href);
+      if (sub) collectPdfs(sub.body, sub.finalUrl);
+    }
+    // Si aucune grille suggérée en HTML (ou PDF dédié aux green fees repéré), on lit le meilleur PDF tarifaire
+    if (!result.prices.some((p) => p.suggested) && pdfCandidates.size > 0 && left() >= 1500) {
+      const bestPdf = [...pdfCandidates.values()].sort((a, b) => {
+        const sc = (x: { url: URL; text: string }) =>
+          (/(2026|2027)/i.test(x.url.pathname + ' ' + x.text) ? 8 : 0) +
+          (/(green[-_ ]?fee|tarif|rate|precio)/i.test(x.url.pathname) ? 6 : 0);
+        return sc(b) - sc(a);
+      })[0];
+      if (bestPdf) await scanPdf(bestPdf.url.href);
     }
   }
   result.phones = [...phones].slice(0, 3);

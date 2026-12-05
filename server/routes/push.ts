@@ -54,12 +54,12 @@ pushRouter.delete('/push/devices/:token', requireUser, async (req, res) => {
  */
 export function appleAppSiteAssociation(_req: import('express').Request, res: import('express').Response) {
   if (!config.apns.teamId) return res.status(404).json({ error: 'not_found' });
-  res.type('application/json').json({
+  res.set('Cache-Control', 'public, max-age=3600').type('application/json').json({
     applinks: {
       details: [
         {
           appIDs: [`${config.apns.teamId}.${config.apns.bundleId}`],
-          components: [{ '/': '/invitation/*' }, { '/': '/golf/*' }, { '/': '/rejoindre/*' }],
+          components: [{ '/': '/invitation/*' }, { '/': '/golf/*' }, { '/': '/golfs/*' }, { '/': '/rejoindre/*' }],
         },
       ],
     },

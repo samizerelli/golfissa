@@ -7,7 +7,7 @@
  * - Attribue le code pays ISO 3166-1 alpha-2 exact hors ligne via Natural Earth (50m) + micro-États/îles.
  * - Sauvegarde un cache par tuile (reprise automatique en cas de coupure) et produit data/world-golfs.ndjson.gz.
  *
- * Usage : npx tsx scripts/fetch-world-osm.mts [--out public/data/world-golfs.ndjson.gz]
+ * Usage : npx tsx scripts/fetch-world-osm.mts [--out server/data/world-golfs.ndjson.gz]
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -104,7 +104,7 @@ const TILES: Tile[] = [
 
 const CACHE_DIR = process.env.WORLD_OSM_CACHE_DIR || path.resolve('./data/world-osm-cache');
 const OUT_ARG_IDX = process.argv.indexOf('--out');
-const OUT_PATH = path.resolve(OUT_ARG_IDX > 0 && process.argv[OUT_ARG_IDX + 1] ? process.argv[OUT_ARG_IDX + 1] : './public/data/world-golfs.ndjson.gz');
+const OUT_PATH = path.resolve(OUT_ARG_IDX > 0 && process.argv[OUT_ARG_IDX + 1] ? process.argv[OUT_ARG_IDX + 1] : './server/data/world-golfs.ndjson.gz');
 const NE_CACHE = path.join(CACHE_DIR, 'ne_50m_admin_0_countries.geojson');
 const NE_URL = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson';
 

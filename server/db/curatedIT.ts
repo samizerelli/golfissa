@@ -389,4 +389,20 @@ export const CURATED_IT: CuratedGolf[] = [
       { category: 'green_fee_9', amount: 65, currency: 'EUR', dayType: 'weekend', note: 'Tarifs 2027 : 9 trous, week-end et jours fériés' },
     ],
   },
+  {
+    id: 'osm-w102313521',
+    name: 'Golf & Country Club Castello di Spessa',
+    lat: 45.94628,
+    lon: 13.5027,
+    holes: 18,
+    email: 'info@golfcastellodispessa.it',
+    website: 'https://castellodispessa.it/',
+    pricingUrl: 'https://castellodispessa.it/',
+    priceReliability: 'verified',
+    priceUpdatedAt: '2026-12-05',
+    prices: [
+      { category: 'green_fee_18', amount: 85, currency: 'EUR', note: 'Tarif communiqué par le club le 05/12/2026 : tous les jours (green-fee d’hiver en semaine jusqu’à fin février : 45 € ; lundi « Lady day » et mercredi « Senior day » plus de 50 ans : 40 €)' },
+      { category: 'green_fee_9', amount: 45, currency: 'EUR', note: 'Tarif communiqué par le club le 05/12/2026 : 9 trous, tous les jours' },
+    ],
+  },
 ];

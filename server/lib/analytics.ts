@@ -77,7 +77,7 @@ const singleEventSchema = z.object({
 export const analyticsBatchSchema = z.object({
   installId: z.string().trim().min(8).max(80),
   sessionId: z.string().trim().min(8).max(80),
-  platform: z.enum(['web', 'ios']).default('web'),
+  platform: z.enum(['web', 'ios', 'android']).default('web'),
   lang: z.string().trim().max(16).nullable().optional(),
   appVersion: z.string().trim().max(32).nullable().optional(),
   events: z.array(singleEventSchema).min(1).max(30),

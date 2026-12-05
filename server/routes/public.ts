@@ -256,7 +256,7 @@ const bookingAttemptInput = z.object({
   golfId: z.string().regex(/^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+|curated-[\w-]+)$/),
   golfName: z.string().trim().min(1).max(200),
   channel: z.enum(['club_online', 'gora', 'greenfee365', 'leadingcourses', 'golfscape', 'golfnow', 'website', 'search', 'email', 'whatsapp', 'phone']),
-  platform: z.enum(['web', 'ios']).default('web'),
+  platform: z.enum(['web', 'ios', 'android']).default('web'),
   sessionId: z.string().trim().min(8).max(80),
   playDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   timeFrom: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),

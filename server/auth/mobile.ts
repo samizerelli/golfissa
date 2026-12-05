@@ -9,8 +9,9 @@
  * Le jeton porte la version de session du compte : changer de mot de passe ou « se déconnecter partout »
  * l'invalide, comme les sessions du site.
  */
-import { createHash, randomUUID } from 'node:crypto';
-import { Router } from 'express';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { getSession } from '@auth/express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { jwtVerify, SignJWT } from 'jose';
 import { config } from '../config.ts';
@@ -19,7 +20,7 @@ import { dbRateLimit } from '../lib/rateLimit.ts';
 import { clean } from '../lib/moderation.ts';
 import { parse } from '../lib/http-helpers.ts';
 import { exchangeAppleCode, verifyAppleIdentity } from './apple.ts';
-import { checkCredentials } from './config.ts';
+import { authConfig, checkCredentials } from './config.ts';
 
 // ⚠️ Identifiant technique hérité de l'ancien nom GolfUs : NE PAS renommer (sinon tous les membres de l'app iOS seraient déconnectés).
 const AUDIENCE = 'golfus-ios';
@@ -121,6 +122,140 @@ mobileRouter.post('/mobile/apple', dbRateLimit('mobile_apple', 20, 15 * 60_000),
     refresh,
   );
   await issue(res, uid, 'apple');
+});
+
+// ───────── Connexion Google mobile (Chrome Custom Tabs / navigateur système) ─────────
+// Google bloque les WebViews : l'app ouvre le navigateur système sur /connexion?mobile_google=<ticketId>,
+// qui passe par Auth.js (même callback /api/auth/callback/google), lie le ticket en base après vérification
+// du cookie anti-CSRF et de la fraîcheur de session, puis l'app échange { ticketId, pollSecret } contre un jeton mobile.
+
+const OAUTH_COOKIE = 'gf_mob_oauth';
+const OAUTH_TTL_MS = 5 * 60_000;
+const TICKET_RE = /^[A-Za-z0-9_-]{12,80}$/;
+
+const sha256Hex = (v: string) => createHash('sha256').update(v).digest('hex');
+
+function safeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
+}
+
+function readCookie(req: Request, name: string): string | null {
+  const raw = req.headers.cookie;
+  if (!raw) return null;
+  for (const part of raw.split(';')) {
+    const eq = part.indexOf('=');
+    if (eq === -1) continue;
+    if (part.slice(0, eq).trim() === name) return decodeURIComponent(part.slice(eq + 1).trim());
+  }
+  return null;
+}
+
+function oauthCookieHeader(req: Request, value: string, maxAge: number) {
+  const secure = config.isProd || req.secure || req.get('x-forwarded-proto') === 'https';
+  return `${OAUTH_COOKIE}=${encodeURIComponent(value)}; Path=/api/mobile/oauth; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
+}
+
+const StartOAuthBody = z.object({
+  provider: z.enum(['google']).default('google'),
+  lang: z.enum(['fr', 'en', 'es']).default('fr'),
+});
+
+mobileRouter.post('/mobile/oauth/start', dbRateLimit('mobile_oauth_start', 20, 15 * 60_000), async (req, res) => {
+  const b = parse(StartOAuthBody, req.body ?? {}, res);
+  if (!b) return;
+  if (!config.google) return res.status(503).json({ error: 'google_not_configured' });
+
+  await db.run('DELETE FROM mobile_oauth_tickets WHERE expires_at < now()').catch(() => undefined);
+  const ticketId = randomBytes(18).toString('base64url');
+  const pollSecret = randomBytes(32).toString('base64url');
+  const expiresAt = new Date(Date.now() + OAUTH_TTL_MS).toISOString();
+  await db.run(
+    `INSERT INTO mobile_oauth_tickets (ticket_id, secret_hash, provider, lang, status, expires_at)
+     VALUES (?, ?, ?, ?, 'pending', ?)`,
+    ticketId,
+    sha256Hex(pollSecret),
+    b.provider,
+    b.lang,
+    expiresAt,
+  );
+  const startUrl = `${config.appUrl}/connexion?mobile_google=${encodeURIComponent(ticketId)}`;
+  res.set('Cache-Control', 'no-store').status(201).json({ ticketId, pollSecret, startUrl });
+});
+
+const PrepareOAuthBody = z.object({ ticketId: z.string().regex(TICKET_RE) });
+
+mobileRouter.post('/mobile/oauth/prepare', dbRateLimit('mobile_oauth_prepare', 30, 15 * 60_000), async (req, res) => {
+  if (req.get('x-gf-csrf') !== '1') return res.status(403).json({ error: 'csrf' });
+  const b = parse(PrepareOAuthBody, req.body, res);
+  if (!b) return;
+  const row = await db.get<{ ticket_id: string }>(
+    `SELECT ticket_id FROM mobile_oauth_tickets WHERE ticket_id = ? AND status = 'pending' AND expires_at > now()`,
+    b.ticketId,
+  );
+  if (!row) return res.status(404).json({ error: 'invalid_ticket' });
+  res.set('Set-Cookie', oauthCookieHeader(req, b.ticketId, 300));
+  res.set('Cache-Control', 'no-store').json({ ok: true });
+});
+
+mobileRouter.get('/mobile/oauth/complete', async (req, res) => {
+  const ticket = String(req.query.ticket ?? '');
+  const cookieTicket = readCookie(req, OAUTH_COOKIE);
+  // Toujours nettoyer le cookie temporaire
+  res.set('Set-Cookie', oauthCookieHeader(req, '', 0));
+  res.set('Cache-Control', 'no-store');
+
+  if (!TICKET_RE.test(ticket) || !cookieTicket || cookieTicket !== ticket) {
+    return res.redirect(`${config.appUrl}/connexion?mobile_done=error`);
+  }
+  const s = (await getSession(req, authConfig).catch(() => null)) as { user?: { id?: string }; method?: string; authAt?: number } | null;
+  const fresh = typeof s?.authAt === 'number' && Date.now() - s.authAt < OAUTH_TTL_MS;
+  if (!s?.user?.id || s.method !== 'google' || !fresh) {
+    return res.redirect(`${config.appUrl}/connexion?mobile_done=error`);
+  }
+  const updated = await db.get<{ ticket_id: string }>(
+    `UPDATE mobile_oauth_tickets SET status = 'completed', user_id = ?
+     WHERE ticket_id = ? AND status = 'pending' AND expires_at > now()
+     RETURNING ticket_id`,
+    s.user.id,
+    ticket,
+  );
+  if (!updated) {
+    return res.redirect(`${config.appUrl}/connexion?mobile_done=error`);
+  }
+  res.redirect(`${config.appUrl}/connexion?mobile_done=${encodeURIComponent(ticket)}`);
+});
+
+const ExchangeOAuthBody = z.object({
+  ticketId: z.string().regex(TICKET_RE),
+  pollSecret: z.string().min(20).max(128),
+});
+
+mobileRouter.post('/mobile/oauth/exchange', dbRateLimit('mobile_oauth_exchange', 120, 15 * 60_000), async (req, res) => {
+  const b = parse(ExchangeOAuthBody, req.body, res);
+  if (!b) return;
+  res.set('Cache-Control', 'no-store');
+  const row = await db.get<{ secret_hash: string; status: string; user_id: string | null; expires_at: string }>(
+    'SELECT secret_hash, status, user_id, expires_at FROM mobile_oauth_tickets WHERE ticket_id = ?',
+    b.ticketId,
+  );
+  if (!row || new Date(row.expires_at).getTime() <= Date.now() || !safeEqualHex(sha256Hex(b.pollSecret), row.secret_hash)) {
+    return res.status(404).json({ error: 'invalid_ticket' });
+  }
+  if (row.status === 'pending') {
+    return res.status(202).json({ status: 'pending' });
+  }
+  if (row.status !== 'completed' || !row.user_id) {
+    return res.status(410).json({ error: 'ticket_used' });
+  }
+  const consumed = await db.get<{ user_id: string }>(
+    `UPDATE mobile_oauth_tickets SET status = 'consumed'
+     WHERE ticket_id = ? AND status = 'completed'
+     RETURNING user_id`,
+    b.ticketId,
+  );
+  if (!consumed) return res.status(410).json({ error: 'ticket_used' });
+  await issue(res, consumed.user_id, 'google');
 });
 
 // ───────── Export des données depuis l'app ─────────

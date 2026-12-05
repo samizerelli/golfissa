@@ -506,6 +506,29 @@ CREATE TABLE IF NOT EXISTS rate_limits (
 CREATE INDEX IF NOT EXISTS rate_limits_reset ON rate_limits (reset_at);
 `,
   },
+  {
+    id: 25,
+    name: 'support Android : plateforme bookings/analytics étendue à android + tickets OAuth Google mobile',
+    sql: `
+ALTER TABLE booking_events DROP CONSTRAINT IF EXISTS booking_events_platform_check;
+ALTER TABLE booking_events ADD CONSTRAINT booking_events_platform_check CHECK (platform IN ('web','ios','android'));
+ALTER TABLE analytics_installs DROP CONSTRAINT IF EXISTS analytics_installs_platform_check;
+ALTER TABLE analytics_installs ADD CONSTRAINT analytics_installs_platform_check CHECK (platform IN ('web','ios','android'));
+ALTER TABLE analytics_events DROP CONSTRAINT IF EXISTS analytics_events_platform_check;
+ALTER TABLE analytics_events ADD CONSTRAINT analytics_events_platform_check CHECK (platform IN ('web','ios','android'));
+CREATE TABLE IF NOT EXISTS mobile_oauth_tickets (
+  ticket_id TEXT PRIMARY KEY,
+  secret_hash TEXT NOT NULL,
+  provider TEXT NOT NULL DEFAULT 'google',
+  lang TEXT NOT NULL DEFAULT 'fr',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','completed','consumed')),
+  user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS mobile_oauth_tickets_expires ON mobile_oauth_tickets (expires_at);
+`,
+  },
 ];
 
 interface MigDriver {

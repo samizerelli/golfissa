@@ -1,22 +1,27 @@
 /**
- * Notifications push vers l'app iOS (Apple Push Notification service).
+ * Notifications push vers les apps mobiles :
+ * - iOS : Apple Push Notification service (APNs HTTP/2, clé .p8 : APNS_KEY_ID, APPLE_TEAM_ID, APNS_PRIVATE_KEY).
+ * - Android : Firebase Cloud Messaging (API HTTP v1, compte de service JSON : FCM_SERVICE_ACCOUNT).
  *
- * - Authentification par jeton : clé .p8 créée dans le compte Apple Developer (APNS_KEY_ID, APPLE_TEAM_ID,
- *   APNS_PRIVATE_KEY). Sans ces variables, rien n'est envoyé et l'app garde ses notifications internes.
+ * - Sans clé configurée pour une plateforme, rien n'est envoyé sur celle-ci : les notifications restent dans l'app.
  * - Envoyées pour les parties (invitation, réponse, annulation, rappel la veille) et les amis (demande, acceptation).
  * - Texte dans la langue de l'appareil ; contenu limité au nécessaire (pas d'e-mail, pas de message libre).
- * - Un appareil refusé par Apple (app supprimée, jeton périmé) est retiré de la base.
+ * - Un appareil refusé définitivement par Apple (410/BadDeviceToken) ou Firebase (UNREGISTERED) est retiré de la base.
  */
 import crypto from 'node:crypto';
 import http2 from 'node:http2';
-import { config } from '../config.ts';
+import { config, type FcmConfig } from '../config.ts';
 import { db } from '../db/index.ts';
 
 export const PUSH_TYPES = ['outing_invite', 'outing_response', 'outing_cancelled', 'outing_reminder', 'friend_request', 'friend_accepted', 'friend_joined'] as const;
 type PushType = (typeof PUSH_TYPES)[number];
 type Lang = 'fr' | 'en' | 'es';
 
-export const pushEnabled = () => !!(config.apns.keyId && config.apns.teamId && config.apns.privateKey);
+export const ANDROID_PUSH_CHANNEL_ID = 'golfissa_default';
+
+export const apnsEnabled = () => !!(config.apns.keyId && config.apns.teamId && config.apns.privateKey);
+export const fcmEnabled = () => !!(config.fcm?.projectId && config.fcm?.clientEmail && config.fcm?.privateKey);
+export const pushEnabled = () => apnsEnabled() || fcmEnabled();
 
 // ───────── Textes ─────────
 
@@ -73,7 +78,7 @@ export function pushText(type: PushType, lang: string, p: Record<string, unknown
   return T[type].replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '');
 }
 
-// ───────── Envoi ─────────
+// ───────── Envoi APNs (iOS) ─────────
 
 let jwtCache: { token: string; at: number } | null = null;
 
@@ -93,7 +98,7 @@ interface ApnsResult {
   reason?: string;
 }
 
-function sendOne(session: http2.ClientHttp2Session, deviceToken: string, body: string): Promise<ApnsResult> {
+function sendOneApns(session: http2.ClientHttp2Session, deviceToken: string, body: string): Promise<ApnsResult> {
   return new Promise((resolve) => {
     const req = session.request({
       ':method': 'POST',
@@ -123,34 +128,185 @@ function sendOne(session: http2.ClientHttp2Session, deviceToken: string, body: s
   });
 }
 
+// ───────── Envoi FCM HTTP v1 (Android) ─────────
+
+const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+let fcmTokenCache: { key: string; token: string; expMs: number } | null = null;
+
+export function _resetFcmTokenCache() {
+  fcmTokenCache = null;
+}
+
+/** Assertion JWT RS256 signée avec la clé privée du compte de service Google → jeton OAuth2 mis en cache ~55 min. */
+export async function getFcmAccessToken(fcm: FcmConfig): Promise<string> {
+  const cacheKey = `${fcm.projectId}:${fcm.clientEmail}`;
+  if (fcmTokenCache && fcmTokenCache.key === cacheKey && Date.now() < fcmTokenCache.expMs) {
+    return fcmTokenCache.token;
+  }
+  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({
+    iss: fcm.clientEmail,
+    scope: FCM_SCOPE,
+    aud: fcm.tokenUri,
+    iat: now,
+    exp: now + 3600,
+  })}`;
+  const sig = crypto.sign('RSA-SHA256', Buffer.from(unsigned), fcm.privateKey).toString('base64url');
+  const assertion = `${unsigned}.${sig}`;
+
+  const res = await fetch(fcm.tokenUri, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion,
+    }),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) {
+    const txt = (await res.text().catch(() => '')).slice(0, 160);
+    throw new Error(`FCM OAuth ${res.status} ${txt}`.trim());
+  }
+  const data = (await res.json()) as { access_token?: string; expires_in?: number };
+  if (!data.access_token) throw new Error('FCM OAuth: access_token manquant');
+  const ttlSec = Math.max(60, Number(data.expires_in ?? 3600) - 300);
+  fcmTokenCache = { key: cacheKey, token: data.access_token, expMs: Date.now() + ttlSec * 1000 };
+  return data.access_token;
+}
+
+interface PushMessage {
+  title: string;
+  body: string;
+  panel?: string;
+}
+
+interface FcmResult {
+  ok: boolean;
+  status: number;
+  reason?: string;
+  permanent: boolean;
+}
+
+async function sendOneFcm(fcm: FcmConfig, accessToken: string, deviceToken: string, msg: PushMessage): Promise<FcmResult> {
+  try {
+    const url = `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(fcm.projectId)}/messages:send`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        message: {
+          token: deviceToken,
+          notification: { title: msg.title, body: msg.body },
+          data: msg.panel ? { panel: msg.panel } : {},
+          android: {
+            priority: 'high',
+            notification: {
+              channel_id: ANDROID_PUSH_CHANNEL_ID,
+              sound: 'default',
+            },
+          },
+        },
+      }),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (res.ok) return { ok: true, status: res.status, permanent: false };
+
+    let errCode = '';
+    let errMessage = '';
+    try {
+      const parsed = (await res.json()) as {
+        error?: { status?: string; message?: string; details?: { errorCode?: string }[] };
+      };
+      errMessage = parsed.error?.message ?? '';
+      const fcmDetail = parsed.error?.details?.find((d) => typeof d.errorCode === 'string')?.errorCode;
+      errCode = fcmDetail || parsed.error?.status || '';
+    } catch {
+      /* réponse non JSON */
+    }
+    const permanent =
+      res.status === 404 ||
+      errCode === 'UNREGISTERED' ||
+      errCode === 'SENDER_ID_MISMATCH' ||
+      (res.status === 400 && /registration token|not a valid fcm/i.test(errMessage));
+    return { ok: false, status: res.status, reason: errCode || errMessage.slice(0, 80) || undefined, permanent };
+  } catch {
+    return { ok: false, status: 0, reason: 'network', permanent: false };
+  }
+}
+
+// ───────── Envoi multi-plateformes ─────────
+
 export interface PushReport {
   devices: number;
   sent: number;
   errors: string[];
 }
 
-/** Envoi à tous les appareils d'un utilisateur ; les jetons refusés définitivement par Apple sont oubliés. */
-async function sendToUser(userId: string, bodyFor: (lang: string) => string): Promise<PushReport> {
-  const devices = await db.all<{ token: string; lang: string }>('SELECT token, lang FROM push_devices WHERE user_id = ?', userId);
+/** Envoi à tous les appareils (iOS APNs + Android FCM) d'un utilisateur ; les jetons morts sont oubliés. */
+async function sendToUser(userId: string, messageFor: (lang: string) => PushMessage): Promise<PushReport> {
+  const devices = await db.all<{ token: string; platform: string; lang: string }>('SELECT token, platform, lang FROM push_devices WHERE user_id = ?', userId);
   const report: PushReport = { devices: devices.length, sent: 0, errors: [] };
   if (!devices.length) return report;
-  const host = config.apns.production ? 'https://api.push.apple.com' : 'https://api.sandbox.push.apple.com';
-  const session = http2.connect(host);
-  session.on('error', () => undefined);
-  try {
-    await Promise.all(
-      devices.map(async (d) => {
-        const r = await sendOne(session, d.token, bodyFor(d.lang));
-        if (r.status === 200) report.sent++;
-        else report.errors.push(`APNs ${r.status} ${r.reason ?? ''}`.trim());
-        if (r.status === 410 || (r.status === 400 && (r.reason === 'BadDeviceToken' || r.reason === 'DeviceTokenNotForTopic'))) {
-          await db.run('DELETE FROM push_devices WHERE token = ?', d.token);
-        }
-      }),
-    );
-  } finally {
-    session.close();
+
+  const iosDevices = devices.filter((d) => d.platform !== 'android');
+  const androidDevices = devices.filter((d) => d.platform === 'android');
+
+  if (iosDevices.length) {
+    if (!apnsEnabled()) {
+      report.errors.push('APNs non configuré');
+    } else {
+      const host = config.apns.production ? 'https://api.push.apple.com' : 'https://api.sandbox.push.apple.com';
+      const session = http2.connect(host);
+      session.on('error', () => undefined);
+      try {
+        await Promise.all(
+          iosDevices.map(async (d) => {
+            const m = messageFor(d.lang);
+            const payload = JSON.stringify({
+              aps: { alert: { title: m.title, body: m.body }, sound: 'default' },
+              ...(m.panel ? { panel: m.panel } : {}),
+            });
+            const r = await sendOneApns(session, d.token, payload);
+            if (r.status === 200) report.sent++;
+            else report.errors.push(`APNs ${r.status} ${r.reason ?? ''}`.trim());
+            if (r.status === 410 || (r.status === 400 && (r.reason === 'BadDeviceToken' || r.reason === 'DeviceTokenNotForTopic'))) {
+              await db.run('DELETE FROM push_devices WHERE token = ?', d.token);
+            }
+          }),
+        );
+      } finally {
+        session.close();
+      }
+    }
   }
+
+  if (androidDevices.length) {
+    const fcm = config.fcm;
+    if (!fcm || !fcmEnabled()) {
+      report.errors.push('FCM non configuré');
+    } else {
+      try {
+        const accessToken = await getFcmAccessToken(fcm);
+        await Promise.all(
+          androidDevices.map(async (d) => {
+            const r = await sendOneFcm(fcm, accessToken, d.token, messageFor(d.lang));
+            if (r.ok) report.sent++;
+            else report.errors.push(`FCM ${r.status} ${r.reason ?? ''}`.trim());
+            if (r.permanent) {
+              await db.run('DELETE FROM push_devices WHERE token = ?', d.token);
+            }
+          }),
+        );
+      } catch (e) {
+        report.errors.push((e as Error).message);
+      }
+    }
+  }
+
   return report;
 }
 
@@ -158,33 +314,35 @@ async function sendToUser(userId: string, bodyFor: (lang: string) => string): Pr
 export async function pushToUser(userId: string, type: string, payload: Record<string, unknown>) {
   if (!pushEnabled() || !(PUSH_TYPES as readonly string[]).includes(type)) return;
   try {
-    const r = await sendToUser(userId, (lang) =>
-      JSON.stringify({
-        aps: { alert: { title: 'GolFissa', body: pushText(type as PushType, lang, payload) }, sound: 'default' },
-        // Ouvre le bon panneau dans l'app
-        panel: type.startsWith('friend_') ? 'friends' : 'outings',
-      }),
-    );
+    const panel = type.startsWith('friend_') ? 'friends' : 'outings';
+    const r = await sendToUser(userId, (lang) => ({
+      title: 'GolFissa',
+      body: pushText(type as PushType, lang, payload),
+      panel,
+    }));
     for (const e of r.errors) console.warn('[push]', e);
   } catch (e) {
     console.warn('[push]', (e as Error).message);
   }
 }
 
-/** Administration : notification de test, avec le compte rendu d'Apple (vérifie la clé et l'appareil). */
-export async function pushTest(userId: string): Promise<PushReport & { configured: boolean }> {
-  if (!pushEnabled()) {
-    console.warn('[push] test : clé APNs non configurée');
-    return { configured: false, devices: 0, sent: 0, errors: [] };
+/** Administration : notification de test, avec le compte rendu APNs / FCM (vérifie les clés et les appareils). */
+export async function pushTest(userId: string): Promise<PushReport & { configured: boolean; apns: boolean; fcm: boolean }> {
+  const apns = apnsEnabled();
+  const fcm = fcmEnabled();
+  if (!apns && !fcm) {
+    console.warn('[push] test : aucune clé APNs ni FCM configurée');
+    return { configured: false, apns, fcm, devices: 0, sent: 0, errors: [] };
   }
   try {
-    const r = await sendToUser(userId, () =>
-      JSON.stringify({ aps: { alert: { title: 'GolFissa', body: 'Notification de test ✅ Tout fonctionne.' }, sound: 'default' } }),
-    );
-    console.log('[push] test', userId.slice(0, 8), JSON.stringify(r), config.apns.production ? 'production' : 'sandbox');
-    return { configured: true, ...r };
+    const r = await sendToUser(userId, () => ({
+      title: 'GolFissa',
+      body: 'Notification de test ✅ Tout fonctionne.',
+    }));
+    console.log('[push] test', userId.slice(0, 8), JSON.stringify(r), { apns, fcm, apnsEnv: config.apns.production ? 'production' : 'sandbox' });
+    return { configured: true, apns, fcm, ...r };
   } catch (e) {
     console.warn('[push] test', userId.slice(0, 8), (e as Error).message);
-    return { configured: true, devices: 0, sent: 0, errors: [(e as Error).message] };
+    return { configured: true, apns, fcm, devices: 0, sent: 0, errors: [(e as Error).message] };
   }
 }

@@ -486,11 +486,11 @@ function statsSince(daysParam: unknown): string | null {
   return null;
 }
 
-function statsPlatform(p: unknown): 'web' | 'ios' | null {
-  return p === 'web' || p === 'ios' ? p : null;
+function statsPlatform(p: unknown): 'web' | 'ios' | 'android' | null {
+  return p === 'web' || p === 'ios' || p === 'android' ? p : null;
 }
 
-function buildFilter(alias: string, since: string | null, platform: 'web' | 'ios' | null, dateCol = 'created_at') {
+function buildFilter(alias: string, since: string | null, platform: 'web' | 'ios' | 'android' | null, dateCol = 'created_at') {
   const conds: string[] = [];
   const args: unknown[] = [];
   if (since) {
@@ -556,16 +556,18 @@ adminRouter.get('/stats/overview', async (req, res) => {
     eventBreakdown,
     recentEvents,
   ] = await Promise.all([
-    db.get<{ total: number; ios: number; web: number }>(
+    db.get<{ total: number; ios: number; android: number; web: number }>(
       `SELECT COUNT(*)::int AS total,
               COALESCE(SUM(CASE WHEN i.platform = 'ios' THEN 1 ELSE 0 END), 0)::int AS ios,
+              COALESCE(SUM(CASE WHEN i.platform = 'android' THEN 1 ELSE 0 END), 0)::int AS android,
               COALESCE(SUM(CASE WHEN i.platform = 'web' THEN 1 ELSE 0 END), 0)::int AS web
        FROM analytics_installs i ${instAllF.where}`,
       ...instAllF.args,
     ),
-    db.get<{ total: number; ios: number; web: number }>(
+    db.get<{ total: number; ios: number; android: number; web: number }>(
       `SELECT COUNT(*)::int AS total,
               COALESCE(SUM(CASE WHEN i.platform = 'ios' THEN 1 ELSE 0 END), 0)::int AS ios,
+              COALESCE(SUM(CASE WHEN i.platform = 'android' THEN 1 ELSE 0 END), 0)::int AS android,
               COALESCE(SUM(CASE WHEN i.platform = 'web' THEN 1 ELSE 0 END), 0)::int AS web
        FROM analytics_installs i ${instNewF.where}`,
       ...instNewF.args,
@@ -839,9 +841,11 @@ adminRouter.get('/stats/overview', async (req, res) => {
     kpis: {
       totalInstalls: installAll?.total ?? 0,
       iosInstalls: installAll?.ios ?? 0,
+      androidInstalls: installAll?.android ?? 0,
       webVisitors: installAll?.web ?? 0,
       newInstalls: installNew?.total ?? 0,
       newIosInstalls: installNew?.ios ?? 0,
+      newAndroidInstalls: installNew?.android ?? 0,
       newWebVisitors: installNew?.web ?? 0,
       activeInstalls: eventSummary?.activeInstalls ?? 0,
       sessions: eventSummary?.sessions ?? 0,
@@ -912,6 +916,7 @@ adminRouter.get('/stats/bookings', async (req, res) => {
       withInvites: number;
       webCount: number;
       iosCount: number;
+      androidCount: number;
     }>(
       `SELECT COUNT(*)::int AS total,
               SUM(CASE WHEN b.status = 'confirmed' THEN 1 ELSE 0 END)::int AS confirmed,
@@ -919,7 +924,8 @@ adminRouter.get('/stats/bookings', async (req, res) => {
               SUM(CASE WHEN b.status = 'attempted' THEN 1 ELSE 0 END)::int AS pending,
               SUM(CASE WHEN b.outing_id IS NOT NULL THEN 1 ELSE 0 END)::int AS "withInvites",
               SUM(CASE WHEN b.platform = 'web' THEN 1 ELSE 0 END)::int AS "webCount",
-              SUM(CASE WHEN b.platform = 'ios' THEN 1 ELSE 0 END)::int AS "iosCount"
+              SUM(CASE WHEN b.platform = 'ios' THEN 1 ELSE 0 END)::int AS "iosCount",
+              SUM(CASE WHEN b.platform = 'android' THEN 1 ELSE 0 END)::int AS "androidCount"
        FROM booking_events b ${where}`,
       ...args,
     ),
@@ -979,6 +985,7 @@ adminRouter.get('/stats/bookings', async (req, res) => {
       withInvites: summaryRow?.withInvites ?? 0,
       webCount: summaryRow?.webCount ?? 0,
       iosCount: summaryRow?.iosCount ?? 0,
+      androidCount: summaryRow?.androidCount ?? 0,
     },
     byChannel,
     byDay,

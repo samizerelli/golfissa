@@ -5,6 +5,7 @@ import { CURATED_ZA } from './curatedZA.ts';
 import { CURATED_IE } from './curatedIE.ts';
 import { CURATED_IT } from './curatedIT.ts';
 import { CURATED_NORDIC } from './curatedNordic.ts';
+import { CURATED_EU_NORTH } from './curatedEuNorth.ts';
 import { CURATED_SHOWCASE } from './curatedShowcase.ts';
 
 /**
@@ -5969,4 +5970,4 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
 
 ];
 
-export const CURATED_GOLFS: CuratedGolf[] = [...CORE_CURATED_GOLFS, ...CURATED_WAVE5, ...CURATED_WAVE6, ...CURATED_ZA, ...CURATED_IE, ...CURATED_IT, ...CURATED_NORDIC, ...CURATED_SHOWCASE];
+export const CURATED_GOLFS: CuratedGolf[] = [...CORE_CURATED_GOLFS, ...CURATED_WAVE5, ...CURATED_WAVE6, ...CURATED_ZA, ...CURATED_IE, ...CURATED_IT, ...CURATED_NORDIC, ...CURATED_EU_NORTH, ...CURATED_SHOWCASE];

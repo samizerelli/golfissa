@@ -56,6 +56,12 @@ export const ZONES: Zone[] = [
   { name: 'Danemark', country: 'DK', box: [55.95, 56.15, 11.0, 12.63] }, // Seeland nord (Helsingør), sans Helsingborg
   { name: 'Danemark', country: 'DK', box: [54.95, 55.35, 14.6, 15.25] }, // Bornholm
   { name: 'Suède', country: 'SE', box: [55.3, 69.1, 11.0, 24.2], osmGolfs: 453, target: true },
+  // Rectangles approximatifs : ils ne servent que pour un golf de pays inconnu (le rapport passe le pays du golf,
+  // et un rectangle n'accepte que les golfs de son propre pays)
+  { name: 'Norvège', country: 'NO', box: [57.9, 71.2, 4.5, 31.1] },
+  { name: 'Finlande', country: 'FI', box: [59.7, 70.1, 20.5, 31.6] },
+  { name: 'Autriche', country: 'AT', box: [46.37, 49.02, 9.53, 17.17] },
+  { name: 'Pays-Bas', country: 'NL', box: [50.75, 53.6, 3.35, 7.1] },
   { name: 'Belek', country: 'TR', box: [36.7, 37.0, 30.6, 31.5], osmGolfs: 12, target: true },
   { name: 'Floride', country: 'US', box: [24.4, 31.0, -87.7, -80.0], osmGolfs: 708, target: true },
   { name: 'Arizona', country: 'US', box: [31.3, 37.0, -114.8, -109.0], osmGolfs: 369, target: true },

@@ -4,8 +4,8 @@ import type { CuratedGolf } from './curated.ts';
  * Irlande — relevé manuel du 05/12/2026 (2 lots) sur les pages tarifs officielles des clubs (robots.txt respecté).
  * Montants en euros, tels que publiés, jamais convertis. Tarif « visiteur international » affiché ;
  * tarifs réservés aux membres Golf Ireland ou aux résidents irlandais indiqués en note.
- * Non relevés (aucun tarif public lisible) : Waterville, The European Club (site hors service), Adare Manor, K Club,
- * Mount Juliet, Fota Island, Druids Glen, Powerscourt, Carne, Enniscrone, Kenmare, Faithlegg, Portsalon, Esker Hills, Doonbeg.
+ * Non relevés (aucun tarif public lisible) : Waterville, The European Club (site hors service), Adare Manor, K Club, Mount Juliet,
+ * Fota Island, Druids Glen, Powerscourt, Carne, Enniscrone, Kenmare, Faithlegg, Portsalon, Esker Hills, Doonbeg ; Ballinrobe (grille incohérente).
  */
 export const CURATED_IE: CuratedGolf[] = [
   {
@@ -147,6 +147,8 @@ export const CURATED_IE: CuratedGolf[] = [
     priceUpdatedAt: '2026-12-05',
     prices: [
       { category: 'green_fee_18', amount: 70, currency: 'EUR', fromDate: '04-01', toDate: '10-31', dayType: 'weekday', note: 'Old Course, haute saison, lun. – jeu. (tarifs à partir du 1er mai 2026)' },
+      { category: 'green_fee_18', amount: 80, currency: 'EUR', fromDate: '01-01', toDate: '03-31', dayType: 'weekday', note: 'Tarif visiteur standard, 1er janvier – 31 mars 2026, lun. – jeu. (membre Golf Ireland : €45)' },
+      { category: 'green_fee_18', amount: 95, currency: 'EUR', fromDate: '01-01', toDate: '03-31', dayType: 'weekend', note: 'Tarif visiteur standard, 1er janvier – 31 mars 2026, ven. – dim.' },
       { category: 'green_fee_18', amount: 90, currency: 'EUR', fromDate: '04-01', toDate: '10-31', dayType: 'weekend', note: 'Old Course, haute saison, ven. – dim.' },
       { category: 'green_fee_18', amount: 55, currency: 'EUR', fromDate: '11-01', toDate: '03-31', dayType: 'weekday', note: 'Old Course, basse saison, lun. – jeu.' },
       { category: 'green_fee_18', amount: 70, currency: 'EUR', fromDate: '11-01', toDate: '03-31', dayType: 'weekend', note: 'Old Course, basse saison, ven. – dim.' },
@@ -801,6 +803,69 @@ export const CURATED_IE: CuratedGolf[] = [
     priceUpdatedAt: '2026-12-05',
     prices: [
       { category: 'green_fee_18', amount: 450, currency: 'EUR', fromDate: '04-27', toDate: '10-16', note: 'Old Course, tous les jours (27 avril – 16 octobre 2026)' },
+    ],
+  },
+  {
+    id: 'osm-w25529736',
+    name: 'Malahide Golf Club',
+    lat: 53.42761,
+    lon: -6.14525,
+    holes: 27,
+    website: 'https://malahidegolfclub.ie/',
+    pricingUrl: 'https://malahidegolfclub.ie/green-fees',
+    priceReliability: 'indicative',
+    priceUpdatedAt: '2026-12-05',
+    prices: [
+      { category: 'green_fee_18', amount: 150, currency: 'EUR', dayType: 'weekday', note: 'Championship ou Beechwood, lun. – jeu. (vendredi : €170)' },
+    ],
+  },
+  {
+    id: 'osm-w51097609',
+    name: 'Donabate Golf Club',
+    lat: 53.48127,
+    lon: -6.12708,
+    holes: 27,
+    phone: '+353 1 843 6346',
+    website: 'https://www.donabategolfclub.com/',
+    pricingUrl: 'https://donabategolfclub.com/booking-tee-times/',
+    priceReliability: 'indicative',
+    priceUpdatedAt: '2026-12-05',
+    prices: [
+      { category: 'green_fee_18', amount: 38, currency: 'EUR', dayType: 'weekday', note: 'Lun. – ven. (avant 9 h : €32)' },
+      { category: 'green_fee_18', amount: 50, currency: 'EUR', dayType: 'weekend', note: 'Week-end et jours fériés' },
+      { category: 'green_fee_9', amount: 25, currency: 'EUR', dayType: 'weekday', note: '9 trous, lun. – ven.' },
+      { category: 'green_fee_9', amount: 35, currency: 'EUR', dayType: 'weekend', note: '9 trous, week-end et jours fériés' },
+    ],
+  },
+  {
+    id: 'osm-w38003791',
+    name: 'Castletroy Golf Club',
+    lat: 52.65989,
+    lon: -8.56166,
+    holes: 18,
+    website: 'https://castletroygolfclub.ie/',
+    pricingUrl: 'https://castletroygolfclub.ie/green-fees/',
+    priceReliability: 'indicative',
+    priceUpdatedAt: '2026-12-05',
+    prices: [
+      { category: 'green_fee_18', amount: 125, currency: 'EUR', fromDate: '04-01', toDate: '09-30', note: 'Visiteur non membre Golf Ireland, haute saison avril – septembre 2026 (membre Golf Ireland : €80 semaine, €95 week-end)' },
+      { category: 'green_fee_18', amount: 100, currency: 'EUR', fromDate: '10-01', toDate: '03-31', note: 'Visiteur non membre Golf Ireland, basse saison octobre – mars (membre Golf Ireland : €50 semaine, €60 week-end)' },
+    ],
+  },
+  {
+    id: 'osm-w33696339',
+    name: 'Westmanstown Golf Club',
+    lat: 53.37618,
+    lon: -6.4458,
+    holes: 18,
+    phone: '018205817',
+    website: 'https://westmanstowngolfclub.ie/',
+    pricingUrl: 'https://westmanstowngolfclub.ie/green-fees/',
+    priceReliability: 'indicative',
+    priceUpdatedAt: '2026-12-05',
+    prices: [
+      { category: 'green_fee_18', amount: 40, currency: 'EUR', fromDate: '04-01', toDate: '10-31', dayType: 'weekday', note: 'Été 1er avril – 31 octobre, lun., jeu. et ven. (pas de visiteurs le week-end)' },
+      { category: 'green_fee_18', amount: 35, currency: 'EUR', fromDate: '11-01', toDate: '03-31', dayType: 'weekday', note: 'Hiver 1er novembre – 31 mars, lun., jeu. et ven.' },
     ],
   },
 ];

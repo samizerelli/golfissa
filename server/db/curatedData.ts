@@ -3,6 +3,7 @@ import { CURATED_WAVE5 } from './curatedWave5.ts';
 import { CURATED_WAVE6 } from './curatedWave6.ts';
 import { CURATED_ZA } from './curatedZA.ts';
 import { CURATED_IE } from './curatedIE.ts';
+import { CURATED_IT } from './curatedIT.ts';
 import { CURATED_SHOWCASE } from './curatedShowcase.ts';
 
 /**
@@ -5967,4 +5968,4 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
 
 ];
 
-export const CURATED_GOLFS: CuratedGolf[] = [...CORE_CURATED_GOLFS, ...CURATED_WAVE5, ...CURATED_WAVE6, ...CURATED_ZA, ...CURATED_IE, ...CURATED_SHOWCASE];
+export const CURATED_GOLFS: CuratedGolf[] = [...CORE_CURATED_GOLFS, ...CURATED_WAVE5, ...CURATED_WAVE6, ...CURATED_ZA, ...CURATED_IE, ...CURATED_IT, ...CURATED_SHOWCASE];

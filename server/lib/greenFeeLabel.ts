@@ -16,6 +16,8 @@ const NOT_GREEN_FEE = new RegExp(
     'alquiler|carro|abono|infantil|estudiante',
     // relevés au contrôle de l'étape 3 : âges, voiturettes, cartes de réduction, clients d'hôtel, réciprocité, jetons, école
     'menor(?:es)? de|young golfer|aged \\d|voiture|golf ?car\\b|riding fee|card ?holder|player.?s card|golfy|asgra|hotel guest|correspondencia|jetons?|[ée]cole de golf',
+    // relevés au contrôle de la piste B : forfaits, groupes, ligues, compétitions, location, leçon (it.), voiturette (pl.), demi-tour en plus (ja.)
+    'rounds of golf|\\brenta\\b|burger|beer|gruppi|group rate|groups? of|lezion|wózek|prize money|ladies day|riders\\b|spectator|college|trail fee|league|extra nine|ハーフ追加',
   ].join('|'),
   'i',
 );

@@ -101,23 +101,6 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => {
-              haptic();
-              setCriteria({ onlyFavorites: !c.onlyFavorites });
-            }}
-            aria-pressed={!!c.onlyFavorites}
-            className={cx(
-              'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold transition-all active:scale-95',
-              c.onlyFavorites
-                ? 'border-rose-500/40 bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
-                : 'border-line bg-white/70 text-muted hover:text-ink dark:bg-white/10',
-            )}
-          >
-            <Heart className={cx('size-3', c.onlyFavorites && 'fill-rose-500 text-rose-500')} aria-hidden />
-            {t('s1.favoritesOnly')}
-          </button>
-          <button
-            type="button"
             onClick={() => toggleExpanded(false)}
             aria-expanded={true}
             aria-label={t('common.close')}
@@ -277,26 +260,45 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
         })}
       </div>
 
-      {/* Ligne 6 : Réservation en ligne uniquement */}
-      <label
-        className={cx(
-          'flex h-8 cursor-pointer items-center gap-2 rounded-full border px-3 text-xs font-semibold transition-all select-none',
-          c.onlineBookingOnly
-            ? 'border-fairway-600/40 bg-fairway-50 text-fairway-800 dark:bg-fairway-500/15 dark:text-fairway-200'
-            : 'border-line bg-white/70 text-ink hover:bg-white/90 dark:bg-white/10',
-        )}
-      >
-        <input
-          type="checkbox"
-          checked={!!c.onlineBookingOnly}
-          onChange={(e) => {
+      {/* Ligne 6 : Réservation en ligne uniquement + Parcours favoris */}
+      <div className="flex items-center gap-1.5">
+        <label
+          className={cx(
+            'flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-full border px-3 text-xs font-semibold transition-all select-none',
+            c.onlineBookingOnly
+              ? 'border-fairway-600/40 bg-fairway-50 text-fairway-800 dark:bg-fairway-500/15 dark:text-fairway-200'
+              : 'border-line bg-white/70 text-ink hover:bg-white/90 dark:bg-white/10',
+          )}
+        >
+          <input
+            type="checkbox"
+            checked={!!c.onlineBookingOnly}
+            onChange={(e) => {
+              haptic();
+              setCriteria({ onlineBookingOnly: e.target.checked });
+            }}
+            className="size-3.5 cursor-pointer rounded accent-fairway-700 dark:accent-fairway-300"
+          />
+          <span className="truncate">{t('s1.onlineBookingOnly')}</span>
+        </label>
+        <button
+          type="button"
+          onClick={() => {
             haptic();
-            setCriteria({ onlineBookingOnly: e.target.checked });
+            setCriteria({ onlyFavorites: !c.onlyFavorites });
           }}
-          className="size-3.5 cursor-pointer rounded accent-fairway-700 dark:accent-fairway-300"
-        />
-        <span>{t('s1.onlineBookingOnly')}</span>
-      </label>
+          aria-pressed={!!c.onlyFavorites}
+          className={cx(
+            'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-all active:scale-95',
+            c.onlyFavorites
+              ? 'border-rose-500/40 bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
+              : 'border-line bg-white/70 text-muted hover:text-ink dark:bg-white/10',
+          )}
+        >
+          <Heart className={cx('size-3.5', c.onlyFavorites && 'fill-rose-500 text-rose-500')} aria-hidden />
+          {t('s1.favoritesOnly')}
+        </button>
+      </div>
 
       <LocateError loc={loc} />
       <FiltersGrip expanded onChange={toggleExpanded} label={t('common.close')} />

@@ -155,7 +155,7 @@ export function KpiTrend({ metric, platform, onClose }: { metric: SeriesMetric; 
         </div>
       )}
 
-      <div ref={boxRef} className="relative">
+      <div ref={boxRef}>
         {q.isLoading ? (
           <div className="skeleton h-[240px] w-full rounded-[16px]" aria-hidden />
         ) : q.error ? (
@@ -163,7 +163,8 @@ export function KpiTrend({ metric, platform, onClose }: { metric: SeriesMetric; 
         ) : (
           <>
             <DailyBars points={points} cumulative={cumulative} base={q.data?.base} width={width} padLeft={pad.left} padRight={pad.right} hover={hover} onHover={setHover} label={TREND_TITLES[metric]} />
-            <svg
+            <div className="relative">
+              <svg
               width={width}
               height={H}
               role="img"
@@ -228,6 +229,7 @@ export function KpiTrend({ metric, platform, onClose }: { metric: SeriesMetric; 
                 </p>
               </div>
             )}
+            </div>
           </>
         )}
       </div>

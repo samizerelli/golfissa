@@ -842,7 +842,15 @@ export const api = {
       request<AdminBookingStats>(`/admin/stats/bookings?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`),
     coverage: () => request<AdminCoverage>('/admin/stats/coverage'),
     syncWorldChunk: (offset: number, limit = 4000) =>
-      request<{ total: number; imported: number; nextOffset: number; done: boolean; summary: { golfs: number; countries: number; withWebsite: number; updatedAt: string | null } | null }>(
+      request<{
+        total: number;
+        imported: number;
+        removed?: number;
+        prune?: { removed: number; gone: number; inDb: number; skipped: string | null } | null;
+        nextOffset: number;
+        done: boolean;
+        summary: { golfs: number; countries: number; withWebsite: number; updatedAt: string | null } | null;
+      }>(
         '/admin/world/sync',
         { method: 'POST', body: JSON.stringify({ offset, limit }) },
       ),

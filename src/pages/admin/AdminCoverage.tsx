@@ -116,15 +116,22 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
   const q = useQuery({ queryKey: ['admin-coverage'], queryFn: () => api.admin.coverage(), staleTime: 60_000 });
   const [countrySearch, setCountrySearch] = useState('');
   const [showAllCountries, setShowAllCountries] = useState(false);
-  const [syncState, setSyncState] = useState<{ running: boolean; imported: number; total: number; error: string | null }>({
+  const [syncState, setSyncState] = useState<{
+    running: boolean;
+    imported: number;
+    total: number;
+    error: string | null;
+    result: { total: number; prune: { removed: number; gone: number; inDb: number; skipped: string | null } | null } | null;
+  }>({
     running: false,
     imported: 0,
     total: 0,
     error: null,
+    result: null,
   });
 
   async function syncWorld() {
-    setSyncState({ running: true, imported: 0, total: 0, error: null });
+    setSyncState({ running: true, imported: 0, total: 0, error: null, result: null });
     try {
       let offset = 0;
       let done = false;
@@ -132,7 +139,13 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
         const res = await api.admin.syncWorldChunk(offset, 4000);
         offset = res.nextOffset;
         done = res.done;
-        setSyncState({ running: !done, imported: Math.min(offset, res.total), total: res.total, error: null });
+        setSyncState({
+          running: !done,
+          imported: Math.min(offset, res.total),
+          total: res.total,
+          error: null,
+          result: done ? { total: res.total, prune: res.prune ?? null } : null,
+        });
       }
       await q.refetch();
     } catch (e) {
@@ -218,6 +231,15 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
         </div>
       </div>
       {syncState.error && <Notice tone="error">{syncState.error}</Notice>}
+      {syncState.result && (
+        <Notice tone={syncState.result.prune?.skipped ? 'warn' : 'info'}>
+          {syncState.result.prune?.skipped
+            ? `Répertoire importé (${nf(syncState.result.total)} fiches), mais nettoyage annulé : ${syncState.result.prune.skipped}.`
+            : syncState.result.prune && syncState.result.prune.removed > 0
+              ? `Répertoire mis à jour (${nf(syncState.result.total)} fiches) : ${nf(syncState.result.prune.removed)} fiches obsolètes retirées de la base.`
+              : `Répertoire mis à jour (${nf(syncState.result.total)} fiches), aucune fiche obsolète à retirer.`}
+        </Notice>
+      )}
 
       {/* ───────── TARIFS PAR RÉGION ───────── */}
       {view === 'tarifs' && (

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { db } from '../db/index.ts';
-import { hasWorldGolfs, importWorldBatch, pruneWorldGolfs, searchGolfsByName, worldGolfById, worldSummary } from '../db/worldGolfs.ts';
+import { hasWorldGolfs, importWorldBatch, pruneWorldGolfs, pruneWorldGolfsDetailed, searchGolfsByName, worldGolfById, worldSummary } from '../db/worldGolfs.ts';
 import { availability } from '../services/availability.ts';
 import { coverageReport } from '../services/coverage.ts';
 import { getGolf, searchGolfs } from '../services/golfs.ts';
@@ -140,8 +140,12 @@ test('répertoire mondial (world_golfs) : import idempotent, recherche instantan
   assert.ok(jpHits.some((h) => h.label === 'Kasumigaseki Country Club' && h.sublabel.includes('霞ヶ関カンツリー倶楽部')));
   assert.deepEqual(await searchGolfsByName('ka', 'fr', 5), []);
 
-  // Garde-fou pruneWorldGolfs : ne supprime rien si le jeu passé fait < 20 000 fiches
+  // Garde-fou pruneWorldGolfs : ne supprime rien si le jeu passé fait < 20 000 fiches et renvoie la raison
   assert.equal(await pruneWorldGolfs(sample), 0);
+  const pr = await pruneWorldGolfsDetailed(sample);
+  assert.equal(pr.removed, 0);
+  assert.ok(pr.inDb >= 3);
+  assert.match(pr.skipped ?? '', /incomplet/);
   assert.ok(await worldGolfById('osm-w90000001'));
 
   // Rapport de couverture par pays (inclut les golfs enrichis de world_golfs : prix + live)

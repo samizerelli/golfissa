@@ -212,29 +212,46 @@ export async function searchGolfsByName(query: string, lang = 'fr', limit = 4): 
   return out;
 }
 
+export interface PruneResult {
+  removed: number;
+  /** Nombre de fiches en base absentes du fichier chargé */
+  gone: number;
+  /** Total de fiches en base avant nettoyage */
+  inDb: number;
+  /** Raison si le nettoyage a été annulé par un garde-fou */
+  skipped: string | null;
+}
+
 /**
  * Retire de la base les fiches mondiales qui ne sont plus dans le répertoire (ex. park golf, non-golfs retirés) :
  * l'import ne fait qu'ajouter / mettre à jour. Garde-fou : rien n'est supprimé si le répertoire chargé paraît incomplet.
  */
-export async function pruneWorldGolfs(records: WorldGolfRecord[]): Promise<number> {
-  if (records.length < 20_000) {
-    console.warn(`🌍 Nettoyage annulé : répertoire chargé incomplet (${records.length} fiches)`);
-    return 0;
-  }
-  const keep = new Set(records.map((r) => r.id));
+export async function pruneWorldGolfsDetailed(records: WorldGolfRecord[]): Promise<PruneResult> {
   const rows = await db.all<{ id: string }>('SELECT id FROM world_golfs');
+  const keep = new Set(records.map((r) => r.id));
   const gone = rows.map((r) => r.id).filter((id) => !keep.has(id));
+  if (records.length < 20_000) {
+    const skipped = `répertoire chargé incomplet (${records.length} fiches < 20 000)`;
+    console.warn(`🌍 Nettoyage annulé : ${skipped}`);
+    return { removed: 0, gone: gone.length, inDb: rows.length, skipped };
+  }
   if (gone.length > records.length * 0.05) {
     // Plus de 5 % d'écart : on ne touche à rien (à vérifier à la main)
-    console.warn(`🌍 Nettoyage annulé : ${gone.length} fiches en base absentes du répertoire (> 5 %)`);
-    return 0;
+    const pct = ((gone.length / records.length) * 100).toFixed(1);
+    const skipped = `${gone.length} fiches en base absentes du fichier (${pct} % > 5 %, base : ${rows.length} / fichier : ${records.length})`;
+    console.warn(`🌍 Nettoyage annulé : ${skipped}`);
+    return { removed: 0, gone: gone.length, inDb: rows.length, skipped };
   }
   const CHUNK = 300;
   for (let i = 0; i < gone.length; i += CHUNK) {
     const slice = gone.slice(i, i + CHUNK);
     await db.run(`DELETE FROM world_golfs WHERE id IN (${slice.map(() => '?').join(',')})`, ...slice);
   }
-  return gone.length;
+  return { removed: gone.length, gone: gone.length, inDb: rows.length, skipped: null };
+}
+
+export async function pruneWorldGolfs(records: WorldGolfRecord[]): Promise<number> {
+  return (await pruneWorldGolfsDetailed(records)).removed;
 }
 
 /** Importe un lot de fiches mondiales en base (upsert idempotent par tranches de 300 lignes). */

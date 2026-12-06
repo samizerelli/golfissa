@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Globe, RefreshCw } from 'lucide-react';
 import { Button, cx, Notice } from '../../components/ui';
@@ -512,6 +513,53 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
               </table>
             </div>
           )}
+          <div className="space-y-2 border-t border-line pt-4">
+            <h3 className="text-base font-semibold">Clubs sans tarif pour les 60 prochains jours ({(c.priceGaps ?? []).length})</h3>
+            <p className="text-xs text-muted">
+              Clubs vérifiés dont les tarifs publiés ne couvrent pas certains jours à venir (ex. tarifs d’été seulement), sans fermeture aux visiteurs connue. La fiche
+              affiche alors le tarif connu le plus proche, en gris et marqué « Indicatif ». Liste revue chaque mois : les nouveaux tarifs sont relevés sur le site du club.
+            </p>
+            {!(c.priceGaps ?? []).length ? (
+              <p className="text-sm text-muted">Aucun : tous les clubs vérifiés ont un tarif ou une fermeture connue pour les 60 prochains jours.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="border-b border-line text-left text-xs text-muted">
+                    <tr>
+                      <th className="py-1.5 pr-3">Club</th>
+                      <th className="px-2 py-1.5">Sans tarif dès le</th>
+                      <th className="px-2 py-1.5 text-right">Jours sans tarif</th>
+                      <th className="px-2 py-1.5">Dernier relevé</th>
+                      <th className="py-1.5 pl-2">Page des tarifs</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line tabular-nums">
+                    {(c.priceGaps ?? []).map((g) => (
+                      <tr key={g.id}>
+                        <td className="py-2 pr-3 font-medium">
+                          <Link to={`/golf/${encodeURIComponent(g.id)}`} className="hover:underline">
+                            {g.name}
+                          </Link>
+                        </td>
+                        <td className="px-2 py-2 whitespace-nowrap">{new Date(`${g.firstGap}T12:00:00`).toLocaleDateString('fr-FR')}</td>
+                        <td className="px-2 py-2 text-right">{g.gapDays}</td>
+                        <td className="px-2 py-2 whitespace-nowrap">{g.priceUpdatedAt ? new Date(`${g.priceUpdatedAt}T12:00:00`).toLocaleDateString('fr-FR') : '—'}</td>
+                        <td className="max-w-64 truncate py-2 pl-2 text-xs">
+                          {g.url ? (
+                            <a href={g.url} target="_blank" rel="noopener noreferrer" className="text-link hover:underline">
+                              {g.url.replace(/^https?:\/\//, '')}
+                            </a>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </section>
       )}
     </div>

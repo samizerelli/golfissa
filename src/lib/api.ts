@@ -419,6 +419,7 @@ export interface AdminCoverage {
   engineDefs: { id: string; label: string; live: boolean }[];
   platformDefs: { id: string; label: string }[];
   autoScans: { scanned: number; withPrice: number };
+  priceGaps?: { id: string; name: string; url: string | null; priceUpdatedAt: string | null; firstGap: string; gapDays: number }[];
 }
 
 /** Appareil anonyme (identifiant d'installation) pour exclure ceux du propriétaire des statistiques */

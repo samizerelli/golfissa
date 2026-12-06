@@ -4,6 +4,7 @@
  * et fiches modifiées dans /admin), jamais estimé.
  */
 import { db } from '../db/index.ts';
+import { priceGaps, type PriceGap } from '../lib/priceGaps.ts';
 import { worldSummary } from '../db/worldGolfs.ts';
 import { AUTO_KEY_PREFIX } from './golfs.ts';
 import { isLiveBookingUrl, isLiveGolfmanagerHost } from './availability.ts';
@@ -300,6 +301,8 @@ export interface CoverageReport {
   platformDefs: { id: string; label: string }[];
   /** Relevés automatiques sur les sites officiels (golfs hors fiches relevées) encore en cache */
   autoScans: { scanned: number; withPrice: number };
+  /** Clubs vérifiés sans tarif ni fermeture connue pour un jour des 60 prochains jours (à relever chaque mois) */
+  priceGaps: PriceGap[];
 }
 
 const STALE_DAYS = 183;
@@ -502,5 +505,6 @@ export async function coverageReport(): Promise<CoverageReport> {
     platformDefs: PLATFORM_DEFS,
     regions,
     autoScans: { scanned: auto?.scanned ?? 0, withPrice: auto?.priced ?? 0 },
+    priceGaps: priceGaps(),
   };
 }

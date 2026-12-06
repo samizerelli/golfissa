@@ -181,7 +181,7 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
                           ) : approx ? (
                             <span className="text-right leading-none">
                               <span className="block text-[11px] text-muted">{t('price.indicativeTag')}</span>
-                              <span className="text-xl font-semibold whitespace-nowrap tabular-nums">
+                              <span className="text-xl font-semibold whitespace-nowrap text-muted tabular-nums">
                                 ≈{' '}
                                 {approx.min === approx.max
                                   ? money(approx.min, approx.currency).text

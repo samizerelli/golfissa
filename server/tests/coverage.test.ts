@@ -29,6 +29,14 @@ test('couverture : moteurs de réservation reconnus', () => {
   assert.equal(engineOf('https://app.prima.golf/club/test'), 'primagolf');
   assert.equal(engineOf('https://rosenhof4u.cio.golf/'), 'ciogolf');
   assert.equal(engineOf('https://www.tee-on.com/PubGolf/servlet/com.teeon.teesheet.servlets.all.Home'), 'teeon');
+  assert.equal(engineOf('https://www.teetime.cz/en/courses/albatross'), 'teetime_cz');
+  assert.equal(engineOf('https://www.deemples.com/course/klgcc'), 'deemples');
+  assert.equal(engineOf('https://bookings.clubmaster.co.za/fancourt'), 'clubmaster');
+  assert.equal(engineOf('https://www.teeoff.co.za/club/peARL'), 'clubmaster');
+  assert.equal(engineOf('https://book.golflan.com/delhi-golf-club'), 'golflan');
+  assert.equal(engineOf('https://www.smartscore.kr/club/123'), 'smartscore');
+  assert.equal(engineOf('https://www.golfisto.pl/club/sand-valley'), 'golfisto');
+  assert.equal(engineOf('https://evilteetime.cz/club'), 'website');
   assert.equal(engineOf('https://www.golfgeneve.ch/'), 'website');
   assert.equal(engineOf(null), 'none');
 });

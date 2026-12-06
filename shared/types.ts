@@ -1,7 +1,39 @@
 // Types partagés entre le serveur et le client.
 
 /** Devises des tarifs, toujours affichés tels que publiés par le club ou la plateforme (jamais convertis) */
-export const CURRENCIES = ['EUR', 'CHF', 'USD', 'GBP', 'CAD', 'AUD', 'NZD', 'SEK', 'NOK', 'DKK', 'ZAR', 'JPY', 'KRW', 'MXN', 'AED', 'MAD', 'THB', 'MUR', 'CZK', 'PLN', 'HUF'] as const;
+export const CURRENCIES = [
+  'EUR',
+  'CHF',
+  'USD',
+  'GBP',
+  'CAD',
+  'AUD',
+  'NZD',
+  'SEK',
+  'NOK',
+  'DKK',
+  'ZAR',
+  'JPY',
+  'KRW',
+  'MXN',
+  'AED',
+  'MAD',
+  'THB',
+  'MUR',
+  'CZK',
+  'PLN',
+  'HUF',
+  'CNY',
+  'INR',
+  'IDR',
+  'MYR',
+  'PHP',
+  'VND',
+  'TWD',
+  'BRL',
+  'ARS',
+  'CLP',
+] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
 export const RADII_KM = [10, 25, 50, 100] as const;

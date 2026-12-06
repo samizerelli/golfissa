@@ -39,11 +39,11 @@ export interface Extraction {
   bookingUrl: string | null;
 }
 
-const PRICE_LINK = /(green[-_ ]?fee|tarif|precio|rate|price|fees|preis|prijzen|tarieven|visitor|visiteur|guest|gasten|gäste|gaeste|料金|ビジター|그린피|요금|pris|priser|avgift|hinnasto|hinnat|ceník|cenik|cennik|ceny|árak|prezzi|tariff|preço|preco|precios|tarifas|greenfee)/i;
+const PRICE_LINK = /(green[-_ ]?fee|tarif|precio|rate|price|fees|preis|prijzen|tarieven|visitor|visiteur|guest|gasten|gäste|gaeste|料金|ビジター|그린피|요금|果岭费|果嶺費|价格|收费|harga|bảng[-_ ]?giá|bang[-_ ]?gia|pris|priser|avgift|hinnasto|hinnat|ceník|cenik|cennik|ceny|árak|prezzi|tariff|preço|preco|precios|tarifas|greenfee)/i;
 const BAD_PRICE_LINK = /(facebook\.com|instagram\.com|twitter\.com|x\.com|youtube\.com|linkedin\.com|birdie[-_ ]?book|greenkeeping|gastronomie|restaurant|proshop|pro-shop|membership|subscription|join[-_ ]?us|societ|corporate|wedding|function|event|news|blog|trophy|trophee|tournoi|turnier|competition|privacy|cookie|contact|impressum|datenschutz|careers|jobs|login|account|member[-_ ]?area)/i;
 const HOURS_LINK = /(horaire|horario|opening|hours|contact|contacto|öffnungs)/i;
 const BOOKING_HOST =
-  /(^|\.)(golfmanager\.com|chronogolf\.(com|eu|ca|fr)|viyagolf\.com|pccaddie\.net|albatros\.(de|eu)|golfbox\.(dk|net)|i-golf\.be|book\.golf|foreupsoftware\.com|teesnap\.net|teeitup\.(com|golf)|brsgolf\.com|intelligentgolf\.co\.uk|hub\.clubv1\.com|golfback\.com|imaster\.golf|teeone\.golf|cps\.golf|membersports\.com|tenfore\.golf|golf18network\.com|quick18\.com|ezlinks\.com|clubcaddie\.com|miclub\.com\.au|sweetspot\.io|nexxchange\.com|golfswitch\.com|primagolf\.fr|netgolf\.fr|ontee\.com|ciogolf\.com|tee-on\.com|dotgolf\.co\.nz|onegolf\.com\.au|e-golf4u\.nl|intogolf\.se|nexgolf\.fi|chelseareservations\.com)$/i;
+  /(^|\.)(golfmanager\.com|chronogolf\.(com|eu|ca|fr)|viyagolf\.com|pccaddie\.net|albatros\.(de|eu)|golfbox\.(dk|net)|i-golf\.be|book\.golf|foreupsoftware\.com|teesnap\.net|teeitup\.(com|golf)|brsgolf\.com|intelligentgolf\.co\.uk|hub\.clubv1\.com|golfback\.com|imaster\.golf|teeone\.golf|cps\.golf|membersports\.com|tenfore\.golf|golf18network\.com|quick18\.com|ezlinks\.com|clubcaddie\.com|miclub\.com\.au|sweetspot\.io|nexxchange\.com|golfswitch\.com|primagolf\.fr|netgolf\.fr|ontee\.com|ciogolf\.com|tee-on\.com|dotgolf\.co\.nz|onegolf\.com\.au|e-golf4u\.nl|intogolf\.se|nexgolf\.fi|chelseareservations\.com|teetime\.cz|deemples\.com|clubmaster\.co\.za|handicaps\.co\.za|teeoff\.co\.za|golflan\.com|bookmytee\.com|smartscore\.kr|xgolf\.com|golfisto\.pl|gora\.golf\.rakuten\.co\.jp|reserve\.golfdigest\.co\.jp)$/i;
 
 const NON_BOOKING_HOST = /^(?:cdn\d*\.|members\.brsgolf\.com$|default\.hub\.clubv1\.com$|[^.]+\.designmode\.intelligentgolf\.co\.uk$)/i;
 const NON_BOOKING_PATH = /(\.(?:jpe?g|png|gif|webp|svg|ico|css|js|pdf|woff2?)(?:$|\?)|^\/(?:widgets?(?:\/|$)|images\/|assets\/|static\/|login(?:\/|$)|account(?:\/|$)|opens(?:\/|$))|\/(?:members_home|opens_home)\.php|\/giftvouchers(?:\/|$)|\/widget(?:$|\?))/i;
@@ -133,9 +133,30 @@ const CURRENCY: Record<string, Currency> = {
   pln: 'PLN',
   ft: 'HUF',
   huf: 'HUF',
+  cny: 'CNY',
+  rmb: 'CNY',
+  '元': 'CNY',
+  inr: 'INR',
+  '₹': 'INR',
+  idr: 'IDR',
+  rp: 'IDR',
+  'rp.': 'IDR',
+  myr: 'MYR',
+  php: 'PHP',
+  '₱': 'PHP',
+  vnd: 'VND',
+  'vnđ': 'VND',
+  '₫': 'VND',
+  'đ': 'VND',
+  twd: 'TWD',
+  'nt$': 'TWD',
+  brl: 'BRL',
+  'r$': 'BRL',
+  ars: 'ARS',
+  clp: 'CLP',
 };
 
-/** Résout les symboles régionaux ambigus (« $ » → CAD/AUD/NZD/MXN/USD, « DH/Dhs » → MAD/AED, « kr » → SEK/NOK/DKK, « R » → ZAR). */
+/** Résout les symboles régionaux ambigus (« $ » → CAD/AUD/NZD/MXN/ARS/CLP/TWD/USD, « ¥ » → CNY/JPY, « Rs » → INR/MUR, « RM » → MYR, « DH/Dhs » → MAD/AED, « kr » → SEK/NOK/DKK, « R » → ZAR). */
 function regionalCurrency(raw: string, sourceUrl: string, countryHint?: string | null): Currency | null {
   const r = raw.toLowerCase().replace(/\.$/, '');
   const cc = countryHint?.toUpperCase() ?? '';
@@ -151,7 +172,21 @@ function regionalCurrency(raw: string, sourceUrl: string, countryHint?: string |
     if (cc === 'AU' || host.endsWith('.au')) return 'AUD';
     if (cc === 'NZ' || host.endsWith('.nz')) return 'NZD';
     if (cc === 'MX' || host.endsWith('.mx')) return 'MXN';
+    if (cc === 'AR' || host.endsWith('.ar')) return 'ARS';
+    if (cc === 'CL' || host.endsWith('.cl')) return 'CLP';
+    if (cc === 'TW' || host.endsWith('.tw')) return 'TWD';
     return 'USD';
+  }
+  if (r === '¥' || r === '￥') {
+    return cc === 'CN' || host.endsWith('.cn') ? 'CNY' : 'JPY';
+  }
+  if (r === 'rs') {
+    if (cc === 'MU' || host.endsWith('.mu')) return 'MUR';
+    if (cc === 'IN' || host.endsWith('.in')) return 'INR';
+    return null;
+  }
+  if (r === 'rm') {
+    return cc === 'MY' || host.endsWith('.my') ? 'MYR' : null;
   }
   if (r === 'dhs' || r === 'dh') {
     return cc === 'MA' || host.endsWith('.ma') ? 'MAD' : r === 'dhs' || cc === 'AE' || host.endsWith('.ae') ? 'AED' : null;
@@ -184,6 +219,16 @@ const RANGE: Partial<Record<Currency, [number, number]>> = {
   CZK: [300, 25000],
   PLN: [50, 4000],
   HUF: [4000, 400000],
+  CNY: [100, 10000],
+  INR: [500, 100000],
+  IDR: [100000, 20000000],
+  MYR: [40, 5000],
+  PHP: [500, 60000],
+  VND: [300000, 30000000],
+  TWD: [400, 35000],
+  BRL: [50, 8000],
+  ARS: [5000, 2000000],
+  CLP: [5000, 1500000],
 };
 
 
@@ -209,7 +254,7 @@ export function findHoles(text: string): number | null {
  * comme green fee, sinon un « 9 trous junior » à 15 € s'afficherait comme le prix du parcours.
  */
 export const SPECIAL_RATE =
-  /(junior|\bjn?r\b|juvenil|j[oó]venes|jeunes?\b|youth|jugend|kinder|kids?\b|niñ|nino|infantil|menores|enfant|child|cadete|alevin|benjam|jeugd|student|studierende|sch[üu]ler|azubi|estudiant|étudiant|[eé]tudiant|universit|intermediate|sub-?\s?\d{2}|under\s?\d{2}|u\s?-?1[0-9]\b|moins de \d{2}|menos de \d{2}|[-<]\s?\d{2}\s?(?:años|ans|years)|senior|pro\b|profesional|socio|member|mitglied|medlem|aksjonær|aksjonaer|lid\b|abonn|abono|\babo\b|monat|annual|anual|bono|block|ticket|carnet|forfait|pack\b|pass\b|greenfeepas|strippenkaart|rittenkaart|torneo|tournament|turnier|league\s+rate|reciprocal|partnerclub|verbund|kooperation|begleitung|golfamore|golfh[äa]ftet|county\s+card|putting\s+green|driving\s*range|range\s*-?fee|temporary\s+green|temp\s+green|alquiler de taquilla|locker|residen|federad|affiliated|replay|extra\s+9|additional\s+9|two\s+rounds|36[\s-]*(?:holes?|trous?|loch)|military|veteran|ジュニア|シニア|メンバー|会員|学生|회원|주니어|-\s?\d{2}\s?%|\([2-9]\d?\s?x\)|\b(?:5|10|20)\s*(?:x\b|er\b|green\s?fee|keer|carnet|round|play))/;
+  /(junior|\bjn?r\b|juvenil|j[oó]venes|jeunes?\b|youth|jugend|kinder|kids?\b|niñ|nino|infantil|menores|enfant|child|cadete|alevin|benjam|jeugd|student|studierende|sch[üu]ler|azubi|estudiant|étudiant|[eé]tudiant|universit|intermediate|sub-?\s?\d{2}|under\s?\d{2}|u\s?-?1[0-9]\b|moins de \d{2}|menos de \d{2}|[-<]\s?\d{2}\s?(?:años|ans|years)|senior|pro\b|profesional|socio|member|mitglied|medlem|aksjonær|aksjonaer|lid\b|abonn|abono|\babo\b|monat|annual|anual|bono|block|ticket|carnet|forfait|pack\b|pass\b|greenfeepas|strippenkaart|rittenkaart|torneo|tournament|turnier|league\s+rate|reciprocal|partnerclub|verbund|kooperation|begleitung|golfamore|golfh[äa]ftet|county\s+card|putting\s+green|driving\s*range|range\s*-?fee|temporary\s+green|temp\s+green|alquiler de taquilla|locker|residen|federad|affiliated|replay|extra\s+9|additional\s+9|two\s+rounds|36[\s-]*(?:holes?|trous?|loch)|military|veteran|ジュニア|シニア|メンバー|会員|学生|회원|주니어|青少年|会员|會員|-\s?\d{2}\s?%|\([2-9]\d?\s?x\)|\b(?:5|10|20)\s*(?:x\b|er\b|green\s?fee|keer|carnet|round|play))/;
 
 /** Fin de la dernière occurrence d'un motif dans un texte (-1 si absent) */
 function lastMatch(re: RegExp, text: string) {
@@ -239,8 +284,8 @@ function classify(label: string, before: string, near = ''): Pick<PriceFinding, 
   else if (/trolley|carrito|chariot/.test(l)) category = 'trolley';
   else if (/bolas|range balls|balles|bucket|cubo/.test(l)) category = 'range_balls';
   else if (/clase|lesson|cours|lección/.test(l)) category = 'lesson';
-  else if (/\b9[\s-]*(?:hoyos?|holes?|trous?|löcher|loch|buche|buracos?|hål|hull|huller|banen|jamek|jamky|dołk[óo]w|lyuk|reikää|reiän|h\b|t\b)/i.test(l) && !/\b18\b/.test(l)) category = 'green_fee_9';
-  else if (/green\s?-?fee|\b18[\s-]*(?:hoyos?|holes?|trous?|löcher|loch|buche|buracos?|hål|hull|huller|banen|jamek|jamky|dołk[óo]w|lyuk|reikää|reiän|h\b|t\b)|ビジター|プレー料金|그린피|비회원|walking|riding/i.test(l)) category = 'green_fee_18';
+  else if (/\b9[\s-]*(?:hoyos?|holes?|trous?|löcher|loch|buche|buracos?|hål|hull|huller|banen|jamek|jamky|dołk[óo]w|lyuk|reikää|reiän|h\b|t\b)|9洞|9홀/i.test(l) && !/\b18\b|18洞|18홀/.test(l)) category = 'green_fee_9';
+  else if (/green\s?-?fee|\b18[\s-]*(?:hoyos?|holes?|trous?|löcher|loch|buche|buracos?|hål|hull|huller|banen|jamek|jamky|dołk[óo]w|lyuk|reikää|reiän|h\b|t\b)|18洞|18홀|ビジター|プレー料金|그린피|비회원|果岭费|果嶺費|打球费|球费|walking|riding/i.test(l)) category = 'green_fee_18';
   const highRe = /(temporada alta|high season|haute saison|peak|hochsaison|zomer|\bsummer\b|\bsommer\b|\bété\b|verano|estate)/;
   const lowRe = /(temporada baja|low season|basse saison|off.?peak|nebensaison|\bwinter\b|\bhiver\b|invierno|inverno)/;
   const season: Season = lowRe.test(l)
@@ -254,9 +299,9 @@ function classify(label: string, before: string, near = ''): Pick<PriceFinding, 
           : 'all';
   const dayType: DayType = /(mon(?:day)?\s*(?:to|[-–])\s*sun(?:day)?|7\s*days|everyday|daily|tous les jours|täglich)/i.test(l)
     ? 'all'
-    : /(fin de semana|weekend|week-end|wochenende|feiertag|samstag|sonntag|sábado|samedi|dimanche|saturday|sunday|bank\s*holiday|\bbh\b|fri\s?[-–]\s?sun|sat\s?[-–]\s?sun|sat\s*[,&/]\s*sun|festivo|feestdag|helg|土日|週末|주말)/i.test(l)
+    : /(fin de semana|weekend|week-end|wochenende|feiertag|samstag|sonntag|sábado|samedi|dimanche|saturday|sunday|bank\s*holiday|\bbh\b|fri\s?[-–]\s?sun|sat\s?[-–]\s?sun|sat\s*[,&/]\s*sun|festivo|feestdag|helg|土日|週末|周末|假日|주말|공휴일|akhir pekan|cuối tuần)/i.test(l)
       ? 'weekend'
-      : /(laborable|weekday|semaine|werktag|montag|lundi|monday|mo\s?[-–]\s?fr|mon\s?[-–]\s?thu|mon\s?[-–]\s?fri|mon\s?[-–]\s?wed|weekdag|lunes a viernes|monday to friday|entre semana|feriale|vardag|平日|주중)/i.test(l)
+      : /(laborable|weekday|semaine|werktag|montag|lundi|monday|mo\s?[-–]\s?fr|mon\s?[-–]\s?thu|mon\s?[-–]\s?fri|mon\s?[-–]\s?wed|weekdag|lunes a viernes|monday to friday|entre semana|feriale|vardag|平日|周中|주중|평일|hari kerja|ngày thường)/i.test(l)
         ? 'weekday'
         : 'all';
   return { category, season, dayType, suggested: category !== 'other' && !special };
@@ -264,7 +309,7 @@ function classify(label: string, before: string, near = ''): Pick<PriceFinding, 
 
 function parseAmount(rawNum: string): number {
   const clean = rawNum.replace(/[.,][-–—]$/, '');
-  const normalized = /^\d{1,3},\d{3}$/.test(clean) ? clean.replace(',', '') : clean.replace(',', '.');
+  const normalized = /^\d{1,3}(?:,\d{3}){1,2}$/.test(clean) ? clean.replace(/,/g, '') : clean.replace(',', '.');
   return Number(normalized);
 }
 
@@ -275,26 +320,33 @@ function inCurrencyRange(amount: number, cur: Currency): boolean {
 }
 
 const PRICE_TOKEN_RE =
-  /(?:(€|£|\$|฿|¥|￥|₩|CHF|EUR|USD|CAD|AUD|NZD|GBP|SEK|NOK|DKK|ZAR|JPY|KRW|MXN|AED|DHS|MAD|THB|MUR|CZK|PLN|HUF|kr\.?|\bR)\s?(\d{1,3},\d{3}|\d{1,6}(?:[.,]\d{1,2}|[.,][-–—])?))|(?:(\d{1,3},\d{3}|\d{1,6}(?:[.,]\d{1,2}|[.,][-–—])?)\s?(€|£|\$|฿|¥|￥|円|₩|원|CHF|EUR|USD|CAD|AUD|NZD|GBP|SEK|NOK|DKK|ZAR|JPY|KRW|MXN|AED|DHS|MAD|THB|MUR|CZK|PLN|HUF|Kč|zł|Ft\b|kr\.?|baht|DH\b|euros|Fr\.))/gi;
+  /(?:(€|£|NT\$|R\$|\$|฿|¥|￥|₩|₹|₱|₫|(?<![A-Za-z])(?:CHF|EUR|USD|CAD|AUD|NZD|GBP|SEK|NOK|DKK|ZAR|JPY|KRW|MXN|AED|DHS|MAD|THB|MUR|CZK|PLN|HUF|CNY|RMB|INR|IDR|MYR|PHP|VND|VNĐ|TWD|BRL|ARS|CLP|Rp\.?|Rs\.?|RM|kr\.?|R))\s?(\d{1,3}(?:,\d{3}){1,2}|\d{1,8}(?:[.,]\d{1,2}|[.,][-–—])?))|(?:(\d{1,3}(?:,\d{3}){1,2}|\d{1,8}(?:[.,]\d{1,2}|[.,][-–—])?)\s?(€|£|NT\$|R\$|\$|฿|¥|￥|円|元|₩|원|₹|₱|₫|(?:CHF|EUR|USD|CAD|AUD|NZD|GBP|SEK|NOK|DKK|ZAR|JPY|KRW|MXN|AED|DHS|MAD|THB|MUR|CZK|PLN|HUF|CNY|RMB|INR|IDR|MYR|PHP|VND|VNĐ|TWD|BRL|ARS|CLP|Kč|zł|Ft|kr\.?|baht|DH|euros|Fr\.|đ)(?![A-Za-z])))/gi;
 
 /**
- * Extraction structurée des tableaux HTML de green fees (`<table>`).
- * Associe chaque cellule à l'en-tête de sa colonne ET au libellé de sa ligne (ex. « Monday to Friday — Visitor (Summer) : £75 »),
- * éliminant proprement les colonnes « Member Guest / County Card / Junior / Mitglieder ».
- */
-/**
- * Regroupe les milliers écrits avec une espace ou un point devant une devise à gros montants
- * (« 1 500 Kč », « 12.000 Ft », « 1 200 kr », « 15 000 円 ») : sinon seul « 500 » serait lu.
+ * Normalise les formats numériques locaux avant extraction :
+ * - coréen « 18만원 » / « 23.5만원 » → « 180000 KRW » / « 235000 KRW » ;
+ * - milliers séparés par une espace ou un point devant une devise suffixe (« 1 500 Kč », « 2.500.000 ₫ », « 15 000 円 »)
+ *   ou après une devise préfixe (« Rp 1.500.000 », « R$ 1.200 », « $ 85.000 », « ₹ 12.500 »).
  */
 export function joinThousands(text: string): string {
-  return text.replace(/(?<![\d.,])(\d{1,3})(?:[ \u00a0\u202f.](\d{3}))(?:[ \u00a0\u202f.](\d{3}))?(?=(?:,-|,00)?\s?(?:Kč|CZK|zł|PLN|Ft\b|HUF|kr\b|kr\.|SEK|NOK|DKK|円|원|JPY|KRW))/g, (_, a, b, c) => `${a}${b}${c ?? ''}`);
+  return text
+    .replace(/(?<![\d.,])(\d{1,3}(?:[.,]\d)?)\s*만\s*원/g, (_, n: string) => `${Math.round(Number(n.replace(',', '.')) * 10000)} KRW`)
+    .replace(
+      /(?<![\d.,])(\d{1,3})(?:[ \u00a0\u202f.](\d{3}))(?:[ \u00a0\u202f.](\d{3}))?(?=(?:,-|,00)?\s?(?:Kč|CZK|zł|PLN|Ft\b|HUF|kr\b|kr\.|SEK|NOK|DKK|円|元|원|JPY|KRW|CNY|RMB|INR|₹|IDR|VND|VNĐ|₫|đ(?![A-Za-z])|PHP|₱|TWD|MYR|BRL|ARS|CLP))/g,
+      (_, a, b, c) => `${a}${b}${c ?? ''}`,
+    )
+    .replace(
+      /((?<![A-Za-z])(?:Rp\.?|IDR|VND|VNĐ|INR|Rs\.?|CLP|ARS|BRL|TWD|KRW|CNY|RMB)|R\$|NT\$|₹|₩)\s?(\d{1,3})(?:[ \u00a0\u202f.](\d{3}))(?:[ \u00a0\u202f.](\d{3}))?(?!\d)/gi,
+      (_, cur, a, b, c) => `${cur} ${a}${b}${c ?? ''}`,
+    )
+    .replace(/(\$\s?)(\d{1,3})\.(\d{3})(?:\.(\d{3}))?(?!\d)/g, (_, cur, a, b, c) => `${cur}${a}${b}${c ?? ''}`);
 }
 
 export function extractTablePrices(rawHtml: string, sourceUrl: string, countryHint?: string | null): PriceFinding[] {
   const html = joinThousands(rawHtml);
   const out: PriceFinding[] = [];
   const BAD_TABLE = /(membership|subscription|annual\s+fee|cotisation|mitgliedschaft|society\s+pack|societies|buggy\s+hire|trolley|pro\s*shop|restaurant|dining|wine\s+list|menu\b|wedding|function\s+room|handicap\s+table|slope\s+rating|course\s+rating|scorecard|par\s+and\s+yardage)/i;
-  const GF_TABLE_HINT = /(green\s?-?fee|visitor|visiteur|gäste|gaeste|gasten|tarif|preis|pris|cen[íi]k|hinnasto|18[\s-]*(?:holes?|trous?|loch|buche|hål|hull|jamek|hoyos|buracos)|9[\s-]*(?:holes?|trous?|loch|buche|hål|hull|jamek|hoyos|buracos)|twilight|weekday|weekend|ビジター|プレー料金|料金|그린피)/i;
+  const GF_TABLE_HINT = /(green\s?-?fee|visitor|visiteur|gäste|gaeste|gasten|tarif|preis|pris|cen[íi]k|hinnasto|18[\s-]*(?:holes?|trous?|loch|buche|hål|hull|jamek|hoyos|buracos)|9[\s-]*(?:holes?|trous?|loch|buche|hål|hull|jamek|hoyos|buracos)|twilight|weekday|weekend|ビジター|プレー料金|料金|그린피|果岭费|果嶺費|价格|harga|giá|bảng giá)/i;
 
   for (const tm of html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)) {
     const tableHtml = tm[1];
@@ -340,7 +392,7 @@ export function extractTablePrices(rawHtml: string, sourceUrl: string, countryHi
 
     // Devise explicite dans l'en-tête du tableau (ex. « Greenfee (€) ») pour les cellules numériques sans symbole
     let tableCur: Currency | null = null;
-    const curHintMatch = /\((€|£|\$|EUR|GBP|USD|CAD|AUD|NZD|CHF|SEK|NOK|DKK|kr|ZAR|JPY|円|KRW|원)\)|\bin\s+(EUR|GBP|USD|CAD|AUD|NZD|CHF|SEK|NOK|DKK|ZAR|JPY|KRW)\b/i.exec(tableHeaderText);
+    const curHintMatch = /\((€|£|\$|EUR|GBP|USD|CAD|AUD|NZD|CHF|SEK|NOK|DKK|kr|ZAR|JPY|円|KRW|원|CNY|RMB|元|INR|₹|IDR|Rp|MYR|RM|PHP|₱|VND|₫|TWD|NT\$|BRL|R\$|ARS|CLP|CZK|Kč|PLN|zł|HUF|Ft)\)|\bin\s+(EUR|GBP|USD|CAD|AUD|NZD|CHF|SEK|NOK|DKK|ZAR|JPY|KRW|CNY|INR|IDR|MYR|PHP|VND|TWD|BRL|ARS|CLP|CZK|PLN|HUF)\b/i.exec(tableHeaderText);
     if (curHintMatch) {
       const sym = (curHintMatch[1] ?? curHintMatch[2]).trim();
       tableCur = regionalCurrency(sym, sourceUrl, countryHint) ?? CURRENCY[sym.toLowerCase()] ?? null;
@@ -367,7 +419,7 @@ export function extractTablePrices(rawHtml: string, sourceUrl: string, countryHi
           const m = matches[0];
           const sym = m[1] ?? m[4];
           const regional = regionalCurrency(sym, sourceUrl, countryHint);
-          if (!regional && /^(?:dh|kr\.?|r)$/i.test(sym)) continue;
+          if (!regional && /^(?:dh|kr\.?|r|rs\.?|rm)$/i.test(sym)) continue;
           const cur = regional ?? CURRENCY[sym.toLowerCase()] ?? 'EUR';
           const amount = parseAmount(m[2] ?? m[3]);
           if (!inCurrencyRange(amount, cur)) continue;
@@ -386,9 +438,10 @@ export function extractTablePrices(rawHtml: string, sourceUrl: string, countryHi
             suggested,
           });
         } else if (matches.length === 0 && tableCur && isGfTable) {
-          const bare = /^\s*(\d{1,3},\d{3}|\d{2,5}(?:[.,]\d{1,2}|[.,][-–—])?)\s*$/.exec(cell);
+          const bare = /^\s*(\d{1,3}(?:[ ,.\u00a0\u202f]\d{3}){1,2}|\d{2,8}(?:[.,]\d{1,2}|[.,][-–—])?)\s*$/.exec(cell);
           if (!bare) continue;
-          const amount = parseAmount(bare[1]);
+          const bareRaw = /^\d{1,3}(?:[ ,.\u00a0\u202f]\d{3}){1,2}$/.test(bare[1]) ? bare[1].replace(/[ ,.\u00a0\u202f]/g, '') : bare[1];
+          const amount = parseAmount(bareRaw);
           if (!inCurrencyRange(amount, tableCur)) continue;
           const cls = classify(combinedLabel, tableHeaderText, combinedLabel);
           const category = cls.category === 'other' && !SPECIAL_RATE.test(combinedLabel.toLowerCase()) ? 'green_fee_18' : cls.category;
@@ -427,7 +480,7 @@ export function findPrices(rawText: string, sourceUrl: string, countryHint?: str
     const rawNum = m[2] ?? m[3];
     const sym = m[1] ?? m[4];
     const regional = regionalCurrency(sym, sourceUrl, countryHint);
-    if (!regional && /^(?:dh|kr\.?|r)$/i.test(sym)) continue;
+    if (!regional && /^(?:dh|kr\.?|r|rs\.?|rm)$/i.test(sym)) continue;
     const rawCur = regional ?? CURRENCY[sym.toLowerCase()] ?? 'EUR';
     const amount = parseAmount(rawNum);
     if (!inCurrencyRange(amount, rawCur)) continue;
@@ -437,7 +490,8 @@ export function findPrices(rawText: string, sourceUrl: string, countryHint?: str
     // Dans un tableau HTML (« <td>18 Holes</td><td>£65</td> » → « 18 Holes | £65 »), la cellule juste avant le prix est vide :
     // on remonte d'une cellule uniquement si le séparateur juste avant était « | » (jamais après un autre prix).
     const before = text.slice(Math.max(0, start - 300), start);
-    const sepRe = /\||\d+(?:[.,]\d+|[.,][-–—])?\s?(?:€|£|\$|CHF|EUR|USD|GBP|AED|DHS)|(?:€|£|\$|AED)\s?\d+/;
+    const sepRe =
+      /\||(?:\d{1,3}(?:,\d{3}){1,2}|\d+(?:[.,]\d+|[.,][-–—])?)\s?(?:€|£|NT\$|R\$|\$|฿|¥|￥|円|元|₩|원|₹|₱|₫|(?:CHF|EUR|USD|CAD|AUD|NZD|GBP|SEK|NOK|DKK|ZAR|JPY|KRW|MXN|AED|DHS|MAD|THB|MUR|CZK|PLN|HUF|CNY|RMB|INR|IDR|MYR|PHP|VND|VNĐ|TWD|BRL|ARS|CLP|Kč|zł|Ft|kr\.?|baht|DH|euros|Fr\.|đ)(?![A-Za-z]))|(?:€|£|NT\$|R\$|\$|฿|¥|￥|₩|₹|₱|₫|(?<![A-Za-z])(?:CHF|EUR|USD|CAD|AUD|NZD|GBP|SEK|NOK|DKK|ZAR|JPY|KRW|MXN|AED|DHS|MAD|THB|MUR|CZK|PLN|HUF|CNY|RMB|INR|IDR|MYR|PHP|VND|VNĐ|TWD|BRL|ARS|CLP|Rp\.?|Rs\.?|RM|kr\.?|R))\s?\d+/i;
     const segs = before.split(sepRe);
     let seg = (segs[segs.length - 1] ?? '').trim();
     let prevSeg = (segs[segs.length - 2] ?? '').slice(-80);

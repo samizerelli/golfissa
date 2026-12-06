@@ -154,3 +154,95 @@ test('relevé automatique : âges, voiturettes, cartes de réduction et clients 
     assert.ok(isDoubtfulGreenFeeLabel(l), l);
   for (const l of ['18 Holes Weekdays', 'Green Fee 18 hoyos — Laborable', '18 trous public', 'Visitor after 4pm — Weekday']) assert.ok(!isDoubtfulGreenFeeLabel(l), l);
 });
+
+test('tarifs mondiaux : 10 nouvelles devises, formats coréen/chinois/Asie du Sud-Est et garde-fous d’ambiguïté', async () => {
+  const { isPlausiblePrice } = await import('../lib/priceBounds.ts');
+  const { CURRENCIES } = await import('../../shared/types.ts');
+  for (const c of ['CNY', 'INR', 'IDR', 'MYR', 'PHP', 'VND', 'TWD', 'BRL', 'ARS', 'CLP'] as const) {
+    assert.ok((CURRENCIES as readonly string[]).includes(c), c);
+  }
+  assert.equal(isPlausiblePrice(880, 'CNY'), true);
+  assert.equal(isPlausiblePrice(1500000, 'IDR'), true);
+  assert.equal(isPlausiblePrice(2500000, 'VND'), true);
+  assert.equal(isPlausiblePrice(20, 'CNY'), false);
+
+  // Corée du Sud : 만원 (×10 000 KRW), semaine vs week-end (sans | entre les deux), membre exclu
+  const kr = findPrices('주중 그린피 18만원 주말 그린피 23.5만원 | 회원 그린피 12만원', 'https://example-cc.co.kr/fee', 'KR');
+  const krSug = kr.filter((x) => x.suggested);
+  assert.deepEqual(
+    krSug.map((x) => [x.category, x.dayType, x.amount, x.currency]),
+    [
+      ['green_fee_18', 'weekday', 180000, 'KRW'],
+      ['green_fee_18', 'weekend', 235000, 'KRW'],
+    ],
+  );
+  assert.equal(kr.find((x) => x.amount === 120000)?.suggested, false);
+
+  // Chine : ¥ → CNY sur .cn / CN, RMB explicite, 会员 exclu
+  const cn = findPrices('周中 果岭费 ¥880 | 周末 果岭费 RMB 1,280 | 会员 果岭费 ¥450', 'https://missionhills.cn/rates', 'CN');
+  assert.deepEqual(
+    cn.filter((x) => x.suggested).map((x) => [x.dayType, x.amount, x.currency]),
+    [
+      ['weekday', 880, 'CNY'],
+      ['weekend', 1280, 'CNY'],
+    ],
+  );
+  assert.equal(cn.find((x) => x.amount === 450)?.suggested, false);
+
+  // Inde vs Maurice : ₹ explicite, Rs. résolu par pays/TLD et jamais capturé dans un mot (« Visitors 500 »)
+  const ind = findPrices('Visitor Green Fee 18 Holes | ₹ 5,500 | Weekday 18 Holes | Rs. 4,000 | Visitors 500', 'https://delhigolf.in/rates', 'IN').filter((x) => x.suggested);
+  assert.deepEqual(
+    ind.map((x) => [x.amount, x.currency]),
+    [
+      [5500, 'INR'],
+      [4000, 'INR'],
+    ],
+  );
+  const mu = findPrices('Visitor Green Fee 18 Holes | Rs. 3,500', 'https://heritagegolfclub.mu/rates', 'MU').filter((x) => x.suggested);
+  assert.deepEqual(mu.map((x) => [x.amount, x.currency]), [[3500, 'MUR']]);
+  assert.equal(findPrices('Visitor Green Fee 18 Holes | Rs. 4,000', 'https://generic.com/rates').length, 0);
+
+  // Indonésie (Rp 1.500.000) & Vietnam (2.500.000 ₫ / 3.200.000đ) & tableau HTML sans symbole par cellule
+  const id = findPrices('Visitor Green Fee 18 Holes Hari Kerja Rp 1.500.000 Akhir Pekan 18 Holes Rp 2.200.000', 'https://bali-golf.co.id/rates', 'ID').filter((x) => x.suggested);
+  assert.deepEqual(
+    id.map((x) => [x.dayType, x.amount, x.currency]),
+    [
+      ['weekday', 1500000, 'IDR'],
+      ['weekend', 2200000, 'IDR'],
+    ],
+  );
+  const vn = findPrices('Green Fee 18 Holes Ngày thường 2.500.000 ₫ | Cuối tuần 18 Holes 3.200.000đ', 'https://dananggolf.vn/rates', 'VN').filter((x) => x.suggested);
+  assert.deepEqual(
+    vn.map((x) => [x.dayType, x.amount, x.currency]),
+    [
+      ['weekday', 2500000, 'VND'],
+      ['weekend', 3200000, 'VND'],
+    ],
+  );
+  const idTable = extractTablePrices(
+    '<h2>Green Fee (IDR)</h2><table><tr><th>Type</th><th>Weekday</th></tr><tr><td>Visitor 18 Holes</td><td>1.650.000</td></tr></table>',
+    'https://jakarta-golf.co.id/rates',
+    'ID',
+  ).filter((x) => x.suggested);
+  assert.deepEqual(idTable.map((x) => [x.amount, x.currency]), [[1650000, 'IDR']]);
+
+  // Malaisie (RM uniquement sur .my / MY), Philippines, Taïwan, Brésil, Argentine, Chili
+  const my = findPrices('Visitor Green Fee 18 Holes | RM 350 | Platform 400', 'https://klgcc.com.my/rates', 'MY').filter((x) => x.suggested);
+  assert.deepEqual(my.map((x) => [x.amount, x.currency]), [[350, 'MYR']]);
+  assert.equal(findPrices('Visitor Green Fee 18 Holes | RM 350', 'https://generic.com/rates').length, 0);
+
+  const ph = findPrices('Visitor Green Fee 18 Holes | ₱3,500', 'https://manilagolf.ph/rates', 'PH').filter((x) => x.suggested);
+  assert.deepEqual(ph.map((x) => [x.amount, x.currency]), [[3500, 'PHP']]);
+
+  const tw = findPrices('Visitor Green Fee 18 Holes | NT$ 3,200', 'https://taipei-golf.tw/rates', 'TW').filter((x) => x.suggested);
+  assert.deepEqual(tw.map((x) => [x.amount, x.currency]), [[3200, 'TWD']]);
+
+  const br = findPrices('Green Fee 18 buracos | R$ 1.200,00', 'https://saopaulogolf.com.br/tarifas', 'BR').filter((x) => x.suggested);
+  assert.deepEqual(br.map((x) => [x.amount, x.currency]), [[1200, 'BRL']]);
+
+  const ar = findPrices('Green Fee 18 hoyos | $ 85.000 | 18 years 5000', 'https://buenosairesgolf.com.ar/tarifas', 'AR').filter((x) => x.suggested);
+  assert.deepEqual(ar.map((x) => [x.amount, x.currency]), [[85000, 'ARS']]);
+
+  const cl = findPrices('Green Fee 18 hoyos | $ 65.000', 'https://santiagogolf.cl/tarifas', 'CL').filter((x) => x.suggested);
+  assert.deepEqual(cl.map((x) => [x.amount, x.currency]), [[65000, 'CLP']]);
+});

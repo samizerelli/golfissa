@@ -26,6 +26,16 @@ export const MAX_PRICE_BY_CURRENCY: Record<Currency, number> = {
   CZK: 25000,
   PLN: 4000,
   HUF: 400000,
+  CNY: 10000,
+  INR: 100000,
+  IDR: 20000000,
+  MYR: 5000,
+  PHP: 60000,
+  VND: 30000000,
+  TWD: 35000,
+  BRL: 8000,
+  ARS: 2000000,
+  CLP: 1500000,
 };
 
 /** Plancher minimal pour un green fee (9 ou 18 trous), par devise. */
@@ -51,6 +61,16 @@ export const MIN_GREEN_FEE_BY_CURRENCY: Record<Currency, number> = {
   CZK: 200,
   PLN: 40,
   HUF: 3000,
+  CNY: 100,
+  INR: 300,
+  IDR: 100000,
+  MYR: 25,
+  PHP: 300,
+  VND: 200000,
+  TWD: 300,
+  BRL: 30,
+  ARS: 5000,
+  CLP: 5000,
 };
 
 export function isPlausiblePrice(amount: number, currency: Currency, category: PriceCategory = 'green_fee_18'): boolean {

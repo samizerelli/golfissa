@@ -455,7 +455,27 @@ export interface AdminBookingStats {
 
 export type StatsPeriod = '1' | '7' | '30' | '90' | 'all';
 export type StatsPlatform = 'all' | 'web' | 'ios' | 'android';
-export type SeriesMetric = 'iosInstalls' | 'androidInstalls' | 'webVisitors' | 'accounts' | 'sessions' | 'events' | 'searches' | 'golfClicks' | 'bookings';
+export type SeriesMetric =
+  | 'iosInstalls'
+  | 'androidInstalls'
+  | 'webVisitors'
+  | 'accounts'
+  | 'sessions'
+  | 'events'
+  | 'searches'
+  | 'golfClicks'
+  | 'bookings'
+  | 'newVisitors'
+  | 'returningVisitors';
+/** Nouveaux et fidèles sur la période (appareils anonymes, propriétaire exclu) */
+export interface AdminLoyalty {
+  active: number;
+  newCount: number;
+  returningCount: number;
+  newReturned: number;
+  allTime: boolean;
+  visits: { label: string; count: number }[];
+}
 /** Nombre de jours affichés (null = depuis le début) */
 export type SeriesRange = '7' | '30' | '90' | '180' | '365' | 'all';
 export interface AdminSeries {
@@ -812,6 +832,8 @@ export const api = {
       request<{ valid: boolean }>('/admin/validate-hours', { method: 'POST', body: JSON.stringify({ value }) }),
     series: (metric: SeriesMetric, range: SeriesRange, platform: StatsPlatform = 'all') =>
       request<AdminSeries>(`/admin/stats/series?${q({ metric, ...(range !== 'all' ? { days: range } : {}), ...(platform !== 'all' ? { platform } : {}) })}`),
+    loyalty: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
+      request<AdminLoyalty>(`/admin/stats/loyalty?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`),
     analyticsOverview: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
       request<AdminAnalyticsOverview>(`/admin/stats/overview?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`),
     activityCsvUrl: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>

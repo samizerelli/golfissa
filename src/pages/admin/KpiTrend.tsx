@@ -16,6 +16,8 @@ export const TREND_TITLES: Record<SeriesMetric, string> = {
   searches: 'Recherches golfs',
   golfClicks: 'Clics sur les clubs',
   bookings: 'Réservations confirmées',
+  newVisitors: 'Nouveaux visiteurs',
+  returningVisitors: 'Visiteurs revenus',
 };
 
 const RANGES: { value: SeriesRange; label: string }[] = [

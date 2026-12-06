@@ -940,7 +940,7 @@ adminRouter.get('/stats/overview', async (req, res) => {
  * Quotidiens (sessions, actions, recherches, clics, réservations) : valeur de chaque jour.
  * Appareils du propriétaire exclus comme partout ; jours sans activité renvoyés à 0.
  */
-const SERIES_METRICS = ['iosInstalls', 'androidInstalls', 'webVisitors', 'accounts', 'sessions', 'events', 'searches', 'golfClicks', 'bookings'] as const;
+const SERIES_METRICS = ['iosInstalls', 'androidInstalls', 'webVisitors', 'accounts', 'sessions', 'events', 'searches', 'golfClicks', 'bookings', 'newVisitors', 'returningVisitors'] as const;
 type SeriesMetric = (typeof SERIES_METRICS)[number];
 const GOLF_CLICK_TYPES = `('golf_view','golf_map_click','golf_book_click','golf_website_click','golf_call_click','golf_directions_click','golf_share','golf_favorite')`;
 
@@ -965,6 +965,20 @@ adminRouter.get('/stats/series', async (req, res) => {
     rows = await db.all(`SELECT ${dayExpr('i.first_seen_at')} AS day, COUNT(*)::int AS value FROM analytics_installs i ${f.where} GROUP BY day ORDER BY day`, ...f.args);
   } else if (metric === 'accounts') {
     rows = await db.all(`SELECT ${dayExpr('created_at')} AS day, COUNT(*)::int AS value FROM users GROUP BY day ORDER BY day`);
+  } else if (metric === 'newVisitors') {
+    // Appareils venus pour la première fois ce jour-là (site + apps, ou la plateforme choisie)
+    const f = buildFilter('i', sinceIso, platform, 'first_seen_at');
+    rows = await db.all(`SELECT ${dayExpr('i.first_seen_at')} AS day, COUNT(*)::int AS value FROM analytics_installs i ${f.where} GROUP BY day ORDER BY day`, ...f.args);
+  } else if (metric === 'returningVisitors') {
+    // Appareils actifs ce jour-là et déjà venus un jour précédent
+    const f = buildFilter('e', sinceIso, platform);
+    rows = await db.all(
+      `SELECT ${dayExpr('e.created_at')} AS day, COUNT(DISTINCT e.install_id)::int AS value
+       FROM analytics_events e JOIN analytics_installs i ON i.install_id = e.install_id
+       ${f.where ? `${f.where} AND` : 'WHERE'} ${dayExpr('i.first_seen_at')} < ${dayExpr('e.created_at')}
+       GROUP BY day ORDER BY day`,
+      ...f.args,
+    );
   } else if (metric === 'bookings') {
     const f = buildFilter('b', sinceIso, platform);
     rows = await db.all(
@@ -1009,6 +1023,47 @@ adminRouter.get('/stats/series', async (req, res) => {
     }
   }
   res.set('Cache-Control', 'no-store').json({ metric, kind: cumulative ? 'cumulative' : 'daily', base: cumulative ? base : 0, points });
+});
+
+/**
+ * Nouveaux et fidèles : parmi les appareils venus sur la période, ceux venus pour la première fois et ceux qui reviennent,
+ * leur nombre total de visites (sessions depuis la première venue) et la part des nouveaux déjà revenus.
+ * Appareils du propriétaire exclus ; un appareil = un navigateur ou une app installée (anonyme).
+ */
+adminRouter.get('/stats/loyalty', async (req, res) => {
+  const since = statsSince(req.query.days);
+  const platform = statsPlatform(req.query.platform);
+  const evF = buildFilter('e', since, platform);
+  const isNew = since ? 'i.first_seen_at >= ?' : 'TRUE';
+  const newArgs = since ? [since, since] : [];
+  const r = await db.get<{ active: number; newCount: number; newReturned: number; v1: number; v2: number; v4: number; v10: number }>(
+    `SELECT COUNT(*)::int AS active,
+            COALESCE(SUM(CASE WHEN ${isNew} THEN 1 ELSE 0 END), 0)::int AS "newCount",
+            COALESCE(SUM(CASE WHEN ${isNew} AND i.session_count >= 2 THEN 1 ELSE 0 END), 0)::int AS "newReturned",
+            COALESCE(SUM(CASE WHEN i.session_count <= 1 THEN 1 ELSE 0 END), 0)::int AS v1,
+            COALESCE(SUM(CASE WHEN i.session_count BETWEEN 2 AND 3 THEN 1 ELSE 0 END), 0)::int AS v2,
+            COALESCE(SUM(CASE WHEN i.session_count BETWEEN 4 AND 9 THEN 1 ELSE 0 END), 0)::int AS v4,
+            COALESCE(SUM(CASE WHEN i.session_count >= 10 THEN 1 ELSE 0 END), 0)::int AS v10
+     FROM analytics_installs i
+     WHERE i.install_id IN (SELECT e.install_id FROM analytics_events e ${evF.where})`,
+    ...newArgs,
+    ...evF.args,
+  );
+  const active = r?.active ?? 0;
+  const newCount = r?.newCount ?? 0;
+  res.set('Cache-Control', 'no-store').json({
+    active,
+    newCount,
+    returningCount: active - newCount,
+    newReturned: r?.newReturned ?? 0,
+    allTime: !since,
+    visits: [
+      { label: '1 visite', count: r?.v1 ?? 0 },
+      { label: '2 à 3 visites', count: r?.v2 ?? 0 },
+      { label: '4 à 9 visites', count: r?.v4 ?? 0 },
+      { label: '10 visites et plus', count: r?.v10 ?? 0 },
+    ],
+  });
 });
 
 adminRouter.get('/stats/events.csv', async (req, res) => {

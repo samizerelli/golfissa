@@ -131,6 +131,22 @@ test('analytique propriétaire : ingestion Web + iOS, géoloc Netlify, stats adm
   assert.equal(ios.points.at(-1)?.value, iosOv.kpis.iosInstalls);
   assert.equal((await fetch(`${base}/admin/stats/series?metric=hack`, { headers: { Cookie: cookie } })).status, 400);
   assert.equal((await fetch(`${base}/admin/stats/series?metric=sessions`)).status, 401);
+
+  // Nouveaux et fidèles : les deux appareils du test sont nouveaux, et la répartition par visites couvre tous les actifs
+  const loyal = (await (await fetch(`${base}/admin/stats/loyalty?days=30`, { headers: { Cookie: cookie } })).json()) as {
+    active: number;
+    newCount: number;
+    returningCount: number;
+    visits: { count: number }[];
+  };
+  assert.ok(loyal.active >= 2);
+  assert.equal(loyal.newCount + loyal.returningCount, loyal.active);
+  assert.equal(loyal.visits.reduce((t, v) => t + v.count, 0), loyal.active);
+  const nv = (await (await fetch(`${base}/admin/stats/series?metric=newVisitors&days=7`, { headers: { Cookie: cookie } })).json()) as Series;
+  assert.equal(nv.kind, 'daily');
+  assert.ok((nv.points.at(-1)?.value ?? 0) >= 2);
+  assert.equal((await fetch(`${base}/admin/stats/series?metric=returningVisitors&days=7`, { headers: { Cookie: cookie } })).status, 200);
+  assert.equal((await fetch(`${base}/admin/stats/loyalty`)).status, 401);
 });
 
 test('mesure d’audience anonyme : jamais de coordonnées de recherche ni de lien avec un compte', async () => {

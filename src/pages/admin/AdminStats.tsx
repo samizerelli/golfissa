@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Badge, cx, Notice } from '../../components/ui';
 import { AdminCoverage, type CoverageView } from './AdminCoverage';
 import { KpiTrend } from './KpiTrend';
+import { Loyalty } from './Loyalty';
 import { OwnerDevices } from './OwnerDevices';
 import './dashboard.css';
 import { api, type SeriesMetric, type StatsPeriod, type StatsPlatform } from '../../lib/api';
@@ -402,6 +403,7 @@ export function AdminStats() {
                   )}
                 </section>
               )}
+              <Loyalty days={days} platform={platform} trend={trend} onTrend={(m) => setTrend((cur) => (cur === m ? null : m))} />
             </div>
             <div className="min-w-0 space-y-2">
               <section className="glass glass-rounded space-y-3 p-5">
@@ -518,6 +520,9 @@ export function AdminStats() {
               ['Recherches golfs', 'fois où un visiteur a cherché des golfs autour d’une ville, d’une adresse ou de sa position. C’est une partie des « Actions ».'],
               ['Clics sur les clubs', 'gestes sur un golf en particulier : ouvrir sa fiche, toucher son point sur la carte, Réserver, site du club, appeler, itinéraire, partager, favori. « Fiches détaillées vues » = fiches ouvertes seulement.'],
               ['Réservations', 'confirmées / tentatives sur la période (détail dans l’onglet Réservations).'],
+              ['Nouveaux / Revenus', 'parmi les appareils venus sur la période : venus pour la première fois sur la période, ou déjà venus avant. Avec « Tout », tous comptent comme nouveaux. Cliquez pour voir la courbe jour par jour.'],
+              ['Taux de retour', 'part des nouveaux visiteurs de la période qui sont déjà revenus au moins une fois.'],
+              ['1 visite, 2 à 3…', 'nombre total de visites (sessions) depuis la première venue, pour les visiteurs de la période : mesure la fidélité. Un même visiteur qui change de navigateur ou efface ses cookies compte comme nouveau.'],
               ['Tableau « Jour par jour »', 'Nouv. app/web : nouveaux appareils ce jour-là ; Actifs : appareils venus ; Clics clubs : comme « Clics sur les clubs » ; Résas : confirmées / tentatives ; Total évt : comme « Actions des visiteurs ».'],
               ['Sessions et actions', 'comptées sur la période choisie en haut (24 h, 7 j, 30 j, 90 j, Tout). Tout est anonyme et vos propres appareils sont retirés.'],
             ]}

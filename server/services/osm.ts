@@ -77,7 +77,7 @@ function photoFromTags(t: Record<string, string>) {
 
 const NON_GOLF_SPORT = /\b(footgolf|foot_golf|disc_golf|discgolf|swingolf|miniature_golf|minigolf)\b/i;
 const NON_GOLF_NAME =
-  /\b(foot[- ]?golf|mini[- ]?golf|disc[- ]?golf|swin[- ]?golf|indoor\s+golf|screen\s+golf|golf\s+simulator|simulateur|driving\s+range|range\s+golf|golf\s+lessons|golf\s+academy|pitch\s*&\s*putt|pitch\s+and\s+putt|practice|golfers24|topgolf|x-golf|five\s+iron\s+golf|trackman|yeonseubjang|seukeuringolpeu)\b|^\s*driving\b|インドアゴルフ|パークゴルフ|練習場|打ちっぱなし|スクリーンゴルフ|스크린골프|연습장/i;
+  /\b(foot[- ]?golf|mini[- ]?golf|disc[- ]?golf|swin[- ]?golf|indoor\s+golf|screen\s+golf|golf\s+simulator|simulateur|driving\s+range|range\s+golf|golf\s+lessons|golf\s+academy|pitch\s*&\s*putt|pitch\s+and\s+putt|practice|golfers24|topgolf|x-golf|five\s+iron\s+golf|trackman|yeonseubjang|seukeuringolpeu)\b|^\s*driving\b|インドアゴルフ|パークゴルフ|グラウンドゴルフ|ターゲットバードゴルフ|マレットゴルフ|練習場|打ちっぱなし|スクリーンゴルフ|스크린골프|연습장/i;
 
 /** Nom écrit en caractères latins (lisible partout dans le monde) : lettres latines et aucune lettre d'un autre alphabet. */
 export const isLatin = (s: string | null | undefined): s is string =>

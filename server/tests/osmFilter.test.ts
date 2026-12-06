@@ -74,6 +74,9 @@ test('noms en caractères latins : name:en préféré au nom local non latin, pr
   assert.equal(latinName({ name: '神戸ゴルフ倶楽部', 'name:ja-Latn': 'Kobe Golf Club' }), 'Kobe Golf Club');
   assert.equal(latinName({ name: '西那須野カントリー倶楽部', 'name:ja_rm': 'Nishinasuno Country Club' }), 'Nishinasuno Country Club');
   assert.equal(isNonGolfVenue({ leisure: 'golf_course', name: '札幌パークゴルフ場' }), true);
+  assert.equal(isNonGolfVenue({ leisure: 'golf_course', name: '浜坂多目的公園グラウンドゴルフ場' }), true);
+  assert.equal(isNonGolfVenue({ leisure: 'golf_course', name: '長野マレットゴルフ場' }), true);
+  assert.equal(isNonGolfVenue({ leisure: 'golf_course', name: 'ターゲットバードゴルフ場' }), true);
   assert.equal(isNonGolfVenue({ leisure: 'golf_course', name: 'Deer Park Golf Club' }), false);
 });
 

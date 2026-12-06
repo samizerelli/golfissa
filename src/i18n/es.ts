@@ -164,7 +164,7 @@ export const es: Dict = {
   's2.fullSlot': 'Completo',
   'status.full': 'Completo',
   'status.fullHint': 'Prueba otro horario',
-  'status.fullDetail': 'Completo en esta franja: cambia de hora o de día para reservar.',
+  'status.fullDetail': 'Esta franja está completa, cambia de hora y/o de día',
   'status.fullOffers': 'Precios orientativos, para reservar otra hora u otro día:',
   'status.nextSlot': 'Libre desde {t}',
   'status.noOnline': 'Sin reserva online',

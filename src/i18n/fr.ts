@@ -162,7 +162,7 @@ export const fr = {
   's2.fullSlot': 'Complet',
   'status.full': 'Complet',
   'status.fullHint': 'Essayez un autre créneau',
-  'status.fullDetail': 'Complet sur ce créneau : changez d’horaire ou de jour pour réserver.',
+  'status.fullDetail': 'Ce créneau est complet, changez d’horaire et/ou de jour',
   'status.fullOffers': 'Prix indicatifs, pour réserver un autre horaire ou un autre jour :',
   'status.nextSlot': 'Libre dès {t}',
   'status.noOnline': 'Pas de résa en ligne',

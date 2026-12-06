@@ -100,8 +100,9 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
       </div>
       {liveAvail?.status === 'full' && (
         <p className="inline-flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted">
-          <CalendarClock className="size-4 shrink-0" aria-hidden />
-          <span>{t('status.fullDetail')}</span>
+          {/* Complet sur le créneau : en rouge pour qu'on le voie tout de suite */}
+          <CalendarClock className="size-4 shrink-0 text-red-600 dark:text-red-400" aria-hidden />
+          <span className="text-red-600 dark:text-red-400">{t('status.fullDetail')}</span>
           {liveAvail.nextSlot && (
             <span className="rounded-full bg-fairway-500/12 px-2 py-0.5 font-semibold text-fairway-700 tabular-nums dark:text-fairway-300">
               {t('status.nextSlot', { t: liveAvail.nextSlot })}

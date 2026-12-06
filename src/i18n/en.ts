@@ -164,7 +164,7 @@ export const en: Dict = {
   's2.fullSlot': 'Full',
   'status.full': 'Full',
   'status.fullHint': 'Try another time',
-  'status.fullDetail': 'Fully booked for this slot: change the time or the day to book.',
+  'status.fullDetail': 'This slot is fully booked, change time and/or day',
   'status.fullOffers': 'Indicative prices, to book another time or day:',
   'status.nextSlot': 'Free from {t}',
   'status.noOnline': 'No online booking',

@@ -7,7 +7,7 @@
  */
 import crypto from 'node:crypto';
 import { db } from '../../server/db/index.ts';
-import { importWorldBatch, loadWorldDataset, WORLD_DATA_VERSION, worldSummary } from '../../server/db/worldGolfs.ts';
+import { importWorldBatch, loadWorldDataset, pruneWorldGolfs, WORLD_DATA_VERSION, worldSummary } from '../../server/db/worldGolfs.ts';
 
 function internalKey(): string | null {
   const secret = process.env.ADMIN_SESSION_SECRET || process.env.AUTH_SECRET || '';
@@ -40,6 +40,8 @@ export default async (req: Request) => {
   for (let i = 0; i < all.length; i += BATCH) {
     await importWorldBatch(all.slice(i, i + BATCH));
   }
+  const removed = await pruneWorldGolfs(all);
+  if (removed) console.log(`🌍 ${removed} fiches retirées du répertoire (plus dans le fichier)`);
   await db.run(
     'INSERT INTO api_cache (key, value, expires_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at',
     'world:version',

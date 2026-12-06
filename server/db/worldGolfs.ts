@@ -15,7 +15,7 @@ import { parseOsmId, type OsmGolf } from '../services/osm.ts';
 import { db } from './index.ts';
 
 /** Incrémenter à chaque mise à jour majeure de `server/data/world-golfs.ndjson.gz` pour déclencher la resynchro auto en production. */
-export const WORLD_DATA_VERSION = 'world-2026-12-06-v19';
+export const WORLD_DATA_VERSION = 'world-2026-12-06-v20';
 
 export interface WorldGolfRecord {
   id: string;
@@ -200,6 +200,24 @@ export async function searchGolfsByName(query: string, lang = 'fr', limit = 4): 
   for (const r of curated) add(r.name, r.lat, r.lon, [r.address]);
   for (const r of world) add(r.name, r.lat, r.lon, [r.address, regionName(r.country, lang)]);
   return out;
+}
+
+/**
+ * Retire de la base les fiches mondiales qui ne sont plus dans le répertoire (ex. park golf, non-golfs retirés) :
+ * l'import ne fait qu'ajouter / mettre à jour. Garde-fou : rien n'est supprimé si le répertoire chargé paraît incomplet.
+ */
+export async function pruneWorldGolfs(records: WorldGolfRecord[]): Promise<number> {
+  if (records.length < 20_000) return 0;
+  const keep = new Set(records.map((r) => r.id));
+  const rows = await db.all<{ id: string }>('SELECT id FROM world_golfs');
+  const gone = rows.map((r) => r.id).filter((id) => !keep.has(id));
+  if (gone.length > records.length * 0.05) return 0; // plus de 5 % d'écart : on ne touche à rien
+  const CHUNK = 300;
+  for (let i = 0; i < gone.length; i += CHUNK) {
+    const slice = gone.slice(i, i + CHUNK);
+    await db.run(`DELETE FROM world_golfs WHERE id IN (${slice.map(() => '?').join(',')})`, ...slice);
+  }
+  return gone.length;
 }
 
 /** Importe un lot de fiches mondiales en base (upsert idempotent par tranches de 300 lignes). */

@@ -174,7 +174,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
       case 'live':
         return r.live;
       case 'coverage':
-        return known(r) ? r.withPrice / known(r) : -1;
+        return contactable(r) ? r.golfs / contactable(r) : -1;
     }
   };
   // « Autres (hors zones suivies) » toujours en bas, avant le total
@@ -257,7 +257,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                     <SortHead col="withPrice" label="Avec tarif" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
                     <SortHead col="bookingLink" label="Réservables en ligne" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
                     <SortHead col="live" label="Tarif en direct" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
-                    <SortHead col="coverage" label="% de la région avec tarif" sort={sort} onSort={toggleSort} className="py-1.5 pl-2" />
+                    <SortHead col="coverage" label="% réservables ou avec tarif sur joignables" sort={sort} onSort={toggleSort} className="py-1.5 pl-2" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line tabular-nums">
@@ -272,8 +272,8 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                       <Cell n={r.withPrice} d={known(r)} />
                       <Cell n={r.bookingLink} d={known(r)} />
                       <Cell n={r.live} d={known(r)} strong={r.live > 0} />
-                      <td className={cx('py-2 pl-2 text-right font-semibold whitespace-nowrap', r.withPrice > 0 && 'text-fairway-700 dark:text-fairway-300')}>
-                        {pct(r.withPrice, known(r))}
+                      <td className={cx('py-2 pl-2 text-right font-semibold whitespace-nowrap', r.golfs > 0 && 'text-fairway-700 dark:text-fairway-300')}>
+                        {pct(r.golfs, contactable(r))}
                       </td>
                     </tr>
                   ))}
@@ -285,7 +285,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                     <Cell n={c.totals.withPrice} d={totalKnown} />
                     <Cell n={c.totals.bookingLink} d={totalKnown} />
                     <Cell n={c.totals.live} d={totalKnown} />
-                    <td className="py-2 pl-2 text-right">{pct(c.totals.withPrice, totalKnown)}</td>
+                    <td className="py-2 pl-2 text-right">{pct(c.totals.golfs, totalContactable)}</td>
                   </tr>
                 </tbody>
               </table>
@@ -300,8 +300,8 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
               </p>
               <p>
                 <strong>Réservables ou avec tarif</strong> : on a trouvé un lien de réservation en ligne ou un tarif. <strong>Avec tarif</strong> : un prix est affiché.{' '}
-                <strong>Tarif en direct</strong> : prix et créneaux du jour lus sur le moteur du club à chaque recherche. Les pourcentages sont calculés sur les golfs connus de la
-                région.
+                <strong>Tarif en direct</strong> : prix et créneaux du jour lus sur le moteur du club à chaque recherche. Les pourcentages entre parenthèses sont calculés sur les golfs connus de la
+                région. <strong>% réservables ou avec tarif sur joignables</strong> : parmi les golfs qu’on peut joindre, la part qu’on peut réserver en ligne ou dont on affiche un tarif.
               </p>
             </div>
           </section>
@@ -439,7 +439,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                   <th className="px-2 py-1.5 text-right">Réservables ou avec tarif</th>
                   <th className="px-2 py-1.5 text-right">Avec tarif</th>
                   <th className="px-2 py-1.5 text-right">Tarif en direct</th>
-                  <th className="py-1.5 pl-2 text-right">% du pays avec tarif</th>
+                  <th className="py-1.5 pl-2 text-right">% réservables ou avec tarif sur joignables</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line tabular-nums">
@@ -456,7 +456,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                       <td className="px-2 py-2 text-right font-semibold">{nf(row.golfs)}</td>
                       <td className="px-2 py-2 text-right">{nf(row.withPrice)}</td>
                       <td className={cx('px-2 py-2 text-right', row.live > 0 && 'font-semibold text-fairway-700 dark:text-fairway-300')}>{nf(row.live)}</td>
-                      <td className="py-2 pl-2 text-right whitespace-nowrap">{pct(row.withPrice, denom)}</td>
+                      <td className="py-2 pl-2 text-right whitespace-nowrap">{pct(row.golfs, row.contactable ?? 0)}</td>
                     </tr>
                   );
                 })}

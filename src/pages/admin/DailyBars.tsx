@@ -47,6 +47,8 @@ export function DailyBars({
   const x = (i: number) => padLeft + (n <= 1 ? innerW / 2 : (i / (n - 1)) * innerW);
   const bw = Math.max(2, Math.min(18, (innerW / Math.max(1, n)) * 0.7));
   const h = (v: number) => (v / max) * innerH;
+  // Barres rentrées aux deux bouts : la 1re ne déborde plus sur l'axe de gauche, la dernière reste dans le cadre
+  const barX = (i: number) => Math.min(Math.max(x(i) - bw / 2, padLeft), width - padRight - bw);
   const peak = values.indexOf(max);
   const shown = hover ?? peak;
 
@@ -79,7 +81,7 @@ export function DailyBars({
         v > 0 ? (
           <rect
             key={points[i].day}
-            x={x(i) - bw / 2}
+            x={barX(i)}
             y={H - bottom - h(v)}
             width={bw}
             height={h(v)}
@@ -91,9 +93,9 @@ export function DailyBars({
       )}
       {n > 0 && values[shown] > 0 && (
         <text
-          x={Math.min(Math.max(x(shown), padLeft + 12), width - padRight - 12)}
+          x={shown === 0 ? barX(0) : shown === n - 1 ? barX(n - 1) + bw : barX(shown) + bw / 2}
           y={Math.max(11, H - bottom - h(values[shown]) - 4)}
-          textAnchor="middle"
+          textAnchor={shown === 0 ? 'start' : shown === n - 1 ? 'end' : 'middle'}
           fontSize="11"
           fontWeight={600}
           fill="var(--ink)"

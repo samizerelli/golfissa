@@ -32,9 +32,9 @@ export function OwnerDevices() {
   const excludedCount = devices.filter((d) => d.excluded).length;
 
   return (
-    <section className="frost rounded-[20px] p-3">
+    <section className="frost rounded-[16px] px-3 py-1.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-2 text-sm">
+        <p className="flex items-center gap-2 text-xs">
           <EyeOff className="size-4 text-muted" aria-hidden />
           <span>
             <strong>Vos visites ne sont pas comptées.</strong>{' '}
@@ -43,9 +43,9 @@ export function OwnerDevices() {
             </span>
           </span>
         </p>
-        <Button size="sm" variant="secondary" onClick={() => setOpen((v) => !v)}>
+        <button type="button" className="frost inline-flex h-7 items-center rounded-full px-3 text-xs font-semibold text-ink hover:bg-card-2" onClick={() => setOpen((v) => !v)}>
           {open ? 'Fermer' : 'Mes appareils'}
-        </Button>
+        </button>
       </div>
       {open && (
         <div className="mt-3 space-y-2">

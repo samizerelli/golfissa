@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, BarChart3, CalendarClock, Download, Globe, LineChart, Map as MapIcon, MapPin, Plug, RefreshCw, Search, Smartphone, Ticket, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Badge, Button, buttonClass, cx, Notice } from '../../components/ui';
+import { Badge, cx, Notice } from '../../components/ui';
 import { AdminCoverage, type CoverageView } from './AdminCoverage';
 import { KpiTrend } from './KpiTrend';
 import { OwnerDevices } from './OwnerDevices';
@@ -106,15 +106,15 @@ function countryName(code: string): string {
 function Kpi({ label, value, sub, onClick, active }: { label: string; value: string | number; sub?: string; onClick?: () => void; active?: boolean }) {
   const body = (
     <>
-      <p className="flex items-center justify-between gap-2 text-[11px] font-semibold tracking-wide text-muted uppercase">
+      <p className="flex items-center justify-between gap-2 text-[10px] leading-tight font-semibold tracking-wide text-muted uppercase">
         {label}
         {onClick && <LineChart className={cx('size-3.5 shrink-0', active ? 'text-fairway-700 dark:text-fairway-300' : 'opacity-50')} aria-hidden />}
       </p>
-      <p className="mt-1 text-2xl font-bold tabular-nums">{value}</p>
-      {sub && <p className="mt-0.5 text-xs text-muted">{sub}</p>}
+      <p className="mt-0.5 text-xl leading-tight font-bold tabular-nums">{value}</p>
+      {sub && <p className="truncate text-[11px] text-muted" title={sub}>{sub}</p>}
     </>
   );
-  if (!onClick) return <div className="frost rounded-[20px] p-4">{body}</div>;
+  if (!onClick) return <div className="frost min-w-0 rounded-[16px] px-3 py-2.5">{body}</div>;
   // Carte cliquable : ouvre l'évolution du chiffre sous les cartes
   return (
     <button
@@ -122,7 +122,7 @@ function Kpi({ label, value, sub, onClick, active }: { label: string; value: str
       onClick={onClick}
       aria-pressed={!!active}
       className={cx(
-        'frost rounded-[20px] p-4 text-left transition-all hover:shadow-md active:scale-[0.99]',
+        'frost min-w-0 rounded-[16px] px-3 py-2.5 text-left transition-all hover:shadow-md active:scale-[0.99]',
         active && 'ring-2 ring-fairway-700 dark:ring-fairway-300',
       )}
     >
@@ -182,17 +182,16 @@ export function AdminStats() {
   const maxChannel = Math.max(1, ...(bk?.byChannel.map((c) => c.attempts) ?? [1]));
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-4 p-4 pb-12">
+    <div className="mx-auto w-full max-w-7xl space-y-3 p-3 pb-12 sm:p-4">
       {/* En-tête + filtres période / plateforme / exports */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link to="/admin" className={buttonClass('secondary', 'sm')}>
-            <ArrowLeft className="size-4" aria-hidden /> Retour
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Link to="/admin" aria-label="Retour" title="Retour" className="frost grid size-8 place-items-center rounded-full text-muted hover:text-ink">
+            <ArrowLeft className="size-4" aria-hidden />
           </Link>
-          <div>
-            <h1 className="text-2xl font-semibold">Rapports</h1>
-            <p className="text-xs text-muted">Site golfissa.com, app iPhone et app Android · données 100 % GolFissa</p>
-          </div>
+          <h1 className="text-lg font-semibold" title="Site golfissa.com, app iPhone et app Android · données 100 % GolFissa">
+            Rapports
+          </h1>
         </div>
 
         {family === 'visiteurs' && (
@@ -204,7 +203,7 @@ export function AdminStats() {
                 type="button"
                 onClick={() => setDays(p.value)}
                 className={cx(
-                  'rounded-full px-3 py-1.5 text-xs font-semibold transition-colors',
+                  'rounded-full px-2.5 py-1 text-xs font-semibold transition-colors',
                   days === p.value ? 'bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950' : 'text-muted hover:text-ink',
                 )}
               >
@@ -220,7 +219,7 @@ export function AdminStats() {
                 type="button"
                 onClick={() => setPlatform(p.value)}
                 className={cx(
-                  'rounded-full px-3 py-1.5 text-xs font-semibold transition-colors',
+                  'rounded-full px-2.5 py-1 text-xs font-semibold transition-colors',
                   platform === p.value ? 'bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950' : 'text-muted hover:text-ink',
                 )}
               >
@@ -229,21 +228,24 @@ export function AdminStats() {
             ))}
           </div>
 
-          <Button
-            size="sm"
+          <button
+            type="button"
+            aria-label="Actualiser"
+            title="Actualiser"
+            className="frost grid size-8 place-items-center rounded-full text-muted hover:text-ink disabled:opacity-50"
             onClick={() => {
               void ovQ.refetch();
               void bkQ.refetch();
             }}
             disabled={refreshing}
           >
-            <RefreshCw className={cx('size-4', refreshing && 'animate-spin')} aria-hidden /> Actualiser
-          </Button>
-          <a href={api.admin.activityCsvUrl(days, platform)} className={buttonClass('secondary', 'sm')} download>
-            <Download className="size-4" aria-hidden /> CSV Activité
+            <RefreshCw className={cx('size-4', refreshing && 'animate-spin')} aria-hidden />
+          </button>
+          <a href={api.admin.activityCsvUrl(days, platform)} className="frost inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-ink hover:bg-card-2" download>
+            <Download className="size-3.5" aria-hidden /> CSV Activité
           </a>
-          <a href={api.admin.bookingStatsCsvUrl(days, platform)} className={buttonClass('primary', 'sm')} download>
-            <Download className="size-4" aria-hidden /> CSV Résas
+          <a href={api.admin.bookingStatsCsvUrl(days, platform)} className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950" download>
+            <Download className="size-3.5" aria-hidden /> CSV Résas
           </a>
         </div>
         )}
@@ -251,8 +253,9 @@ export function AdminStats() {
 
       <OwnerDevices />
 
-      {/* Famille de rapports, puis un onglet par rapport */}
-      <div className="frost inline-flex rounded-full p-1" role="tablist" aria-label="Famille de rapports">
+      {/* Famille de rapports, puis un onglet par rapport, sur une seule ligne */}
+      <div className="flex flex-wrap items-center gap-2">
+      <div className="frost inline-flex shrink-0 rounded-full p-1" role="tablist" aria-label="Famille de rapports">
         {FAMILIES.map((f) => (
           <button
             key={f.id}
@@ -261,7 +264,7 @@ export function AdminStats() {
             aria-selected={family === f.id}
             onClick={() => family !== f.id && setTab(f.first)}
             className={cx(
-              'rounded-full px-4 py-2 text-sm font-semibold transition-colors',
+              'rounded-full px-3 py-1 text-xs font-semibold transition-colors',
               family === f.id ? 'bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950' : 'text-muted hover:text-ink',
             )}
           >
@@ -269,21 +272,22 @@ export function AdminStats() {
           </button>
         ))}
       </div>
-      <nav className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1" aria-label="Rapports">
+      <nav className="no-scrollbar flex min-w-0 gap-1.5 overflow-x-auto" aria-label="Rapports">
         {TABS.filter((x) => x.family === family).map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             type="button"
             onClick={() => setTab(id)}
             className={cx(
-              'inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-colors',
+              'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors',
               tab === id ? 'bg-fairway-700 text-white shadow-sm dark:bg-fairway-300 dark:text-fairway-950' : 'frost text-muted hover:text-ink',
             )}
           >
-            <Icon className="size-4" aria-hidden /> {label}
+            <Icon className="size-3.5" aria-hidden /> {label}
           </button>
         ))}
       </nav>
+      </div>
 
       {family === 'golfs' && <AdminCoverage view={tab as CoverageView} />}
 
@@ -293,7 +297,9 @@ export function AdminStats() {
       {/* ───────── FRÉQUENTATION ───────── */}
       {tab === 'frequentation' && ov && (
         <div className="space-y-4">
-          <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {/* Cases à gauche, évolution à droite sur grand écran : le graphique tient sans faire défiler */}
+          <div className={cx('grid grid-cols-[minmax(0,1fr)] items-start gap-3', trend && 'md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')}>
+          <section className={cx('grid grid-cols-2 gap-2', trend ? 'sm:grid-cols-3 md:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-3 lg:grid-cols-5')}>
             <Kpi
               {...trendProps('iosInstalls')}
               label="Installations app iPhone"
@@ -350,6 +356,7 @@ export function AdminStats() {
             />
           </section>
           {trend && <KpiTrend metric={trend} platform={platform} onClose={() => setTrend(null)} />}
+          </div>
 
           {/* Appareils */}
           <div className="grid gap-4">

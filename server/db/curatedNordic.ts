@@ -499,9 +499,10 @@ export const CURATED_NORDIC: CuratedGolf[] = [
     website: 'http://www.valldagolf.se/',
     pricingUrl: 'https://valldagolf.se/greenfee-d93/',
     priceReliability: 'indicative',
-    priceUpdatedAt: '2026-12-05',
+    priceUpdatedAt: '2026-12-06',
     prices: [
-      { category: 'green_fee_18', amount: 1500, currency: 'SEK', fromDate: '05-11', toDate: '10-18', note: 'Haute saison 11 mai – 18 octobre : 1 500 ou 1 800 kr (green-fee à la journée)' },
+      { category: 'green_fee_18', amount: 1800, currency: 'SEK', fromDate: '05-11', toDate: '10-18', note: 'Haute saison 11 mai – 18 octobre, tous les jours' },
+      { category: 'green_fee_18', amount: 1500, currency: 'SEK', fromDate: '10-19', toDate: '05-10', note: 'Hors haute saison, tous les jours (si le parcours est ouvert)' },
     ],
   },
   {

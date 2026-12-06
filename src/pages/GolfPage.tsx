@@ -18,7 +18,7 @@ import { startBookingAttempt } from '../lib/bookingTrack';
 import { haversineKm } from '../lib/geo';
 import { golfName, vtName } from '../lib/golf';
 import { directionsUrl, internationalDigits as whatsappNumber, telHref } from '../lib/links';
-import { formatMonthDay, formatObservedDate, isOutsideDatedPrices, nearestDatedPrice, priceRowMatchesDate } from '../lib/prices';
+import { formatMonthDay, formatObservedDate, isOutsideDatedPrices, nearestDatedPrice, visitorClosureOn, priceRowMatchesDate } from '../lib/prices';
 import { useSeo } from '../lib/seo';
 import { useSettings } from '../lib/settings';
 import { SlotFiltersBar } from '../components/SlotFiltersBar';
@@ -41,7 +41,8 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
   const choices = bookingChoices(golf, criteria, liveAvail, convert);
   const outsideDated = isOutsideDatedPrices(golf.prices, new Date(`${criteria.date}T12:00:00`));
   const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
-  const nearest = outsideDated ? nearestDatedPrice(golf.prices, new Date(`${criteria.date}T12:00:00`), criteria.holes) : null;
+  const closure = visitorClosureOn(golf.visitorClosed, new Date(`${criteria.date}T12:00:00`));
+  const nearest = outsideDated && !closure ? nearestDatedPrice(golf.prices, new Date(`${criteria.date}T12:00:00`), criteria.holes) : null;
   const md = (v: string) => new Date(`2001-${v}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long' });
 
   const wa = whatsappNumber(golf.phone);
@@ -103,7 +104,20 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
           {tp('s2.teeTimesFree', liveAvail.count, { t: liveAvail.firstApprox ? `~${liveAvail.first}` : liveAvail.first })}
         </p>
       )}
-      {outsideDated && liveAvail?.status !== 'available' && (
+      {closure && liveAvail?.status !== 'available' && (
+        // Le club n'accueille pas les visiteurs à cette période (site officiel) : on le dit au lieu d'un prix
+        <div className="rounded-[16px] border border-amber-500/40 bg-amber-50 px-3.5 py-2.5 text-sm dark:bg-amber-500/10">
+          <p className="inline-flex items-center gap-1.5 font-semibold">
+            <Lock className="size-4 shrink-0" aria-hidden />
+            {t('price.visitorClosed')}
+          </p>
+          <p className="text-xs text-muted">
+            {t('price.visitorClosedPeriod', { from: md(closure.fromDate), to: md(closure.toDate) })}
+            {closure.note ? ` · ${closure.note}` : ''}
+          </p>
+        </div>
+      )}
+      {outsideDated && !closure && liveAvail?.status !== 'available' && (
         <p className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
           <CalendarClock className="size-4 shrink-0" aria-hidden />
           {t('price.noneForDate')}

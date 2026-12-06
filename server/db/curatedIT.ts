@@ -17,7 +17,7 @@ export const CURATED_IT: CuratedGolf[] = [
     website: 'https://www.golfcervino.it/',
     pricingUrl: 'https://www.golfcervino.it/it/7652/apertura-e-tariffe',
     priceReliability: 'indicative',
-    priceUpdatedAt: '2026-12-05',
+    priceUpdatedAt: '2026-12-06',
     prices: [
       { category: 'green_fee_18', amount: 55, currency: 'EUR', fromDate: '06-01', toDate: '06-30', note: 'Juin (clients des hôtels partenaires : −35 %)' },
       { category: 'green_fee_18', amount: 55, currency: 'EUR', fromDate: '07-01', toDate: '07-31', dayType: 'weekday', note: 'Juillet, lun. – ven.' },
@@ -26,6 +26,7 @@ export const CURATED_IT: CuratedGolf[] = [
       { category: 'green_fee_18', amount: 55, currency: 'EUR', fromDate: '09-01', toDate: '09-30', dayType: 'weekday', note: 'Septembre, lun. – ven.' },
       { category: 'green_fee_18', amount: 65, currency: 'EUR', fromDate: '09-01', toDate: '09-30', dayType: 'weekend', note: 'Septembre, sam. et dim.' },
     ],
+    visitorClosed: [{ fromDate: '09-14', toDate: '05-29', note: 'Parcours fermé hors saison (ouvert du 30 mai au 13 septembre en 2026)' }],
   },
   {
     id: 'osm-r3342402',

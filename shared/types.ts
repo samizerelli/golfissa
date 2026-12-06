@@ -158,6 +158,15 @@ export interface GolfSummary {
   accessSource?: string | null;
   /** Prix payé récemment partagé par un ou plusieurs golfeurs (daté, sans valeur officielle) */
   communityPrice?: CommunityPrice | null;
+  /** Périodes de l'année (MM-JJ, bornes incluses) où le club n'accueille pas les visiteurs, d'après son site officiel */
+  visitorClosed?: VisitorClosure[];
+}
+
+export interface VisitorClosure {
+  fromDate: string;
+  toDate: string;
+  /** Précision du club, ex. « Membres uniquement » */
+  note?: string | null;
 }
 
 export type GolfAccess = 'members';

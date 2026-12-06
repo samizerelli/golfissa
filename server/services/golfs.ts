@@ -1,4 +1,5 @@
 import { isLiveBookingUrl, realBookingUrl } from '../../shared/engines.ts';
+import { VISITOR_CLOSURES } from '../db/visitorClosures.ts';
 import type {
   CommunityPrice,
   GolfDetail,
@@ -322,6 +323,7 @@ function merge(
     access: row?.access === 'members' ? 'members' : null,
     accessSource: row?.access === 'members' ? (row.access_source ?? null) : null,
     communityPrice,
+    ...(VISITOR_CLOSURES.has(row?.id ?? osm!.id) ? { visitorClosed: VISITOR_CLOSURES.get(row?.id ?? osm!.id) } : {}),
   };
 }
 

@@ -49,11 +49,12 @@ export const CURATED_IE: CuratedGolf[] = [
     website: 'https://www.portmarnockgolfclub.ie/',
     pricingUrl: 'https://www.portmarnockgolfclub.ie/visitors',
     priceReliability: 'indicative',
-    priceUpdatedAt: '2026-12-05',
+    priceUpdatedAt: '2026-12-06',
     prices: [
       { category: 'green_fee_18', amount: 530, currency: 'EUR', fromDate: '04-01', toDate: '09-30', note: 'Parcours Championship, déjeuner inclus (tarifs 2027 ; fermé aux visiteurs d’octobre à mars)' },
       { category: 'green_fee_18', amount: 480, currency: 'EUR', fromDate: '04-01', toDate: '09-30', note: '18 trous hors parcours Championship, déjeuner inclus (tarifs 2027)' },
     ],
+    visitorClosed: [{ fromDate: '10-01', toDate: '03-31', note: 'Membres uniquement' }],
   },
   {
     id: 'osm-w177866566',
@@ -95,12 +96,13 @@ export const CURATED_IE: CuratedGolf[] = [
     website: 'https://www.dooks.com/',
     pricingUrl: 'https://dooks.com/visitors/',
     priceReliability: 'indicative',
-    priceUpdatedAt: '2026-12-05',
+    priceUpdatedAt: '2026-12-06',
     prices: [
       { category: 'green_fee_18', amount: 200, currency: 'EUR', fromDate: '04-01', toDate: '04-19', note: 'Visiteur, 1er – 19 avril (de mi-octobre à fin mars : membres seulement)' },
       { category: 'green_fee_18', amount: 260, currency: 'EUR', fromDate: '04-20', toDate: '10-19', dayType: 'weekday', note: 'Visiteur, 20 avril – 19 octobre, semaine' },
       { category: 'green_fee_18', amount: 280, currency: 'EUR', fromDate: '04-20', toDate: '10-19', dayType: 'weekend', note: 'Visiteur, 20 avril – 19 octobre, week-end' },
     ],
+    visitorClosed: [{ fromDate: '10-20', toDate: '03-31', note: 'Membres uniquement' }],
   },
   {
     id: 'osm-w223560522',
@@ -526,12 +528,16 @@ export const CURATED_IE: CuratedGolf[] = [
     website: 'https://www.concrawood.ie/',
     pricingUrl: 'https://www.concrawood.ie/green-fees/',
     priceReliability: 'indicative',
-    priceUpdatedAt: '2026-12-05',
+    priceUpdatedAt: '2026-12-06',
     prices: [
       { category: 'green_fee_18', amount: 90, currency: 'EUR', fromDate: '04-01', toDate: '05-31', dayType: 'weekday', note: 'Tarif visiteur standard, 1er avril – 31 mai (membre Golf Ireland : €55)' },
       { category: 'green_fee_18', amount: 100, currency: 'EUR', fromDate: '04-01', toDate: '05-31', dayType: 'weekend', note: 'Tarif visiteur standard, 1er avril – 31 mai, week-end' },
       { category: 'green_fee_18', amount: 100, currency: 'EUR', fromDate: '06-01', toDate: '09-30', dayType: 'weekday', note: 'Tarif visiteur standard, 1er juin – 30 septembre' },
       { category: 'green_fee_18', amount: 120, currency: 'EUR', fromDate: '06-01', toDate: '09-30', dayType: 'weekend', note: 'Tarif visiteur standard, 1er juin – 30 septembre, week-end' },
+      { category: 'green_fee_18', amount: 90, currency: 'EUR', fromDate: '10-01', toDate: '10-31', dayType: 'weekday', note: 'Tarif visiteur standard, octobre, lun. – jeu. (vendredi : €100 ; membre Golf Ireland : €55)' },
+      { category: 'green_fee_18', amount: 100, currency: 'EUR', fromDate: '10-01', toDate: '10-31', dayType: 'weekend', note: 'Tarif visiteur standard, octobre, ven. – dim.' },
+      { category: 'green_fee_18', amount: 80, currency: 'EUR', fromDate: '11-01', toDate: '03-31', dayType: 'weekday', note: 'Tarif visiteur standard, 1er novembre – 31 mars, lun. – jeu. (vendredi : €95 ; membre Golf Ireland : €45)' },
+      { category: 'green_fee_18', amount: 95, currency: 'EUR', fromDate: '11-01', toDate: '03-31', dayType: 'weekend', note: 'Tarif visiteur standard, 1er novembre – 31 mars, ven. – dim.' },
     ],
   },
   {

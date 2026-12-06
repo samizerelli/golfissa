@@ -6,7 +6,7 @@ import { useI18n } from '../i18n';
 import type { ApiError } from '../lib/api';
 import { bookingChoices, cheaperElsewhere } from '../lib/booking';
 import { pricePerPerson, type GolfMatch } from '../lib/criteria';
-import { isOutsideDatedPrices } from '../lib/prices';
+import { isOutsideDatedPrices, visitorClosureOn } from '../lib/prices';
 import { formatIntervals, intervalsOn, parseHours, useHoursLib } from '../lib/hours';
 import { telHref, whatsappMobile } from '../lib/links';
 import { useSettings } from '../lib/settings';
@@ -65,6 +65,13 @@ function hasAnyPrice(golf: GolfSummary): boolean {
  */
 function NoPriceLabel({ golf, criteria, compact = false }: { golf: GolfSummary; criteria: Criteria; compact?: boolean }) {
   const { t } = useI18n();
+  if (visitorClosureOn(golf.visitorClosed, new Date(`${criteria.date}T12:00:00`))) {
+    return (
+      <span className={cx('ml-auto shrink-0 text-right text-muted', compact ? 'max-w-[140px] text-[10.5px] leading-tight' : 'max-w-[180px] text-xs leading-tight')}>
+        {t('price.visitorClosedShort')}
+      </span>
+    );
+  }
   if (isOutsideDatedPrices(golf.prices, new Date(`${criteria.date}T12:00:00`))) {
     return (
       <span className={cx('ml-auto shrink-0 text-right text-muted', compact ? 'max-w-[140px] text-[10.5px] leading-tight' : 'max-w-[180px] text-xs leading-tight')}>

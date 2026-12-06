@@ -1,4 +1,4 @@
-import type { Currency, DayType, GolfSummary, PriceCategory, PriceRow, Season } from '../../shared/types';
+import type { Currency, DayType, GolfSummary, PriceCategory, PriceRow, Season, VisitorClosure } from '../../shared/types';
 
 export function seasonFor(highSeasonMonths: number[], date: Date): Exclude<Season, 'all'> | null {
   if (!highSeasonMonths.length) return null;
@@ -37,6 +37,11 @@ export function isOutsideDatedPrices(prices: PriceRow[], date: Date): boolean {
   if (!positive.length) return false;
   if (!positive.every((p) => Boolean(p.fromDate || p.toDate))) return false;
   return !positive.some((p) => inDateRange(p, date));
+}
+
+/** Fermeture saisonnière aux visiteurs qui couvre la date (site officiel du club), sinon null. */
+export function visitorClosureOn(closures: VisitorClosure[] | undefined, date: Date): VisitorClosure | null {
+  return closures?.find((c) => inDateRange(c, date)) ?? null;
 }
 
 /**

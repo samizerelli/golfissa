@@ -7,7 +7,7 @@
  * - Import automatique au démarrage (local et en ligne) quand CURATED_VERSION change. Une fiche modifiée
  *   ensuite dans /admin est conservée jusqu'à la prochaine version de ce fichier.
  */
-import type { BookingOffer, GolfEditable, PriceRow } from '../../shared/types.ts';
+import type { BookingOffer, GolfEditable, PriceRow, VisitorClosure } from '../../shared/types.ts';
 import { db } from './index.ts';
 import { CURATED_GOLFS } from './curatedData.ts';
 
@@ -18,6 +18,8 @@ export type CuratedGolf = Partial<Omit<GolfEditable, 'prices' | 'offers'>> & {
   lat: number;
   lon: number;
   prices?: (Omit<PriceRow, 'currency' | 'season' | 'dayType'> & Partial<Pick<PriceRow, 'currency' | 'season' | 'dayType'>>)[];
+  /** Fermetures saisonnières aux visiteurs (site officiel) ; lues directement depuis ces données, sans colonne en base */
+  visitorClosed?: VisitorClosure[];
 };
 
 const KEY = 'curated:version';

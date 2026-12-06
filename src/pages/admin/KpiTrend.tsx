@@ -66,8 +66,8 @@ export function KpiTrend({ metric, platform, onClose }: { metric: SeriesMetric; 
   }, []);
   const [hover, setHover] = useState<number | null>(null);
 
-  const H = 240;
-  const pad = { top: 12, right: 12, bottom: 26, left: 44 };
+  const H = 180;
+  const pad = { top: 10, right: 12, bottom: 22, left: 44 };
   const innerW = width - pad.left - pad.right;
   const innerH = H - pad.top - pad.bottom;
   const max = Math.max(1, ...points.map((p) => Math.max(p.value, p.value2 ?? 0)));
@@ -97,31 +97,31 @@ export function KpiTrend({ metric, platform, onClose }: { metric: SeriesMetric; 
   const hp = hover != null ? points[hover] : null;
 
   return (
-    <section className="glass glass-rounded space-y-3 p-5" aria-label={`Évolution : ${TREND_TITLES[metric]}`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className="glass glass-rounded space-y-2.5 p-4" aria-label={`Évolution : ${TREND_TITLES[metric]}`}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">Évolution · {TREND_TITLES[metric]}</p>
           {cumulative ? (
-            <p className="mt-1 flex flex-wrap items-baseline gap-x-3">
-              <span className="text-3xl font-bold tabular-nums">{nf(last)}</span>
-              <span className={cx('text-sm font-semibold tabular-nums', delta > 0 ? 'text-fairway-700 dark:text-fairway-300' : 'text-muted')}>
+            <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2.5">
+              <span className="text-2xl font-bold tabular-nums">{nf(last)}</span>
+              <span className={cx('text-xs font-semibold tabular-nums', delta > 0 ? 'text-fairway-700 dark:text-fairway-300' : 'text-muted')}>
                 {delta >= 0 ? '+' : ''}
                 {nf(delta)}
                 {deltaPct != null ? ` (${delta >= 0 ? '+' : ''}${deltaPct.toLocaleString('fr-FR')} %)` : ''} sur la période
               </span>
             </p>
           ) : (
-            <p className="mt-1 flex flex-wrap items-baseline gap-x-3">
-              <span className="text-3xl font-bold tabular-nums">{nf(total)}</span>
-              <span className="text-sm text-muted tabular-nums">
+            <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2.5">
+              <span className="text-2xl font-bold tabular-nums">{nf(total)}</span>
+              <span className="text-xs text-muted tabular-nums">
                 {twoSeries ? `confirmées sur ${nf(total2)} commencées · ` : 'sur la période · '}
                 {points.length ? `${(Math.round((total / points.length) * 10) / 10).toLocaleString('fr-FR')} par jour en moyenne` : ''}
               </span>
             </p>
           )}
         </div>
-        <div className="flex items-center gap-2">
-          <div className="frost inline-flex rounded-full p-1" role="radiogroup" aria-label="Période du graphique">
+        <div className="flex items-center gap-1.5">
+          <div className="frost inline-flex rounded-full p-0.5" role="radiogroup" aria-label="Période du graphique">
             {RANGES.map((r) => (
               <button
                 key={r.value}
@@ -130,7 +130,7 @@ export function KpiTrend({ metric, platform, onClose }: { metric: SeriesMetric; 
                 aria-checked={range === r.value}
                 onClick={() => setRange(r.value)}
                 className={cx(
-                  'h-8 rounded-full px-3 text-xs font-semibold tabular-nums transition-all',
+                  'h-7 rounded-full px-2.5 text-xs font-semibold tabular-nums transition-all',
                   range === r.value ? 'bg-fairway-700 text-white shadow-xs dark:bg-fairway-300 dark:text-fairway-950' : 'text-muted hover:text-ink',
                 )}
               >
@@ -138,7 +138,7 @@ export function KpiTrend({ metric, platform, onClose }: { metric: SeriesMetric; 
               </button>
             ))}
           </div>
-          <button type="button" onClick={onClose} aria-label="Fermer le graphique" className="frost grid size-9 place-items-center rounded-full text-muted hover:text-ink">
+          <button type="button" onClick={onClose} aria-label="Fermer le graphique" className="frost grid size-8 place-items-center rounded-full text-muted hover:text-ink">
             <X className="size-4" aria-hidden />
           </button>
         </div>
@@ -157,7 +157,7 @@ export function KpiTrend({ metric, platform, onClose }: { metric: SeriesMetric; 
 
       <div ref={boxRef}>
         {q.isLoading ? (
-          <div className="skeleton h-[240px] w-full rounded-[16px]" aria-hidden />
+          <div className="skeleton h-[258px] w-full rounded-[16px]" aria-hidden />
         ) : q.error ? (
           <p className="text-sm text-muted">Impossible de charger l’évolution.</p>
         ) : (

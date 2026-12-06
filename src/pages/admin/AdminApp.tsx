@@ -1016,5 +1016,5 @@ export default function AdminApp() {
         <Route path="stats" element={<AdminStats />} />
       </Routes>
     );
-  return <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>;
+  return <div className="min-h-0 flex-1 overflow-y-auto pt-[var(--gf-safe-top)]">{body}</div>;
 }

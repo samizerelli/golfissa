@@ -20,6 +20,8 @@ export const WORLD_DATA_VERSION = 'world-2026-12-06-v20';
 export interface WorldGolfRecord {
   id: string;
   name: string;
+  /** Nom officiel en écriture locale (ex. 神戸ゴルフ倶楽部) conservé pour la recherche par nom */
+  localName?: string | null;
   lat: number;
   lon: number;
   country: string | null;
@@ -155,7 +157,8 @@ function regionName(code: string | null, lang: string): string | null {
 /** Autocomplétion rapide par nom de parcours sur l'ensemble des fiches vérifiées + répertoire mondial. */
 export async function searchGolfsByName(query: string, lang = 'fr', limit = 4): Promise<PlaceSuggestion[]> {
   const q = query.trim().toLowerCase();
-  if (q.length < 3) return [];
+  const minLen = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(q) ? 2 : 3;
+  if (q.length < minLen) return [];
   const escaped = q.replace(/[%_\\]/g, '\\$&');
   const prefix = `${escaped}%`;
   const contains = `%${escaped}%`;
@@ -171,12 +174,16 @@ export async function searchGolfsByName(query: string, lang = 'fr', limit = 4): 
       prefix,
       limit,
     ),
-    db.all<{ id: string; name: string; lat: number; lon: number; country: string | null; address: string | null }>(
-      `SELECT id, name, lat, lon, country, address FROM world_golfs
+    db.all<{ id: string; name: string; local_name: string | null; lat: number; lon: number; country: string | null; address: string | null }>(
+      `SELECT id, name, local_name, lat, lon, country, address FROM world_golfs
        WHERE LOWER(name) LIKE ? ESCAPE '\\'
-       ORDER BY CASE WHEN LOWER(name) LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END, (website IS NOT NULL) DESC, LENGTH(name) ASC
+          OR (local_name IS NOT NULL AND LOWER(local_name) LIKE ? ESCAPE '\\')
+       ORDER BY CASE WHEN LOWER(name) LIKE ? ESCAPE '\\' OR (local_name IS NOT NULL AND LOWER(local_name) LIKE ? ESCAPE '\\') THEN 0 ELSE 1 END,
+                (website IS NOT NULL) DESC, LENGTH(name) ASC
        LIMIT ?`,
       contains,
+      contains,
+      prefix,
       prefix,
       limit * 2,
     ),
@@ -198,7 +205,10 @@ export async function searchGolfsByName(query: string, lang = 'fr', limit = 4): 
   };
 
   for (const r of curated) add(r.name, r.lat, r.lon, [r.address]);
-  for (const r of world) add(r.name, r.lat, r.lon, [r.address, regionName(r.country, lang)]);
+  for (const r of world) {
+    const matchedLocal = r.local_name && !r.name.toLowerCase().includes(q) && r.local_name.toLowerCase().includes(q) ? r.local_name : null;
+    add(r.name, r.lat, r.lon, [matchedLocal, r.address, regionName(r.country, lang)]);
+  }
   return out;
 }
 
@@ -207,11 +217,18 @@ export async function searchGolfsByName(query: string, lang = 'fr', limit = 4): 
  * l'import ne fait qu'ajouter / mettre à jour. Garde-fou : rien n'est supprimé si le répertoire chargé paraît incomplet.
  */
 export async function pruneWorldGolfs(records: WorldGolfRecord[]): Promise<number> {
-  if (records.length < 20_000) return 0;
+  if (records.length < 20_000) {
+    console.warn(`🌍 Nettoyage annulé : répertoire chargé incomplet (${records.length} fiches)`);
+    return 0;
+  }
   const keep = new Set(records.map((r) => r.id));
   const rows = await db.all<{ id: string }>('SELECT id FROM world_golfs');
   const gone = rows.map((r) => r.id).filter((id) => !keep.has(id));
-  if (gone.length > records.length * 0.05) return 0; // plus de 5 % d'écart : on ne touche à rien
+  if (gone.length > records.length * 0.05) {
+    // Plus de 5 % d'écart : on ne touche à rien (à vérifier à la main)
+    console.warn(`🌍 Nettoyage annulé : ${gone.length} fiches en base absentes du répertoire (> 5 %)`);
+    return 0;
+  }
   const CHUNK = 300;
   for (let i = 0; i < gone.length; i += CHUNK) {
     const slice = gone.slice(i, i + CHUNK);
@@ -224,7 +241,7 @@ export async function pruneWorldGolfs(records: WorldGolfRecord[]): Promise<numbe
 export async function importWorldBatch(records: WorldGolfRecord[]): Promise<number> {
   if (!records.length) return 0;
   const CHUNK = 300;
-  const tuple = '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,now())';
+  const tuple = '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,now())';
   await db.tx(async () => {
     for (let i = 0; i < records.length; i += CHUNK) {
       const slice = records.slice(i, i + CHUNK);
@@ -233,6 +250,7 @@ export async function importWorldBatch(records: WorldGolfRecord[]): Promise<numb
         params.push(
           g.id,
           g.name,
+          g.localName ?? null,
           g.lat,
           g.lon,
           g.country ?? null,
@@ -251,10 +269,10 @@ export async function importWorldBatch(records: WorldGolfRecord[]): Promise<numb
         );
       }
       await db.run(
-        `INSERT INTO world_golfs (id, name, lat, lon, country, holes, par, phone, email, website, booking_url, pricing_url, price_updated_at, prices, address, opening_hours, photo, updated_at)
+        `INSERT INTO world_golfs (id, name, local_name, lat, lon, country, holes, par, phone, email, website, booking_url, pricing_url, price_updated_at, prices, address, opening_hours, photo, updated_at)
          VALUES ${slice.map(() => tuple).join(',')}
          ON CONFLICT (id) DO UPDATE SET
-           name=excluded.name, lat=excluded.lat, lon=excluded.lon, country=excluded.country,
+           name=excluded.name, local_name=excluded.local_name, lat=excluded.lat, lon=excluded.lon, country=excluded.country,
            holes=excluded.holes, par=excluded.par, phone=excluded.phone, email=excluded.email,
            website=excluded.website, booking_url=excluded.booking_url, pricing_url=excluded.pricing_url,
            price_updated_at=excluded.price_updated_at, prices=excluded.prices,

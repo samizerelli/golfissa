@@ -82,13 +82,17 @@
 .gf-dash td:last-child {
   padding-right: 0;
 }
-.gf-dash thead th {
+.gf-dash thead {
   position: sticky;
   top: 0;
   z-index: 1;
+}
+.gf-dash thead th {
   background: var(--card-solid);
   font-size: 10.5px;
   font-weight: 600;
+  white-space: normal;
+  line-height: 1.2;
 }
 .gf-dash td .text-xs {
   font-size: 10.5px;
@@ -129,8 +133,7 @@
   line-height: 1.15;
 }
 
-/* Une ligne par enregistrement : pas de retour à la ligne dans les tableaux (défilement horizontal du bloc si besoin) */
-.gf-dash th,
+/* Une ligne par enregistrement : pas de retour à la ligne dans les cellules (les en-têtes peuvent passer sur 2 lignes pour éviter un défilement horizontal inutile) */
 .gf-dash td {
   white-space: nowrap;
 }

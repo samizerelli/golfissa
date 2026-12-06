@@ -47,7 +47,7 @@ export function OwnerDevices() {
         <EyeOff className="size-3.5" aria-hidden /> Mes appareils · {excludedCount} exclu{excludedCount > 1 ? 's' : ''}
       </button>
       {open && (
-        <div className="glass glass-rounded absolute top-9 right-0 z-40 w-[min(680px,94vw)] space-y-2 p-3 shadow-xl">
+        <div className="fixed inset-x-2 top-[calc(var(--gf-safe-top)+3.5rem)] z-40 space-y-2 rounded-[14px] border border-line bg-[var(--card-solid)] p-3 shadow-xl sm:absolute sm:inset-x-auto sm:top-9 sm:right-0 sm:w-[min(680px,94vw)]">
           <p className="text-xs">
             <strong>Vos visites ne sont pas comptées.</strong>{' '}
             <span className="text-muted">

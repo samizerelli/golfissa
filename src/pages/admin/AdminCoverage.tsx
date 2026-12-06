@@ -66,9 +66,12 @@ function SortHead({
   onSort,
   align = 'right',
   className,
+  sub,
 }: {
   col: RegionSortKey;
   label: string;
+  /** Précision sous le titre : sur quoi est calculé le pourcentage */
+  sub?: string;
   sort: { key: RegionSortKey; dir: 'asc' | 'desc' };
   onSort: (k: RegionSortKey) => void;
   align?: 'left' | 'right';
@@ -85,6 +88,7 @@ function SortHead({
         <span>{label}</span>
         {active && <span aria-hidden>{sort.dir === 'desc' ? '↓' : '↑'}</span>}
       </button>
+      {sub && <span className={cx('block text-[9.5px] font-normal text-muted', align === 'right' && 'text-right')}>{sub}</span>}
     </th>
   );
 }
@@ -253,15 +257,25 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                   <tr>
                     <SortHead col="name" label="Région" sort={sort} onSort={toggleSort} align="left" className="py-1.5 pr-3" />
                     <SortHead col="known" label="Golfs connus" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
-                    <SortHead col="contactable" label="Joignables" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
-                    <SortHead col="golfs" label="Réservables ou avec tarif" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
-                    <SortHead col="withPrice" label="Avec tarif" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
-                    <SortHead col="bookingLink" label="Réservables en ligne" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
-                    <SortHead col="live" label="Tarif en direct" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
-                    <SortHead col="coverage" label="% réservables ou avec tarif sur joignables" sort={sort} onSort={toggleSort} className="py-1.5 pl-2" />
+                    <SortHead col="contactable" label="Joignables" sub="(% = ÷ golfs connus)" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
+                    <SortHead col="golfs" label="Réservables ou avec tarif" sub="(% = ÷ golfs connus)" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
+                    <SortHead col="withPrice" label="Avec tarif" sub="(% = ÷ golfs connus)" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
+                    <SortHead col="bookingLink" label="Réservables en ligne" sub="(% = ÷ golfs connus)" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
+                    <SortHead col="live" label="Tarif en direct" sub="(% = ÷ golfs connus)" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
+                    <SortHead col="coverage" label="% réservables ou avec tarif" sub="= réservables ou avec tarif ÷ joignables" sort={sort} onSort={toggleSort} className="py-1.5 pl-2" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line tabular-nums">
+                  <tr className="border-b-2 border-line bg-card-2/60 font-semibold">
+                    <td className="py-2 pr-3">TOTAL (toutes régions)</td>
+                    <td className="px-2 py-2 text-right whitespace-nowrap">{nf(totalKnown)}</td>
+                    <Cell n={totalContactable} d={totalKnown} />
+                    <Cell n={c.totals.golfs} d={totalKnown} />
+                    <Cell n={c.totals.withPrice} d={totalKnown} />
+                    <Cell n={c.totals.bookingLink} d={totalKnown} />
+                    <Cell n={c.totals.live} d={totalKnown} />
+                    <td className="py-2 pl-2 text-right">{pct(c.totals.golfs, totalContactable)}</td>
+                  </tr>
                   {regionRows.map((r) => (
                     <tr key={r.name} className={cx(r.golfs === 0 && 'text-muted')}>
                       <td className="min-w-44 py-2 pr-3 font-medium">
@@ -278,16 +292,6 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                       </td>
                     </tr>
                   ))}
-                  <tr className="border-t-2 border-line font-semibold">
-                    <td className="py-2 pr-3">TOTAL</td>
-                    <td className="px-2 py-2 text-right whitespace-nowrap">{nf(totalKnown)}</td>
-                    <Cell n={totalContactable} d={totalKnown} />
-                    <Cell n={c.totals.golfs} d={totalKnown} />
-                    <Cell n={c.totals.withPrice} d={totalKnown} />
-                    <Cell n={c.totals.bookingLink} d={totalKnown} />
-                    <Cell n={c.totals.live} d={totalKnown} />
-                    <td className="py-2 pl-2 text-right">{pct(c.totals.golfs, totalContactable)}</td>
-                  </tr>
                 </tbody>
               </table>
             </div>
@@ -338,8 +342,12 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                 </tr>
                 <tr className="border-b border-line">
                   <th className="px-2 py-1.5 text-right">Avec tarif</th>
-                  <th className="px-2 py-1.5 text-right">Tarif copié</th>
-                  <th className="px-2 py-1.5 text-right">En direct uniquement</th>
+                  <th className="px-2 py-1.5 text-right">
+                    Tarif copié<span className="block text-[9.5px] font-normal text-muted">(% = ÷ golfs avec tarif)</span>
+                  </th>
+                  <th className="px-2 py-1.5 text-right">
+                    En direct uniquement<span className="block text-[9.5px] font-normal text-muted">(% = ÷ golfs avec tarif)</span>
+                  </th>
                   {engines.map((e, i) => (
                     <th key={e.id} className={cx('px-2 py-1.5 text-right', i === 0 && 'border-l border-line', e.live && 'text-fairway-700 dark:text-fairway-300')}>
                       {e.label}
@@ -353,6 +361,22 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line tabular-nums">
+                <tr className="border-b-2 border-line bg-card-2/60 font-semibold">
+                  <td className="py-2 pr-3">TOTAL (toutes régions)</td>
+                  <td className="px-2 py-2 text-right">{nf(c.totals.withPrice)}</td>
+                  <Cell n={manual} d={c.totals.withPrice} />
+                  <Cell n={liveOnly} d={c.totals.withPrice} />
+                  {engines.map((e, i) => (
+                    <td key={e.id} className={cx('px-2 py-2 text-right', i === 0 && 'border-l border-line')}>
+                      {totalOf('engines', e.id)}
+                    </td>
+                  ))}
+                  {platforms.map((p, i) => (
+                    <td key={p.id} className={cx('px-2 py-2 text-right', i === 0 && 'border-l border-line')}>
+                      {totalOf('platforms', p.id)}
+                    </td>
+                  ))}
+                </tr>
                 {listed.map((r) => (
                   <tr key={r.name}>
                     <td className="min-w-44 py-2 pr-3 font-medium">
@@ -380,22 +404,6 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                     ))}
                   </tr>
                 ))}
-                <tr className="border-t-2 border-line font-semibold">
-                  <td className="py-2 pr-3">TOTAL</td>
-                  <td className="px-2 py-2 text-right">{nf(c.totals.withPrice)}</td>
-                  <Cell n={manual} d={c.totals.withPrice} />
-                  <Cell n={liveOnly} d={c.totals.withPrice} />
-                  {engines.map((e, i) => (
-                    <td key={e.id} className={cx('px-2 py-2 text-right', i === 0 && 'border-l border-line')}>
-                      {totalOf('engines', e.id)}
-                    </td>
-                  ))}
-                  {platforms.map((p, i) => (
-                    <td key={p.id} className={cx('px-2 py-2 text-right', i === 0 && 'border-l border-line')}>
-                      {totalOf('platforms', p.id)}
-                    </td>
-                  ))}
-                </tr>
               </tbody>
             </table>
           </div>
@@ -435,12 +443,16 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                 <tr>
                   <th className="py-1.5 pr-3">Pays</th>
                   <th className="px-2 py-1.5 text-right">Golfs connus</th>
-                  <th className="px-2 py-1.5 text-right">Joignables</th>
+                  <th className="px-2 py-1.5 text-right">
+                    Joignables<span className="block text-[9.5px] font-normal text-muted">(% = ÷ golfs connus)</span>
+                  </th>
                   <th className="px-2 py-1.5 text-right">dont avec site web</th>
                   <th className="px-2 py-1.5 text-right">Réservables ou avec tarif</th>
                   <th className="px-2 py-1.5 text-right">Avec tarif</th>
                   <th className="px-2 py-1.5 text-right">Tarif en direct</th>
-                  <th className="py-1.5 pl-2 text-right">% réservables ou avec tarif sur joignables</th>
+                  <th className="py-1.5 pl-2 text-right">
+                    % réservables ou avec tarif<span className="block text-[9.5px] font-normal text-muted">= réservables ou avec tarif ÷ joignables</span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line tabular-nums">

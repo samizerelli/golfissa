@@ -163,6 +163,7 @@ export const fr = {
   'status.full': 'Complet',
   'status.fullHint': 'Essayez un autre créneau',
   'status.fullDetail': 'Complet sur ce créneau : changez d’horaire ou de jour pour réserver.',
+  'status.fullOffers': 'Prix indicatifs, pour réserver un autre horaire ou un autre jour :',
   'status.noOnline': 'Pas de résa en ligne',
   'status.noOnlineHint': 'Appelez ou écrivez au club',
   'status.noOnlineDetail': 'Pas de réservation en ligne : appelez le club ou envoyez-lui un e-mail pour réserver.',

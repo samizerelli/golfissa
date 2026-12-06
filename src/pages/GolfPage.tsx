@@ -127,6 +127,10 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
         </p>
       )}
 
+      {choices.length > 0 && liveAvail?.status === 'full' && (
+        // Complet sur le créneau : les offres ci-dessous sont des prix relevés, pas des places libres
+        <p className="text-xs font-medium text-muted">{t('status.fullOffers')}</p>
+      )}
       {choices.length > 0 ? (
         <ul className="space-y-2">
           {(() => {

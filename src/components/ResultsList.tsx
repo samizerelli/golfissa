@@ -367,6 +367,7 @@ const ResultCard = forwardRef<
 >(function ResultCard({ golf, travel, avail, isPrimary = true, selected, compact = false, onHover, onOpen, style }, ref) {
   const { t, locale } = useI18n();
   const { criteria } = useSearch();
+  const { convert } = useSettings();
   const status = golfStatus(golf, criteria, avail);
   // Sans tarif clair, sans réservation en ligne, complet sur le créneau ou club privé : carte grisée en fin de liste
   const dimmed = !isPrimary || status === 'full' || status === 'members';
@@ -381,9 +382,17 @@ const ResultCard = forwardRef<
     ) : (
       <BookingButton golf={golf} avail={avail} compact />
     );
+  // Complet sur le créneau : pastille « Complet » + prix indicatif quand le club en a un (la carte est grisée),
+  // sinon le conseil « Essayez un autre créneau »
+  const fullPrice = status === 'full' && lowestCardPrice(golf, criteria, avail, convert) != null;
   // Complet / club privé : pastille (cadenas, calendrier) + conseil, une seule fois, en face de la distance
   const priceSlot = (c: boolean) =>
-    status === 'full' || status === 'members' ? (
+    fullPrice ? (
+      <span className="ml-auto flex shrink-0 items-center gap-1.5">
+        <StatusBadge status={status} compact={c} />
+        {c ? <CompactPrice golf={golf} criteria={criteria} avail={avail} /> : <PricePerPerson golf={golf} criteria={criteria} avail={avail} inCard />}
+      </span>
+    ) : status === 'full' || status === 'members' ? (
       <span className="ml-auto flex shrink-0 items-center gap-1.5">
         <StatusBadge status={status} compact={c} />
         <span className={cx('whitespace-nowrap text-muted', c ? 'text-[11px]' : 'text-xs')}>
@@ -545,7 +554,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
               trackEvent({ type: 'filter_change', meta: { filter: 'sort', value: key } });
             }}
             className={cx(
-              cx('h-7 rounded-full border font-semibold transition-all active:scale-95', compact ? 'px-3 text-xs' : 'px-1.5 text-[11px]'),
+              cx('h-7 rounded-full border font-semibold transition-all active:scale-95', compact ? 'px-3 text-xs' : 'px-1 text-[11px] @min-[26rem]:px-2.5 @min-[26rem]:text-xs'),
               active
                 ? 'border-fairway-700 bg-fairway-700 text-white shadow-xs dark:border-fairway-300 dark:bg-fairway-300 dark:text-fairway-950'
                 : 'border-line bg-white/75 text-muted hover:text-ink dark:bg-white/10',
@@ -560,8 +569,8 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
 
   return (
     <div className={compact ? 'space-y-2' : 'space-y-3'} ref={topRef}>
-      <div className={cx('flex items-center', compact ? 'gap-2' : 'gap-1.5')}>
-        <h2 className={cx('min-w-0 flex-1 leading-tight font-semibold', compact ? 'text-[15px]' : 'truncate text-[13px] whitespace-nowrap')}
+      <div className={cx('flex items-center', compact ? 'gap-2' : '@container gap-1 @min-[26rem]:gap-2')}>
+        <h2 className={cx('min-w-0 flex-1 leading-tight font-semibold', compact ? 'text-[15px]' : 'truncate text-[13px] whitespace-nowrap @min-[24rem]:text-[15px] @min-[26rem]:text-[16px]')}
           aria-live="polite"
         >
           {!origin
@@ -578,7 +587,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
         </h2>
         {!compact && sortGroup}
         {origin && golfsQ.data && all.length > 0 && (
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className={cx('flex shrink-0 items-center', compact ? 'gap-1.5' : 'gap-0.5 @min-[26rem]:gap-1.5')}>
             <button
               type="button"
               onClick={() => {
@@ -590,7 +599,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
               title={t('s1.favoritesOnly')}
               className={cx(
                 'grid shrink-0 place-items-center rounded-full border shadow-xs transition-transform active:scale-95',
-                compact ? 'size-10' : 'size-8',
+                compact ? 'size-10' : 'size-7 @min-[26rem]:size-8',
                 c.onlyFavorites
                   ? 'border-rose-500/40 bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
                   : 'border-line bg-white text-muted hover:text-ink dark:bg-white/10',
@@ -604,7 +613,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
                 setSearchOpen((o) => !o);
                 setQuery('');
               }}
-              className={cx('grid shrink-0 place-items-center rounded-full border border-line bg-white text-ink shadow-xs transition-transform active:scale-95 dark:bg-white/10', compact ? 'size-10' : 'size-8', searchOpen && 'bg-fairway-50 border-fairway-600/30')}
+              className={cx('grid shrink-0 place-items-center rounded-full border border-line bg-white text-ink shadow-xs transition-transform active:scale-95 dark:bg-white/10', compact ? 'size-10' : 'size-7 @min-[26rem]:size-8', searchOpen && 'bg-fairway-50 border-fairway-600/30')}
               aria-label={t('s2.searchOpen')}
               aria-expanded={searchOpen}
             >

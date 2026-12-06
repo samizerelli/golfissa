@@ -62,7 +62,7 @@ export function DailyBars({
       height={H}
       role="img"
       aria-label={`${label}, valeur de chaque jour`}
-      className="block touch-none text-fairway-700 select-none dark:text-fairway-300"
+      className="mb-3 block touch-none text-fairway-700 select-none dark:text-fairway-300"
       onMouseMove={(e) => onMove(e.clientX, e.currentTarget.getBoundingClientRect())}
       onMouseLeave={() => onHover(null)}
       onTouchMove={(e) => onMove(e.touches[0].clientX, e.currentTarget.getBoundingClientRect())}

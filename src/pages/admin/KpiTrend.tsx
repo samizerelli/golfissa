@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cx } from '../../components/ui';
+import { DailyBars } from './DailyBars';
 import { api, type SeriesMetric, type SeriesRange, type StatsPlatform } from '../../lib/api';
 
 /** Titres des cartes du rapport Fréquentation, repris tels quels au-dessus du graphique */
@@ -161,6 +162,7 @@ export function KpiTrend({ metric, platform, onClose }: { metric: SeriesMetric; 
           <p className="text-sm text-muted">Impossible de charger l’évolution.</p>
         ) : (
           <>
+            <DailyBars points={points} cumulative={cumulative} base={q.data?.base} width={width} padLeft={pad.left} padRight={pad.right} hover={hover} onHover={setHover} label={TREND_TITLES[metric]} />
             <svg
               width={width}
               height={H}

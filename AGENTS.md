@@ -27,6 +27,12 @@ Ces règles évitent qu'un agent écrase le travail de l'autre. Elles s'ajoutent
 4. Un fichier modifié et non commité par l'autre agent : ne pas le modifier. Attendre son commit ou laisser une note dans le journal.
 5. Messages de commit : `type(zone): description` en anglais, comme l'historique existant.
 
+## Informer l'autre agent et arbitrage (règle du propriétaire, 06/12/2026)
+1. Pour **toute** modification de GolFissa (app iOS/Android, site public ou admin), l'agent qui la fait :
+   - la note dans `docs/coordination/JOURNAL.md` ;
+   - termine sa réponse au propriétaire par un **message court, prêt à copier-coller pour l'autre agent** : fichiers modifiés, raison, impact, et une **demande explicite d'avis / de contrôle**.
+2. **Désaccord entre les deux agents** : aucun ne tranche ni ne défait le travail de l'autre. L'agent expose au propriétaire les deux options, avec leurs avantages et leurs risques. **Le propriétaire arbitre toujours.**
+
 ## Journal de coordination
 Chaque agent note en une ligne, dans `docs/coordination/JOURNAL.md`, ce qu'il commence, ce qu'il a fini (avec le commit) et ce qu'il attend de l'autre.
 L'autre agent le lit avant chaque nouvelle tâche.

@@ -192,8 +192,6 @@ export const fr = {
   's2.noOnlineBody': 'Les tarifs et départs en direct ne sont pas encore connectés sur GolFissa dans cette zone. Ouvrez le site du club ou cliquez sur Réserver pour consulter les tee times en ligne.',
   's2.count_one': '{n} parcours disponible',
   's2.count_other': '{n} parcours disponibles',
-  's2.countShort_one': '{n} parcours',
-  's2.countShort_other': '{n} parcours',
   's2.emptyTitle': 'Aucun parcours disponible',
   's2.emptyBody': 'Élargissez le rayon ou assouplissez les critères.',
   's2.widen': 'Élargir le rayon',

@@ -524,7 +524,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
 
   // Boutons de tri : sur la ligne du titre à l'ordinateur, sous le titre sur mobile (compact) faute de place
   const sortGroup = origin && golfsQ.data && !searching && visible.length > 1 && (
-    <div role="group" aria-label={t('s2.sortLabel')} className="flex shrink-0 items-center gap-1">
+    <div role="group" aria-label={t('s2.sortLabel')} className={cx('flex shrink-0 items-center', compact ? 'gap-1' : 'gap-0.5')}>
       {(
         [
           ['distance', 's2.sortDistance'],
@@ -545,7 +545,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
               trackEvent({ type: 'filter_change', meta: { filter: 'sort', value: key } });
             }}
             className={cx(
-              cx('h-7 rounded-full border text-xs font-semibold transition-all active:scale-95', compact ? 'px-3' : 'px-2.5'),
+              cx('h-7 rounded-full border font-semibold transition-all active:scale-95', compact ? 'px-3 text-xs' : 'px-1.5 text-[11px]'),
               active
                 ? 'border-fairway-700 bg-fairway-700 text-white shadow-xs dark:border-fairway-300 dark:bg-fairway-300 dark:text-fairway-950'
                 : 'border-line bg-white/75 text-muted hover:text-ink dark:bg-white/10',
@@ -560,9 +560,8 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
 
   return (
     <div className={compact ? 'space-y-2' : 'space-y-3'} ref={topRef}>
-      <div className="flex items-center gap-2">
-        <h2 className={cx('min-w-0 flex-1 leading-tight font-semibold', compact ? 'text-[15px]' : 'truncate text-[15px] whitespace-nowrap')}
-          title={!compact && origin && golfsQ.data && !searching && availKnown && !noneOnline ? tp('s2.count', confirmedCount) : undefined}
+      <div className={cx('flex items-center', compact ? 'gap-2' : 'gap-1.5')}>
+        <h2 className={cx('min-w-0 flex-1 leading-tight font-semibold', compact ? 'text-[15px]' : 'truncate text-[13px] whitespace-nowrap')}
           aria-live="polite"
         >
           {!origin
@@ -575,7 +574,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
                   ? t('s2.availChecking')
                   : noneOnline
                     ? tp('s2.toConfirmTitle', visible.length)
-                    : tp(compact ? 's2.count' : 's2.countShort', confirmedCount)}
+                    : tp('s2.count', confirmedCount)}
         </h2>
         {!compact && sortGroup}
         {origin && golfsQ.data && all.length > 0 && (
@@ -590,7 +589,8 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
               aria-label={t('s1.favoritesOnly')}
               title={t('s1.favoritesOnly')}
               className={cx(
-                'grid size-10 shrink-0 place-items-center rounded-full border shadow-xs transition-transform active:scale-95',
+                'grid shrink-0 place-items-center rounded-full border shadow-xs transition-transform active:scale-95',
+                compact ? 'size-10' : 'size-8',
                 c.onlyFavorites
                   ? 'border-rose-500/40 bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
                   : 'border-line bg-white text-muted hover:text-ink dark:bg-white/10',
@@ -604,7 +604,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
                 setSearchOpen((o) => !o);
                 setQuery('');
               }}
-              className={cx('grid size-10 shrink-0 place-items-center rounded-full border border-line bg-white text-ink shadow-xs transition-transform active:scale-95 dark:bg-white/10', searchOpen && 'bg-fairway-50 border-fairway-600/30')}
+              className={cx('grid shrink-0 place-items-center rounded-full border border-line bg-white text-ink shadow-xs transition-transform active:scale-95 dark:bg-white/10', compact ? 'size-10' : 'size-8', searchOpen && 'bg-fairway-50 border-fairway-600/30')}
               aria-label={t('s2.searchOpen')}
               aria-expanded={searchOpen}
             >

@@ -194,8 +194,6 @@ export const en: Dict = {
   's2.noOnlineBody': 'Live tee times and rates aren’t connected on GolFissa in this area yet. Tap Book to open the club’s website or check online tee times directly.',
   's2.count_one': '{n} course available',
   's2.count_other': '{n} courses available',
-  's2.countShort_one': '{n} course',
-  's2.countShort_other': '{n} courses',
   's2.emptyTitle': 'No course available',
   's2.emptyBody': 'Widen the radius or relax the criteria.',
   's2.widen': 'Widen the radius',

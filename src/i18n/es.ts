@@ -194,8 +194,6 @@ export const es: Dict = {
   's2.noOnlineBody': 'Las tarifas y salidas en directo aún no están conectadas en GolFissa en esta zona. Pulsa Reservar para abrir la web del club o buscar sus tee times en línea.',
   's2.count_one': '{n} campo disponible',
   's2.count_other': '{n} campos disponibles',
-  's2.countShort_one': '{n} campo',
-  's2.countShort_other': '{n} campos',
   's2.emptyTitle': 'Ningún campo disponible',
   's2.emptyBody': 'Amplía el radio o flexibiliza los criterios.',
   's2.widen': 'Ampliar el radio',

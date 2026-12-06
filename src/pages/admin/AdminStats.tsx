@@ -102,19 +102,27 @@ function countryName(code: string): string {
   }
 }
 
-function Kpi({ label, value, sub, hint, scope }: { label: string; value: string | number; sub?: string; hint?: string; scope?: 'total' | 'periode' }) {
+function Kpi({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
   return (
-    <div className="frost flex flex-col rounded-[20px] p-4">
+    <div className="frost rounded-[20px] p-4">
       <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">{label}</p>
       <p className="mt-1 text-2xl font-bold tabular-nums">{value}</p>
       {sub && <p className="mt-0.5 text-xs text-muted">{sub}</p>}
-      {hint && <p className="mt-2 border-t border-line pt-2 text-[11px] leading-snug text-muted">{hint}</p>}
-      {scope && (
-        <p className="mt-auto pt-2 text-[10px] font-semibold tracking-wide text-muted uppercase">
-          {scope === 'total' ? 'Depuis le lancement' : 'Sur la période choisie'}
-        </p>
-      )}
     </div>
+  );
+}
+
+/** Légende en bas de chaque rapport : explique chaque titre en une phrase. */
+function Legend({ items }: { items: [string, string][] }) {
+  return (
+    <footer className="space-y-1 border-t border-line pt-3 text-xs text-muted">
+      <p className="font-semibold">Légende</p>
+      {items.map(([title, text]) => (
+        <p key={title}>
+          <strong className="text-ink">{title}</strong> : {text}
+        </p>
+      ))}
+    </footer>
   );
 }
 
@@ -264,83 +272,46 @@ export function AdminStats() {
         <div className="space-y-4">
           <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Kpi
-              label="iPhone avec l’app installée"
+              label="Installations app iPhone"
               value={ov.kpis.iosInstalls}
-              sub={`+${ov.kpis.newIosInstalls} sur la période · ${ov.kpis.pushDevices} acceptent les notifications`}
-              hint="Nombre d’iPhone différents qui ont ouvert l’app GolFissa au moins une fois."
-              scope="total"
+              sub={`+${ov.kpis.newIosInstalls} sur la période · ${ov.kpis.pushDevices} push actifs`}
             />
             <Kpi
-              label="Personnes venues sur le site"
+              label="Visiteurs uniques Web"
               value={ov.kpis.webVisitors}
-              sub={`+${ov.kpis.newWebVisitors} nouvelles sur la période`}
-              hint="Navigateurs différents (ordinateur ou téléphone) venus sur golfissa.com. Une même personne revenue 10 fois compte 1."
-              scope="total"
+              sub={`+${ov.kpis.newWebVisitors} nouveaux sur la période`}
             />
             <Kpi
               label="Comptes créés"
               value={ov.kpis.totalUsers}
               sub={`+${ov.kpis.newUsers} inscrits sur la période`}
-              hint="Personnes qui se sont inscrites avec un e-mail, Apple ou Google."
-              scope="total"
             />
             <Kpi
-              label="Visites"
+              label="Sessions"
               value={ov.kpis.sessions}
-              sub={`par ${ov.kpis.activeInstalls} appareils différents`}
-              hint="Une visite = une personne qui ouvre le site ou l’app, du début à la fin. Une personne venue 3 fois = 3 visites."
-              scope="periode"
+              sub={`${ov.kpis.activeInstalls} appareils actifs`}
             />
             <Kpi
-              label="Tout ce que font les visiteurs"
+              label="Actions des visiteurs"
               value={ov.kpis.totalEvents}
-              sub={`dont ${ov.kpis.pageViews} pages ou écrans affichés`}
-              hint="Total de tous les gestes enregistrés : pages vues, recherches, filtres, fiches ouvertes, clics, partages… C’est la somme de tout."
-              scope="periode"
+              sub={`${ov.kpis.pageViews} pages / écrans vus`}
             />
             <Kpi
-              label="Recherches de golfs"
+              label="Recherches golfs"
               value={ov.kpis.searches}
-              sub={`sur ${ov.topDestinations.length} destinations différentes`}
-              hint="Fois où un visiteur a cherché des golfs autour d’une ville, d’une adresse ou de sa position."
-              scope="periode"
+              sub={`${ov.topDestinations.length} destinations distinctes`}
             />
             <Kpi
-              label="Intérêt pour un golf précis"
+              label="Clics sur les clubs"
               value={ov.kpis.golfClicks}
-              sub={`dont ${ov.kpis.golfViews} fiches de golf ouvertes`}
-              hint="Gestes sur un golf en particulier : ouvrir sa fiche, toucher son point sur la carte, Réserver, site du club, appeler, itinéraire, partager, favori."
-              scope="periode"
+              sub={`${ov.kpis.golfViews} fiches détaillées vues`}
             />
             <Kpi
-              label="Réservations confirmées / commencées"
+              label="Réservations"
               value={`${ov.kpis.bookingConfirmed} / ${ov.kpis.bookingAttempts}`}
-              sub={`${ov.kpis.conversionRate} % vont jusqu’au bout`}
-              hint="Commencées : le visiteur a cliqué sur Réserver et est parti chez le club ou la plateforme. Confirmées : à son retour, il a répondu « Oui, j’ai réservé »."
-              scope="periode"
+              sub={`Taux conversion : ${ov.kpis.conversionRate} %`}
             />
           </section>
-          <details className="frost rounded-[20px] p-4 text-sm">
-            <summary className="cursor-pointer font-semibold">Comment lire ces chiffres (légende)</summary>
-            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-muted">
-              <li>
-                <strong className="text-ink">Du plus large au plus précis</strong> : « Tout ce que font les visiteurs » compte chaque geste ; « Recherches de golfs » n’en
-                garde que les recherches ; « Intérêt pour un golf précis » ne garde que les gestes sur un club en particulier ; « Réservations » est l’étape finale.
-              </li>
-              <li>
-                <strong className="text-ink">Personnes, visites, gestes</strong> : une personne (un navigateur ou un iPhone) peut faire plusieurs visites, et chaque visite
-                contient plusieurs gestes.
-              </li>
-              <li>
-                <strong className="text-ink">« Depuis le lancement »</strong> : le grand chiffre ne dépend pas de la période choisie ; la ligne « +… sur la période » montre
-                les nouveaux. <strong className="text-ink">« Sur la période choisie »</strong> : le chiffre change avec le filtre 24 h / 7 j / 30 j / 90 j / Tout, en haut de la page.
-              </li>
-              <li>
-                <strong className="text-ink">Anonyme</strong> : on ne sait pas qui est la personne. Si quelqu’un efface ses cookies ou change de navigateur, il compte comme
-                une nouvelle personne. Vos propres appareils sont retirés (voir « Mes appareils »).
-              </li>
-            </ul>
-          </details>
 
           {/* Appareils */}
           <div className="grid gap-4">
@@ -508,6 +479,20 @@ export function AdminStats() {
               </div>
             )}
           </section>
+          <Legend
+            items={[
+              ['Installations app iPhone', 'iPhone différents qui ont ouvert l’app au moins une fois, depuis le lancement. « Push actifs » : ceux qui acceptent les notifications.'],
+              ['Visiteurs uniques Web', 'navigateurs différents (ordinateur ou téléphone) venus sur golfissa.com depuis le lancement. Une personne venue 10 fois compte pour 1 ; « nouveaux » = venus pour la première fois sur la période.'],
+              ['Comptes créés', 'personnes inscrites (e-mail, Apple ou Google), depuis le lancement.'],
+              ['Sessions', 'visites sur la période : une session va de l’ouverture du site ou de l’app jusqu’à la fermeture. Une personne venue 3 fois = 3 sessions. « Appareils actifs » = appareils différents venus sur la période.'],
+              ['Actions des visiteurs', 'somme de tous les gestes enregistrés sur la période : pages vues, recherches, filtres, fiches ouvertes, clics, partages… C’est le chiffre le plus large.'],
+              ['Recherches golfs', 'fois où un visiteur a cherché des golfs autour d’une ville, d’une adresse ou de sa position. C’est une partie des « Actions ».'],
+              ['Clics sur les clubs', 'gestes sur un golf en particulier : ouvrir sa fiche, toucher son point sur la carte, Réserver, site du club, appeler, itinéraire, partager, favori. « Fiches détaillées vues » = fiches ouvertes seulement.'],
+              ['Réservations', 'confirmées / tentatives sur la période (détail dans l’onglet Réservations).'],
+              ['Tableau « Jour par jour »', 'Nouv. app/web : nouveaux appareils ce jour-là ; Actifs : appareils venus ; Clics clubs : comme « Clics sur les clubs » ; Résas : confirmées / tentatives ; Total évt : comme « Actions des visiteurs ».'],
+              ['Sessions et actions', 'comptées sur la période choisie en haut (24 h, 7 j, 30 j, 90 j, Tout). Tout est anonyme et vos propres appareils sont retirés.'],
+            ]}
+          />
         </div>
       )}
 
@@ -582,6 +567,12 @@ export function AdminStats() {
               </div>
             )}
           </section>
+          <Legend
+            items={[
+              ['Pays, région, ville', 'lieu approximatif de la connexion internet, donné par l’hébergeur (Netlify). L’adresse IP n’est jamais enregistrée.'],
+              ['Sessions', 'nombre de visites venues de ce lieu sur la période choisie.'],
+            ]}
+          />
         </div>
       )}
 
@@ -698,6 +689,16 @@ export function AdminStats() {
             </div>
           )}
         </section>
+          <Legend
+            items={[
+              ['Zone / Ville recherchée', 'lieu autour duquel le visiteur a cherché des golfs.'],
+              ['Recherches', 'nombre de recherches sur ce lieu ; Utilisateurs : appareils différents qui l’ont cherché ; Rayon moy. : distance moyenne choisie autour du lieu.'],
+              ['Fiches', 'fiches du club ouvertes ; Carte : point du club touché sur la carte ; Favoris : ajouts aux favoris.'],
+              ['Réserver / Confirmées', 'clics sur Réserver / réservations que le visiteur a ensuite déclarées faites.'],
+              ['Site, Tél, GPS, Partages', 'clics vers le site du club, sur le téléphone, sur l’itinéraire, et partages de la fiche.'],
+              ['Total', 'somme de tous ces gestes pour le club (c’est le « Clics sur les clubs » de l’onglet Fréquentation, club par club).'],
+            ]}
+          />
         </div>
       )}
 
@@ -705,35 +706,14 @@ export function AdminStats() {
       {tab === 'reservations' && bk && (
         <div className="space-y-4">
           <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <Kpi label="Tentatives" value={bk.summary.totalAttempts} sub={`${bk.summary.pending} en attente`} />
+            <Kpi label="Confirmées" value={bk.summary.confirmed} sub={`${bk.summary.notBooked} non réservées`} />
+            <Kpi label="Conversion" value={`${bk.summary.conversionRate} %`} sub="Confirmées / tentatives" />
+            <Kpi label="Invitations amis" value={bk.summary.withInvites} sub="Parties créées après résa" />
             <Kpi
-              label="Réservations commencées"
-              value={bk.summary.totalAttempts}
-              sub={`${bk.summary.pending} sans réponse`}
-              hint="Clics sur Réserver qui envoient le visiteur chez le club ou la plateforme. « Sans réponse » : il n’a pas encore dit s’il a réservé."
-            />
-            <Kpi
-              label="Réservations confirmées"
-              value={bk.summary.confirmed}
-              sub={`${bk.summary.notBooked} « Non, je n’ai pas réservé »`}
-              hint="Le visiteur est revenu et a répondu « Oui, j’ai réservé »."
-            />
-            <Kpi
-              label="Vont jusqu’au bout"
-              value={`${bk.summary.conversionRate} %`}
-              sub="confirmées ÷ commencées"
-              hint="Sur 100 réservations commencées, combien sont confirmées."
-            />
-            <Kpi
-              label="Parties entre amis créées"
-              value={bk.summary.withInvites}
-              sub="après une réservation"
-              hint="Réservations rattachées à une partie créée dans GolFissa pour inviter des amis."
-            />
-            <Kpi
-              label="Site / iPhone / Android"
+              label="Web / iOS / Android"
               value={`${bk.summary.webCount} / ${bk.summary.iosCount} / ${bk.summary.androidCount ?? 0}`}
-              sub="réservations commencées depuis…"
-              hint="D’où le visiteur a cliqué sur Réserver."
+              sub="Répartition plateforme"
             />
           </section>
 
@@ -830,6 +810,15 @@ export function AdminStats() {
               </div>
             )}
           </section>
+          <Legend
+            items={[
+              ['Tentatives', 'clics sur Réserver qui envoient le visiteur chez le club ou la plateforme. « En attente » : il n’a pas encore dit s’il a réservé.'],
+              ['Confirmées', 'le visiteur est revenu et a répondu « Oui, j’ai réservé ». C’est sa déclaration : le club ne nous envoie pas de confirmation. « Non réservées » : il a répondu non.'],
+              ['Conversion', 'sur 100 tentatives, combien sont confirmées.'],
+              ['Invitations amis', 'réservations rattachées à une partie créée dans GolFissa pour inviter des amis.'],
+              ['Web / iOS / Android', 'd’où le visiteur a cliqué sur Réserver : site, app iPhone, app Android.'],
+            ]}
+          />
         </div>
       )}
 

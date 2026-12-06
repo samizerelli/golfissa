@@ -165,11 +165,14 @@ export const CURATED_IE: CuratedGolf[] = [
     website: 'https://www.rosapenna.ie/',
     pricingUrl: 'https://www.rosapenna.ie/golf-rates/',
     priceReliability: 'indicative',
-    priceUpdatedAt: '2026-12-05',
+    priceUpdatedAt: '2026-12-06',
     prices: [
       { category: 'green_fee_18', amount: 210, currency: 'EUR', fromDate: '03-22', toDate: '10-31', note: 'Old Tom Morris Links, visiteur à la journée, saison 2027 (résident irlandais : €110)' },
       { category: 'green_fee_18', amount: 270, currency: 'EUR', fromDate: '03-22', toDate: '10-31', note: 'Sandy Hills Links, visiteur à la journée, saison 2027 (résident irlandais : €110)' },
       { category: 'green_fee_18', amount: 380, currency: 'EUR', fromDate: '04-09', toDate: '10-17', note: 'St Patrick’s Links, visiteur à la journée, saison 2027 (résident irlandais : €180)' },
+      { category: 'green_fee_18', amount: 60, currency: 'EUR', fromDate: '11-01', toDate: '11-30', note: 'Old Tom Morris Links, hiver (restrictions d’hiver ; Sandy Hills ouvert jusqu’au 30 novembre)' },
+      { category: 'green_fee_18', amount: 50, currency: 'EUR', fromDate: '12-01', toDate: '02-29', note: 'Old Tom Morris Links, hiver (restrictions d’hiver)' },
+      { category: 'green_fee_18', amount: 60, currency: 'EUR', fromDate: '03-01', toDate: '03-21', note: 'Old Tom Morris Links, hiver (restrictions d’hiver)' },
     ],
   },
   {

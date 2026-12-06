@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Heart, Loader2, Minus, Plus, SlidersHorizontal, Users } from 'lucide-react';
+import { ChevronDown, ChevronUp, Loader2, Minus, Plus, SlidersHorizontal, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { RADII_KM, type RadiusKm } from '../../shared/types';
 import { useI18n } from '../i18n';
@@ -282,23 +282,6 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
           />
           <span className="truncate">{t('s1.onlineBookingOnly')}</span>
         </label>
-        <button
-          type="button"
-          onClick={() => {
-            haptic();
-            setCriteria({ onlyFavorites: !c.onlyFavorites });
-          }}
-          aria-pressed={!!c.onlyFavorites}
-          className={cx(
-            'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-all active:scale-95',
-            c.onlyFavorites
-              ? 'border-rose-500/40 bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
-              : 'border-line bg-white/70 text-muted hover:text-ink dark:bg-white/10',
-          )}
-        >
-          <Heart className={cx('size-3.5', c.onlyFavorites && 'fill-rose-500 text-rose-500')} aria-hidden />
-          {t('s1.favoritesOnly')}
-        </button>
       </div>
 
       <div className="flex justify-end">

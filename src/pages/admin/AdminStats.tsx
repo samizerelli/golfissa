@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, BarChart3, CalendarClock, Download, Globe, Map as MapIcon, MapPin, Plug, RefreshCw, Search, Smartphone, Ticket, Users } from 'lucide-react';
+import { ArrowLeft, BarChart3, CalendarClock, Download, Globe, LineChart, Map as MapIcon, MapPin, Plug, RefreshCw, Search, Smartphone, Ticket, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Badge, Button, buttonClass, cx, Notice } from '../../components/ui';
 import { AdminCoverage, type CoverageView } from './AdminCoverage';
+import { KpiTrend } from './KpiTrend';
 import { OwnerDevices } from './OwnerDevices';
-import { api, type StatsPeriod, type StatsPlatform } from '../../lib/api';
+import { api, type SeriesMetric, type StatsPeriod, type StatsPlatform } from '../../lib/api';
 
 const CHANNEL_LABEL: Record<string, string> = {
   club_online: 'Moteur en ligne du club',
@@ -102,13 +103,31 @@ function countryName(code: string): string {
   }
 }
 
-function Kpi({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
-  return (
-    <div className="frost rounded-[20px] p-4">
-      <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">{label}</p>
+function Kpi({ label, value, sub, onClick, active }: { label: string; value: string | number; sub?: string; onClick?: () => void; active?: boolean }) {
+  const body = (
+    <>
+      <p className="flex items-center justify-between gap-2 text-[11px] font-semibold tracking-wide text-muted uppercase">
+        {label}
+        {onClick && <LineChart className={cx('size-3.5 shrink-0', active ? 'text-fairway-700 dark:text-fairway-300' : 'opacity-50')} aria-hidden />}
+      </p>
       <p className="mt-1 text-2xl font-bold tabular-nums">{value}</p>
       {sub && <p className="mt-0.5 text-xs text-muted">{sub}</p>}
-    </div>
+    </>
+  );
+  if (!onClick) return <div className="frost rounded-[20px] p-4">{body}</div>;
+  // Carte cliquable : ouvre l'évolution du chiffre sous les cartes
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={!!active}
+      className={cx(
+        'frost rounded-[20px] p-4 text-left transition-all hover:shadow-md active:scale-[0.99]',
+        active && 'ring-2 ring-fairway-700 dark:ring-fairway-300',
+      )}
+    >
+      {body}
+    </button>
   );
 }
 
@@ -128,6 +147,8 @@ function Legend({ items }: { items: [string, string][] }) {
 
 export function AdminStats() {
   const [days, setDays] = useState<StatsPeriod>('30');
+  const [trend, setTrend] = useState<SeriesMetric | null>(null);
+  const trendProps = (m: SeriesMetric) => ({ onClick: () => setTrend((cur) => (cur === m ? null : m)), active: trend === m });
   const [platform, setPlatform] = useState<StatsPlatform>('all');
   const [params, setParams] = useSearchParams();
   const tabParam = params.get('onglet') ?? '';
@@ -272,46 +293,55 @@ export function AdminStats() {
         <div className="space-y-4">
           <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Kpi
+              {...trendProps('iosInstalls')}
               label="Installations app iPhone"
               value={ov.kpis.iosInstalls}
               sub={`+${ov.kpis.newIosInstalls} sur la période · ${ov.kpis.pushDevices} push actifs`}
             />
             <Kpi
+              {...trendProps('webVisitors')}
               label="Visiteurs uniques Web"
               value={ov.kpis.webVisitors}
               sub={`+${ov.kpis.newWebVisitors} nouveaux sur la période`}
             />
             <Kpi
+              {...trendProps('accounts')}
               label="Comptes créés"
               value={ov.kpis.totalUsers}
               sub={`+${ov.kpis.newUsers} inscrits sur la période`}
             />
             <Kpi
+              {...trendProps('sessions')}
               label="Sessions"
               value={ov.kpis.sessions}
               sub={`${ov.kpis.activeInstalls} appareils actifs`}
             />
             <Kpi
+              {...trendProps('events')}
               label="Actions des visiteurs"
               value={ov.kpis.totalEvents}
               sub={`${ov.kpis.pageViews} pages / écrans vus`}
             />
             <Kpi
+              {...trendProps('searches')}
               label="Recherches golfs"
               value={ov.kpis.searches}
               sub={`${ov.topDestinations.length} destinations distinctes`}
             />
             <Kpi
+              {...trendProps('golfClicks')}
               label="Clics sur les clubs"
               value={ov.kpis.golfClicks}
               sub={`${ov.kpis.golfViews} fiches détaillées vues`}
             />
             <Kpi
+              {...trendProps('bookings')}
               label="Réservations"
               value={`${ov.kpis.bookingConfirmed} / ${ov.kpis.bookingAttempts}`}
               sub={`Taux conversion : ${ov.kpis.conversionRate} %`}
             />
           </section>
+          {trend && <KpiTrend metric={trend} platform={platform} onClose={() => setTrend(null)} />}
 
           {/* Appareils */}
           <div className="grid gap-4">

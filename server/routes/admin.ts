@@ -927,6 +927,83 @@ adminRouter.get('/stats/overview', async (req, res) => {
   });
 });
 
+/**
+ * Évolution jour par jour d'un chiffre du rapport Fréquentation (graphique façon cours de bourse).
+ * Cumulés (installations iPhone, visiteurs Web, comptes) : total atteint chaque jour depuis le lancement.
+ * Quotidiens (sessions, actions, recherches, clics, réservations) : valeur de chaque jour.
+ * Appareils du propriétaire exclus comme partout ; jours sans activité renvoyés à 0.
+ */
+const SERIES_METRICS = ['iosInstalls', 'webVisitors', 'accounts', 'sessions', 'events', 'searches', 'golfClicks', 'bookings'] as const;
+type SeriesMetric = (typeof SERIES_METRICS)[number];
+const GOLF_CLICK_TYPES = `('golf_view','golf_map_click','golf_book_click','golf_website_click','golf_call_click','golf_directions_click','golf_share','golf_favorite')`;
+
+adminRouter.get('/stats/series', async (req, res) => {
+  const metric = String(req.query.metric) as SeriesMetric;
+  if (!SERIES_METRICS.includes(metric)) return res.status(400).json({ error: 'metric invalide' });
+  const n = Number(req.query.days);
+  const days = [7, 30, 90, 180, 365].includes(n) ? n : null;
+  const platform = statsPlatform(req.query.platform);
+  const dayExpr = (col: string) => `to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`;
+  const cumulative = metric === 'iosInstalls' || metric === 'webVisitors' || metric === 'accounts';
+
+  // Début de la série : la période choisie, ou le premier jour connu pour « Tout »
+  let rows: { day: string; value: number; value2?: number }[] = [];
+  let base = 0;
+  let firstDay: string | null = null;
+  const sinceIso = days ? new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10) : null;
+
+  if (metric === 'iosInstalls' || metric === 'webVisitors') {
+    const plat = metric === 'iosInstalls' ? 'ios' : 'web';
+    const f = buildFilter('i', null, plat, 'first_seen_at');
+    rows = await db.all(`SELECT ${dayExpr('i.first_seen_at')} AS day, COUNT(*)::int AS value FROM analytics_installs i ${f.where} GROUP BY day ORDER BY day`, ...f.args);
+  } else if (metric === 'accounts') {
+    rows = await db.all(`SELECT ${dayExpr('created_at')} AS day, COUNT(*)::int AS value FROM users GROUP BY day ORDER BY day`);
+  } else if (metric === 'bookings') {
+    const f = buildFilter('b', sinceIso, platform);
+    rows = await db.all(
+      `SELECT ${dayExpr('b.created_at')} AS day,
+              COALESCE(SUM(CASE WHEN b.status = 'confirmed' THEN 1 ELSE 0 END), 0)::int AS value,
+              COUNT(*)::int AS value2
+       FROM booking_events b ${f.where} GROUP BY day ORDER BY day`,
+      ...f.args,
+    );
+  } else {
+    const f = buildFilter('e', sinceIso, platform);
+    const expr =
+      metric === 'sessions'
+        ? 'COUNT(DISTINCT e.session_id)'
+        : metric === 'events'
+          ? 'COUNT(*)'
+          : metric === 'searches'
+            ? `COALESCE(SUM(CASE WHEN e.event_type = 'search' THEN 1 ELSE 0 END), 0)`
+            : `COALESCE(SUM(CASE WHEN e.event_type IN ${GOLF_CLICK_TYPES} THEN 1 ELSE 0 END), 0)`;
+    rows = await db.all(`SELECT ${dayExpr('e.created_at')} AS day, ${expr}::int AS value FROM analytics_events e ${f.where} GROUP BY day ORDER BY day`, ...f.args);
+  }
+
+  if (cumulative && sinceIso) {
+    base = rows.filter((r) => r.day < sinceIso).reduce((s, r) => s + r.value, 0);
+    rows = rows.filter((r) => r.day >= sinceIso);
+  }
+  firstDay = sinceIso ?? rows[0]?.day ?? new Date().toISOString().slice(0, 10);
+
+  // Une valeur par jour, du premier jour à aujourd'hui (UTC)
+  const byDay = new Map(rows.map((r) => [r.day, r]));
+  const points: { day: string; value: number; value2?: number }[] = [];
+  let running = base;
+  const end = new Date().toISOString().slice(0, 10);
+  for (let d = new Date(`${firstDay}T00:00:00Z`); d.toISOString().slice(0, 10) <= end; d = new Date(d.getTime() + 86_400_000)) {
+    const day = d.toISOString().slice(0, 10);
+    const r = byDay.get(day);
+    if (cumulative) {
+      running += r?.value ?? 0;
+      points.push({ day, value: running });
+    } else {
+      points.push(metric === 'bookings' ? { day, value: r?.value ?? 0, value2: r?.value2 ?? 0 } : { day, value: r?.value ?? 0 });
+    }
+  }
+  res.set('Cache-Control', 'no-store').json({ metric, kind: cumulative ? 'cumulative' : 'daily', base: cumulative ? base : 0, points });
+});
+
 adminRouter.get('/stats/events.csv', async (req, res) => {
   const since = statsSince(req.query.days);
   const platform = statsPlatform(req.query.platform);

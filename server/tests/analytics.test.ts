@@ -117,6 +117,20 @@ test('analytique propriétaire : ingestion Web + iOS, géoloc Netlify, stats adm
   const csv = await csvRes.text();
   assert.match(csv, /Marbella, Spain/);
   assert.match(csv, /Los Naranjos Golf Club/);
+
+  // Évolution d'un chiffre : une valeur par jour, totaux cohérents avec la vue d'ensemble
+  type Series = { kind: string; points: { day: string; value: number }[] };
+  const sRes = await fetch(`${base}/admin/stats/series?metric=searches&days=30`, { headers: { Cookie: cookie } });
+  assert.equal(sRes.status, 200);
+  const s30 = (await sRes.json()) as Series;
+  assert.equal(s30.kind, 'daily');
+  assert.equal(s30.points.length, 30);
+  assert.equal(s30.points.reduce((t, p) => t + p.value, 0), ov.kpis.searches);
+  const ios = (await (await fetch(`${base}/admin/stats/series?metric=iosInstalls&days=7`, { headers: { Cookie: cookie } })).json()) as Series;
+  assert.equal(ios.kind, 'cumulative');
+  assert.equal(ios.points.at(-1)?.value, iosOv.kpis.iosInstalls);
+  assert.equal((await fetch(`${base}/admin/stats/series?metric=hack`, { headers: { Cookie: cookie } })).status, 400);
+  assert.equal((await fetch(`${base}/admin/stats/series?metric=sessions`)).status, 401);
 });
 
 test('mesure d’audience anonyme : jamais de coordonnées de recherche ni de lien avec un compte', async () => {

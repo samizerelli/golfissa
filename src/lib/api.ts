@@ -454,6 +454,18 @@ export interface AdminBookingStats {
 
 export type StatsPeriod = '1' | '7' | '30' | '90' | 'all';
 export type StatsPlatform = 'all' | 'web' | 'ios' | 'android';
+export type SeriesMetric = 'iosInstalls' | 'webVisitors' | 'accounts' | 'sessions' | 'events' | 'searches' | 'golfClicks' | 'bookings';
+/** Nombre de jours affichés (null = depuis le début) */
+export type SeriesRange = '7' | '30' | '90' | '180' | '365' | 'all';
+export interface AdminSeries {
+  metric: SeriesMetric;
+  /** cumulative : total atteint chaque jour ; daily : valeur de chaque jour */
+  kind: 'cumulative' | 'daily';
+  /** Cumulés : total juste avant le premier jour affiché (0 pour « Tout ») */
+  base: number;
+  /** value2 : réservations commencées (métrique bookings ; value = confirmées) */
+  points: { day: string; value: number; value2?: number }[];
+}
 
 export interface AdminAnalyticsOverview {
   kpis: {
@@ -795,6 +807,8 @@ export const api = {
       request<{ ok: true }>(`/admin/extractions/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) }),
     validateHours: (value: string) =>
       request<{ valid: boolean }>('/admin/validate-hours', { method: 'POST', body: JSON.stringify({ value }) }),
+    series: (metric: SeriesMetric, range: SeriesRange, platform: StatsPlatform = 'all') =>
+      request<AdminSeries>(`/admin/stats/series?${q({ metric, ...(range !== 'all' ? { days: range } : {}), ...(platform !== 'all' ? { platform } : {}) })}`),
     analyticsOverview: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
       request<AdminAnalyticsOverview>(`/admin/stats/overview?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`),
     activityCsvUrl: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>

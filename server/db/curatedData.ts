@@ -524,13 +524,27 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     bookingUrl: 'https://reservas-golf.rioreal.com/reserva',
     pricingUrl: 'https://reservas-golf.rioreal.com/reserva',
     services: { buggy: true, restaurant: true },
-    priceUpdatedAt: '2026-10-20',
+    priceUpdatedAt: '2026-12-06',
     prices: [
       // Prix dynamiques « Green Fee & Buggy » relevés en réservation en ligne pour le 21/10/2026
       { category: 'green_fee_18', amount: 165, fromDate: '10-01', toDate: '10-31', fromTime: '08:00', toTime: '09:00', note: 'Buggy inclus — prix variable (relevé pour le 21/10/2026)' },
       { category: 'green_fee_18', amount: 172, fromDate: '10-01', toDate: '10-31', fromTime: '09:00', toTime: '11:00', note: 'Buggy inclus — prix variable (relevé pour le 21/10/2026)' },
       { category: 'green_fee_18', amount: 159, fromDate: '10-01', toDate: '10-31', fromTime: '11:00', toTime: '14:00', note: 'Buggy inclus — prix variable (relevé pour le 21/10/2026)' },
       { category: 'green_fee_18', amount: 153, fromDate: '10-01', toDate: '10-31', fromTime: '14:00', toTime: '16:00', note: 'Buggy inclus — prix variable (relevé pour le 21/10/2026)' },
+      // Hiver : « Green Fee – prime time » (buggy en supplément) relevé le 06/12/2026 sur reservas-golf.rioreal.com,
+      // un jour de semaine par mois ; prix variables selon le jour (« Desde 85–99 € » affiché sur le calendrier)
+      { category: 'green_fee_18', amount: 92, fromDate: '12-01', toDate: '12-31', fromTime: '08:00', toTime: '09:00', note: 'Buggy en supplément — prix variable (relevé pour le 10/12/2026)' },
+      { category: 'green_fee_18', amount: 95, fromDate: '12-01', toDate: '12-31', fromTime: '09:00', toTime: '11:00', note: 'Buggy en supplément — prix variable (relevé pour le 10/12/2026)' },
+      { category: 'green_fee_18', amount: 103, fromDate: '12-01', toDate: '12-31', fromTime: '11:00', toTime: '13:00', note: 'Buggy en supplément — prix variable (relevé pour le 10/12/2026)' },
+      { category: 'green_fee_18', amount: 85, fromDate: '12-01', toDate: '12-31', fromTime: '13:00', toTime: '15:00', note: 'Buggy en supplément — prix variable (relevé pour le 10/12/2026)' },
+      { category: 'green_fee_18', amount: 95, fromDate: '01-01', toDate: '01-31', fromTime: '08:00', toTime: '09:00', note: 'Buggy en supplément — prix variable (relevé pour le 14/01/2027)' },
+      { category: 'green_fee_18', amount: 116, fromDate: '01-01', toDate: '01-31', fromTime: '09:00', toTime: '11:00', note: 'Buggy en supplément — prix variable (relevé pour le 14/01/2027)' },
+      { category: 'green_fee_18', amount: 112, fromDate: '01-01', toDate: '01-31', fromTime: '11:00', toTime: '14:00', note: 'Buggy en supplément — prix variable (relevé pour le 14/01/2027)' },
+      { category: 'green_fee_18', amount: 107, fromDate: '01-01', toDate: '01-31', fromTime: '14:00', toTime: '15:00', note: 'Buggy en supplément — prix variable (relevé pour le 14/01/2027)' },
+      { category: 'green_fee_18', amount: 95, fromDate: '02-01', toDate: '02-29', fromTime: '08:00', toTime: '09:00', note: 'Buggy en supplément — prix variable (relevé pour le 11/02/2027)' },
+      { category: 'green_fee_18', amount: 107, fromDate: '02-01', toDate: '02-29', fromTime: '09:00', toTime: '11:00', note: 'Buggy en supplément — prix variable (relevé pour le 11/02/2027)' },
+      { category: 'green_fee_18', amount: 103, fromDate: '02-01', toDate: '02-29', fromTime: '11:00', toTime: '14:00', note: 'Buggy en supplément — prix variable (relevé pour le 11/02/2027)' },
+      { category: 'green_fee_18', amount: 99, fromDate: '02-01', toDate: '02-29', fromTime: '14:00', toTime: '15:00', note: 'Buggy en supplément — prix variable (relevé pour le 11/02/2027)' },
     ],
   },
   {

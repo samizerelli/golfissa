@@ -4,7 +4,7 @@ import { useI18n } from '../i18n';
 import { minSlotForDate, todayStr, useSearch, type HolesFilter } from '../state/search';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { Stepper, TimeRange } from './SearchForm';
-import { cx, haptic, Segmented } from './ui';
+import { haptic, Segmented } from './ui';
 
 /**
  * Filtres de la partie, toujours visibles en haut de la fiche d'un club : date, horaire, trous, joueurs.

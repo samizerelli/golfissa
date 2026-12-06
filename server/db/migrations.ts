@@ -541,6 +541,14 @@ CREATE TABLE IF NOT EXISTS analytics_excluded_devices (
 );
 `,
   },
+  {
+    id: 27,
+    name: 'nom local (japonais, coréen, chinois…) conservé pour la recherche dans le répertoire mondial',
+    sql: `
+ALTER TABLE world_golfs ADD COLUMN IF NOT EXISTS local_name TEXT;
+CREATE INDEX IF NOT EXISTS world_golfs_local_name_lower ON world_golfs (LOWER(local_name)) WHERE local_name IS NOT NULL;
+`,
+  },
 ];
 
 interface MigDriver {

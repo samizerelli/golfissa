@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { db } from '../db/index.ts';
-import { hasWorldGolfs, importWorldBatch, searchGolfsByName, worldGolfById, worldSummary } from '../db/worldGolfs.ts';
+import { hasWorldGolfs, importWorldBatch, pruneWorldGolfs, searchGolfsByName, worldGolfById, worldSummary } from '../db/worldGolfs.ts';
 import { availability } from '../services/availability.ts';
 import { coverageReport } from '../services/coverage.ts';
 import { getGolf, searchGolfs } from '../services/golfs.ts';
@@ -14,6 +14,7 @@ test('répertoire mondial (world_golfs) : import idempotent, recherche instantan
     {
       id: 'osm-w90000001',
       name: 'Kasumigaseki Country Club',
+      localName: '霞ヶ関カンツリー倶楽部',
       lat: 35.9102,
       lon: 139.4021,
       country: 'JP',
@@ -132,9 +133,16 @@ test('répertoire mondial (world_golfs) : import idempotent, recherche instantan
     globalThis.fetch = realFetch;
   }
 
-  // Autocomplétion mondiale par nom
+  // Autocomplétion mondiale par nom (latin + local_name japonais dès 2 caractères CJK)
   const hits = await searchGolfsByName('kasumigaseki', 'fr', 5);
   assert.ok(hits.some((h) => h.label === 'Kasumigaseki Country Club' && h.kind === 'golf_course'));
+  const jpHits = await searchGolfsByName('霞ヶ', 'fr', 5);
+  assert.ok(jpHits.some((h) => h.label === 'Kasumigaseki Country Club' && h.sublabel.includes('霞ヶ関カンツリー倶楽部')));
+  assert.deepEqual(await searchGolfsByName('ka', 'fr', 5), []);
+
+  // Garde-fou pruneWorldGolfs : ne supprime rien si le jeu passé fait < 20 000 fiches
+  assert.equal(await pruneWorldGolfs(sample), 0);
+  assert.ok(await worldGolfById('osm-w90000001'));
 
   // Rapport de couverture par pays (inclut les golfs enrichis de world_golfs : prix + live)
   const rep = await coverageReport();

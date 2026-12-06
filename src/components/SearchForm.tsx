@@ -4,6 +4,7 @@ import { RADII_KM, type RadiusKm } from '../../shared/types';
 import { useI18n } from '../i18n';
 import { minSlotForDate, todayStr, useSearch, type HolesFilter, type RatingFilter } from '../state/search';
 import { LocateError, LocateInline, LocationSearch, useLocate } from './SearchControls';
+import { ClearFilters } from './ClearFilters';
 import { cx, haptic, Segmented } from './ui';
 
 const toMin = (t: string) => {
@@ -236,9 +237,10 @@ export function SearchForm({ loc: externalLoc }: { loc?: ReturnType<typeof useLo
         </button>
       </div>
 
+      <div className="flex items-center gap-2">
       <label
         className={cx(
-          'flex h-11 cursor-pointer items-center gap-2.5 rounded-[16px] border px-3.5 text-sm font-semibold transition-all select-none',
+          'flex h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[16px] border px-3.5 text-sm font-semibold transition-all select-none',
           c.onlineBookingOnly
             ? 'border-fairway-600/40 bg-fairway-50 text-fairway-800 shadow-xs dark:bg-fairway-500/15 dark:text-fairway-200'
             : 'frost text-ink hover:bg-card-2',
@@ -255,6 +257,8 @@ export function SearchForm({ loc: externalLoc }: { loc?: ReturnType<typeof useLo
         />
         <span>{t('s1.onlineBookingOnly')}</span>
       </label>
+      <ClearFilters />
+      </div>
 
     </form>
   );

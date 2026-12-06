@@ -5,6 +5,7 @@ import { useI18n } from '../i18n';
 import { minSlotForDate, todayStr, useSearch, type HolesFilter, type RatingFilter } from '../state/search';
 import { LocateError, LocateInline, LocationSearch, useLocate } from './SearchControls';
 import { TimeRange, useAutoLocate } from './SearchForm';
+import { ClearFilters } from './ClearFilters';
 import { cx, haptic } from './ui';
 
 /**
@@ -298,6 +299,10 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
           <Heart className={cx('size-3.5', c.onlyFavorites && 'fill-rose-500 text-rose-500')} aria-hidden />
           {t('s1.favoritesOnly')}
         </button>
+      </div>
+
+      <div className="flex justify-end">
+        <ClearFilters size="sm" />
       </div>
 
       <LocateError loc={loc} />

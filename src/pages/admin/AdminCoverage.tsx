@@ -43,6 +43,9 @@ function Cell({ n, d, strong, last }: { n: number; d: number; strong?: boolean; 
   );
 }
 
+/** Titre de colonne court : la précision entre parenthèses passe dans l'infobulle */
+const shortLabel = (label: string) => label.replace(/\s*\([^)]*\)\s*$/, '');
+
 function fmtDate(d: string | null) {
   return d ? new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
 }
@@ -331,31 +334,35 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                   <th className="px-2 py-1.5 text-center" colSpan={3}>
                     Origine du tarif
                   </th>
-                  <th className="border-l border-line px-2 py-1.5 text-center" colSpan={engines.length}>
-                    Outil de réservation du club (bouton « Réserver »)
+                  <th className="border-l border-line px-2 py-1.5 text-center" colSpan={engines.length} title="Outil de réservation du club (bouton « Réserver »)">
+                    Outil de réservation du club
                   </th>
                   {platforms.length > 0 && (
-                    <th className="border-l border-line px-2 py-1.5 text-center" colSpan={platforms.length}>
-                      Plateformes où un tarif a été copié
+                    <th className="border-l border-line px-2 py-1.5 text-center" colSpan={platforms.length} title="Plateformes où un tarif a été copié">
+                      Plateformes (tarif copié)
                     </th>
                   )}
                 </tr>
                 <tr className="border-b border-line">
-                  <th className="px-2 py-1.5 text-right">Avec tarif</th>
-                  <th className="px-2 py-1.5 text-right">
-                    Tarif copié<span className="block text-[9.5px] font-normal text-muted">(% = ÷ golfs avec tarif)</span>
+                  <th className="max-w-[5.5rem] px-2 py-1.5 text-right align-bottom">Avec tarif</th>
+                  <th className="max-w-[5.5rem] px-2 py-1.5 text-right align-bottom" title="Tarif copié : % calculé sur les golfs avec tarif">
+                    Copié<span className="block text-[9.5px] font-normal text-muted">÷ avec tarif</span>
                   </th>
-                  <th className="px-2 py-1.5 text-right">
-                    En direct uniquement<span className="block text-[9.5px] font-normal text-muted">(% = ÷ golfs avec tarif)</span>
+                  <th className="max-w-[5.5rem] px-2 py-1.5 text-right align-bottom" title="En direct uniquement : % calculé sur les golfs avec tarif">
+                    Direct seul<span className="block text-[9.5px] font-normal text-muted">÷ avec tarif</span>
                   </th>
                   {engines.map((e, i) => (
-                    <th key={e.id} className={cx('px-2 py-1.5 text-right', i === 0 && 'border-l border-line', e.live && 'text-fairway-700 dark:text-fairway-300')}>
-                      {e.label}
+                    <th
+                      key={e.id}
+                      title={e.label}
+                      className={cx('max-w-[5.5rem] px-2 py-1.5 text-right align-bottom', i === 0 && 'border-l border-line', e.live && 'text-fairway-700 dark:text-fairway-300')}
+                    >
+                      {shortLabel(e.label)}
                     </th>
                   ))}
                   {platforms.map((p, i) => (
-                    <th key={p.id} className={cx('px-2 py-1.5 text-right', i === 0 && 'border-l border-line')}>
-                      {p.label}
+                    <th key={p.id} title={p.label} className={cx('max-w-[5.5rem] px-2 py-1.5 text-right align-bottom', i === 0 && 'border-l border-line')}>
+                      {shortLabel(p.label)}
                     </th>
                   ))}
                 </tr>
@@ -409,12 +416,13 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
           </div>
           <div className="space-y-1 border-t border-line pt-2 text-xs text-muted">
             <p>
-              <strong>Tarif copié</strong> : prix repris de la grille officielle du club, de son site ou d’une plateforme, avec sa date. <strong>En direct uniquement</strong> :
-              aucun prix enregistré, le tarif du jour est lu sur l’outil de réservation du club à chaque recherche.
+              <strong>Copié</strong> : prix repris de la grille officielle du club, de son site ou d’une plateforme, avec sa date. <strong>Direct seul</strong> : aucun prix
+              enregistré, le tarif du jour est lu sur l’outil de réservation du club à chaque recherche. Les % de ces deux colonnes sont calculés sur les golfs avec tarif.
             </p>
             <p>
               Les outils en vert donnent prix et créneaux en direct. « Moteur propre du club » : outil maison du club (ex. book.pestanagolf.com). « Golfmanager eu./uk. » :
-              adresse partagée qui interdit les robots, jamais interrogée en direct.
+              adresse partagée qui interdit les robots, jamais interrogée en direct. BRS Golf et IntelligentGolf : accord du fournisseur requis, robots interdits. Survolez un
+              titre de colonne pour voir son nom complet.
             </p>
             {absent.length > 0 && <p>Aussi reconnus, mais utilisés par aucun golf pour l’instant : {absent.join(', ')}.</p>}
           </div>

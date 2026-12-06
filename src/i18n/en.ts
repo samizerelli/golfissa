@@ -534,10 +534,8 @@ export const en: Dict = {
 
   'price.greenFee': 'Green fee',
   'price.notProvided': 'Price not provided',
-  'price.nearestKnown': 'Nearest known rate:',
-  'price.nearestPeriod': 'valid {from} to {to}',
-  'price.nearestChecked': 'checked {d}',
-  'price.nearestWarning': 'The club hasn’t published a rate for your date: the actual price may differ. Check it on the club’s website.',
+  'price.nearestPeriod': 'Rate for {from} – {to}',
+  'price.indicativeShort': 'Indicative',
   'price.visitorClosed': 'Closed to visitors on this date',
   'price.visitorClosedPeriod': 'The club does not take visitors from {from} to {to}',
   'price.visitorClosedShort': 'Closed to visitors',

@@ -43,6 +43,8 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
   const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
   const closure = visitorClosureOn(golf.visitorClosed, new Date(`${criteria.date}T12:00:00`));
   const nearest = outsideDated && !closure ? nearestDatedPrice(golf.prices, new Date(`${criteria.date}T12:00:00`), criteria.holes) : null;
+  // Pas de tarif pour la date : le tarif connu le plus proche s'affiche sur la ligne du club (sans prix), marqué « Indicatif »
+  const nearestKey = nearest ? (choices.find((x) => x.amount == null && x.kind !== 'platform') ?? choices.find((x) => x.amount == null))?.key : undefined;
   const md = (v: string) => new Date(`2001-${v}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long' });
 
   const wa = whatsappNumber(golf.phone);
@@ -117,29 +119,11 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
           </p>
         </div>
       )}
-      {outsideDated && !closure && liveAvail?.status !== 'available' && (
+      {outsideDated && !closure && !nearestKey && liveAvail?.status !== 'available' && (
         <p className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
           <CalendarClock className="size-4 shrink-0" aria-hidden />
           {t('price.noneForDate')}
         </p>
-      )}
-      {outsideDated && liveAvail?.status !== 'available' && nearest && (
-        // Tarif connu le plus proche, présenté comme valable pour une autre période (jamais comme le prix de la date choisie)
-        <div className="rounded-[16px] border border-dashed border-line px-3.5 py-2.5 text-sm">
-          <p className="font-semibold">
-            {t('price.nearestKnown')}{' '}
-            <span className="tabular-nums">
-              {nearest.min === nearest.max
-                ? money(nearest.min, nearest.currency).text
-                : `${money(nearest.min, nearest.currency).text} – ${money(nearest.max, nearest.currency).text}`}
-            </span>
-          </p>
-          <p className="text-xs text-muted">
-            {t('price.nearestPeriod', { from: md(nearest.fromDate), to: md(nearest.toDate) })}
-            {golf.priceUpdatedAt ? ` · ${t('price.nearestChecked', { d: new Date(`${golf.priceUpdatedAt}T12:00:00`).toLocaleDateString(locale) })}` : ''}
-          </p>
-          <p className="mt-0.5 text-xs text-muted">{t('price.nearestWarning')}</p>
-        </div>
       )}
 
       {choices.length > 0 ? (
@@ -149,11 +133,15 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
             const priced = choices.filter((x) => x.amount != null);
             const unpriced = choices.filter((x) => x.amount == null);
             const main = [...priced, ...unpriced];
+
             return (
               <>
                 {main.map((c) => {
                   const v = c.amount != null ? money(c.amount, c.currency) : null;
-                  const sub = choiceNote(c, lang, locale, t);
+                  const approx = c.key === nearestKey && nearest ? nearest : null;
+                  const sub = approx
+                    ? t('price.nearestPeriod', { from: md(approx.fromDate), to: md(approx.toDate) })
+                    : choiceNote(c, lang, locale, t);
                   return (
                     <li key={c.key}>
                       <a
@@ -189,6 +177,16 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
                             <span className="text-right leading-none">
                               <span className="block text-[11px] text-muted">{t('s2.from')}</span>
                               <span className={cx('text-xl font-semibold tabular-nums', c.cheapest && 'text-fairway-700 dark:text-fairway-300')}>{v.text}</span>
+                            </span>
+                          ) : approx ? (
+                            <span className="text-right leading-none">
+                              <span className="block text-[11px] text-muted">{t('price.indicativeShort')}</span>
+                              <span className="text-xl font-semibold whitespace-nowrap tabular-nums">
+                                ≈{' '}
+                                {approx.min === approx.max
+                                  ? money(approx.min, approx.currency).text
+                                  : `${money(approx.min, approx.currency).text}–${money(approx.max, approx.currency).text}`}
+                              </span>
                             </span>
                           ) : (
                             <span className="text-sm font-medium">{t('cmp.seePrice')}</span>

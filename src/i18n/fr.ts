@@ -532,10 +532,8 @@ export const fr = {
 
   'price.greenFee': 'Green fee',
   'price.notProvided': 'Tarif non communiqué',
-  'price.nearestKnown': 'Tarif connu le plus proche :',
-  'price.nearestPeriod': 'valable du {from} au {to}',
-  'price.nearestChecked': 'relevé le {d}',
-  'price.nearestWarning': 'Le club n’a pas publié de tarif pour votre date : le prix réel peut être différent. Vérifiez-le sur son site.',
+  'price.nearestPeriod': 'Tarif du {from} au {to}',
+  'price.indicativeShort': 'Indicatif',
   'price.visitorClosed': 'Fermé aux visiteurs à cette date',
   'price.visitorClosedPeriod': 'Le club n’accueille pas les visiteurs du {from} au {to}',
   'price.visitorClosedShort': 'Fermé aux visiteurs',

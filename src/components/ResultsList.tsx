@@ -534,9 +534,9 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
   const err = golfsQ.error as ApiError | null;
   const next = RADII_KM.find((r) => r > radius) as RadiusKm | undefined;
 
-  // Boutons de tri : sur la ligne du titre à l'ordinateur, sous le titre sur mobile (compact) faute de place
+  // Boutons de tri : sur la ligne du titre, à l'ordinateur comme sur mobile (tailles réglées sur la largeur de la ligne)
   const sortGroup = origin && golfsQ.data && !searching && visible.length > 1 && (
-    <div role="group" aria-label={t('s2.sortLabel')} className={cx('flex shrink-0 items-center', compact ? 'gap-1' : 'gap-0.5')}>
+    <div role="group" aria-label={t('s2.sortLabel')} className="flex shrink-0 items-center gap-0.5">
       {(
         [
           ['distance', 's2.sortDistance'],
@@ -557,7 +557,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
               trackEvent({ type: 'filter_change', meta: { filter: 'sort', value: key } });
             }}
             className={cx(
-              cx('h-7 rounded-full border font-semibold transition-all active:scale-95', compact ? 'px-3 text-xs' : 'px-1 text-[11px] @min-[26rem]:px-2.5 @min-[26rem]:text-xs'),
+              'h-7 rounded-full border px-1 text-[11px] font-semibold transition-all active:scale-95 @max-[22.5rem]:text-[10.5px] @min-[26rem]:px-2.5 @min-[26rem]:text-xs',
               active
                 ? 'border-fairway-700 bg-fairway-700 text-white shadow-xs dark:border-fairway-300 dark:bg-fairway-300 dark:text-fairway-950'
                 : 'border-line bg-white/75 text-muted hover:text-ink dark:bg-white/10',
@@ -572,8 +572,8 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
 
   return (
     <div className={compact ? 'space-y-2' : 'space-y-3'} ref={topRef}>
-      <div className={cx('flex items-center', compact ? 'gap-2' : '@container gap-1 @min-[26rem]:gap-2')}>
-        <h2 className={cx('min-w-0 flex-1 leading-tight font-semibold', compact ? 'text-[15px]' : 'truncate text-[13px] whitespace-nowrap @min-[24rem]:text-[15px] @min-[26rem]:text-[16px]')}
+      <div className="@container flex items-center gap-1 @min-[26rem]:gap-2">
+        <h2 className={cx('min-w-0 flex-1 leading-tight font-semibold', 'truncate text-[13px] whitespace-nowrap @max-[22.5rem]:text-[12px] @min-[24rem]:text-[15px] @min-[26rem]:text-[16px]')}
           aria-live="polite"
         >
           {!origin
@@ -588,9 +588,9 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
                     ? tp('s2.toConfirmTitle', visible.length)
                     : tp('s2.count', confirmedCount)}
         </h2>
-        {!compact && sortGroup}
+        {sortGroup}
         {origin && golfsQ.data && all.length > 0 && (
-          <div className={cx('flex shrink-0 items-center', compact ? 'gap-1.5' : 'gap-0.5 @min-[26rem]:gap-1.5')}>
+          <div className="flex shrink-0 items-center gap-0.5 @min-[26rem]:gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -602,7 +602,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
               title={t('s1.favoritesOnly')}
               className={cx(
                 'grid shrink-0 place-items-center rounded-full border shadow-xs transition-transform active:scale-95',
-                compact ? 'size-10' : 'size-7 @min-[26rem]:size-8',
+                'size-7 @min-[26rem]:size-8',
                 c.onlyFavorites
                   ? 'border-rose-500/40 bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
                   : 'border-line bg-white text-muted hover:text-ink dark:bg-white/10',
@@ -616,7 +616,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
                 setSearchOpen((o) => !o);
                 setQuery('');
               }}
-              className={cx('grid shrink-0 place-items-center rounded-full border border-line bg-white text-ink shadow-xs transition-transform active:scale-95 dark:bg-white/10', compact ? 'size-10' : 'size-7 @min-[26rem]:size-8', searchOpen && 'bg-fairway-50 border-fairway-600/30')}
+              className={cx('grid shrink-0 place-items-center rounded-full border border-line bg-white text-ink shadow-xs transition-transform active:scale-95 dark:bg-white/10', 'size-7 @min-[26rem]:size-8', searchOpen && 'bg-fairway-50 border-fairway-600/30')}
               aria-label={t('s2.searchOpen')}
               aria-expanded={searchOpen}
             >
@@ -625,7 +625,6 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
           </div>
         )}
       </div>
-      {compact && sortGroup}
       {searchOpen && (
         <label className="frost flex h-12 items-center gap-2 rounded-full px-4">
           <Search className="size-4 shrink-0 text-muted" aria-hidden />

@@ -17,7 +17,7 @@ import './sortTable.css';
  * Tableau des rapports admin triable en cliquant sur un titre de colonne : 1er clic = du plus grand au plus petit
  * (ou A → Z pour du texte), 2e clic = sens inverse. On trie sur le texte affiché dans la cellule : nombres
  * (« 1 011 », « 657 (65 %) », « +3 »), dates (« 06/12/2026 », « 2026-12-06 », « 06/12 17:05 ») ou texte.
- * Les cases vides (« · », « — ») restent en bas. Une ligne marquée data-pin (ex. TOTAL) reste en tête.
+ * Les cases vides (« · », « — ») restent en bas. Une ligne marquée data-pin (ex. TOTAL) reste en tête, data-last en bas.
  * Les titres de groupe (sur plusieurs colonnes) et ceux qui contiennent déjà un bouton ne trient pas.
  */
 
@@ -62,6 +62,7 @@ export function SortTable({ children, onClick, onKeyDown, className, ...rest }: 
       if (!isValidElement(r)) return [0, i];
       const p = r.props as Record<string, unknown>;
       if (p['data-pin'] !== undefined) return [-1, i];
+      if (p['data-last'] !== undefined) return [1, i];
       return [0, pos.get(String(r.key)) ?? order.length + i];
     };
     const sorted = rows
@@ -85,7 +86,7 @@ export function SortTable({ children, onClick, onKeyDown, className, ...rest }: 
       if (order) setOrder(null);
       return;
     }
-    const rows = [...(table.tBodies[0]?.rows ?? [])].filter((r) => r.dataset.sk && !r.hasAttribute('data-pin'));
+    const rows = [...(table.tBodies[0]?.rows ?? [])].filter((r) => r.dataset.sk && !r.hasAttribute('data-pin') && !r.hasAttribute('data-last'));
     const items = rows.map((r) => ({ k: r.dataset.sk!, i: Number(r.dataset.si), v: sortKey(r.cells[sort.col]?.innerText ?? '') }));
     const numeric = items.every((x) => x.v.kind !== 'text');
     items.sort((a, b) => {

@@ -29,18 +29,32 @@ function pct(n: number, d: number) {
 
 const nf = (n: number) => n.toLocaleString('fr-FR');
 
-/** Nombre suivi de sa part entre parenthèses */
-function Cell({ n, d, strong, last }: { n: number; d: number; strong?: boolean; last?: boolean }) {
+/** Nombre et sa part, en deux colonnes voisines (chacune triable) */
+function Cell({ n, d, strong, className }: { n: number; d: number; strong?: boolean; className?: string }) {
   return (
-    <td className={cx(last ? 'py-2 pl-2' : 'px-2 py-2', 'text-right whitespace-nowrap', strong && 'font-semibold text-fairway-700 dark:text-fairway-300')}>
-      {d ? (
-        <>
-          {nf(n)} <span className="text-xs text-muted">({pct(n, d)})</span>
-        </>
-      ) : (
-        '—'
-      )}
-    </td>
+    <>
+      <td className={cx('border-l border-line/50 py-2 pr-1 pl-2 text-right whitespace-nowrap', strong && 'font-semibold text-fairway-700 dark:text-fairway-300', className)}>{d ? nf(n) : '—'}</td>
+      <td className={cx('py-2 pr-2 pl-1 text-right text-xs whitespace-nowrap text-muted', className)}>{d ? pct(n, d) : '—'}</td>
+    </>
+  );
+}
+
+/** Titre d'une paire « nombre | % » : titre commun sur 2 colonnes, puis « Nb » et « % » (avec son dénominateur) */
+function PairHead({ label, className }: { label: string; className?: string }) {
+  return (
+    <th colSpan={2} className={cx('border-l border-line/50 px-2 pt-1.5 pb-0.5 text-center align-bottom', className)}>
+      {label}
+    </th>
+  );
+}
+function PairSub({ per, className }: { per: string; className?: string }) {
+  return (
+    <>
+      <th className={cx('border-l border-line/50 py-1 pr-1 pl-2 text-right font-normal', className)}>Nb</th>
+      <th className={cx('py-1 pr-2 pl-1 text-right font-normal', className)} title={`Pourcentage ${per}`}>
+        %<span className="block text-[9.5px] text-muted">{per}</span>
+      </th>
+    </>
   );
 }
 
@@ -63,42 +77,6 @@ function ReportTitle({ title, children }: { title: string; children?: ReactNode 
       <h2 className="text-lg font-semibold">{title}</h2>
       {children && <p className="mt-1 text-sm text-muted">{children}</p>}
     </div>
-  );
-}
-
-type RegionSortKey = 'name' | 'known' | 'contactable' | 'golfs' | 'withPrice' | 'bookingLink' | 'live' | 'coverage';
-
-function SortHead({
-  col,
-  label,
-  sort,
-  onSort,
-  align = 'right',
-  className,
-  sub,
-}: {
-  col: RegionSortKey;
-  label: string;
-  /** Précision sous le titre : sur quoi est calculé le pourcentage */
-  sub?: string;
-  sort: { key: RegionSortKey; dir: 'asc' | 'desc' };
-  onSort: (k: RegionSortKey) => void;
-  align?: 'left' | 'right';
-  className?: string;
-}) {
-  const active = sort.key === col;
-  return (
-    <th className={cx(className, align === 'right' ? 'text-right' : 'text-left')}>
-      <button
-        type="button"
-        onClick={() => onSort(col)}
-        className={cx('inline-flex items-center gap-1 transition-colors hover:text-ink', align === 'right' && 'justify-end', active && 'font-semibold text-ink')}
-      >
-        <span>{label}</span>
-        {active && <span aria-hidden>{sort.dir === 'desc' ? '↓' : '↑'}</span>}
-      </button>
-      {sub && <span className={cx('block text-[9.5px] font-normal text-muted', align === 'right' && 'text-right')}>{sub}</span>}
-    </th>
   );
 }
 
@@ -136,7 +114,6 @@ export type CoverageView = 'tarifs' | 'sources' | 'monde' | 'a-jour';
 /** Rapports « Les golfs et les tarifs » : un rapport par onglet, calculés sur la base en ligne */
 export function AdminCoverage({ view }: { view: CoverageView }) {
   const q = useQuery({ queryKey: ['admin-coverage'], queryFn: () => api.admin.coverage(), staleTime: 60_000 });
-  const [sort, setSort] = useState<{ key: RegionSortKey; dir: 'asc' | 'desc' }>({ key: 'known', dir: 'desc' });
   const [countrySearch, setCountrySearch] = useState('');
   const [showAllCountries, setShowAllCountries] = useState(false);
   const [syncState, setSyncState] = useState<{ running: boolean; imported: number; total: number; error: string | null }>({
@@ -169,36 +146,10 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
 
   const known = (r: (typeof c.regions)[number]) => r.osmGolfs ?? 0;
   const contactable = (r: (typeof c.regions)[number]) => r.contactable ?? r.golfs;
-  const toggleSort = (key: RegionSortKey) =>
-    setSort((prev) => (prev.key === key ? { key, dir: prev.dir === 'desc' ? 'asc' : 'desc' } : { key, dir: key === 'name' ? 'asc' : 'desc' }));
-  const sortValue = (r: (typeof c.regions)[number], key: RegionSortKey): number | string => {
-    switch (key) {
-      case 'name':
-        return r.name;
-      case 'known':
-        return known(r);
-      case 'contactable':
-        return contactable(r);
-      case 'golfs':
-        return r.golfs;
-      case 'withPrice':
-        return r.withPrice;
-      case 'bookingLink':
-        return r.bookingLink;
-      case 'live':
-        return r.live;
-      case 'coverage':
-        return contactable(r) ? r.golfs / contactable(r) : -1;
-    }
-  };
   // « Autres (hors zones suivies) » toujours en bas, avant le total
   const regionRows = [...c.regions].sort((a, b) => {
     const otherCmp = Number(a.country === '') - Number(b.country === '');
     if (otherCmp !== 0) return otherCmp;
-    const va = sortValue(a, sort.key);
-    const vb = sortValue(b, sort.key);
-    const cmp = typeof va === 'string' && typeof vb === 'string' ? va.localeCompare(vb, 'fr') : Number(va) - Number(vb);
-    if (cmp !== 0) return sort.dir === 'asc' ? cmp : -cmp;
     return known(b) - known(a) || b.golfs - a.golfs;
   });
   const totalKnown = c.regions.reduce((s, r) => s + known(r), 0);
@@ -274,20 +225,33 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
           <Funnel c={c} />
           <section className="glass glass-rounded space-y-3 p-5">
             <ReportTitle title="Pour combien de golfs nous affichons un tarif, région par région">
-              Chaque ligne suit l’entonnoir : des golfs connus de la région jusqu’à ceux dont le tarif du jour est lu en direct. Cliquez sur un titre de colonne pour trier.
+              Chaque ligne suit l’entonnoir : des golfs connus de la région jusqu’à ceux dont le tarif du jour est lu en direct. Cliquez sur un titre de colonne (nombre ou %) pour trier.
             </ReportTitle>
             <div className="overflow-x-auto">
               <SortTable className="w-full text-sm">
                 <thead className="border-b border-line text-left text-xs text-muted">
                   <tr>
-                    <SortHead col="name" label="Région" sort={sort} onSort={toggleSort} align="left" className="py-1.5 pr-3" />
-                    <SortHead col="known" label="Golfs connus" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
-                    <SortHead col="contactable" label="Joignables" sub="(% = ÷ golfs connus)" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
-                    <SortHead col="golfs" label="Réservables ou avec tarif" sub="(% = ÷ golfs connus)" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
-                    <SortHead col="withPrice" label="Avec tarif" sub="(% = ÷ golfs connus)" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
-                    <SortHead col="bookingLink" label="Réservables en ligne" sub="(% = ÷ golfs connus)" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
-                    <SortHead col="live" label="Tarif en direct" sub="(% = ÷ golfs connus)" sort={sort} onSort={toggleSort} className="px-2 py-1.5" />
-                    <SortHead col="coverage" label="% réservables ou avec tarif" sub="= réservables ou avec tarif ÷ joignables" sort={sort} onSort={toggleSort} className="py-1.5 pl-2" />
+                    <th rowSpan={2} className="py-1.5 pr-3 align-bottom">
+                      Région
+                    </th>
+                    <th rowSpan={2} className="max-w-[5.5rem] px-2 py-1.5 text-right align-bottom">
+                      Golfs connus
+                    </th>
+                    <PairHead label="Joignables" />
+                    <PairHead label="Réservables ou avec tarif" />
+                    <PairHead label="Avec tarif" />
+                    <PairHead label="Réservables en ligne" />
+                    <PairHead label="Tarif en direct" />
+                    <th rowSpan={2} className="max-w-[8rem] border-l border-line/50 py-1.5 pl-2 text-right align-bottom">
+                      % réservables ou avec tarif<span className="block text-[9.5px] font-normal text-muted">÷ joignables</span>
+                    </th>
+                  </tr>
+                  <tr>
+                    <PairSub per="÷ connus" />
+                    <PairSub per="÷ connus" />
+                    <PairSub per="÷ connus" />
+                    <PairSub per="÷ connus" />
+                    <PairSub per="÷ connus" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line tabular-nums">
@@ -299,10 +263,10 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                     <Cell n={c.totals.withPrice} d={totalKnown} />
                     <Cell n={c.totals.bookingLink} d={totalKnown} />
                     <Cell n={c.totals.live} d={totalKnown} />
-                    <td className="py-2 pl-2 text-right">{pct(c.totals.golfs, totalContactable)}</td>
+                    <td className="border-l border-line/50 py-2 pl-2 text-right">{pct(c.totals.golfs, totalContactable)}</td>
                   </tr>
                   {regionRows.map((r) => (
-                    <tr key={r.name} className={cx(r.golfs === 0 && 'text-muted')}>
+                    <tr key={r.name} data-last={r.country === '' ? '' : undefined} className={cx(r.golfs === 0 && 'text-muted')}>
                       <td className="min-w-44 py-2 pr-3 font-medium">
                         {flag(r.country)} {r.name}
                       </td>
@@ -312,7 +276,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                       <Cell n={r.withPrice} d={known(r)} />
                       <Cell n={r.bookingLink} d={known(r)} />
                       <Cell n={r.live} d={known(r)} strong={r.live > 0} />
-                      <td className={cx('py-2 pl-2 text-right font-semibold whitespace-nowrap', r.golfs > 0 && 'text-fairway-700 dark:text-fairway-300')}>
+                      <td className={cx('border-l border-line/50 py-2 pl-2 text-right font-semibold whitespace-nowrap', r.golfs > 0 && 'text-fairway-700 dark:text-fairway-300')}>
                         {pct(r.golfs, contactable(r))}
                       </td>
                     </tr>
@@ -330,7 +294,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
               </p>
               <p>
                 <strong>Réservables ou avec tarif</strong> : on a trouvé un lien de réservation en ligne ou un tarif. <strong>Avec tarif</strong> : un prix est affiché.{' '}
-                <strong>Tarif en direct</strong> : prix et créneaux du jour lus sur le moteur du club à chaque recherche. Les pourcentages entre parenthèses sont calculés sur les golfs connus de la
+                <strong>Tarif en direct</strong> : prix et créneaux du jour lus sur le moteur du club à chaque recherche. Chaque colonne « % » est calculée sur les golfs connus de la
                 région. <strong>% réservables ou avec tarif sur joignables</strong> : parmi les golfs qu’on peut joindre, la part qu’on peut réserver en ligne ou dont on affiche un tarif.
               </p>
             </div>
@@ -353,7 +317,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                   <th className="py-1.5 pr-3" rowSpan={2}>
                     Région
                   </th>
-                  <th className="px-2 py-1.5 text-center" colSpan={3}>
+                  <th className="px-2 py-1.5 text-center" colSpan={5}>
                     Origine du tarif
                   </th>
                   <th className="border-l border-line px-2 py-1.5 text-center" colSpan={engines.length} title="Outil de réservation du club (bouton « Réserver »)">
@@ -367,11 +331,13 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                 </tr>
                 <tr className="border-b border-line">
                   <th className="max-w-[5.5rem] px-2 py-1.5 text-right align-bottom">Avec tarif</th>
-                  <th className="max-w-[5.5rem] px-2 py-1.5 text-right align-bottom" title="Tarif copié : % calculé sur les golfs avec tarif">
-                    Copié<span className="block text-[9.5px] font-normal text-muted">÷ avec tarif</span>
+                  <th className="border-l border-line/50 py-1.5 pr-1 pl-2 text-right align-bottom">Copié</th>
+                  <th className="py-1.5 pr-2 pl-1 text-right align-bottom" title="Tarif copié : % calculé sur les golfs avec tarif">
+                    % copié<span className="block text-[9.5px] font-normal text-muted">÷ avec tarif</span>
                   </th>
-                  <th className="max-w-[5.5rem] px-2 py-1.5 text-right align-bottom" title="En direct uniquement : % calculé sur les golfs avec tarif">
-                    Direct seul<span className="block text-[9.5px] font-normal text-muted">÷ avec tarif</span>
+                  <th className="border-l border-line/50 py-1.5 pr-1 pl-2 text-right align-bottom">Direct seul</th>
+                  <th className="py-1.5 pr-2 pl-1 text-right align-bottom" title="En direct uniquement : % calculé sur les golfs avec tarif">
+                    % direct<span className="block text-[9.5px] font-normal text-muted">÷ avec tarif</span>
                   </th>
                   {engines.map((e, i) => (
                     <th
@@ -484,15 +450,28 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                 <tr>
                   <th className="py-1.5 pr-3">Pays</th>
                   <th className="px-2 py-1.5 text-right">Golfs connus</th>
-                  <th className="px-2 py-1.5 text-right">
-                    Joignables<span className="block text-[9.5px] font-normal text-muted">(% = ÷ golfs connus)</span>
+                  <th className="border-l border-line/50 py-1.5 pr-1 pl-2 text-right align-bottom">Joignables</th>
+                  <th className="py-1.5 pr-2 pl-1 text-right align-bottom" title="Pourcentage ÷ golfs connus">
+                    % joignables<span className="block text-[9.5px] font-normal text-muted">÷ connus</span>
                   </th>
-                  <th className="px-2 py-1.5 text-right">dont avec site web</th>
-                  <th className="px-2 py-1.5 text-right">Réservables ou avec tarif</th>
-                  <th className="px-2 py-1.5 text-right">Avec tarif</th>
-                  <th className="px-2 py-1.5 text-right">Tarif en direct</th>
-                  <th className="py-1.5 pl-2 text-right">
-                    % réservables ou avec tarif<span className="block text-[9.5px] font-normal text-muted">= réservables ou avec tarif ÷ joignables</span>
+                  <th className="border-l border-line/50 py-1.5 pr-1 pl-2 text-right align-bottom">dont avec site web</th>
+                  <th className="py-1.5 pr-2 pl-1 text-right align-bottom" title="Pourcentage ÷ golfs connus">
+                    % site web<span className="block text-[9.5px] font-normal text-muted">÷ connus</span>
+                  </th>
+                  <th className="border-l border-line/50 py-1.5 pr-1 pl-2 text-right align-bottom">Réservables ou avec tarif</th>
+                  <th className="py-1.5 pr-2 pl-1 text-right align-bottom" title="Pourcentage ÷ golfs connus">
+                    % réservables<span className="block text-[9.5px] font-normal text-muted">÷ connus</span>
+                  </th>
+                  <th className="border-l border-line/50 py-1.5 pr-1 pl-2 text-right align-bottom">Avec tarif</th>
+                  <th className="py-1.5 pr-2 pl-1 text-right align-bottom" title="Pourcentage ÷ golfs connus">
+                    % avec tarif<span className="block text-[9.5px] font-normal text-muted">÷ connus</span>
+                  </th>
+                  <th className="border-l border-line/50 py-1.5 pr-1 pl-2 text-right align-bottom">Tarif en direct</th>
+                  <th className="py-1.5 pr-2 pl-1 text-right align-bottom" title="Pourcentage ÷ golfs connus">
+                    % direct<span className="block text-[9.5px] font-normal text-muted">÷ connus</span>
+                  </th>
+                  <th className="max-w-[8rem] border-l border-line/50 py-1.5 pl-2 text-right align-bottom">
+                    % réservables ou avec tarif<span className="block text-[9.5px] font-normal text-muted">÷ joignables</span>
                   </th>
                 </tr>
               </thead>
@@ -506,11 +485,11 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                       </td>
                       <td className="px-2 py-2 text-right">{denom ? nf(denom) : '—'}</td>
                       <Cell n={row.contactable ?? 0} d={denom} />
-                      <td className="px-2 py-2 text-right">{row.withWebsite ? nf(row.withWebsite) : '—'}</td>
-                      <td className="px-2 py-2 text-right font-semibold">{nf(row.golfs)}</td>
-                      <td className="px-2 py-2 text-right">{nf(row.withPrice)}</td>
-                      <td className={cx('px-2 py-2 text-right', row.live > 0 && 'font-semibold text-fairway-700 dark:text-fairway-300')}>{nf(row.live)}</td>
-                      <td className="py-2 pl-2 text-right whitespace-nowrap">{pct(row.golfs, row.contactable ?? 0)}</td>
+                      <Cell n={row.withWebsite} d={denom} />
+                      <Cell n={row.golfs} d={denom} className="font-semibold" />
+                      <Cell n={row.withPrice} d={denom} />
+                      <Cell n={row.live} d={denom} strong={row.live > 0} />
+                      <td className="border-l border-line/50 py-2 pl-2 text-right whitespace-nowrap">{pct(row.golfs, row.contactable ?? 0)}</td>
                     </tr>
                   );
                 })}
@@ -543,7 +522,10 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                   <tr>
                     <th className="py-1.5 pr-3">Région</th>
                     <th className="px-2 py-1.5 text-right">Tarifs copiés</th>
-                    <th className="px-2 py-1.5 text-right">À mettre à jour</th>
+                    <th className="py-1.5 pr-1 pl-2 text-right align-bottom">À mettre à jour</th>
+                    <th className="py-1.5 pr-2 pl-1 text-right align-bottom" title="Pourcentage ÷ tarifs copiés">
+                      %<span className="block text-[9.5px] font-normal text-muted">÷ tarifs copiés</span>
+                    </th>
                     <th className="px-2 py-1.5 text-right">Tarif le plus ancien</th>
                     <th className="py-1.5 pl-2 text-right">Tarif le plus récent</th>
                   </tr>
@@ -555,9 +537,8 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                         {flag(r.country)} {r.name}
                       </td>
                       <td className="px-2 py-2 text-right">{nf(r.manualPrice)}</td>
-                      <td className={cx('px-2 py-2 text-right whitespace-nowrap', r.stale > 0 && 'font-semibold text-amber-600')}>
-                        {nf(r.stale)} <span className="text-xs font-normal text-muted">({pct(r.stale, r.manualPrice)})</span>
-                      </td>
+                      <td className={cx('py-2 pr-1 pl-2 text-right whitespace-nowrap', r.stale > 0 && 'font-semibold text-amber-600')}>{nf(r.stale)}</td>
+                      <td className="py-2 pr-2 pl-1 text-right text-xs whitespace-nowrap text-muted">{pct(r.stale, r.manualPrice)}</td>
                       <td className="px-2 py-2 text-right whitespace-nowrap">{fmtDate(r.oldestUpdate)}</td>
                       <td className="py-2 pl-2 text-right whitespace-nowrap">{fmtDate(r.newestUpdate)}</td>
                     </tr>

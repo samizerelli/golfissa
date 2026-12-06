@@ -545,7 +545,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
               trackEvent({ type: 'filter_change', meta: { filter: 'sort', value: key } });
             }}
             className={cx(
-              'h-7 rounded-full border px-3 text-xs font-semibold transition-all active:scale-95',
+              cx('h-7 rounded-full border text-xs font-semibold transition-all active:scale-95', compact ? 'px-3' : 'px-2.5'),
               active
                 ? 'border-fairway-700 bg-fairway-700 text-white shadow-xs dark:border-fairway-300 dark:bg-fairway-300 dark:text-fairway-950'
                 : 'border-line bg-white/75 text-muted hover:text-ink dark:bg-white/10',
@@ -561,7 +561,10 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
   return (
     <div className={compact ? 'space-y-2' : 'space-y-3'} ref={topRef}>
       <div className="flex items-center gap-2">
-        <h2 className={cx('min-w-0 flex-1 leading-tight font-semibold', compact ? 'text-[15px]' : 'text-[17px]')} aria-live="polite">
+        <h2 className={cx('min-w-0 flex-1 leading-tight font-semibold', compact ? 'text-[15px]' : 'truncate text-[15px] whitespace-nowrap')}
+          title={!compact && origin && golfsQ.data && !searching && availKnown && !noneOnline ? tp('s2.count', confirmedCount) : undefined}
+          aria-live="polite"
+        >
           {!origin
             ? t('s2.pickPlace')
             : !golfsQ.data
@@ -572,7 +575,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
                   ? t('s2.availChecking')
                   : noneOnline
                     ? tp('s2.toConfirmTitle', visible.length)
-                    : tp('s2.count', confirmedCount)}
+                    : tp(compact ? 's2.count' : 's2.countShort', confirmedCount)}
         </h2>
         {!compact && sortGroup}
         {origin && golfsQ.data && all.length > 0 && (

@@ -549,6 +549,34 @@ ALTER TABLE world_golfs ADD COLUMN IF NOT EXISTS local_name TEXT;
 CREATE INDEX IF NOT EXISTS world_golfs_local_name_lower ON world_golfs (LOWER(local_name)) WHERE local_name IS NOT NULL;
 `,
   },
+  {
+    id: 28,
+    name: 'nettoyage rétroactif des visites robotiques post-déploiement (Ashburn US, / seul, ≤ 30 s)',
+    sql: `
+WITH bot_installs AS (
+  SELECT i.install_id
+  FROM analytics_installs i
+  WHERE i.platform = 'web'
+    AND i.country = 'US'
+    AND LOWER(COALESCE(i.city, '')) = 'ashburn'
+    AND i.session_count <= 1
+    AND NOT EXISTS (
+      SELECT 1 FROM analytics_events e
+      WHERE e.install_id = i.install_id
+        AND (e.event_type NOT IN ('session_start', 'page_view') OR (e.path IS NOT NULL AND e.path <> '/'))
+    )
+    AND COALESCE(
+      (SELECT EXTRACT(EPOCH FROM (MAX(e.created_at) - MIN(e.created_at))) FROM analytics_events e WHERE e.install_id = i.install_id),
+      0
+    ) <= 30
+    AND (SELECT COUNT(*) FROM analytics_events e WHERE e.install_id = i.install_id) <= 4
+),
+del_ev AS (
+  DELETE FROM analytics_events WHERE install_id IN (SELECT install_id FROM bot_installs)
+)
+DELETE FROM analytics_installs WHERE install_id IN (SELECT install_id FROM bot_installs);
+`,
+  },
 ];
 
 interface MigDriver {

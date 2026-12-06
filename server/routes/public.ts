@@ -26,7 +26,7 @@ import { travelTimes } from '../services/travel.ts';
 import { availability } from '../services/availability.ts';
 import { recordOneTapRating, renderRatingConfirmationHtml } from '../services/postRoundRating.ts';
 import { hasLink, isObjectionable } from '../lib/moderation.ts';
-import { analyticsBatchSchema, extractRequestGeo, ingestAnalyticsBatch } from '../lib/analytics.ts';
+import { analyticsBatchSchema, extractRequestGeo, ingestAnalyticsBatch, isBotAnalyticsRequest } from '../lib/analytics.ts';
 
 export const publicRouter = Router();
 
@@ -399,6 +399,7 @@ publicRouter.get('/rate', rateLimit(30, 3600_000), async (req, res) => {
 // ───────── Analytique propriétaire (Web & iOS, 1er parti, zéro traceur tiers) ─────────
 
 publicRouter.post('/t', rateLimit(120, 60_000), async (req, res) => {
+  if (isBotAnalyticsRequest(req)) return res.status(204).end();
   const b = parse(analyticsBatchSchema, req.body, res);
   if (!b) return;
   const geo = extractRequestGeo(req);

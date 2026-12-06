@@ -228,3 +228,70 @@ test('statistiques : les appareils du propriétaire sont exclus, historique comp
   assert.equal(series.kind, 'cumulative');
   assert.ok((series.points.at(-1)?.value ?? 0) >= 1);
 });
+
+test('analytique : robots / HeadlessChrome ignorés à l’entrée et purge rétroactive d’Ashburn sans toucher aux vrais visiteurs', async () => {
+  const { db } = await import('../db/index.ts');
+  const { isAutomatedUserAgent, purgeAshburnBotVisits } = await import('../lib/analytics.ts');
+
+  assert.equal(isAutomatedUserAgent('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/120.0.0.0 Safari/537.36'), true);
+  assert.equal(isAutomatedUserAgent('Mozilla/5.0 (Linux; Android 11) Chrome-Lighthouse'), true);
+  assert.equal(isAutomatedUserAgent('Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'), true);
+  assert.equal(isAutomatedUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148'), false);
+
+  // 1. Les requêtes /t avec User-Agent robot/HeadlessChrome répondent 204 mais n'écrivent rien en base
+  for (const ua of [
+    'Mozilla/5.0 (X11; Linux x86_64) HeadlessChrome/125.0.0.0 Safari/537.36',
+    'Mozilla/5.0 Chrome-Lighthouse',
+    'Mozilla/5.0 (compatible; Googlebot/2.1)',
+  ]) {
+    const r = await fetch(`${base}/t`, {
+      method: 'POST',
+      headers: { ...json, 'User-Agent': ua },
+      body: JSON.stringify({
+        installId: 'bot_headless_0001',
+        sessionId: 'bot_sess_0001',
+        platform: 'web',
+        events: [{ type: 'session_start', path: '/' }, { type: 'page_view', path: '/' }],
+      }),
+    });
+    assert.equal(r.status, 204);
+  }
+  const botRow = await db.get<{ n: number }>("SELECT COUNT(*)::int AS n FROM analytics_events WHERE install_id = 'bot_headless_0001'");
+  assert.equal(botRow?.n, 0);
+
+  // 2. Purge rétroactive Ashburn : supprime la visite robot (web, US/Ashburn, 1 session, / seul, ≤ 30 s) mais garde un vrai visiteur d'Ashburn
+  const ashburnGeo = nfGeo({ country: { code: 'US', name: 'United States' }, subdivision: { name: 'Virginia' }, city: 'Ashburn' });
+  await fetch(`${base}/t`, {
+    method: 'POST',
+    headers: { ...json, 'x-nf-geo': ashburnGeo },
+    body: JSON.stringify({
+      installId: 'ashburn_bot_0001',
+      sessionId: 'ashburn_bot_s1',
+      platform: 'web',
+      events: [{ type: 'session_start', path: '/' }, { type: 'page_view', path: '/' }],
+    }),
+  });
+  await fetch(`${base}/t`, {
+    method: 'POST',
+    headers: { ...json, 'x-nf-geo': ashburnGeo },
+    body: JSON.stringify({
+      installId: 'ashburn_human_01',
+      sessionId: 'ashburn_human_s1',
+      platform: 'web',
+      events: [
+        { type: 'session_start', path: '/' },
+        { type: 'page_view', path: '/' },
+        { type: 'search', searchLabel: 'Reston, VA', radiusKm: 25 },
+      ],
+    }),
+  });
+
+  const purged = await purgeAshburnBotVisits();
+  assert.equal(purged, 1);
+  const botLeft = await db.get<{ n: number }>("SELECT COUNT(*)::int AS n FROM analytics_installs WHERE install_id = 'ashburn_bot_0001'");
+  const botEvLeft = await db.get<{ n: number }>("SELECT COUNT(*)::int AS n FROM analytics_events WHERE install_id = 'ashburn_bot_0001'");
+  const humanLeft = await db.get<{ n: number }>("SELECT COUNT(*)::int AS n FROM analytics_installs WHERE install_id = 'ashburn_human_01'");
+  assert.equal(botLeft?.n, 0);
+  assert.equal(botEvLeft?.n, 0);
+  assert.equal(humanLeft?.n, 1);
+});

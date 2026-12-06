@@ -24,6 +24,56 @@ export const ANALYTICS_EVENT_TYPES = [
 
 export type AnalyticsEventType = (typeof ANALYTICS_EVENT_TYPES)[number];
 
+const BOT_UA_RE =
+  /HeadlessChrome|Chrome-Lighthouse|Lighthouse|PageSpeed|Playwright|Puppeteer|PhantomJS|Selenium|WebDriver|Netlify|Prerender|bot\b|crawler|spider|slurp|mediapartners-google|bingpreview|facebookexternalhit|twitterbot|linkedinbot|whatsapp|telegrambot|slackbot|discordbot|applebot|yandex|baiduspider|duckduckbot|semrush|ahrefs|mj12bot|dotbot|petalbot|bytespider|gptbot|claudebot|oai-searchbot|perplexitybot|ccbot|curl\/|wget\/|python-requests|go-http-client/i;
+
+/** Vrai si le User-Agent correspond à un navigateur automatisé (ex. capture post-déploiement Netlify) ou à un robot. */
+export function isAutomatedUserAgent(ua: unknown): boolean {
+  return typeof ua === 'string' && BOT_UA_RE.test(ua);
+}
+
+/** Vrai si la requête d'analytique vient d'un robot, d'un navigateur automatisé ou d'un préchargement navigateur. */
+export function isBotAnalyticsRequest(req: Pick<Request, 'headers'>): boolean {
+  if (isAutomatedUserAgent(req.headers['user-agent'])) return true;
+  const purpose = String(req.headers['sec-purpose'] ?? req.headers.purpose ?? '').toLowerCase();
+  if (purpose.includes('prefetch') || purpose.includes('preview')) return true;
+  return false;
+}
+
+/**
+ * Supprime les visites robotiques d'Ashburn (AWS us-east / capture post-déploiement Netlify) :
+ * plateforme web, ville Ashburn (US), 1 seule session, uniquement session_start/page_view sur « / »,
+ * au plus 4 événements et durée ≤ 30 s. Ne touche jamais aux vrais visiteurs (recherche, fiche, clic, autre page ou > 30 s).
+ */
+export async function purgeAshburnBotVisits(): Promise<number> {
+  const res = await db.all<{ install_id: string }>(
+    `WITH bot_installs AS (
+       SELECT i.install_id
+       FROM analytics_installs i
+       WHERE i.platform = 'web'
+         AND i.country = 'US'
+         AND LOWER(COALESCE(i.city, '')) = 'ashburn'
+         AND i.session_count <= 1
+         AND NOT EXISTS (
+           SELECT 1 FROM analytics_events e
+           WHERE e.install_id = i.install_id
+             AND (e.event_type NOT IN ('session_start', 'page_view') OR (e.path IS NOT NULL AND e.path <> '/'))
+         )
+         AND COALESCE(
+           (SELECT EXTRACT(EPOCH FROM (MAX(e.created_at) - MIN(e.created_at))) FROM analytics_events e WHERE e.install_id = i.install_id),
+           0
+         ) <= 30
+         AND (SELECT COUNT(*) FROM analytics_events e WHERE e.install_id = i.install_id) <= 4
+     ),
+     del_ev AS (
+       DELETE FROM analytics_events WHERE install_id IN (SELECT install_id FROM bot_installs)
+     )
+     DELETE FROM analytics_installs WHERE install_id IN (SELECT install_id FROM bot_installs)
+     RETURNING install_id`,
+  );
+  return res.length;
+}
+
 export interface RequestGeo {
   country: string | null;
   region: string | null;

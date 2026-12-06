@@ -94,6 +94,23 @@ export function markOwnerDevice(): string {
   return getInstallId();
 }
 
+/** Navigateur automatisé (capture Netlify, Lighthouse, Playwright, robot…) : jamais mesuré */
+function isAutomatedBrowser(): boolean {
+  if (typeof navigator === 'undefined') return true;
+  if (navigator.webdriver === true) return true;
+  const ua = navigator.userAgent || '';
+  return /HeadlessChrome|Chrome-Lighthouse|Lighthouse|PageSpeed|Playwright|Puppeteer|PhantomJS|Selenium|WebDriver|bot\b|crawler|spider/i.test(ua);
+}
+
+/** Build iOS TestFlight / Xcode (drapeau posé au démarrage par MainViewController.swift) : exclu d'office des stats */
+function isTestFlightBuild(): boolean {
+  return typeof window !== 'undefined' && (window as { __GF_TESTFLIGHT__?: boolean }).__GF_TESTFLIGHT__ === true;
+}
+
+function trackingDisabled(): boolean {
+  return isOwnerDevice() || isAutomatedBrowser() || isTestFlightBuild();
+}
+
 function isAdminRoute(path?: string | null) {
   const p = path ?? (typeof location !== 'undefined' ? location.pathname : '');
   return p.startsWith('/admin');
@@ -106,7 +123,10 @@ let lastPagePath = '';
 let lastSearchSig = '';
 
 export function flushAnalytics(keepalive = false) {
-  if (!queue.length) return;
+  if (!queue.length || trackingDisabled()) {
+    queue.length = 0;
+    return;
+  }
   if (flushTimer) {
     clearTimeout(flushTimer);
     flushTimer = null;
@@ -140,7 +160,7 @@ export function flushAnalytics(keepalive = false) {
 export function trackEvent(ev: TrackEventInput) {
   if (typeof window === 'undefined') return;
   const path = ev.path ?? location.pathname;
-  if (isAdminRoute(path) || isOwnerDevice()) return;
+  if (isAdminRoute(path) || trackingDisabled()) return;
   queue.push({ ...ev, path: path.slice(0, 200) });
   if (queue.length >= MAX_QUEUE) {
     flushAnalytics(false);
@@ -154,6 +174,7 @@ export function trackEvent(ev: TrackEventInput) {
 export function initAnalytics() {
   if (initialized || typeof window === 'undefined') return;
   initialized = true;
+  if (trackingDisabled()) return;
   if (!isAdminRoute(location.pathname)) {
     try {
       if (!sessionStorage.getItem(SESSION_STARTED_KEY)) {

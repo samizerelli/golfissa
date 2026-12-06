@@ -529,6 +529,18 @@ CREATE TABLE IF NOT EXISTS mobile_oauth_tickets (
 CREATE INDEX IF NOT EXISTS mobile_oauth_tickets_expires ON mobile_oauth_tickets (expires_at);
 `,
   },
+  {
+    id: 26,
+    name: 'appareils du propriétaire exclus des statistiques (identifiant anonyme d’installation, rétroactif)',
+    sql: `
+CREATE TABLE IF NOT EXISTS analytics_excluded_devices (
+  install_id TEXT PRIMARY KEY,
+  booking_session_id TEXT,
+  label TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+`,
+  },
 ];
 
 interface MigDriver {

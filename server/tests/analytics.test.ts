@@ -142,3 +142,28 @@ test('mesure d’audience anonyme : jamais de coordonnées de recherche ni de li
   const inst = await db.get<{ user_id: string | null }>("SELECT user_id FROM analytics_installs WHERE install_id = 'anon_install_0001'");
   assert.equal(inst?.user_id, null);
 });
+
+test('statistiques : les appareils du propriétaire sont exclus, historique compris, et peuvent être recomptés', async () => {
+  const login = await fetch(`${base}/admin/login`, { method: 'POST', headers: json, body: JSON.stringify({ password: process.env.ADMIN_PASSWORD }) });
+  const cookie = login.headers.get('set-cookie')?.split(';')[0] ?? '';
+  const headers = { ...json, Cookie: cookie };
+  const owner = await fetch(`${base}/t`, {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({ installId: 'owner_install_0001', sessionId: 'owner_sess_0001', platform: 'web', events: [{ type: 'session_start', path: '/' }, { type: 'page_view', path: '/' }] }),
+  });
+  assert.equal(owner.status, 204);
+  const total = async () =>
+    ((await (await fetch(`${base}/admin/stats/overview?days=30`, { headers })).json()) as { kpis: { totalEvents: number } }).kpis.totalEvents;
+  const before = await total();
+  const ex = await fetch(`${base}/admin/stats/exclude`, { method: 'POST', headers, body: JSON.stringify({ installId: 'owner_install_0001', label: 'test' }) });
+  assert.equal(ex.status, 200);
+  assert.equal(await total(), before - 2);
+  const devices = (await (await fetch(`${base}/admin/stats/devices`, { headers })).json()) as { installId: string; excluded: boolean }[];
+  assert.ok(devices.find((d) => d.installId === 'owner_install_0001')?.excluded);
+  // Identifiant invalide refusé, accès sans session admin refusé
+  assert.equal((await fetch(`${base}/admin/stats/exclude`, { method: 'POST', headers, body: JSON.stringify({ installId: "x'; DROP" }) })).status, 400);
+  assert.equal((await fetch(`${base}/admin/stats/exclude`, { method: 'POST', headers: json, body: JSON.stringify({ installId: 'owner_install_0001' }) })).status, 401);
+  await fetch(`${base}/admin/stats/exclude/owner_install_0001`, { method: 'DELETE', headers });
+  assert.equal(await total(), before);
+});

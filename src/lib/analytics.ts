@@ -72,6 +72,28 @@ export function getAnalyticsSessionId(): string {
   }
 }
 
+const NO_TRACK_KEY = 'gf.notrack';
+
+/** Appareil du propriétaire : plus aucune mesure d'audience envoyée (posé à l'ouverture de l'admin sur cet appareil) */
+function isOwnerDevice() {
+  try {
+    return localStorage.getItem(NO_TRACK_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Marque cet appareil comme celui du propriétaire et renvoie son identifiant anonyme d'installation */
+export function markOwnerDevice(): string {
+  try {
+    localStorage.setItem(NO_TRACK_KEY, '1');
+  } catch {
+    /* stockage indisponible : l'exclusion côté serveur suffit */
+  }
+  queue.length = 0;
+  return getInstallId();
+}
+
 function isAdminRoute(path?: string | null) {
   const p = path ?? (typeof location !== 'undefined' ? location.pathname : '');
   return p.startsWith('/admin');
@@ -118,7 +140,7 @@ export function flushAnalytics(keepalive = false) {
 export function trackEvent(ev: TrackEventInput) {
   if (typeof window === 'undefined') return;
   const path = ev.path ?? location.pathname;
-  if (isAdminRoute(path)) return;
+  if (isAdminRoute(path) || isOwnerDevice()) return;
   queue.push({ ...ev, path: path.slice(0, 200) });
   if (queue.length >= MAX_QUEUE) {
     flushAnalytics(false);

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Badge, Button, buttonClass, cx, Notice } from '../../components/ui';
 import { AdminCoverage, type CoverageView } from './AdminCoverage';
+import { OwnerDevices } from './OwnerDevices';
 import { api, type StatsPeriod, type StatsPlatform } from '../../lib/api';
 
 const CHANNEL_LABEL: Record<string, string> = {
@@ -211,6 +212,8 @@ export function AdminStats() {
         )}
       </div>
 
+      <OwnerDevices />
+
       {/* Famille de rapports, puis un onglet par rapport */}
       <div className="frost inline-flex rounded-full p-1" role="tablist" aria-label="Famille de rapports">
         {FAMILIES.map((f) => (
@@ -362,9 +365,9 @@ export function AdminStats() {
               <>
                 <div className="flex h-36 items-end gap-1 overflow-x-auto pt-4">
                   {ov.byDay.slice(-30).map((d) => {
-                    const h = Math.max(4, Math.round((d.events / maxDayEvents) * 100));
+                    const h = Math.max(4, Math.round((d.events / maxDayEvents) * 85));
                     return (
-                      <div key={d.day} className="group flex min-w-[16px] flex-1 flex-col items-center gap-1">
+                      <div key={d.day} className="group flex h-full min-w-[16px] flex-1 flex-col items-center justify-end gap-1">
                         <div
                           className="w-full rounded-t-md bg-fairway-700/80 transition-colors group-hover:bg-fairway-700 dark:bg-fairway-300/80 dark:group-hover:bg-fairway-300"
                           style={{ height: `${h}%` }}

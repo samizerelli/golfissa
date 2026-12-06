@@ -421,6 +421,19 @@ export interface AdminCoverage {
   autoScans: { scanned: number; withPrice: number };
 }
 
+/** Appareil anonyme (identifiant d'installation) pour exclure ceux du propriétaire des statistiques */
+export interface AdminDevice {
+  installId: string;
+  platform: string;
+  country: string | null;
+  city: string | null;
+  lastSeenAt: string;
+  firstSeenAt: string;
+  sessions: number;
+  excluded: boolean;
+  label: string | null;
+}
+
 export interface AdminBookingStats {
   summary: {
     totalAttempts: number;
@@ -794,6 +807,10 @@ export const api = {
         '/admin/world/sync',
         { method: 'POST', body: JSON.stringify({ offset, limit }) },
       ),
+    devices: () => request<AdminDevice[]>('/admin/stats/devices'),
+    excludeDevice: (installId: string, bookingSessionId?: string | null, label?: string | null) =>
+      request<{ ok: boolean }>('/admin/stats/exclude', { method: 'POST', body: JSON.stringify({ installId, bookingSessionId: bookingSessionId ?? null, label: label ?? null }) }),
+    includeDevice: (installId: string) => request<{ ok: boolean }>(`/admin/stats/exclude/${encodeURIComponent(installId)}`, { method: 'DELETE' }),
     bookingStatsCsvUrl: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
       `${BASE}/admin/stats/bookings.csv?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`,
   },

@@ -490,8 +490,22 @@ function statsPlatform(p: unknown): 'web' | 'ios' | 'android' | null {
   return p === 'web' || p === 'ios' || p === 'android' ? p : null;
 }
 
+/**
+ * Appareils du propriétaire, retirés de tous les rapports (y compris leur historique) :
+ * visites par identifiant d'installation, réservations par session de réservation et par le compte qui les a faites.
+ */
+const EXCLUDED_INSTALLS = 'SELECT install_id FROM analytics_excluded_devices';
+const EXCLUDED_BOOKING_SESSIONS = 'SELECT booking_session_id FROM analytics_excluded_devices WHERE booking_session_id IS NOT NULL';
+
+function excludeOwner(alias: string) {
+  if (alias === 'b') {
+    return `NOT (b.session_id IN (${EXCLUDED_BOOKING_SESSIONS}) OR (b.user_id IS NOT NULL AND b.user_id IN (SELECT x.user_id FROM booking_events x WHERE x.user_id IS NOT NULL AND x.session_id IN (${EXCLUDED_BOOKING_SESSIONS}))))`;
+  }
+  return `${alias}.install_id NOT IN (${EXCLUDED_INSTALLS})`;
+}
+
 function buildFilter(alias: string, since: string | null, platform: 'web' | 'ios' | 'android' | null, dateCol = 'created_at') {
-  const conds: string[] = [];
+  const conds: string[] = [excludeOwner(alias)];
   const args: unknown[] = [];
   if (since) {
     conds.push(`${alias}.${dateCol} >= ?`);
@@ -505,6 +519,44 @@ function buildFilter(alias: string, since: string | null, platform: 'web' | 'ios
 }
 
 adminRouter.get('/stats/coverage', async (_req, res) => res.json(await coverageReport()));
+
+/** Appareils récents (anonymes) pour choisir les siens, et appareils déjà exclus des statistiques */
+adminRouter.get('/stats/devices', async (_req, res) => {
+  const rows = await db.all<{ installId: string; platform: string; country: string | null; city: string | null; lastSeenAt: string; firstSeenAt: string; sessions: number; excluded: boolean; label: string | null }>(
+    `SELECT i.install_id AS "installId", i.platform, i.country, i.city, i.last_seen_at AS "lastSeenAt", i.first_seen_at AS "firstSeenAt",
+            i.session_count AS sessions, (x.install_id IS NOT NULL) AS excluded, x.label
+     FROM analytics_installs i
+     LEFT JOIN analytics_excluded_devices x ON x.install_id = i.install_id
+     WHERE x.install_id IS NOT NULL OR i.last_seen_at >= now() - interval '30 days'
+     ORDER BY (x.install_id IS NOT NULL) DESC, i.last_seen_at DESC
+     LIMIT 60`,
+  );
+  res.json(rows);
+});
+
+adminRouter.post('/stats/exclude', async (req, res) => {
+  const installId = String(req.body?.installId ?? '').trim();
+  const bookingSessionId = req.body?.bookingSessionId ? String(req.body.bookingSessionId).trim() : null;
+  const label = req.body?.label ? String(req.body.label).trim().slice(0, 60) : null;
+  if (!/^[A-Za-z0-9_-]{6,80}$/.test(installId) || (bookingSessionId && !/^[A-Za-z0-9_-]{6,80}$/.test(bookingSessionId))) {
+    return res.status(400).json({ error: 'Identifiant invalide' });
+  }
+  await db.run(
+    `INSERT INTO analytics_excluded_devices (install_id, booking_session_id, label) VALUES (?, ?, ?)
+     ON CONFLICT (install_id) DO UPDATE SET
+       booking_session_id = COALESCE(EXCLUDED.booking_session_id, analytics_excluded_devices.booking_session_id),
+       label = COALESCE(EXCLUDED.label, analytics_excluded_devices.label)`,
+    installId,
+    bookingSessionId,
+    label,
+  );
+  res.json({ ok: true });
+});
+
+adminRouter.delete('/stats/exclude/:installId', async (req, res) => {
+  await db.run('DELETE FROM analytics_excluded_devices WHERE install_id = ?', req.params.installId);
+  res.json({ ok: true });
+});
 
 /** Synchronisation par tranches (compatible timeout Netlify 10 s) du répertoire mondial compressé vers `world_golfs`. */
 adminRouter.post('/world/sync', async (req, res) => {

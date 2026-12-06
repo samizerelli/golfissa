@@ -53,6 +53,8 @@ export function nearestDatedPrice(
   prices: PriceRow[],
   date: Date,
   holes: 'any' | '9' | '18',
+  timeFrom?: string,
+  timeTo?: string,
 ): { min: number; max: number; currency: Currency; fromDate: string; toDate: string; category: 'green_fee_18' | 'green_fee_9' } | null {
   const positive = prices.filter((p) => p.amount > 0 && p.fromDate && p.toDate);
   const wanted: PriceCategory = holes === '9' ? 'green_fee_9' : 'green_fee_18';
@@ -69,7 +71,24 @@ export function nearestDatedPrice(
   const distance = (p: PriceRow) => Math.min(gap(target, dayOfYear(p.fromDate!)), gap(target, dayOfYear(p.toDate!)));
   const best = rows.reduce((a, b) => (distance(b) < distance(a) ? b : a));
   const same = rows.filter((p) => p.fromDate === best.fromDate && p.toDate === best.toDate && p.currency === best.currency && p.category === best.category);
-  const amounts = same.map((p) => p.amount);
+  // Si la période la plus proche a des tranches horaires, ne garder que celles qui recoupent la plage choisie (repli sur toutes si aucune ne recoupe)
+  let pool = same;
+  if (timeFrom && /^\d{1,2}:\d{2}$/.test(timeFrom)) {
+    const toMin = (hhmm: string) => {
+      const [h, m] = hhmm.split(':').map(Number);
+      return h * 60 + m;
+    };
+    const s = toMin(timeFrom);
+    const e = timeTo && /^\d{1,2}:\d{2}$/.test(timeTo) ? toMin(timeTo) : s;
+    const timed = same.filter((p) => {
+      if (!p.fromTime && !p.toTime) return true;
+      const a = p.fromTime ? toMin(p.fromTime) : 0;
+      const b = p.toTime ? toMin(p.toTime) : 24 * 60;
+      return e > s ? a < e && b > s : a <= s && b > s;
+    });
+    if (timed.length) pool = timed;
+  }
+  const amounts = pool.map((p) => p.amount);
   return {
     min: Math.min(...amounts),
     max: Math.max(...amounts),

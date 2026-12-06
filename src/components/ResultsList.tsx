@@ -325,7 +325,7 @@ function CompactPrice({ golf, criteria, avail }: { golf: GolfSummary; criteria: 
 }
 
 /** Statut des parcours grisés : complet (autre créneau possible), pas de réservation en ligne, ou club privé. */
-export function StatusBadge({ status, compact = false }: { status: GolfStatus; compact?: boolean }) {
+export function StatusBadge({ status, compact = false, extra }: { status: GolfStatus; compact?: boolean; extra?: string }) {
   const { t } = useI18n();
   const conf = {
     full: { Icon: CalendarClock, label: t('status.full'), hint: t('status.fullDetail') },
@@ -338,12 +338,12 @@ export function StatusBadge({ status, compact = false }: { status: GolfStatus; c
     <span
       title={hint}
       className={cx(
-        'inline-flex shrink-0 items-center gap-1 rounded-full bg-[rgba(15,26,36,0.08)] font-semibold whitespace-nowrap text-[rgba(15,26,36,0.75)] dark:bg-white/10 dark:text-white/80',
+        'inline-flex shrink-0 items-center gap-1 rounded-full bg-[rgba(15,26,36,0.08)] font-semibold whitespace-nowrap tabular-nums text-[rgba(15,26,36,0.75)] dark:bg-white/10 dark:text-white/80',
         compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px]',
       )}
     >
       <Icon className={compact ? 'size-3' : 'size-3.5'} aria-hidden />
-      {label}
+      {extra ? `${label} · ${extra}` : label}
     </span>
   );
 }
@@ -382,21 +382,24 @@ const ResultCard = forwardRef<
     ) : (
       <BookingButton golf={golf} avail={avail} compact />
     );
-  // Complet sur le créneau : pastille « Complet » + prix indicatif quand le club en a un (la carte est grisée),
-  // sinon le conseil « Essayez un autre créneau »
+  // Complet sur le créneau : pastille « Complet » (+ prochain créneau libre du jour si connu) + prix indicatif quand le club en a un
+  const nextSlot = avail?.status === 'full' ? avail.nextSlot : undefined;
   const fullPrice = status === 'full' && lowestCardPrice(golf, criteria, avail, convert) != null;
   // Complet / club privé : pastille (cadenas, calendrier) + conseil, une seule fois, en face de la distance
   const priceSlot = (c: boolean) =>
     fullPrice ? (
       <span className="ml-auto flex shrink-0 items-center gap-1.5">
-        <StatusBadge status={status} compact={c} />
+        <StatusBadge status={status} compact={c} extra={c && nextSlot ? nextSlot : undefined} />
+        {!c && nextSlot && (
+          <span className="whitespace-nowrap text-[11px] font-medium text-muted tabular-nums">{t('status.nextSlot', { t: nextSlot })}</span>
+        )}
         {c ? <CompactPrice golf={golf} criteria={criteria} avail={avail} /> : <PricePerPerson golf={golf} criteria={criteria} avail={avail} inCard />}
       </span>
     ) : status === 'full' || status === 'members' ? (
       <span className="ml-auto flex shrink-0 items-center gap-1.5">
         <StatusBadge status={status} compact={c} />
-        <span className={cx('whitespace-nowrap text-muted', c ? 'text-[11px]' : 'text-xs')}>
-          {status === 'members' ? t('status.membersHint') : t('status.fullHint')}
+        <span className={cx('whitespace-nowrap text-muted tabular-nums', c ? 'text-[11px]' : 'text-xs')}>
+          {status === 'members' ? t('status.membersHint') : nextSlot ? t('status.nextSlot', { t: nextSlot }) : t('status.fullHint')}
         </span>
       </span>
     ) : c ? (

@@ -425,6 +425,16 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
   // Golfmanager helpers
   const fitsGmGroup = (x: GmType) =>
     !x.onlyMembers && !x.onlyPackage && !SPECIAL_RATE.test((x.name ?? '').toLowerCase()) && (x.min ?? 1) <= perTee && (x.max ?? 4) >= perTee;
+  /** Premier créneau libre ce jour-là hors de [a, b) : d'abord après la plage demandée, sinon plus tôt dans la journée. */
+  const pickNextSlot = (valid: { time: string; min: number }[]): string | undefined => {
+    if (valid.length < teesNeeded) return undefined;
+    const sorted = [...valid].sort((x, y) => x.min - y.min);
+    const after = sorted.filter((x) => x.min >= b);
+    if (after.length >= teesNeeded) return after[0].time;
+    const before = sorted.filter((x) => x.min < a);
+    if (before.length >= teesNeeded) return before[0].time;
+    return sorted.find((x) => x.min >= b)?.time ?? sorted.find((x) => x.min < a)?.time;
+  };
   const gmHolesOf = (x: GmType): 9 | 18 | null => {
     const n = (x.name ?? '').toLowerCase();
     if (/(^|[^\d])18(?![\d:])/.test(n)) return 18;
@@ -457,18 +467,24 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
         try {
           const day = await golfmanagerDay(host, q.date, golfmanagerResourceType(raw));
           const nowMs = Date.now();
-          const fits = day.filter((s) => {
-            const ts = Date.parse(s.date);
-            if (Number.isFinite(ts) && ts < nowMs) return false;
-            const local = localTime(s.date, zones.get(id) ?? null);
-            const m = /^\d\d:\d\d$/.test(local) ? minutes(local) : -1;
-            return m >= a && m < b && s.slots >= perTee && (s.types ?? []).some(fitsGmGroup);
-          });
-          const prices = gmPriceFor(fits.flatMap((s) => (s.types ?? []).filter((x) => fitsGmGroup(x) && typeof x.price === 'number')));
+          const tz = zones.get(id) ?? null;
+          const dayValid = day
+            .map((s) => {
+              const ts = Date.parse(s.date);
+              if (Number.isFinite(ts) && ts < nowMs) return null;
+              const time = localTime(s.date, tz);
+              const min = /^\d\d:\d\d$/.test(time) ? minutes(time) : -1;
+              if (min < 0 || s.slots < perTee || !(s.types ?? []).some(fitsGmGroup)) return null;
+              return { s, time, min };
+            })
+            .filter((x): x is { s: GmSlot; time: string; min: number } => x != null);
+          const fits = dayValid.filter((x) => x.min >= a && x.min < b);
+          const prices = gmPriceFor(fits.flatMap((x) => (x.s.types ?? []).filter((t) => fitsGmGroup(t) && typeof t.price === 'number')));
+          const nextSlot = fits.length < teesNeeded ? pickNextSlot(dayValid) : undefined;
           out[id] =
             fits.length >= teesNeeded
-              ? { status: 'available', source: 'golfmanager', count: fits.length, first: localTime(fits[0].date, zones.get(id) ?? null), minPrice: prices.length ? Math.min(...prices) : null }
-              : { status: 'full', source: 'golfmanager', count: fits.length };
+              ? { status: 'available', source: 'golfmanager', count: fits.length, first: fits[0].time, minPrice: prices.length ? Math.min(...prices) : null }
+              : { status: 'full', source: 'golfmanager', count: fits.length, ...(nextSlot ? { nextSlot } : {}) };
         } catch {
           out[id] = { status: 'unknown', source: null };
         }
@@ -495,27 +511,32 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
             if (Array.isArray(r.allowedPlayers) && r.allowedPlayers.length > 0) return r.allowedPlayers.includes(perTee);
             return (tt.minPlayers ?? 1) <= perTee && (tt.maxPlayers ?? 4) >= perTee;
           };
-          const fits = day.filter((tt) => {
-            const ts = Date.parse(tt.teetime);
-            if (Number.isFinite(ts) && ts < nowMs) return false;
-            const local = localTime(tt.teetime, tz);
-            const m = /^\d\d:\d\d$/.test(local) ? minutes(local) : -1;
-            return m >= a && m < b && (tt.rates ?? []).some((r) => fitsRate(tt, r));
-          });
-          const rates = fits.flatMap((tt) => (tt.rates ?? []).filter((r) => fitsRate(tt, r)));
+          const dayValid = day
+            .map((tt) => {
+              const ts = Date.parse(tt.teetime);
+              if (Number.isFinite(ts) && ts < nowMs) return null;
+              const time = localTime(tt.teetime, tz);
+              const min = /^\d\d:\d\d$/.test(time) ? minutes(time) : -1;
+              if (min < 0 || !(tt.rates ?? []).some((r) => fitsRate(tt, r))) return null;
+              return { tt, time, min };
+            })
+            .filter((x): x is { tt: TiuSlot; time: string; min: number } => x != null);
+          const fits = dayValid.filter((x) => x.min >= a && x.min < b);
+          const rates = fits.flatMap((x) => (x.tt.rates ?? []).filter((r) => fitsRate(x.tt, r)));
           const matchedHoles = rates.filter((r) => r.holes === wantedHoles || r.holes == null);
           const prices = (matchedHoles.length ? matchedHoles : rates).map(teeitupRatePrice).filter((p): p is number => p != null);
+          const nextSlot = fits.length < teesNeeded ? pickNextSlot(dayValid) : undefined;
           out[id] =
             fits.length >= teesNeeded
               ? {
                   status: 'available',
                   source: 'teeitup',
                   count: fits.length,
-                  first: localTime(fits[0].teetime, tz),
+                  first: fits[0].time,
                   minPrice: prices.length ? Math.min(...prices) : null,
                   ...(currency ? { currency } : {}),
                 }
-              : { status: 'full', source: 'teeitup', count: fits.length };
+              : { status: 'full', source: 'teeitup', count: fits.length, ...(nextSlot ? { nextSlot } : {}) };
         } catch {
           out[id] = { status: 'unknown', source: null };
         }
@@ -537,14 +558,19 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
           const tz = zones.get(id) ?? (day.currency === 'EUR' ? 'Europe/Dublin' : 'Europe/London');
           const currency: Currency = day.currency ?? (tz === 'Europe/Dublin' ? 'EUR' : 'GBP');
           const now = localNow(tz);
-          const fits = day.teeTimes.filter((s) => {
-            const m = minutes(s.time);
-            if (now && q.date === now.date && m < now.minutes) return false;
-            return m >= a && m < b && s.open >= perTee && clubV1PricePerPlayer(s, perTee) != null;
-          });
-          const matched = fits.filter((s) => s.holes === wantedHoles || s.holes === null);
+          const dayValid = day.teeTimes
+            .map((s) => {
+              const min = minutes(s.time);
+              if (now && q.date === now.date && min < now.minutes) return null;
+              if (s.open < perTee || clubV1PricePerPlayer(s, perTee) == null) return null;
+              return { s, time: s.time, min };
+            })
+            .filter((x): x is { s: ClubV1Slot; time: string; min: number } => x != null);
+          const fits = dayValid.filter((x) => x.min >= a && x.min < b);
+          const matched = fits.filter((x) => x.s.holes === wantedHoles || x.s.holes === null);
           const pool = matched.length ? matched : fits;
-          const prices = pool.map((s) => clubV1PricePerPlayer(s, perTee)).filter((p): p is number => p != null);
+          const prices = pool.map((x) => clubV1PricePerPlayer(x.s, perTee)).filter((p): p is number => p != null);
+          const nextSlot = fits.length < teesNeeded ? pickNextSlot(dayValid) : undefined;
           out[id] =
             fits.length >= teesNeeded
               ? {
@@ -555,7 +581,7 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
                   minPrice: prices.length ? Math.min(...prices) : null,
                   currency,
                 }
-              : { status: 'full', source: 'clubv1', count: fits.length };
+              : { status: 'full', source: 'clubv1', count: fits.length, ...(nextSlot ? { nextSlot } : {}) };
         } catch {
           out[id] = { status: 'unknown', source: null };
         }

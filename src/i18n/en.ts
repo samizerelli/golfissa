@@ -166,6 +166,7 @@ export const en: Dict = {
   'status.fullHint': 'Try another time',
   'status.fullDetail': 'Fully booked for this slot: change the time or the day to book.',
   'status.fullOffers': 'Indicative prices, to book another time or day:',
+  'status.nextSlot': 'Free from {t}',
   'status.noOnline': 'No online booking',
   'status.noOnlineHint': 'Call or email the club',
   'status.noOnlineDetail': 'No online booking: call or email the club to book.',

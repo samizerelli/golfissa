@@ -166,6 +166,7 @@ export const es: Dict = {
   'status.fullHint': 'Prueba otro horario',
   'status.fullDetail': 'Completo en esta franja: cambia de hora o de día para reservar.',
   'status.fullOffers': 'Precios orientativos, para reservar otra hora u otro día:',
+  'status.nextSlot': 'Libre desde {t}',
   'status.noOnline': 'Sin reserva online',
   'status.noOnlineHint': 'Llama o escribe al club',
   'status.noOnlineDetail': 'Sin reserva online: llama al club o envíale un email para reservar.',

@@ -112,7 +112,7 @@ export type Availability =
       /** Page de réservation de la plateforme (Rakuten GORA) : seul lien proposé pour ce prix */
       bookUrl?: string;
     }
-  | { status: 'full'; source: AvailabilitySource; count: number }
+  | { status: 'full'; source: AvailabilitySource; count: number; /** Premier créneau libre ce jour-là hors de la plage demandée (HH:MM) */ nextSlot?: string }
   | { status: 'unknown'; source: null };
 
 export const SERVICE_KEYS = ['clubRental', 'drivingRange', 'restaurant', 'buggy', 'proShop', 'lessons'] as const;

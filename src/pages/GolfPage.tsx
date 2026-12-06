@@ -42,7 +42,10 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
   const outsideDated = isOutsideDatedPrices(golf.prices, new Date(`${criteria.date}T12:00:00`));
   const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
   const closure = visitorClosureOn(golf.visitorClosed, new Date(`${criteria.date}T12:00:00`));
-  const nearest = outsideDated && !closure ? nearestDatedPrice(golf.prices, new Date(`${criteria.date}T12:00:00`), criteria.holes) : null;
+  const nearest =
+    outsideDated && !closure
+      ? nearestDatedPrice(golf.prices, new Date(`${criteria.date}T12:00:00`), criteria.holes, criteria.timeFrom, criteria.timeTo)
+      : null;
   // Pas de tarif pour la date : le tarif connu le plus proche s'affiche sur la ligne du club (sans prix), marqué « Indicatif »
   const nearestKey = nearest ? (choices.find((x) => x.amount == null && x.kind !== 'platform') ?? choices.find((x) => x.amount == null))?.key : undefined;
   const md = (v: string) => new Date(`2024-${v}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long' });
@@ -96,9 +99,14 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
         </span>
       </div>
       {liveAvail?.status === 'full' && (
-        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted">
-          <CalendarClock className="size-4" aria-hidden />
-          {t('status.fullDetail')}
+        <p className="inline-flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted">
+          <CalendarClock className="size-4 shrink-0" aria-hidden />
+          <span>{t('status.fullDetail')}</span>
+          {liveAvail.nextSlot && (
+            <span className="rounded-full bg-fairway-500/12 px-2 py-0.5 font-semibold text-fairway-700 tabular-nums dark:text-fairway-300">
+              {t('status.nextSlot', { t: liveAvail.nextSlot })}
+            </span>
+          )}
         </p>
       )}
       {liveAvail?.status === 'available' && (

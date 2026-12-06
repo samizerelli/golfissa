@@ -659,4 +659,65 @@ test('notes de prix lisibles : choiceNote conserve la note complète + priceUpda
   ];
   const near = nearestDatedPrice(only18, d('2026-03-10'), '9');
   assert.deepEqual(near, { min: 95, max: 95, currency: 'EUR', fromDate: '11-01', toDate: '02-29', category: 'green_fee_18' });
+
+  // nearestDatedPrice avec tranches horaires : filtre sur la plage [timeFrom, timeTo) et replie sur toute la période sinon
+  const timedOct = [
+    row({ amount: 165, fromDate: '10-01', toDate: '10-31', fromTime: '08:00', toTime: '09:00' }),
+    row({ amount: 172, fromDate: '10-01', toDate: '10-31', fromTime: '09:00', toTime: '11:00' }),
+    row({ amount: 159, fromDate: '10-01', toDate: '10-31', fromTime: '11:00', toTime: '14:00' }),
+    row({ amount: 153, fromDate: '10-01', toDate: '10-31', fromTime: '14:00', toTime: '16:00' }),
+  ];
+  assert.deepEqual(nearestDatedPrice(timedOct, d('2026-11-15'), '18', '08:00', '09:00'), {
+    min: 165,
+    max: 165,
+    currency: 'EUR',
+    fromDate: '10-01',
+    toDate: '10-31',
+    category: 'green_fee_18',
+  });
+  assert.deepEqual(nearestDatedPrice(timedOct, d('2026-11-15'), '18', '08:00', '11:00'), {
+    min: 165,
+    max: 172,
+    currency: 'EUR',
+    fromDate: '10-01',
+    toDate: '10-31',
+    category: 'green_fee_18',
+  });
+  // Hors tranches publiées (17:00–19:00) : repli sur toutes les tranches de la période la plus proche
+  assert.deepEqual(nearestDatedPrice(timedOct, d('2026-11-15'), '18', '17:00', '19:00'), {
+    min: 153,
+    max: 172,
+    currency: 'EUR',
+    fromDate: '10-01',
+    toDate: '10-31',
+    category: 'green_fee_18',
+  });
+});
+
+test('temps réel : quand le créneau demandé est complet, nextSlot renvoie le prochain départ libre du jour (zéro appel supplémentaire)', async () => {
+  const { availability } = await import('../services/availability.ts');
+  const { db } = await import('../db/index.ts');
+  await db.run(
+    `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999000901', 'Test Cabopino Full', 36.49, -4.74, 'https://testfullgm.golfmanager.com/consumer/ebookings') ON CONFLICT (id) DO NOTHING`,
+  );
+  const slot = (time: string) => ({
+    date: `2099-12-07T${time}:00+01:00`,
+    slots: 4,
+    types: [{ name: 'Green Fee 18H', tags: ['18holes'], price: 68, min: 1, max: 4 }],
+  });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (u: string | URL) => {
+    if (String(u).endsWith('/robots.txt')) return new Response('', { status: 404 });
+    return new Response(JSON.stringify({ availability: [slot('12:20'), slot('13:00')] }));
+  }) as typeof fetch;
+  try {
+    // 08:30–11:30 complet → prochain départ libre après la plage = 12:20
+    const morning = await availability({ ids: ['osm-w999000901'], date: '2099-12-07', from: '08:30', to: '11:30', players: 2 });
+    assert.deepEqual(morning['osm-w999000901'], { status: 'full', source: 'golfmanager', count: 0, nextSlot: '12:20' });
+    // 14:00–17:00 complet → aucun départ après, mais 12:20 plus tôt dans la journée
+    const afternoon = await availability({ ids: ['osm-w999000901'], date: '2099-12-07', from: '14:00', to: '17:00', players: 2 });
+    assert.deepEqual(afternoon['osm-w999000901'], { status: 'full', source: 'golfmanager', count: 0, nextSlot: '12:20' });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

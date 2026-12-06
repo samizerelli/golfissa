@@ -40,6 +40,34 @@ export function isOutsideDatedPrices(prices: PriceRow[], date: Date): boolean {
 }
 
 /**
+ * Quand aucun tarif ne couvre la date (voir isOutsideDatedPrices) : la période tarifée la plus proche de cette date,
+ * avec la fourchette de ses green fees (9 ou 18 trous selon le filtre). Sert à afficher « tarif connu le plus proche »
+ * clairement présenté comme valable pour une autre période : rien n'est extrapolé ni inventé.
+ */
+export function nearestDatedPrice(
+  prices: PriceRow[],
+  date: Date,
+  holes: 'any' | '9' | '18',
+): { min: number; max: number; currency: Currency; fromDate: string; toDate: string } | null {
+  const positive = prices.filter((p) => p.amount > 0 && p.fromDate && p.toDate);
+  const wanted: PriceCategory = holes === '9' ? 'green_fee_9' : 'green_fee_18';
+  let rows = positive.filter((p) => p.category === wanted);
+  if (!rows.length) rows = positive.filter((p) => p.category === 'green_fee_18' || p.category === 'green_fee_9');
+  if (!rows.length) return null;
+  const dayOfYear = (md: string) => {
+    const [m, d] = md.split('-').map(Number);
+    return Math.round((Date.UTC(2001, m - 1, d) - Date.UTC(2001, 0, 1)) / 86_400_000);
+  };
+  const target = Math.round((Date.UTC(2001, date.getMonth(), date.getDate()) - Date.UTC(2001, 0, 1)) / 86_400_000);
+  const gap = (a: number, b: number) => Math.min(Math.abs(a - b), 365 - Math.abs(a - b));
+  const distance = (p: PriceRow) => Math.min(gap(target, dayOfYear(p.fromDate!)), gap(target, dayOfYear(p.toDate!)));
+  const best = rows.reduce((a, b) => (distance(b) < distance(a) ? b : a));
+  const same = rows.filter((p) => p.fromDate === best.fromDate && p.toDate === best.toDate && p.currency === best.currency);
+  const amounts = same.map((p) => p.amount);
+  return { min: Math.min(...amounts), max: Math.max(...amounts), currency: best.currency, fromDate: best.fromDate!, toDate: best.toDate! };
+}
+
+/**
  * Toutes les lignes applicables à une date avec la meilleure spécificité (période datée, saison, type de jour).
  * Plusieurs lignes = plusieurs parcours ou formules au même moment (ex. Campo Norte / Campo Sur).
  */

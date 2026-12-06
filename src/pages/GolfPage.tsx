@@ -18,7 +18,7 @@ import { startBookingAttempt } from '../lib/bookingTrack';
 import { haversineKm } from '../lib/geo';
 import { golfName, vtName } from '../lib/golf';
 import { directionsUrl, internationalDigits as whatsappNumber, telHref } from '../lib/links';
-import { formatMonthDay, formatObservedDate, isOutsideDatedPrices, priceRowMatchesDate } from '../lib/prices';
+import { formatMonthDay, formatObservedDate, isOutsideDatedPrices, nearestDatedPrice, priceRowMatchesDate } from '../lib/prices';
 import { useSeo } from '../lib/seo';
 import { useSettings } from '../lib/settings';
 import { SlotFiltersBar } from '../components/SlotFiltersBar';
@@ -41,6 +41,8 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
   const choices = bookingChoices(golf, criteria, liveAvail, convert);
   const outsideDated = isOutsideDatedPrices(golf.prices, new Date(`${criteria.date}T12:00:00`));
   const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+  const nearest = outsideDated ? nearestDatedPrice(golf.prices, new Date(`${criteria.date}T12:00:00`), criteria.holes) : null;
+  const md = (v: string) => new Date(`2001-${v}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long' });
 
   const wa = whatsappNumber(golf.phone);
   const niceDate = new Date(`${criteria.date}T12:00:00`).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -106,6 +108,24 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
           <CalendarClock className="size-4 shrink-0" aria-hidden />
           {t('price.noneForDate')}
         </p>
+      )}
+      {outsideDated && liveAvail?.status !== 'available' && nearest && (
+        // Tarif connu le plus proche, présenté comme valable pour une autre période (jamais comme le prix de la date choisie)
+        <div className="rounded-[16px] border border-dashed border-line px-3.5 py-2.5 text-sm">
+          <p className="font-semibold">
+            {t('price.nearestKnown')}{' '}
+            <span className="tabular-nums">
+              {nearest.min === nearest.max
+                ? money(nearest.min, nearest.currency).text
+                : `${money(nearest.min, nearest.currency).text} – ${money(nearest.max, nearest.currency).text}`}
+            </span>
+          </p>
+          <p className="text-xs text-muted">
+            {t('price.nearestPeriod', { from: md(nearest.fromDate), to: md(nearest.toDate) })}
+            {golf.priceUpdatedAt ? ` · ${t('price.nearestChecked', { d: new Date(`${golf.priceUpdatedAt}T12:00:00`).toLocaleDateString(locale) })}` : ''}
+          </p>
+          <p className="mt-0.5 text-xs text-muted">{t('price.nearestWarning')}</p>
+        </div>
       )}
 
       {choices.length > 0 ? (

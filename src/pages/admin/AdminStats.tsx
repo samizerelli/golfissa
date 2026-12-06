@@ -9,6 +9,7 @@ import { Loyalty } from './Loyalty';
 import { OwnerDevices } from './OwnerDevices';
 import './dashboard.css';
 import { api, type SeriesMetric, type StatsPeriod, type StatsPlatform } from '../../lib/api';
+import { SortTable } from './SortTable';
 
 const CHANNEL_LABEL: Record<string, string> = {
   club_online: 'Moteur en ligne du club',
@@ -368,7 +369,7 @@ export function AdminStats() {
                         })}
                       </div>
                       <div className="overflow-x-auto">
-                        <table className="w-full text-xs">
+                        <SortTable className="w-full text-xs">
                           <thead className="border-b border-line text-left text-muted">
                             <tr>
                               <th className="py-1.5 pr-3">Jour</th>
@@ -397,7 +398,7 @@ export function AdminStats() {
                               </tr>
                             ))}
                           </tbody>
-                        </table>
+                        </SortTable>
                       </div>
                     </>
                   )}
@@ -414,7 +415,7 @@ export function AdminStats() {
                   <p className="text-sm text-muted">Aucune activité enregistrée sur cette période.</p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <SortTable className="w-full text-sm">
                       <thead className="border-b border-line text-left text-xs text-muted">
                         <tr>
                           <th className="py-1.5 pr-3">Plateforme</th>
@@ -439,7 +440,7 @@ export function AdminStats() {
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </SortTable>
                   </div>
                 )}
 
@@ -464,7 +465,7 @@ export function AdminStats() {
                   <p className="text-sm text-muted">Aucune interaction enregistrée sur cette période.</p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <SortTable className="w-full text-sm">
                       <thead className="border-b border-line text-left text-xs text-muted">
                         <tr>
                           <th className="py-2 pr-3">Heure</th>
@@ -503,7 +504,7 @@ export function AdminStats() {
                           );
                         })}
                       </tbody>
-                    </table>
+                    </SortTable>
                   </div>
                 )}
               </section>
@@ -570,7 +571,7 @@ export function AdminStats() {
               <p className="text-sm text-muted">Les villes/régions sont détectées automatiquement en production sur Netlify.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <SortTable className="w-full text-sm">
                   <thead className="border-b border-line text-left text-xs text-muted">
                     <tr>
                       <th className="py-1.5 pr-3">Pays</th>
@@ -595,7 +596,7 @@ export function AdminStats() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </SortTable>
               </div>
             )}
           </section>
@@ -621,7 +622,7 @@ export function AdminStats() {
                 <p className="text-sm text-muted">Aucune recherche enregistrée sur cette période.</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <SortTable className="w-full text-sm">
                     <thead className="border-b border-line text-left text-xs text-muted">
                       <tr>
                         <th className="py-1.5 pr-3">Zone / Ville recherchée</th>
@@ -640,7 +641,7 @@ export function AdminStats() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </SortTable>
                 </div>
               )}
             </section>
@@ -680,7 +681,7 @@ export function AdminStats() {
             <p className="text-sm text-muted">Aucune interaction sur un club pour cette période.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <SortTable className="w-full text-sm">
                 <thead className="border-b border-line text-left text-xs text-muted">
                   <tr>
                     <th className="py-2 pr-3">Club</th>
@@ -717,7 +718,7 @@ export function AdminStats() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </SortTable>
             </div>
           )}
         </section>
@@ -803,7 +804,7 @@ export function AdminStats() {
               <p className="text-sm text-muted">Aucun événement enregistré.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <SortTable className="w-full text-sm">
                   <thead className="border-b border-line text-left text-xs text-muted">
                     <tr>
                       <th className="py-2 pr-3">Date</th>
@@ -837,7 +838,7 @@ export function AdminStats() {
                       );
                     })}
                   </tbody>
-                </table>
+                </SortTable>
               </div>
             )}
           </section>

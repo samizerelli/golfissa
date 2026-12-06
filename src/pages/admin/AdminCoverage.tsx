@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Globe, RefreshCw } from 'lucide-react';
 import { Button, cx, Notice } from '../../components/ui';
 import { api, type AdminCoverage as CoverageData } from '../../lib/api';
+import { SortTable } from './SortTable';
 
 function flag(code: string) {
   return /^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...[...code].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '🌍';
@@ -276,7 +277,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
               Chaque ligne suit l’entonnoir : des golfs connus de la région jusqu’à ceux dont le tarif du jour est lu en direct. Cliquez sur un titre de colonne pour trier.
             </ReportTitle>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <SortTable className="w-full text-sm">
                 <thead className="border-b border-line text-left text-xs text-muted">
                   <tr>
                     <SortHead col="name" label="Région" sort={sort} onSort={toggleSort} align="left" className="py-1.5 pr-3" />
@@ -290,7 +291,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line tabular-nums">
-                  <tr className="border-b-2 border-line bg-card-2 font-semibold">
+                  <tr data-pin className="border-b-2 border-line bg-card-2 font-semibold">
                     <td className="py-2 pr-3">TOTAL (toutes régions)</td>
                     <td className="px-2 py-2 text-right whitespace-nowrap">{nf(totalKnown)}</td>
                     <Cell n={totalContactable} d={totalKnown} />
@@ -317,7 +318,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </SortTable>
             </div>
             <div className="space-y-1 border-t border-line pt-2 text-xs text-muted">
               <p>
@@ -346,7 +347,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
             <strong className="text-ink">{nf(c.autoScans.withPrice)}</strong> des {nf(c.autoScans.scanned)} sites de clubs qu’il a lus récemment.
           </ReportTitle>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <SortTable className="w-full text-sm">
               <thead className="text-left text-xs text-muted">
                 <tr className="border-b border-line/60">
                   <th className="py-1.5 pr-3" rowSpan={2}>
@@ -391,7 +392,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line tabular-nums">
-                <tr className="border-b-2 border-line bg-card-2 font-semibold">
+                <tr data-pin className="border-b-2 border-line bg-card-2 font-semibold">
                   <td className="py-2 pr-3">TOTAL (toutes régions)</td>
                   <td className="px-2 py-2 text-right">{nf(c.totals.withPrice)}</td>
                   <Cell n={manual} d={c.totals.withPrice} />
@@ -435,7 +436,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </SortTable>
           </div>
           <div className="space-y-1 border-t border-line pt-2 text-xs text-muted">
             <p>
@@ -478,7 +479,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
             />
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <SortTable className="w-full text-sm">
               <thead className="border-b border-line text-left text-xs text-muted">
                 <tr>
                   <th className="py-1.5 pr-3">Pays</th>
@@ -514,7 +515,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                   );
                 })}
               </tbody>
-            </table>
+            </SortTable>
           </div>
           {!normFilter && allCountries.length > 30 && (
             <div className="pt-1">
@@ -537,7 +538,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
             <p className="text-sm text-muted">Aucun tarif copié pour l’instant.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <SortTable className="w-full text-sm">
                 <thead className="border-b border-line text-left text-xs text-muted">
                   <tr>
                     <th className="py-1.5 pr-3">Région</th>
@@ -562,7 +563,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </SortTable>
             </div>
           )}
           <div className="space-y-2 border-t border-line pt-4">
@@ -575,7 +576,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
               <p className="text-sm text-muted">Aucun : tous les clubs vérifiés ont un tarif ou une fermeture connue pour les 60 prochains jours.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <SortTable className="w-full text-sm">
                   <thead className="border-b border-line text-left text-xs text-muted">
                     <tr>
                       <th className="py-1.5 pr-3">Club</th>
@@ -608,7 +609,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </SortTable>
               </div>
             )}
           </div>

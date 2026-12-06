@@ -622,11 +622,12 @@ h3 {
   }
 }
 
-/* Supprime les fines lignes blanches entre tuiles (arrondis sub-pixel sur écrans Android/HiDPI + filtre couleur) */
-.leaflet-tile-container img.leaflet-tile {
+/* Supprime les fines lignes blanches entre tuiles (Leaflet 1.9 applique mix-blend-mode: plus-lighter, qui additionne en blanc les bords qui se chevauchent sur écrans Android/HiDPI) */
+.leaflet-container .leaflet-tile-container img.leaflet-tile {
   width: 257.5px !important;
   height: 257.5px !important;
   margin: -0.75px 0 0 -0.75px;
+  mix-blend-mode: normal !important;
   backface-visibility: hidden;
 }
 

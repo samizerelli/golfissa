@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronDown, ChevronUp } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { useI18n } from '../i18n';
 import { minSlotForDate, todayStr, useSearch, type HolesFilter } from '../state/search';
 import { useMediaQuery } from '../lib/useMediaQuery';
@@ -9,14 +9,28 @@ import { haptic, Segmented } from './ui';
 /**
  * Filtres de la partie, toujours visibles en haut de la fiche d'un club : date, horaire, trous, joueurs.
  * Chaque changement relance aussitôt la recherche de départs et les prix du club (mêmes filtres que la liste).
- * Sur téléphone : une ligne de résumé qui se déplie ; sur ordinateur : dépliés d'office.
+ * Sur téléphone : une ligne de résumé qui se déplie ; sur ordinateur : dépliés en haut de page puis repliés
+ * automatiquement en 1 ligne collante pendant le défilement (sauf clic manuel).
  */
-export function SlotFiltersBar() {
+export function SlotFiltersBar({ scrollRef }: { scrollRef?: RefObject<HTMLDivElement | null> }) {
   const { t, tp, locale } = useI18n();
   const { draft: c, setCriteria, origin } = useSearch();
   const desktop = useMediaQuery('(min-width: 1024px)');
   const [open, setOpen] = useState<boolean | null>(null);
-  const expanded = open ?? desktop;
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const el = scrollRef?.current;
+    if (!el || !desktop) return;
+    const onScroll = () => {
+      const y = el.scrollTop;
+      setScrolled((prev) => (prev ? y > 40 : y > 140));
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, [scrollRef, desktop]);
+
+  const expanded = open ?? (desktop && !scrolled);
   const day = new Date(`${c.date}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
   const holes = c.holes === '9' ? t('filters.holes9') : c.holes === '18' ? t('filters.holes18') : t('s1.holesAny');
   const summary = `${day} · ${c.timeFrom}–${c.timeTo} · ${holes} · ${tp('bar.players', c.players)}`;

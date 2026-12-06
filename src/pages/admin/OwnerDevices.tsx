@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { EyeOff } from 'lucide-react';
 import { Badge, Button, cx } from '../../components/ui';
@@ -9,33 +9,13 @@ const PLATFORM_LABEL: Record<string, string> = { web: 'Navigateur', ios: 'App iP
 
 /**
  * Les appareils du propriétaire ne comptent pas dans les statistiques :
- * celui qui ouvre l'admin est exclu automatiquement, les autres (iPhone…) se choisissent dans la liste.
+ * celui qui ouvre l'admin est exclu automatiquement par AdminApp, les autres (iPhone, Android…) se choisissent ici.
  */
 export function OwnerDevices() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [thisDevice, setThisDevice] = useState<string | null>(null);
+  const [thisDevice] = useState<string>(() => markOwnerDevice());
   const devicesQ = useQuery({ queryKey: ['admin-devices'], queryFn: () => api.admin.devices(), staleTime: 30_000 });
-
-  // Cet appareil (celui qui ouvre l'admin) : plus aucune mesure envoyée, et son historique retiré des rapports
-  useEffect(() => {
-    const installId = markOwnerDevice();
-    setThisDevice(installId);
-    let bookingSession: string | null = null;
-    try {
-      bookingSession = localStorage.getItem('gf.sid');
-    } catch {
-      bookingSession = null;
-    }
-    void api.admin
-      .excludeDevice(installId, bookingSession, 'Appareil de l’admin')
-      .then(() => {
-        void qc.invalidateQueries({ queryKey: ['admin-devices'] });
-        void qc.invalidateQueries({ queryKey: ['admin-analytics-overview'] });
-        void qc.invalidateQueries({ queryKey: ['admin-booking-stats'] });
-      })
-      .catch(() => undefined);
-  }, [qc]);
 
   const refreshAll = () => {
     void qc.invalidateQueries({ queryKey: ['admin-devices'] });

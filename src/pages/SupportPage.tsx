@@ -39,6 +39,28 @@ export function SupportPage() {
           ))}
         </section>
 
+        {/* Procédure visible hors accordéon (exigence Google Play « Suppression de compte ») */}
+        <section id="supprimer-compte" className="glass glass-rounded space-y-2.5 p-5" aria-labelledby="delete-account">
+          <h2 id="delete-account" className="text-lg font-semibold">{t('help.deleteTitle')}</h2>
+          <p className="text-sm text-muted">{t('help.deleteIntro')}</p>
+          <ol className="list-decimal space-y-1.5 pl-5 text-sm text-ink">
+            <li>
+              {t('help.deleteStep1')}{' '}
+              <Link to="/profil" className="font-semibold text-link underline underline-offset-2">
+                {t('help.deleteProfileLink')}
+              </Link>
+            </li>
+            <li>{t('help.deleteStep2')}</li>
+            <li>
+              {t('help.deleteStep3')}{' '}
+              <a href="mailto:contact@golfissa.com?subject=GolFissa%20%E2%80%94%20Account%20deletion" className="font-semibold text-link underline underline-offset-2">
+                contact@golfissa.com
+              </a>
+            </li>
+          </ol>
+          <p className="text-xs leading-relaxed text-muted">{t('help.deleteData')}</p>
+        </section>
+
         <section className="glass glass-rounded p-5" aria-labelledby="contact">
           <h2 id="contact" className="mb-1 text-lg font-semibold">{t('help.contact')}</h2>
           <p className="mb-3 text-sm">

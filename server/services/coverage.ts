@@ -4,6 +4,7 @@
  * et fiches modifiées dans /admin), jamais estimé.
  */
 import { db } from '../db/index.ts';
+import { haversineKm } from '../lib/geo.ts';
 import { priceGaps, type PriceGap } from '../lib/priceGaps.ts';
 import { worldSummary } from '../db/worldGolfs.ts';
 import { AUTO_KEY_PREFIX } from './golfs.ts';
@@ -358,6 +359,8 @@ export async function coverageReport(): Promise<CoverageReport> {
 
   /** Golfs comptés dans une région (fiches + répertoire enrichi) : déjà joignables, à ne pas recompter */
   const countedIds = new Set<string>();
+  /** Fiches curatées sans ID osm-* (ex. curated-*) : évite de recompter leur homologue OSM (≤ 450 m) dans contactable */
+  const nonOsmPending: { lat: number; lon: number; matched: boolean }[] = [];
   const countEntry = (e: {
     id: string;
     lat: number;
@@ -381,6 +384,7 @@ export async function coverageReport(): Promise<CoverageReport> {
     r.golfs++;
     r.contactable++;
     countedIds.add(e.id);
+    if (!e.id.startsWith('osm-')) nonOsmPending.push({ lat: e.lat, lon: e.lon, matched: false });
     if (grid) r.officialGrid++;
     if (online) r.clubOnline++;
     if (plat) r.platform++;
@@ -459,8 +463,17 @@ export async function coverageReport(): Promise<CoverageReport> {
       const z = zoneOf(Number(c.lat), Number(c.lon), c.country);
       const zName = z?.name ?? 'Autres (hors zones suivies)';
       zoneTotals.set(zName, (zoneTotals.get(zName) ?? 0) + 1);
-      // Joignable d'après le répertoire mondial, sans fiche déjà comptée
+      // Joignable d'après le répertoire mondial, sans fiche déjà comptée (ni homologue d'une fiche curated-* à ≤ 450 m)
       if (c.reachable && !countedIds.has(c.id)) {
+        const lat = Number(c.lat);
+        const lon = Number(c.lon);
+        const dup = nonOsmPending.find(
+          (p) => !p.matched && Math.abs(p.lat - lat) < 0.006 && Math.abs(p.lon - lon) < 0.01 && haversineKm(p.lat, p.lon, lat, lon) <= 0.45,
+        );
+        if (dup) {
+          dup.matched = true;
+          continue;
+        }
         const r = byName.get(zName) ?? empty(z);
         byName.set(zName, r);
         r.contactable++;

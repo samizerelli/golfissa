@@ -161,12 +161,14 @@ export function AdminStats() {
   const ovQ = useQuery({
     queryKey: ['admin-analytics-overview', days, platform],
     queryFn: () => api.admin.analyticsOverview(days, platform),
+    enabled: family === 'visiteurs',
     staleTime: 15_000,
   });
 
   const bkQ = useQuery({
     queryKey: ['admin-booking-stats', days, platform],
     queryFn: () => api.admin.bookingStats(days, platform),
+    enabled: family === 'visiteurs',
     staleTime: 15_000,
   });
 
@@ -291,12 +293,18 @@ export function AdminStats() {
       {/* ───────── FRÉQUENTATION ───────── */}
       {tab === 'frequentation' && ov && (
         <div className="space-y-4">
-          <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Kpi
               {...trendProps('iosInstalls')}
               label="Installations app iPhone"
               value={ov.kpis.iosInstalls}
-              sub={`+${ov.kpis.newIosInstalls} sur la période · ${ov.kpis.pushDevices} push actifs`}
+              sub={`+${ov.kpis.newIosInstalls} sur la période`}
+            />
+            <Kpi
+              {...trendProps('androidInstalls')}
+              label="Installations app Android"
+              value={ov.kpis.androidInstalls ?? 0}
+              sub={`+${ov.kpis.newAndroidInstalls ?? 0} sur la période`}
             />
             <Kpi
               {...trendProps('webVisitors')}
@@ -308,7 +316,7 @@ export function AdminStats() {
               {...trendProps('accounts')}
               label="Comptes créés"
               value={ov.kpis.totalUsers}
-              sub={`+${ov.kpis.newUsers} inscrits sur la période`}
+              sub={`+${ov.kpis.newUsers} inscrits · ${ov.kpis.pushDevices} push actifs`}
             />
             <Kpi
               {...trendProps('sessions')}
@@ -511,9 +519,10 @@ export function AdminStats() {
           </section>
           <Legend
             items={[
-              ['Installations app iPhone', 'iPhone différents qui ont ouvert l’app au moins une fois, depuis le lancement. « Push actifs » : ceux qui acceptent les notifications.'],
+              ['Installations app iPhone', 'iPhone différents qui ont ouvert l’app au moins une fois, depuis le lancement.'],
+              ['Installations app Android', 'téléphones Android différents qui ont ouvert l’app au moins une fois, depuis le lancement.'],
               ['Visiteurs uniques Web', 'navigateurs différents (ordinateur ou téléphone) venus sur golfissa.com depuis le lancement. Une personne venue 10 fois compte pour 1 ; « nouveaux » = venus pour la première fois sur la période.'],
-              ['Comptes créés', 'personnes inscrites (e-mail, Apple ou Google), depuis le lancement.'],
+              ['Comptes créés', 'personnes inscrites (e-mail, Apple ou Google), depuis le lancement. « Push actifs » : appareils (iPhone + Android) qui acceptent les notifications.'],
               ['Sessions', 'visites sur la période : une session va de l’ouverture du site ou de l’app jusqu’à la fermeture. Une personne venue 3 fois = 3 sessions. « Appareils actifs » = appareils différents venus sur la période.'],
               ['Actions des visiteurs', 'somme de tous les gestes enregistrés sur la période : pages vues, recherches, filtres, fiches ouvertes, clics, partages… C’est le chiffre le plus large.'],
               ['Recherches golfs', 'fois où un visiteur a cherché des golfs autour d’une ville, d’une adresse ou de sa position. C’est une partie des « Actions ».'],

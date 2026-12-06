@@ -184,7 +184,7 @@ export function useResults() {
     const visible = all
       .filter(
         (g) =>
-          reachable(g) &&
+          (reachable(g) || (criteria.onlyFavorites && isFavorite(g.id))) &&
           passes(matches.get(g.id)!, criteria) &&
           (!criteria.onlyFavorites || isFavorite(g.id)) &&
           (!criteria.onlineBookingOnly || avail?.[g.id]?.status === 'available' || hasOnlineBooking(g)),

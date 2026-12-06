@@ -455,7 +455,7 @@ export interface AdminBookingStats {
 
 export type StatsPeriod = '1' | '7' | '30' | '90' | 'all';
 export type StatsPlatform = 'all' | 'web' | 'ios' | 'android';
-export type SeriesMetric = 'iosInstalls' | 'webVisitors' | 'accounts' | 'sessions' | 'events' | 'searches' | 'golfClicks' | 'bookings';
+export type SeriesMetric = 'iosInstalls' | 'androidInstalls' | 'webVisitors' | 'accounts' | 'sessions' | 'events' | 'searches' | 'golfClicks' | 'bookings';
 /** Nombre de jours affichés (null = depuis le début) */
 export type SeriesRange = '7' | '30' | '90' | '180' | '365' | 'all';
 export interface AdminSeries {

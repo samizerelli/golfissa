@@ -523,12 +523,19 @@ adminRouter.get('/stats/coverage', async (_req, res) => res.json(await coverageR
 /** Appareils récents (anonymes) pour choisir les siens, et appareils déjà exclus des statistiques */
 adminRouter.get('/stats/devices', async (_req, res) => {
   const rows = await db.all<{ installId: string; platform: string; country: string | null; city: string | null; lastSeenAt: string; firstSeenAt: string; sessions: number; excluded: boolean; label: string | null }>(
-    `SELECT i.install_id AS "installId", i.platform, i.country, i.city, i.last_seen_at AS "lastSeenAt", i.first_seen_at AS "firstSeenAt",
-            i.session_count AS sessions, (x.install_id IS NOT NULL) AS excluded, x.label
+    `SELECT COALESCE(i.install_id, x.install_id) AS "installId",
+            COALESCE(i.platform, 'web') AS platform,
+            i.country,
+            i.city,
+            COALESCE(i.last_seen_at, x.created_at) AS "lastSeenAt",
+            COALESCE(i.first_seen_at, x.created_at) AS "firstSeenAt",
+            COALESCE(i.session_count, 0)::int AS sessions,
+            (x.install_id IS NOT NULL) AS excluded,
+            x.label
      FROM analytics_installs i
-     LEFT JOIN analytics_excluded_devices x ON x.install_id = i.install_id
+     FULL OUTER JOIN analytics_excluded_devices x ON x.install_id = i.install_id
      WHERE x.install_id IS NOT NULL OR i.last_seen_at >= now() - interval '30 days'
-     ORDER BY (x.install_id IS NOT NULL) DESC, i.last_seen_at DESC
+     ORDER BY (x.install_id IS NOT NULL) DESC, COALESCE(i.last_seen_at, x.created_at) DESC
      LIMIT 60`,
   );
   res.json(rows);
@@ -933,7 +940,7 @@ adminRouter.get('/stats/overview', async (req, res) => {
  * Quotidiens (sessions, actions, recherches, clics, réservations) : valeur de chaque jour.
  * Appareils du propriétaire exclus comme partout ; jours sans activité renvoyés à 0.
  */
-const SERIES_METRICS = ['iosInstalls', 'webVisitors', 'accounts', 'sessions', 'events', 'searches', 'golfClicks', 'bookings'] as const;
+const SERIES_METRICS = ['iosInstalls', 'androidInstalls', 'webVisitors', 'accounts', 'sessions', 'events', 'searches', 'golfClicks', 'bookings'] as const;
 type SeriesMetric = (typeof SERIES_METRICS)[number];
 const GOLF_CLICK_TYPES = `('golf_view','golf_map_click','golf_book_click','golf_website_click','golf_call_click','golf_directions_click','golf_share','golf_favorite')`;
 
@@ -944,7 +951,7 @@ adminRouter.get('/stats/series', async (req, res) => {
   const days = [7, 30, 90, 180, 365].includes(n) ? n : null;
   const platform = statsPlatform(req.query.platform);
   const dayExpr = (col: string) => `to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`;
-  const cumulative = metric === 'iosInstalls' || metric === 'webVisitors' || metric === 'accounts';
+  const cumulative = metric === 'iosInstalls' || metric === 'androidInstalls' || metric === 'webVisitors' || metric === 'accounts';
 
   // Début de la série : la période choisie, ou le premier jour connu pour « Tout »
   let rows: { day: string; value: number; value2?: number }[] = [];
@@ -952,8 +959,8 @@ adminRouter.get('/stats/series', async (req, res) => {
   let firstDay: string | null = null;
   const sinceIso = days ? new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10) : null;
 
-  if (metric === 'iosInstalls' || metric === 'webVisitors') {
-    const plat = metric === 'iosInstalls' ? 'ios' : 'web';
+  if (metric === 'iosInstalls' || metric === 'androidInstalls' || metric === 'webVisitors') {
+    const plat = metric === 'iosInstalls' ? 'ios' : metric === 'androidInstalls' ? 'android' : 'web';
     const f = buildFilter('i', null, plat, 'first_seen_at');
     rows = await db.all(`SELECT ${dayExpr('i.first_seen_at')} AS day, COUNT(*)::int AS value FROM analytics_installs i ${f.where} GROUP BY day ORDER BY day`, ...f.args);
   } else if (metric === 'accounts') {

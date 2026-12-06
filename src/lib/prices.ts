@@ -53,23 +53,31 @@ export function nearestDatedPrice(
   prices: PriceRow[],
   date: Date,
   holes: 'any' | '9' | '18',
-): { min: number; max: number; currency: Currency; fromDate: string; toDate: string } | null {
+): { min: number; max: number; currency: Currency; fromDate: string; toDate: string; category: 'green_fee_18' | 'green_fee_9' } | null {
   const positive = prices.filter((p) => p.amount > 0 && p.fromDate && p.toDate);
   const wanted: PriceCategory = holes === '9' ? 'green_fee_9' : 'green_fee_18';
   let rows = positive.filter((p) => p.category === wanted);
   if (!rows.length) rows = positive.filter((p) => p.category === 'green_fee_18' || p.category === 'green_fee_9');
   if (!rows.length) return null;
+  // Année bissextile (2024) pour que le 29 février (02-29) ne bascule pas au 1er mars
   const dayOfYear = (md: string) => {
     const [m, d] = md.split('-').map(Number);
-    return Math.round((Date.UTC(2001, m - 1, d) - Date.UTC(2001, 0, 1)) / 86_400_000);
+    return Math.round((Date.UTC(2024, m - 1, d) - Date.UTC(2024, 0, 1)) / 86_400_000);
   };
-  const target = Math.round((Date.UTC(2001, date.getMonth(), date.getDate()) - Date.UTC(2001, 0, 1)) / 86_400_000);
-  const gap = (a: number, b: number) => Math.min(Math.abs(a - b), 365 - Math.abs(a - b));
+  const target = Math.round((Date.UTC(2024, date.getMonth(), date.getDate()) - Date.UTC(2024, 0, 1)) / 86_400_000);
+  const gap = (a: number, b: number) => Math.min(Math.abs(a - b), 366 - Math.abs(a - b));
   const distance = (p: PriceRow) => Math.min(gap(target, dayOfYear(p.fromDate!)), gap(target, dayOfYear(p.toDate!)));
   const best = rows.reduce((a, b) => (distance(b) < distance(a) ? b : a));
-  const same = rows.filter((p) => p.fromDate === best.fromDate && p.toDate === best.toDate && p.currency === best.currency);
+  const same = rows.filter((p) => p.fromDate === best.fromDate && p.toDate === best.toDate && p.currency === best.currency && p.category === best.category);
   const amounts = same.map((p) => p.amount);
-  return { min: Math.min(...amounts), max: Math.max(...amounts), currency: best.currency, fromDate: best.fromDate!, toDate: best.toDate! };
+  return {
+    min: Math.min(...amounts),
+    max: Math.max(...amounts),
+    currency: best.currency,
+    fromDate: best.fromDate!,
+    toDate: best.toDate!,
+    category: best.category === 'green_fee_9' ? 'green_fee_9' : 'green_fee_18',
+  };
 }
 
 /**
@@ -127,11 +135,11 @@ export function cheapestGreenFee(g: GolfSummary, convert: (a: number, from: Curr
   return g.prices.filter((p) => p.category === cat).sort((a, b) => eur(a) - eur(b))[0] ?? null;
 }
 
-/** Formate une date `MM-JJ` en date lisible courte (ex. `04-01` → `1 avr.`). */
+/** Formate une date `MM-JJ` en date lisible courte (ex. `04-01` → `1 avr.`, `02-29` → `29 févr.`). */
 export function formatMonthDay(mmdd: string, locale: string): string {
   const m = mmdd.match(/^(\d{2})-(\d{2})$/);
   if (!m) return mmdd;
-  const d = new Date(`2026-${m[1]}-${m[2]}T12:00:00`);
+  const d = new Date(`2024-${m[1]}-${m[2]}T12:00:00`);
   if (Number.isNaN(d.getTime())) return mmdd;
   return d.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
 }

@@ -118,7 +118,7 @@ export function TermsPage() {
       </p>
       <h2>Contact</h2>
       <p>
-        Pour toute question ou réclamation : <a href="mailto:sami.zerelli@gmail.com">sami.zerelli@gmail.com</a> ou la page{' '}
+        Pour toute question ou réclamation : <a href="mailto:contact@golfissa.com">contact@golfissa.com</a> ou la page{' '}
         <Link to="/aide">Aide et contact</Link>. Données personnelles :
         voir la <Link to="/confidentialite">politique de confidentialité</Link>.
       </p>
@@ -129,7 +129,7 @@ export function TermsPage() {
 export function PrivacyPage() {
   return (
     <Page title="Politique de confidentialité">
-      <p className="text-sm text-muted">Mise à jour le 5 décembre 2026. S’applique au site www.golfissa.com et aux apps GolFissa (iPhone et Android).</p>
+      <p className="text-sm text-muted">Mise à jour le 6 décembre 2026. S’applique au site www.golfissa.com et aux apps GolFissa (iPhone et Android).</p>
       <h2>En résumé</h2>
       <ul>
         <li>
@@ -263,7 +263,7 @@ export function PrivacyPage() {
       <p>
         Conformément au RGPD et à la loi suisse sur la protection des données, vous disposez d’un droit d’accès, de rectification,
         d’effacement et de portabilité. Depuis Profil › Mes données, vous pouvez télécharger toutes vos données ou supprimer votre
-        compte, sans nous écrire. Pour toute autre demande : écrivez à <a href="mailto:sami.zerelli@gmail.com">sami.zerelli@gmail.com</a> (responsable du
+        compte, sans nous écrire. Pour toute autre demande : écrivez à <a href="mailto:contact@golfissa.com">contact@golfissa.com</a> (responsable du
         traitement : Sami Zerelli, 3b avenue de Chamonix, 1207 Genève, Suisse) ou utilisez le formulaire de la page{' '}
         <Link to="/aide">Aide et contact</Link>.
         Vous pouvez aussi saisir l’autorité de protection des données de votre pays (CNIL en France, PFPDT en Suisse).

@@ -180,4 +180,35 @@ test('statistiques : les appareils du propriétaire sont exclus, historique comp
   assert.equal((await fetch(`${base}/admin/stats/exclude`, { method: 'POST', headers: json, body: JSON.stringify({ installId: 'owner_install_0001' }) })).status, 401);
   await fetch(`${base}/admin/stats/exclude/owner_install_0001`, { method: 'DELETE', headers });
   assert.equal(await total(), before);
+
+  // Appareil exclu AVANT d'avoir envoyé un premier événement : doit quand même apparaître dans /stats/devices (FULL OUTER JOIN)
+  const freshEx = await fetch(`${base}/admin/stats/exclude`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ installId: 'owner_never_seen_01', label: 'Appareil neuf' }),
+  });
+  assert.equal(freshEx.status, 200);
+  const devicesAfter = (await (await fetch(`${base}/admin/stats/devices`, { headers })).json()) as {
+    installId: string;
+    excluded: boolean;
+    sessions: number;
+  }[];
+  const freshRow = devicesAfter.find((d) => d.installId === 'owner_never_seen_01');
+  assert.ok(freshRow?.excluded);
+  assert.equal(freshRow?.sessions, 0);
+  await fetch(`${base}/admin/stats/exclude/owner_never_seen_01`, { method: 'DELETE', headers });
+
+  // Série quotidienne androidInstalls acceptée et cumulée
+  const androidEv = await fetch(`${base}/t`, {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({ installId: 'android_install_001', sessionId: 'android_sess_001', platform: 'android', events: [{ type: 'session_start', path: '/' }] }),
+  });
+  assert.equal(androidEv.status, 204);
+  const seriesRes = await fetch(`${base}/admin/stats/series?metric=androidInstalls&days=7`, { headers });
+  assert.equal(seriesRes.status, 200);
+  const series = (await seriesRes.json()) as { metric: string; kind: string; points: { value: number }[] };
+  assert.equal(series.metric, 'androidInstalls');
+  assert.equal(series.kind, 'cumulative');
+  assert.ok((series.points.at(-1)?.value ?? 0) >= 1);
 });

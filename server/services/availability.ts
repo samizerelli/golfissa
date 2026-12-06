@@ -109,7 +109,8 @@ async function golfmanagerDay(host: string, date: string, resourceType = 1): Pro
     async () => {
       const res = await fetch(endpoint, {
         headers: { 'User-Agent': config.userAgent, Accept: 'application/json' },
-        signal: AbortSignal.timeout(6000),
+        // 8,5 s : laisse le temps aux moteurs lents (ex. La Cala ~7 s) tout en restant sous le timeout 10 s de Netlify
+        signal: AbortSignal.timeout(8500),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as { availability?: GmSlot[] | { nextDate?: string }; error?: string };

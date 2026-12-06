@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { ArrowLeft, Building2, CalendarCheck, CalendarClock, Check, Copy, ExternalLink, Link2, Lock, Globe, Mail, MapPin, MessageCircle, Navigation, Pencil, Phone, Search, ShieldCheck, Tag } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Building2, CalendarCheck, CalendarClock, Check, Copy, ExternalLink, Link2, Loader2, Lock, Globe, Mail, MapPin, MessageCircle, Navigation, Pencil, Phone, Search, ShieldCheck, Tag } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { isLiveBookingUrl } from '../../shared/engines';
 import { CURRENCIES, type Currency, type GolfDetail } from '../../shared/types';
@@ -45,7 +45,7 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
   const nearest = outsideDated && !closure ? nearestDatedPrice(golf.prices, new Date(`${criteria.date}T12:00:00`), criteria.holes) : null;
   // Pas de tarif pour la date : le tarif connu le plus proche s'affiche sur la ligne du club (sans prix), marqué « Indicatif »
   const nearestKey = nearest ? (choices.find((x) => x.amount == null && x.kind !== 'platform') ?? choices.find((x) => x.amount == null))?.key : undefined;
-  const md = (v: string) => new Date(`2001-${v}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long' });
+  const md = (v: string) => new Date(`2024-${v}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'long' });
 
   const wa = whatsappNumber(golf.phone);
   const niceDate = new Date(`${criteria.date}T12:00:00`).toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -90,7 +90,8 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
         <h2 id="s-book" className="text-lg font-semibold">
           {t('action.book')}
         </h2>
-        <span className="text-xs text-muted tabular-nums">
+        <span className="inline-flex items-center gap-1.5 text-xs text-muted tabular-nums">
+          {liveQ.isFetching && <Loader2 className="size-3.5 animate-spin text-fairway-700 dark:text-fairway-300" aria-hidden />}
           {day(criteria.date)} · {criteria.timeFrom}–{criteria.timeTo} · {tp('bar.players', criteria.players)}
         </span>
       </div>
@@ -139,8 +140,12 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
                 {main.map((c) => {
                   const v = c.amount != null ? money(c.amount, c.currency) : null;
                   const approx = c.key === nearestKey && nearest ? nearest : null;
+                  const approxHolesMismatch =
+                    approx &&
+                    ((criteria.holes === '9' && approx.category === 'green_fee_18') ||
+                      (criteria.holes === '18' && approx.category === 'green_fee_9'));
                   const sub = approx
-                    ? t('price.nearestPeriod', { from: md(approx.fromDate), to: md(approx.toDate) })
+                    ? `${t('price.nearestPeriod', { from: md(approx.fromDate), to: md(approx.toDate) })}${approxHolesMismatch ? ` · ${t(approx.category === 'green_fee_9' ? 'filters.holes9' : 'filters.holes18')}` : ''}`
                     : choiceNote(c, lang, locale, t);
                   return (
                     <li key={c.key}>
@@ -536,6 +541,7 @@ export function GolfPage() {
   const session = useQuery({ queryKey: ['admin-session'], queryFn: api.admin.session, staleTime: 60_000, retry: false });
   const [adminClubLink, setAdminClubLink] = useState<{ url: string; copied: boolean } | null>(null);
   const [adminLinkBusy, setAdminLinkBusy] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const generateAdminClubLink = async (golfId: string) => {
     setAdminLinkBusy(true);
@@ -632,10 +638,10 @@ export function GolfPage() {
   const dist = origin ? Math.round(haversineKm(origin.lat, origin.lon, g.lat, g.lon) * 10) / 10 : null;
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
+    <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
       <article className="mx-auto w-full max-w-2xl space-y-3.5 px-3 pt-[max(0.75rem,var(--gf-safe-top))] pb-12 sm:px-4" aria-labelledby="golf-title">
         {/* Filtres de la partie toujours visibles : changer la date, l'horaire ou les joueurs relance les départs du club */}
-        {g.access !== 'members' && <SlotFiltersBar />}
+        {g.access !== 'members' && <SlotFiltersBar scrollRef={scrollRef} />}
         {hasPhoto ? (
           <div className="relative">
             <GolfPhoto

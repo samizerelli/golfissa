@@ -93,8 +93,8 @@ function SortHead({
 function Funnel({ c }: { c: CoverageData }) {
   const known = c.world?.golfs ?? 0;
   const steps = [
-    { label: 'Golfs connus dans le monde', value: known, sub: 'visibles sur la carte' },
-    { label: 'Golfs joignables', value: c.contactable ?? 0, sub: 'téléphone, e-mail ou site connu' },
+    { label: 'Golfs connus dans le monde', value: known, sub: 'répertoire mondial (recherche par nom)' },
+    { label: 'Golfs joignables', value: c.contactable ?? 0, sub: 'visibles sur la carte · tél., e-mail ou site' },
     { label: 'Réservables ou avec tarif', value: c.totals.golfs, sub: 'lien de réservation ou tarif trouvé' },
     { label: 'Golfs avec tarif', value: c.totals.withPrice, sub: 'un prix est affiché' },
     { label: 'Tarif en direct', value: c.totals.live, sub: 'prix et créneaux du jour' },
@@ -445,7 +445,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
               </thead>
               <tbody className="divide-y divide-line tabular-nums">
                 {filteredCountries.map((row) => {
-                  const denom = Math.max(row.worldGolfs, row.golfs);
+                  const denom = Math.max(row.worldGolfs, row.golfs, row.contactable ?? 0);
                   return (
                     <tr key={row.country} className={cx(row.golfs === 0 && 'text-muted')}>
                       <td className="py-2 pr-3 font-medium">

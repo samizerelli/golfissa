@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GolfSummary, PriceRow } from '../../shared/types.ts';
-import { applicablePrices, formatMonthDay, formatObservedDate, inDateRange, isOutsideDatedPrices, priceFor, priceRowMatchesDate } from '../../src/lib/prices.ts';
+import { applicablePrices, formatMonthDay, formatObservedDate, inDateRange, isOutsideDatedPrices, nearestDatedPrice, priceFor, priceRowMatchesDate } from '../../src/lib/prices.ts';
 
 const row = (p: Partial<PriceRow> & Pick<PriceRow, 'amount'>): PriceRow => ({ category: 'green_fee_18', season: 'all', dayType: 'all', currency: 'EUR', ...p });
 const d = (s: string) => new Date(`${s}T10:00:00`);
@@ -648,6 +648,15 @@ test('notes de prix lisibles : choiceNote conserve la note complète + priceUpda
   assert.equal(ch[0]?.verified, true);
   assert.equal(formatObservedDate('2026-12-05', 'fr-FR'), '05/12/2026');
   assert.match(formatMonthDay('04-01', 'fr-FR'), /1.*avr/i);
+  assert.match(formatMonthDay('02-29', 'fr-FR'), /29.*f[eé]vr/i);
   assert.equal(priceRowMatchesDate(row({ amount: 260, fromDate: '04-20', toDate: '10-19', dayType: 'weekday' }), [], d('2026-07-15')), true);
   assert.equal(priceRowMatchesDate(row({ amount: 260, fromDate: '04-20', toDate: '10-19', dayType: 'weekday' }), [], d('2026-12-05')), false);
+
+  // nearestDatedPrice : gère 02-29 sans dériver au 1er mars et précise la catégorie lors d'un repli 9 → 18 trous
+  const only18 = [
+    row({ amount: 95, fromDate: '11-01', toDate: '02-29' }),
+    row({ amount: 135, fromDate: '05-01', toDate: '09-30' }),
+  ];
+  const near = nearestDatedPrice(only18, d('2026-03-10'), '9');
+  assert.deepEqual(near, { min: 95, max: 95, currency: 'EUR', fromDate: '11-01', toDate: '02-29', category: 'green_fee_18' });
 });

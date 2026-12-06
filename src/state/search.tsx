@@ -142,6 +142,8 @@ interface Ctx {
   /** Vrai dès que l'utilisateur a modifié manuellement date ou plage horaire */
   slotTouched: boolean;
   setCriteria: (c: Partial<Criteria>) => void;
+  /** Remet tous les filtres (et le rayon) à leurs valeurs de départ sans marquer le créneau comme modifié à la main */
+  resetFilters: () => void;
   /** Applique immédiatement les critères en attente (ex. clic sur Appliquer) */
   flushCriteria: () => void;
   /** Si l'utilisateur a saisi une ville sans cliquer une suggestion, callback pour la résoudre au clic sur Appliquer */
@@ -258,6 +260,28 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         // Changement discret (date, trous, joueurs) : appliqué immédiatement en live
         const onlyTime = Object.keys(c).every((k) => k === 'timeFrom' || k === 'timeTo');
         if (!onlyTime) setApplied(next);
+      },
+      resetFilters: () => {
+        const slot = defaultSlot(new Date(), origin ?? undefined);
+        const next: Criteria = {
+          ...slot,
+          holes: '18',
+          minRating: 0,
+          players: 2,
+          onlyFavorites: false,
+          onlineBookingOnly: false,
+          hideUnknown: false,
+        };
+        userTouchedSlotRef.current = false;
+        setSlotTouched(false);
+        draftRef.current = next;
+        setDraft(next);
+        setApplied(next);
+        if (radius !== DEFAULT_RADIUS_KM) {
+          setRadiusState(DEFAULT_RADIUS_KM);
+          setViewportState(null);
+          setFitTrigger((n) => n + 1);
+        }
       },
       flushCriteria: () => setApplied(draftRef.current),
       resolvePendingPlaceRef,

@@ -7,6 +7,7 @@ import { api, type SeriesMetric, type SeriesRange, type StatsPlatform } from '..
 /** Titres des cartes du rapport Fréquentation, repris tels quels au-dessus du graphique */
 export const TREND_TITLES: Record<SeriesMetric, string> = {
   iosInstalls: 'Installations app iPhone',
+  androidInstalls: 'Installations app Android',
   webVisitors: 'Visiteurs uniques Web',
   accounts: 'Comptes créés',
   sessions: 'Sessions',

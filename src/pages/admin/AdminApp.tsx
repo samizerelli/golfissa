@@ -13,6 +13,7 @@ import {
   type ServiceKey,
 } from '../../../shared/types';
 import { Button, buttonClass, Notice } from '../../components/ui';
+import { markOwnerDevice } from '../../lib/analytics';
 import { api, type AdminReport, ApiError } from '../../lib/api';
 import { formatIntervals, intervalsOn, parseHours, useHoursLib, weekStart } from '../../lib/hours';
 import { AdminClubPortal } from './AdminClubPortal';
@@ -966,7 +967,29 @@ function AdminMessages() {
 }
 
 export default function AdminApp() {
+  const qc = useQueryClient();
   const session = useSession();
+
+  // Dès qu'une page admin s'ouvre connecté (même hors /admin/stats), on exclut automatiquement ce navigateur des stats
+  useEffect(() => {
+    if (!session.data?.admin) return;
+    const installId = markOwnerDevice();
+    let bookingSession: string | null = null;
+    try {
+      bookingSession = localStorage.getItem('gf.sid');
+    } catch {
+      bookingSession = null;
+    }
+    void api.admin
+      .excludeDevice(installId, bookingSession, 'Appareil de l’admin')
+      .then(() => {
+        void qc.invalidateQueries({ queryKey: ['admin-devices'] });
+        void qc.invalidateQueries({ queryKey: ['admin-analytics-overview'] });
+        void qc.invalidateQueries({ queryKey: ['admin-booking-stats'] });
+      })
+      .catch(() => undefined);
+  }, [session.data?.admin, qc]);
+
   let body: ReactNode;
   if (session.isLoading) body = <p className="p-6 text-muted">Chargement…</p>;
   else if (session.data && !session.data.configured)

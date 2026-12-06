@@ -10,8 +10,9 @@ import { cx, haptic } from './ui';
  */
 export function ClearFilters({ size = 'md', className }: { size?: 'sm' | 'md'; className?: string }) {
   const { t } = useI18n();
-  const { criteria: c, origin, radius, setCriteria, setRadius } = useSearch();
+  const { criteria: c, origin, radius, slotTouched, resetFilters } = useSearch();
   const slot = defaultSlot(new Date(), origin ?? undefined);
+  const slotChanged = slotTouched && (c.date !== slot.date || c.timeFrom !== slot.timeFrom || c.timeTo !== slot.timeTo);
   const active =
     c.holes !== '18' ||
     c.minRating !== 0 ||
@@ -20,17 +21,14 @@ export function ClearFilters({ size = 'md', className }: { size?: 'sm' | 'md'; c
     !!c.onlineBookingOnly ||
     !!c.hideUnknown ||
     radius !== DEFAULT_RADIUS_KM ||
-    c.date !== slot.date ||
-    c.timeFrom !== slot.timeFrom ||
-    c.timeTo !== slot.timeTo;
+    slotChanged;
   return (
     <button
       type="button"
       disabled={!active}
       onClick={() => {
         haptic();
-        setCriteria({ ...slot, holes: '18', minRating: 0, players: 2, onlyFavorites: false, onlineBookingOnly: false, hideUnknown: false });
-        if (radius !== DEFAULT_RADIUS_KM) setRadius(DEFAULT_RADIUS_KM);
+        resetFilters();
       }}
       className={cx(
         'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-line font-semibold transition-all active:scale-95 disabled:cursor-default disabled:opacity-40 disabled:active:scale-100',

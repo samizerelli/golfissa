@@ -43,8 +43,13 @@ function Cell({ n, d, strong, last }: { n: number; d: number; strong?: boolean; 
   );
 }
 
-/** Titre de colonne court : la précision entre parenthèses passe dans l'infobulle */
-const shortLabel = (label: string) => label.replace(/\s*\([^)]*\)\s*$/, '');
+/** « Nom (précision) » → nom court + précision, renvoyée en note numérotée sous le tableau */
+const splitLabel = (label: string) => {
+  const m = label.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
+  return m ? { name: m[1], note: m[2] } : { name: label, note: null };
+};
+const SUP = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
+const sup = (n: number) => String(n).split('').map((d) => SUP[Number(d)]).join('');
 
 function fmtDate(d: string | null) {
   return d ? new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
@@ -213,6 +218,22 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
     ...c.platformDefs.filter((p) => totalOf('platforms', p.id) === 0),
   ].map((e) => e.label);
 
+  // Notes de bas de tableau : une même précision (ex. « temps réel ») garde un seul numéro, dans l'ordre des colonnes
+  const notes: { text: string; cols: string[] }[] = [];
+  const noteNo = (text: string | null, col?: string) => {
+    if (!text) return null;
+    let i = notes.findIndex((n) => n.text === text);
+    if (i < 0) i = notes.push({ text, cols: [] }) - 1;
+    if (col) notes[i].cols.push(col);
+    return i + 1;
+  };
+  const platformsNote = noteNo('tarif copié depuis la plateforme', 'Plateformes');
+  const colHead = [...engines, ...platforms].map((d) => {
+    const { name, note } = splitLabel(d.label);
+    return { id: d.id, name, no: noteNo(note, name) };
+  });
+  const head = (id: string) => colHead.find((h) => h.id === id)!;
+
   const world = c.world ?? { golfs: 0, countries: 0, withWebsite: 0, updatedAt: null };
   const allCountries = c.countries ?? [];
   const normFilter = countrySearch.trim().toLowerCase();
@@ -269,7 +290,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line tabular-nums">
-                  <tr className="border-b-2 border-line bg-card-2/60 font-semibold">
+                  <tr className="border-b-2 border-line bg-card-2 font-semibold">
                     <td className="py-2 pr-3">TOTAL (toutes régions)</td>
                     <td className="px-2 py-2 text-right whitespace-nowrap">{nf(totalKnown)}</td>
                     <Cell n={totalContactable} d={totalKnown} />
@@ -339,7 +360,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                   </th>
                   {platforms.length > 0 && (
                     <th className="border-l border-line px-2 py-1.5 text-center" colSpan={platforms.length} title="Plateformes où un tarif a été copié">
-                      Plateformes (tarif copié)
+                      Plateformes<sup className="ml-0.5 font-normal">{sup(platformsNote!)}</sup>
                     </th>
                   )}
                 </tr>
@@ -357,18 +378,20 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                       title={e.label}
                       className={cx('max-w-[5.5rem] px-2 py-1.5 text-right align-bottom', i === 0 && 'border-l border-line', e.live && 'text-fairway-700 dark:text-fairway-300')}
                     >
-                      {shortLabel(e.label)}
+                      {head(e.id).name}
+                      {head(e.id).no && <sup className="ml-0.5 font-normal">{sup(head(e.id).no!)}</sup>}
                     </th>
                   ))}
                   {platforms.map((p, i) => (
                     <th key={p.id} title={p.label} className={cx('max-w-[5.5rem] px-2 py-1.5 text-right align-bottom', i === 0 && 'border-l border-line')}>
-                      {shortLabel(p.label)}
+                      {head(p.id).name}
+                      {head(p.id).no && <sup className="ml-0.5 font-normal">{sup(head(p.id).no!)}</sup>}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-line tabular-nums">
-                <tr className="border-b-2 border-line bg-card-2/60 font-semibold">
+                <tr className="border-b-2 border-line bg-card-2 font-semibold">
                   <td className="py-2 pr-3">TOTAL (toutes régions)</td>
                   <td className="px-2 py-2 text-right">{nf(c.totals.withPrice)}</td>
                   <Cell n={manual} d={c.totals.withPrice} />
@@ -421,9 +444,18 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
             </p>
             <p>
               Les outils en vert donnent prix et créneaux en direct. « Moteur propre du club » : outil maison du club (ex. book.pestanagolf.com). « Golfmanager eu./uk. » :
-              adresse partagée qui interdit les robots, jamais interrogée en direct. BRS Golf et IntelligentGolf : accord du fournisseur requis, robots interdits. Survolez un
-              titre de colonne pour voir son nom complet.
+              adresse partagée qui interdit les robots, jamais interrogée en direct.
             </p>
+            {notes.length > 0 && (
+              <ol className="flex flex-wrap gap-x-4 gap-y-0.5">
+                {notes.map((n, i) => (
+                  <li key={n.text}>
+                    <span className="font-semibold text-ink">{sup(i + 1)}</span> {n.cols.length > 0 && <>{n.cols.join(', ')} : </>}
+                    {n.text}
+                  </li>
+                ))}
+              </ol>
+            )}
             {absent.length > 0 && <p>Aussi reconnus, mais utilisés par aucun golf pour l’instant : {absent.join(', ')}.</p>}
           </div>
         </section>

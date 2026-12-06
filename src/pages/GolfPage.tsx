@@ -21,6 +21,7 @@ import { directionsUrl, internationalDigits as whatsappNumber, telHref } from '.
 import { formatMonthDay, formatObservedDate, isOutsideDatedPrices, priceRowMatchesDate } from '../lib/prices';
 import { useSeo } from '../lib/seo';
 import { useSettings } from '../lib/settings';
+import { SlotFiltersBar } from '../components/SlotFiltersBar';
 import { useSearch } from '../state/search';
 
 /** Raccourcit les mentions de relevé de prix : « [précision ·] Tarif indicatif · relevé le JJ/MM/AAAA » */
@@ -601,6 +602,8 @@ export function GolfPage() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <article className="mx-auto w-full max-w-2xl space-y-3.5 px-3 pt-[max(0.75rem,var(--gf-safe-top))] pb-12 sm:px-4" aria-labelledby="golf-title">
+        {/* Filtres de la partie toujours visibles : changer la date, l'horaire ou les joueurs relance les départs du club */}
+        {g.access !== 'members' && <SlotFiltersBar />}
         {hasPhoto ? (
           <div className="relative">
             <GolfPhoto

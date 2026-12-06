@@ -139,6 +139,8 @@ export const es: Dict = {
   's1.minRating': 'Nota mínima',
   's1.ratingAny': 'Todas',
   's1.favoritesOnly': 'Favoritos',
+  'slotBar.title': 'Tu partida',
+  'slotBar.change': 'Cambiar',
   's1.clearFilters': 'Borrar filtros',
   's1.onlineBookingOnly': 'Reserva online',
   's2.noFavoritesInArea': 'No hay campos favoritos en esta zona.',

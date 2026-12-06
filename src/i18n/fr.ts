@@ -137,6 +137,8 @@ export const fr = {
   's1.minRating': 'Note minimale',
   's1.ratingAny': 'Toutes',
   's1.favoritesOnly': 'Favoris',
+  'slotBar.title': 'Votre partie',
+  'slotBar.change': 'Modifier',
   's1.clearFilters': 'Effacer les filtres',
   's1.onlineBookingOnly': 'Réservation en ligne',
   's2.noFavoritesInArea': 'Aucun parcours favori dans cette zone.',

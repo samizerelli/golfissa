@@ -522,10 +522,46 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
   const err = golfsQ.error as ApiError | null;
   const next = RADII_KM.find((r) => r > radius) as RadiusKm | undefined;
 
+  // Boutons de tri : sur la ligne du titre à l'ordinateur, sous le titre sur mobile (compact) faute de place
+  const sortGroup = origin && golfsQ.data && !searching && visible.length > 1 && (
+    <div role="group" aria-label={t('s2.sortLabel')} className="flex shrink-0 items-center gap-1">
+      {(
+        [
+          ['distance', 's2.sortDistance'],
+          ['price', 's2.sortPrice'],
+          ['rating', 's2.sortRating'],
+        ] as [SortKey, 's2.sortDistance' | 's2.sortPrice' | 's2.sortRating'][]
+      ).map(([key, labelKey]) => {
+        const active = sort === key;
+        return (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={active}
+            onClick={() => {
+              if (active) return;
+              haptic();
+              setSort(key);
+              trackEvent({ type: 'filter_change', meta: { filter: 'sort', value: key } });
+            }}
+            className={cx(
+              'h-7 rounded-full border px-3 text-xs font-semibold transition-all active:scale-95',
+              active
+                ? 'border-fairway-700 bg-fairway-700 text-white shadow-xs dark:border-fairway-300 dark:bg-fairway-300 dark:text-fairway-950'
+                : 'border-line bg-white/75 text-muted hover:text-ink dark:bg-white/10',
+            )}
+          >
+            {t(labelKey)}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <div className={compact ? 'space-y-2' : 'space-y-3'} ref={topRef}>
       <div className="flex items-center gap-2">
-        <h2 className={cx('min-w-0 flex-1 font-semibold', compact ? 'text-[15px]' : 'text-[17px]')} aria-live="polite">
+        <h2 className={cx('min-w-0 flex-1 leading-tight font-semibold', compact ? 'text-[15px]' : 'text-[17px]')} aria-live="polite">
           {!origin
             ? t('s2.pickPlace')
             : !golfsQ.data
@@ -538,6 +574,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
                     ? tp('s2.toConfirmTitle', visible.length)
                     : tp('s2.count', confirmedCount)}
         </h2>
+        {!compact && sortGroup}
         {origin && golfsQ.data && all.length > 0 && (
           <div className="flex shrink-0 items-center gap-1.5">
             <button
@@ -573,40 +610,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
           </div>
         )}
       </div>
-      {origin && golfsQ.data && !searching && visible.length > 1 && (
-        <div role="group" aria-label={t('s2.sortLabel')} className="flex items-center gap-1.5">
-          {(
-            [
-              ['distance', 's2.sortDistance'],
-              ['price', 's2.sortPrice'],
-              ['rating', 's2.sortRating'],
-            ] as [SortKey, 's2.sortDistance' | 's2.sortPrice' | 's2.sortRating'][]
-          ).map(([key, labelKey]) => {
-            const active = sort === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  if (active) return;
-                  haptic();
-                  setSort(key);
-                  trackEvent({ type: 'filter_change', meta: { filter: 'sort', value: key } });
-                }}
-                className={cx(
-                  'h-7 rounded-full border px-3 text-xs font-semibold transition-all active:scale-95',
-                  active
-                    ? 'border-fairway-700 bg-fairway-700 text-white shadow-xs dark:border-fairway-300 dark:bg-fairway-300 dark:text-fairway-950'
-                    : 'border-line bg-white/75 text-muted hover:text-ink dark:bg-white/10',
-                )}
-              >
-                {t(labelKey)}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {compact && sortGroup}
       {searchOpen && (
         <label className="frost flex h-12 items-center gap-2 rounded-full px-4">
           <Search className="size-4 shrink-0 text-muted" aria-hidden />

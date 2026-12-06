@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { EyeOff } from 'lucide-react';
-import { Badge, Button, cx } from '../../components/ui';
+import { Badge, cx } from '../../components/ui';
 import { api } from '../../lib/api';
 import { markOwnerDevice } from '../../lib/analytics';
 
@@ -32,23 +32,28 @@ export function OwnerDevices() {
   const excludedCount = devices.filter((d) => d.excluded).length;
 
   return (
-    <section className="frost rounded-[16px] px-3 py-1.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-2 text-xs">
-          <EyeOff className="size-4 text-muted" aria-hidden />
-          <span>
+    <div className="relative">
+      {/* Pastille compacte dans la barre des rapports ; la liste s'ouvre par-dessus, sans pousser le rapport */}
+      <button
+        type="button"
+        aria-expanded={open}
+        title={`Vos visites ne sont pas comptées : ${excludedCount} appareil${excludedCount > 1 ? 's' : ''} exclu${excludedCount > 1 ? 's' : ''} des statistiques, historique compris.`}
+        className={cx(
+          'inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold',
+          open ? 'bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950' : 'frost text-ink hover:bg-card-2',
+        )}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <EyeOff className="size-3.5" aria-hidden /> Mes appareils · {excludedCount} exclu{excludedCount > 1 ? 's' : ''}
+      </button>
+      {open && (
+        <div className="glass glass-rounded absolute top-9 right-0 z-40 w-[min(680px,94vw)] space-y-2 p-3 shadow-xl">
+          <p className="text-xs">
             <strong>Vos visites ne sont pas comptées.</strong>{' '}
             <span className="text-muted">
               {excludedCount} appareil{excludedCount > 1 ? 's' : ''} exclu{excludedCount > 1 ? 's' : ''} des statistiques, historique compris.
             </span>
-          </span>
-        </p>
-        <button type="button" className="frost inline-flex h-7 items-center rounded-full px-3 text-xs font-semibold text-ink hover:bg-card-2" onClick={() => setOpen((v) => !v)}>
-          {open ? 'Fermer' : 'Mes appareils'}
-        </button>
-      </div>
-      {open && (
-        <div className="mt-3 space-y-2">
+          </p>
           <p className="text-xs text-muted">
             Cet ordinateur est exclu automatiquement. Pour votre iPhone ou votre téléphone Android : ouvrez l’app GolFissa, faites une recherche, puis revenez ici et
             cliquez sur « C’est moi » à côté de l’appareil qui vient d’être vu (même type d’app, même ville, à l’heure de votre recherche).
@@ -79,9 +84,9 @@ export function OwnerDevices() {
                     <td className="px-2 py-2 text-right">{d.sessions}</td>
                     <td className="py-2 pl-2 text-right">
                       {d.installId !== thisDevice && (
-                        <Button size="sm" variant="secondary" onClick={() => void toggle(d.installId, d.excluded)}>
+                        <button type="button" className="frost inline-flex h-6 items-center rounded-full px-2.5 text-[11px] font-semibold text-ink hover:bg-card-2" onClick={() => void toggle(d.installId, d.excluded)}>
                           {d.excluded ? 'Recompter' : 'C’est moi'}
-                        </Button>
+                        </button>
                       )}
                     </td>
                   </tr>
@@ -98,6 +103,6 @@ export function OwnerDevices() {
           </div>
         </div>
       )}
-    </section>
+    </div>
   );
 }

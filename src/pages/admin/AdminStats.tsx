@@ -6,6 +6,7 @@ import { Badge, cx, Notice } from '../../components/ui';
 import { AdminCoverage, type CoverageView } from './AdminCoverage';
 import { KpiTrend } from './KpiTrend';
 import { OwnerDevices } from './OwnerDevices';
+import './dashboard.css';
 import { api, type SeriesMetric, type StatsPeriod, type StatsPlatform } from '../../lib/api';
 
 const CHANNEL_LABEL: Record<string, string> = {
@@ -106,15 +107,15 @@ function countryName(code: string): string {
 function Kpi({ label, value, sub, onClick, active }: { label: string; value: string | number; sub?: string; onClick?: () => void; active?: boolean }) {
   const body = (
     <>
-      <p className="flex items-center justify-between gap-2 text-[10px] leading-tight font-semibold tracking-wide text-muted uppercase">
-        {label}
-        {onClick && <LineChart className={cx('size-3.5 shrink-0', active ? 'text-fairway-700 dark:text-fairway-300' : 'opacity-50')} aria-hidden />}
+      <p className="flex items-center justify-between gap-1 text-[9.5px] leading-tight font-semibold tracking-wide text-muted uppercase" title={label}>
+        <span className="truncate">{label}</span>
+        {onClick && <LineChart className={cx('size-3 shrink-0', active ? 'text-fairway-700 dark:text-fairway-300' : 'opacity-50')} aria-hidden />}
       </p>
-      <p className="mt-0.5 text-xl leading-tight font-bold tabular-nums">{value}</p>
-      {sub && <p className="truncate text-[11px] text-muted" title={sub}>{sub}</p>}
+      <p className="text-lg leading-tight font-bold tabular-nums">{value}</p>
+      {sub && <p className="truncate text-[10.5px] leading-tight text-muted" title={sub}>{sub}</p>}
     </>
   );
-  if (!onClick) return <div className="frost min-w-0 rounded-[16px] px-3 py-2.5">{body}</div>;
+  if (!onClick) return <div className="frost min-w-0 rounded-[12px] px-2.5 py-1.5">{body}</div>;
   // Carte cliquable : ouvre l'évolution du chiffre sous les cartes
   return (
     <button
@@ -122,7 +123,7 @@ function Kpi({ label, value, sub, onClick, active }: { label: string; value: str
       onClick={onClick}
       aria-pressed={!!active}
       className={cx(
-        'frost min-w-0 rounded-[16px] px-3 py-2.5 text-left transition-all hover:shadow-md active:scale-[0.99]',
+        'frost min-w-0 rounded-[12px] px-2.5 py-1.5 text-left transition-all hover:shadow-md active:scale-[0.99]',
         active && 'ring-2 ring-fairway-700 dark:ring-fairway-300',
       )}
     >
@@ -134,10 +135,10 @@ function Kpi({ label, value, sub, onClick, active }: { label: string; value: str
 /** Légende en bas de chaque rapport : explique chaque titre en une phrase. */
 function Legend({ items }: { items: [string, string][] }) {
   return (
-    <footer className="space-y-1 border-t border-line pt-3 text-xs text-muted">
-      <p className="font-semibold">Légende</p>
+    <footer className="gap-x-6 border-t border-line pt-1.5 text-[10.5px] leading-snug text-muted md:columns-2 2xl:columns-3">
+      <p className="mb-0.5 font-semibold break-inside-avoid">Légende</p>
       {items.map(([title, text]) => (
-        <p key={title}>
+        <p key={title} className="mb-0.5 break-inside-avoid">
           <strong className="text-ink">{title}</strong> : {text}
         </p>
       ))}
@@ -182,111 +183,95 @@ export function AdminStats() {
   const maxChannel = Math.max(1, ...(bk?.byChannel.map((c) => c.attempts) ?? [1]));
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-3 p-3 pb-12 sm:p-4">
-      {/* En-tête + filtres période / plateforme / exports */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Link to="/admin" aria-label="Retour" title="Retour" className="frost grid size-8 place-items-center rounded-full text-muted hover:text-ink">
-            <ArrowLeft className="size-4" aria-hidden />
-          </Link>
-          <h1 className="text-lg font-semibold" title="Site golfissa.com, app iPhone et app Android · données 100 % GolFissa">
-            Rapports
-          </h1>
+    <div className="gf-dash mx-auto w-full max-w-[1680px] space-y-2 px-2 pt-2 pb-6 sm:px-3">
+      {/* Une seule barre : retour, familles, rapports, période, appareil, actions */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Link to="/admin" aria-label="Retour" title="Retour" className="frost grid size-7 shrink-0 place-items-center rounded-full text-muted hover:text-ink">
+          <ArrowLeft className="size-3.5" aria-hidden />
+        </Link>
+        <h1 className="mr-1 text-[15px] font-semibold" title="Site golfissa.com, app iPhone et app Android · données 100 % GolFissa">
+          Rapports
+        </h1>
+        <div className="frost inline-flex shrink-0 rounded-full p-0.5" role="tablist" aria-label="Famille de rapports">
+          {FAMILIES.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              role="tab"
+              aria-selected={family === f.id}
+              onClick={() => family !== f.id && setTab(f.first)}
+              className={cx('h-6 rounded-full px-2 text-[11px] font-semibold transition-colors', family === f.id ? 'bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950' : 'text-muted hover:text-ink')}
+            >
+              {f.label}
+            </button>
+          ))}
         </div>
+        <nav className="no-scrollbar flex min-w-0 gap-1 overflow-x-auto" aria-label="Rapports">
+          {TABS.filter((x) => x.family === family).map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTab(id)}
+              className={cx(
+                'inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11.5px] font-semibold transition-colors',
+                tab === id ? 'bg-fairway-700 text-white shadow-sm dark:bg-fairway-300 dark:text-fairway-950' : 'frost text-muted hover:text-ink',
+              )}
+            >
+              <Icon className="size-3.5" aria-hidden /> {label}
+            </button>
+          ))}
+        </nav>
 
-        {family === 'visiteurs' && (
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="frost inline-flex rounded-full p-1" role="group" aria-label="Période">
-            {PERIODS.map((p) => (
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          {family === 'visiteurs' && (
+            <>
+              <div className="frost inline-flex rounded-full p-0.5" role="group" aria-label="Période">
+                {PERIODS.map((p) => (
+                  <button key={p.value} type="button" onClick={() => setDays(p.value)} className={cx('h-6 rounded-full px-2 text-[11px] font-semibold transition-colors', days === p.value ? 'bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950' : 'text-muted hover:text-ink')}>
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              <div className="frost inline-flex rounded-full p-0.5" role="group" aria-label="Plateforme">
+                {PLATFORMS.map((p) => (
+                  <button key={p.value} type="button" onClick={() => setPlatform(p.value)} className={cx('h-6 rounded-full px-2 text-[11px] font-semibold transition-colors', platform === p.value ? 'bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950' : 'text-muted hover:text-ink')}>
+                    {p.label}
+                  </button>
+                ))}
+              </div>
               <button
-                key={p.value}
                 type="button"
-                onClick={() => setDays(p.value)}
-                className={cx(
-                  'rounded-full px-2.5 py-1 text-xs font-semibold transition-colors',
-                  days === p.value ? 'bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950' : 'text-muted hover:text-ink',
-                )}
+                aria-label="Actualiser"
+                title="Actualiser"
+                className="frost grid size-7 place-items-center rounded-full text-muted hover:text-ink disabled:opacity-50"
+                onClick={() => {
+                  void ovQ.refetch();
+                  void bkQ.refetch();
+                }}
+                disabled={refreshing}
               >
-                {p.label}
+                <RefreshCw className={cx('size-3.5', refreshing && 'animate-spin')} aria-hidden />
               </button>
-            ))}
-          </div>
-
-          <div className="frost inline-flex rounded-full p-1" role="group" aria-label="Plateforme">
-            {PLATFORMS.map((p) => (
-              <button
-                key={p.value}
-                type="button"
-                onClick={() => setPlatform(p.value)}
-                className={cx(
-                  'rounded-full px-2.5 py-1 text-xs font-semibold transition-colors',
-                  platform === p.value ? 'bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950' : 'text-muted hover:text-ink',
-                )}
+              <a
+                href={api.admin.activityCsvUrl(days, platform)}
+                title="Télécharger l’activité (CSV)"
+                className="frost inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold text-ink hover:bg-card-2"
+                download
               >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          <button
-            type="button"
-            aria-label="Actualiser"
-            title="Actualiser"
-            className="frost grid size-8 place-items-center rounded-full text-muted hover:text-ink disabled:opacity-50"
-            onClick={() => {
-              void ovQ.refetch();
-              void bkQ.refetch();
-            }}
-            disabled={refreshing}
-          >
-            <RefreshCw className={cx('size-4', refreshing && 'animate-spin')} aria-hidden />
-          </button>
-          <a href={api.admin.activityCsvUrl(days, platform)} className="frost inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-ink hover:bg-card-2" download>
-            <Download className="size-3.5" aria-hidden /> CSV Activité
-          </a>
-          <a href={api.admin.bookingStatsCsvUrl(days, platform)} className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950" download>
-            <Download className="size-3.5" aria-hidden /> CSV Résas
-          </a>
+                <Download className="size-3.5" aria-hidden /> CSV Activité
+              </a>
+              <a
+                href={api.admin.bookingStatsCsvUrl(days, platform)}
+                title="Télécharger les réservations (CSV)"
+                className="inline-flex h-7 items-center gap-1 rounded-full bg-fairway-700 px-2.5 text-[11px] font-semibold text-white dark:bg-fairway-300 dark:text-fairway-950"
+                download
+              >
+                <Download className="size-3.5" aria-hidden /> CSV Résas
+              </a>
+            </>
+          )}
+          <OwnerDevices />
         </div>
-        )}
-      </div>
-
-      <OwnerDevices />
-
-      {/* Famille de rapports, puis un onglet par rapport, sur une seule ligne */}
-      <div className="flex flex-wrap items-center gap-2">
-      <div className="frost inline-flex shrink-0 rounded-full p-1" role="tablist" aria-label="Famille de rapports">
-        {FAMILIES.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            role="tab"
-            aria-selected={family === f.id}
-            onClick={() => family !== f.id && setTab(f.first)}
-            className={cx(
-              'rounded-full px-3 py-1 text-xs font-semibold transition-colors',
-              family === f.id ? 'bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950' : 'text-muted hover:text-ink',
-            )}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
-      <nav className="no-scrollbar flex min-w-0 gap-1.5 overflow-x-auto" aria-label="Rapports">
-        {TABS.filter((x) => x.family === family).map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setTab(id)}
-            className={cx(
-              'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors',
-              tab === id ? 'bg-fairway-700 text-white shadow-sm dark:bg-fairway-300 dark:text-fairway-950' : 'frost text-muted hover:text-ink',
-            )}
-          >
-            <Icon className="size-3.5" aria-hidden /> {label}
-          </button>
-        ))}
-      </nav>
       </div>
 
       {family === 'golfs' && <AdminCoverage view={tab as CoverageView} />}
@@ -296,10 +281,8 @@ export function AdminStats() {
 
       {/* ───────── FRÉQUENTATION ───────── */}
       {tab === 'frequentation' && ov && (
-        <div className="space-y-4">
-          {/* Cases à gauche, évolution à droite sur grand écran : le graphique tient sans faire défiler */}
-          <div className={cx('grid grid-cols-[minmax(0,1fr)] items-start gap-3', trend && 'md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]')}>
-          <section className={cx('grid grid-cols-2 gap-2', trend ? 'sm:grid-cols-3 md:grid-cols-2 xl:grid-cols-3' : 'sm:grid-cols-3 lg:grid-cols-5')}>
+        <div className="space-y-2">
+          <section className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-5 xl:grid-cols-9">
             <Kpi
               {...trendProps('iosInstalls')}
               label="Installations app iPhone"
@@ -355,175 +338,175 @@ export function AdminStats() {
               sub={`Taux conversion : ${ov.kpis.conversionRate} %`}
             />
           </section>
-          {trend && <KpiTrend metric={trend} platform={platform} onClose={() => setTrend(null)} />}
-          </div>
 
-          {/* Appareils */}
-          <div className="grid gap-4">
-            <section className="glass glass-rounded space-y-3 p-5">
-              <h2 className="flex items-center gap-2 text-lg font-semibold">
-                <Smartphone className="size-4 text-muted" aria-hidden /> Sur quel appareil les visiteurs utilisent GolFissa
-              </h2>
-              {!ov.byPlatform.length ? (
-                <p className="text-sm text-muted">Aucune activité enregistrée sur cette période.</p>
+          {/* Tableau de bord : courbe ou jour par jour à gauche, appareils et dernières actions à droite */}
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-2 md:grid-cols-2 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+            <div className="min-w-0 space-y-2">
+              {trend ? (
+                <KpiTrend metric={trend} platform={platform} onClose={() => setTrend(null)} />
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead className="border-b border-line text-left text-xs text-muted">
-                      <tr>
-                        <th className="py-1.5 pr-3">Plateforme</th>
-                        <th className="px-2 py-1.5 text-right">Appareils</th>
-                        <th className="px-2 py-1.5 text-right">Sessions</th>
-                        <th className="px-2 py-1.5 text-right">Recherches</th>
-                        <th className="px-2 py-1.5 text-right">Fiches</th>
-                        <th className="py-1.5 pl-2 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line tabular-nums">
-                      {ov.byPlatform.map((p) => (
-                        <tr key={p.platform}>
-                          <td className="py-2 pr-3 font-semibold">
-                            {p.platform === 'ios' ? 'App iOS' : p.platform === 'android' ? 'App Android' : 'Site Web'}
-                          </td>
-                          <td className="px-2 py-2 text-right">{p.activeInstalls}</td>
-                          <td className="px-2 py-2 text-right">{p.sessions}</td>
-                          <td className="px-2 py-2 text-right">{p.searches}</td>
-                          <td className="px-2 py-2 text-right">{p.golfViews}</td>
-                          <td className="py-2 pl-2 text-right font-semibold">{p.events}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-
-              <div className="grid grid-cols-3 gap-2 pt-2">
-                <div className="frost rounded-2xl p-3 text-center">
-                  <p className="text-[11px] font-semibold text-muted uppercase">Amis liés</p>
-                  <p className="mt-0.5 text-lg font-bold tabular-nums">{ov.kpis.friendshipsCount}</p>
-                </div>
-                <div className="frost rounded-2xl p-3 text-center">
-                  <p className="text-[11px] font-semibold text-muted uppercase">Sorties</p>
-                  <p className="mt-0.5 text-lg font-bold tabular-nums">{ov.kpis.outingsCount}</p>
-                </div>
-                <div className="frost rounded-2xl p-3 text-center">
-                  <p className="text-[11px] font-semibold text-muted uppercase">Avis</p>
-                  <p className="mt-0.5 text-lg font-bold tabular-nums">{ov.kpis.reviewsCount}</p>
-                </div>
-              </div>
-            </section>
-
-          </div>
-
-          {/* Évolution quotidienne */}
-          <section className="glass glass-rounded space-y-3 p-5">
-            <h2 className="text-lg font-semibold">Jour par jour : visiteurs, recherches et réservations</h2>
-            {!ov.byDay.length ? (
-              <p className="text-sm text-muted">Aucune donnée quotidienne sur cette période.</p>
-            ) : (
-              <>
-                <div className="flex h-36 items-end gap-1 overflow-x-auto pt-4">
-                  {ov.byDay.slice(-30).map((d) => {
-                    const h = Math.max(4, Math.round((d.events / maxDayEvents) * 85));
-                    return (
-                      <div key={d.day} className="group flex h-full min-w-[16px] flex-1 flex-col items-center justify-end gap-1">
-                        <div
-                          className="w-full rounded-t-md bg-fairway-700/80 transition-colors group-hover:bg-fairway-700 dark:bg-fairway-300/80 dark:group-hover:bg-fairway-300"
-                          style={{ height: `${h}%` }}
-                          title={`${d.day} : ${d.events} évt · ${d.sessions} sessions · ${d.newInstalls} nouv. inst. · ${d.bookingConfirmed}/${d.bookingAttempts} résas`}
-                        />
-                        <span className="text-[10px] text-muted tabular-nums">{d.day.slice(5)}</span>
+                <section className="glass glass-rounded space-y-3 p-5">
+                  <h2 className="text-lg font-semibold">Jour par jour : visiteurs, recherches et réservations</h2>
+                  {!ov.byDay.length ? (
+                    <p className="text-sm text-muted">Aucune donnée quotidienne sur cette période.</p>
+                  ) : (
+                    <>
+                      <div className="flex h-24 items-end gap-0.5 pt-2">
+                        {ov.byDay.slice(-30).map((d) => {
+                          const h = Math.max(4, Math.round((d.events / maxDayEvents) * 85));
+                          return (
+                            <div key={d.day} className="group flex h-full max-w-8 min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                              <div
+                                className="w-full rounded-t-md bg-fairway-700/80 transition-colors group-hover:bg-fairway-700 dark:bg-fairway-300/80 dark:group-hover:bg-fairway-300"
+                                style={{ height: `${h}%` }}
+                                title={`${d.day} : ${d.events} évt · ${d.sessions} sessions · ${d.newInstalls} nouv. inst. · ${d.bookingConfirmed}/${d.bookingAttempts} résas`}
+                              />
+                              <span className="text-[9px] text-muted tabular-nums">{d.day.slice(8)}</span>
+                            </div>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
-                </div>
-                <div className="overflow-x-auto pt-2">
-                  <table className="w-full text-xs">
-                    <thead className="border-b border-line text-left text-muted">
-                      <tr>
-                        <th className="py-1.5 pr-3">Jour</th>
-                        <th className="px-2 py-1.5 text-right">Nouv. app/web</th>
-                        <th className="px-2 py-1.5 text-right">Actifs</th>
-                        <th className="px-2 py-1.5 text-right">Sessions</th>
-                        <th className="px-2 py-1.5 text-right">Recherches</th>
-                        <th className="px-2 py-1.5 text-right">Clics clubs</th>
-                        <th className="px-2 py-1.5 text-right">Résas (conf/tent)</th>
-                        <th className="py-1.5 pl-2 text-right">Total évt</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line tabular-nums">
-                      {[...ov.byDay].reverse().slice(0, 14).map((d) => (
-                        <tr key={d.day}>
-                          <td className="py-1.5 pr-3 font-medium">{d.day}</td>
-                          <td className="px-2 py-1.5 text-right">+{d.newInstalls}</td>
-                          <td className="px-2 py-1.5 text-right">{d.activeInstalls}</td>
-                          <td className="px-2 py-1.5 text-right">{d.sessions}</td>
-                          <td className="px-2 py-1.5 text-right">{d.searches}</td>
-                          <td className="px-2 py-1.5 text-right">{d.golfClicks}</td>
-                          <td className="px-2 py-1.5 text-right">
-                            <strong>{d.bookingConfirmed}</strong> / {d.bookingAttempts}
-                          </td>
-                          <td className="py-1.5 pl-2 text-right font-semibold">{d.events}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-          </section>
-          <section className="glass glass-rounded space-y-3 p-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-lg font-semibold">Dernières actions des visiteurs</h2>
-              <span className="text-xs text-muted">site, iPhone et Android, les plus récentes en haut</span>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs">
+                          <thead className="border-b border-line text-left text-muted">
+                            <tr>
+                              <th className="py-1.5 pr-3">Jour</th>
+                              <th className="px-2 py-1.5 text-right">Nouv. app/web</th>
+                              <th className="px-2 py-1.5 text-right">Actifs</th>
+                              <th className="px-2 py-1.5 text-right">Sessions</th>
+                              <th className="px-2 py-1.5 text-right">Recherches</th>
+                              <th className="px-2 py-1.5 text-right">Clics clubs</th>
+                              <th className="px-2 py-1.5 text-right">Résas (conf/tent)</th>
+                              <th className="py-1.5 pl-2 text-right">Total évt</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-line tabular-nums">
+                            {[...ov.byDay].reverse().slice(0, 14).map((d) => (
+                              <tr key={d.day}>
+                                <td className="py-1.5 pr-3 font-medium">{d.day}</td>
+                                <td className="px-2 py-1.5 text-right">+{d.newInstalls}</td>
+                                <td className="px-2 py-1.5 text-right">{d.activeInstalls}</td>
+                                <td className="px-2 py-1.5 text-right">{d.sessions}</td>
+                                <td className="px-2 py-1.5 text-right">{d.searches}</td>
+                                <td className="px-2 py-1.5 text-right">{d.golfClicks}</td>
+                                <td className="px-2 py-1.5 text-right">
+                                  <strong>{d.bookingConfirmed}</strong> / {d.bookingAttempts}
+                                </td>
+                                <td className="py-1.5 pl-2 text-right font-semibold">{d.events}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  )}
+                </section>
+              )}
             </div>
-            {!ov.recentEvents.length ? (
-              <p className="text-sm text-muted">Aucune interaction enregistrée sur cette période.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="border-b border-line text-left text-xs text-muted">
-                    <tr>
-                      <th className="py-2 pr-3">Heure</th>
-                      <th className="px-2 py-2">App</th>
-                      <th className="px-2 py-2">Pays / Ville</th>
-                      <th className="px-2 py-2">Action</th>
-                      <th className="px-2 py-2">Club / Destination / Page</th>
-                      <th className="py-2 pl-2">Utilisateur</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {ov.recentEvents.slice(0, 20).map((e) => {
-                      const geoStr = [e.country ? `${countryFlag(e.country)} ${e.country}` : null, e.city || e.region].filter(Boolean).join(' · ') || '—';
-                      const detail = e.golfName || (e.searchLabel ? `${e.searchLabel}${e.radiusKm ? ` (${e.radiusKm} km)` : ''}` : null) || e.path || '—';
-                      return (
-                        <tr key={e.id}>
-                          <td className="py-2 pr-3 text-xs whitespace-nowrap text-muted tabular-nums">
-                            {new Date(e.createdAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                          </td>
-                          <td className="px-2 py-2">
-                            <Badge tone={e.platform === 'ios' || e.platform === 'android' ? 'green' : 'neutral'}>{e.platform.toUpperCase()}</Badge>
-                          </td>
-                          <td className="px-2 py-2 text-xs whitespace-nowrap text-muted">{geoStr}</td>
-                          <td className="px-2 py-2 font-medium">{EVENT_LABEL[e.eventType] ?? e.eventType}</td>
-                          <td className="px-2 py-2 text-xs">
-                            {e.golfId ? (
-                              <Link to={`/golf/${encodeURIComponent(e.golfId)}`} className="font-medium hover:underline">
-                                {detail}
-                              </Link>
-                            ) : (
-                              detail
-                            )}
-                          </td>
-                          <td className="py-2 pl-2 text-xs text-muted">{e.userName || e.userEmail || 'Visiteur'}</td>
+            <div className="min-w-0 space-y-2">
+              <section className="glass glass-rounded space-y-3 p-5">
+                <h2 className="flex items-center gap-2 text-lg font-semibold">
+                  <Smartphone className="size-4 text-muted" aria-hidden /> Sur quel appareil
+                </h2>
+                {!ov.byPlatform.length ? (
+                  <p className="text-sm text-muted">Aucune activité enregistrée sur cette période.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead className="border-b border-line text-left text-xs text-muted">
+                        <tr>
+                          <th className="py-1.5 pr-3">Plateforme</th>
+                          <th className="px-2 py-1.5 text-right">Appareils</th>
+                          <th className="px-2 py-1.5 text-right">Sessions</th>
+                          <th className="px-2 py-1.5 text-right">Recherches</th>
+                          <th className="px-2 py-1.5 text-right">Fiches</th>
+                          <th className="py-1.5 pl-2 text-right">Actions</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+                      </thead>
+                      <tbody className="divide-y divide-line tabular-nums">
+                        {ov.byPlatform.map((p) => (
+                          <tr key={p.platform}>
+                            <td className="py-2 pr-3 font-semibold">
+                              {p.platform === 'ios' ? 'App iOS' : p.platform === 'android' ? 'App Android' : 'Site Web'}
+                            </td>
+                            <td className="px-2 py-2 text-right">{p.activeInstalls}</td>
+                            <td className="px-2 py-2 text-right">{p.sessions}</td>
+                            <td className="px-2 py-2 text-right">{p.searches}</td>
+                            <td className="px-2 py-2 text-right">{p.golfViews}</td>
+                            <td className="py-2 pl-2 text-right font-semibold">{p.events}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                <p className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-1.5 text-xs text-muted">
+                  <span>
+                    Amis liés <strong className="text-ink tabular-nums">{ov.kpis.friendshipsCount}</strong>
+                  </span>
+                  <span>
+                    Sorties <strong className="text-ink tabular-nums">{ov.kpis.outingsCount}</strong>
+                  </span>
+                  <span>
+                    Avis <strong className="text-ink tabular-nums">{ov.kpis.reviewsCount}</strong>
+                  </span>
+                </p>
+              </section>
+              <section className="glass glass-rounded space-y-3 p-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 className="text-lg font-semibold">Dernières actions des visiteurs</h2>
+                  <span className="text-xs text-muted">les plus récentes en haut</span>
+                </div>
+                {!ov.recentEvents.length ? (
+                  <p className="text-sm text-muted">Aucune interaction enregistrée sur cette période.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead className="border-b border-line text-left text-xs text-muted">
+                        <tr>
+                          <th className="py-2 pr-3">Heure</th>
+                          <th className="px-2 py-2">App</th>
+                          <th className="px-2 py-2">Pays / Ville</th>
+                          <th className="px-2 py-2">Action</th>
+                          <th className="px-2 py-2">Club / Destination / Page</th>
+                          <th className="py-2 pl-2">Utilisateur</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line">
+                        {ov.recentEvents.slice(0, 20).map((e) => {
+                          const geoStr = [e.country ? `${countryFlag(e.country)} ${e.country}` : null, e.city || e.region].filter(Boolean).join(' · ') || '—';
+                          const detail = e.golfName || (e.searchLabel ? `${e.searchLabel}${e.radiusKm ? ` (${e.radiusKm} km)` : ''}` : null) || e.path || '—';
+                          return (
+                            <tr key={e.id}>
+                              <td className="py-2 pr-3 text-xs whitespace-nowrap text-muted tabular-nums">
+                                {new Date(e.createdAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                              </td>
+                              <td className="px-2 py-2">
+                                <Badge tone={e.platform === 'ios' || e.platform === 'android' ? 'green' : 'neutral'}>{e.platform.toUpperCase()}</Badge>
+                              </td>
+                              <td className="px-2 py-2 text-xs whitespace-nowrap text-muted">{geoStr}</td>
+                              <td className="px-2 py-2 font-medium">{EVENT_LABEL[e.eventType] ?? e.eventType}</td>
+                              <td className="px-2 py-2 text-xs">
+                                {e.golfId ? (
+                                  <Link to={`/golf/${encodeURIComponent(e.golfId)}`} className="font-medium hover:underline">
+                                    {detail}
+                                  </Link>
+                                ) : (
+                                  detail
+                                )}
+                              </td>
+                              <td className="py-2 pl-2 text-xs text-muted">{e.userName || e.userEmail || 'Visiteur'}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            </div>
+          </div>
           <Legend
             items={[
               ['Installations app iPhone', 'iPhone différents qui ont ouvert l’app au moins une fois, depuis le lancement.'],
@@ -544,8 +527,8 @@ export function AdminStats() {
 
       {/* ───────── ORIGINE DES VISITEURS ───────── */}
       {tab === 'origine' && ov && (
-        <div className="space-y-4">
-          <div className="grid gap-4">
+        <div className="space-y-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-2 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <section className="glass glass-rounded space-y-3 p-5">
               <h2 className="flex items-center gap-2 text-lg font-semibold">
                 <Globe className="size-4 text-muted" aria-hidden /> De quel pays viennent les visiteurs
@@ -576,9 +559,7 @@ export function AdminStats() {
               )}
             </section>
 
-          </div>
-
-          <section className="glass glass-rounded space-y-3 p-5">
+          <section className="gf-tall glass glass-rounded space-y-3 p-5">
             <h2 className="text-lg font-semibold">De quelles régions et villes viennent les visiteurs</h2>
             {!ov.byRegion.length ? (
               <p className="text-sm text-muted">Les villes/régions sont détectées automatiquement en production sur Netlify.</p>
@@ -613,6 +594,7 @@ export function AdminStats() {
               </div>
             )}
           </section>
+          </div>
           <Legend
             items={[
               ['Pays, région, ville', 'lieu approximatif de la connexion internet, donné par l’hébergeur (Netlify). L’adresse IP n’est jamais enregistrée.'],
@@ -624,8 +606,8 @@ export function AdminStats() {
 
       {/* ───────── RECHERCHES ET CLUBS ───────── */}
       {tab === 'recherches' && ov && (
-        <div className="space-y-4">
-          <div className="grid gap-4 lg:grid-cols-2">
+        <div className="space-y-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-2 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.6fr)]">
             <section className="glass glass-rounded space-y-3 p-5">
               <h2 className="flex items-center gap-2 text-lg font-semibold">
                 <MapPin className="size-4 text-muted" aria-hidden /> Quelles destinations de golf les visiteurs recherchent
@@ -684,8 +666,7 @@ export function AdminStats() {
                 </ul>
               )}
             </section>
-          </div>
-        <section className="glass glass-rounded space-y-3 p-5">
+        <section className="gf-tall glass glass-rounded space-y-3 p-5 md:col-span-2 xl:col-span-1">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-lg font-semibold">Quels clubs sont les plus consultés et cliqués</h2>
             <span className="text-xs text-muted">Les 40 clubs avec le plus d’actions</span>
@@ -735,6 +716,7 @@ export function AdminStats() {
             </div>
           )}
         </section>
+          </div>
           <Legend
             items={[
               ['Zone / Ville recherchée', 'lieu autour duquel le visiteur a cherché des golfs.'],
@@ -750,8 +732,8 @@ export function AdminStats() {
 
       {/* ───────── RÉSERVATIONS ───────── */}
       {tab === 'reservations' && bk && (
-        <div className="space-y-4">
-          <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="space-y-2">
+          <section className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5">
             <Kpi label="Tentatives" value={bk.summary.totalAttempts} sub={`${bk.summary.pending} en attente`} />
             <Kpi label="Confirmées" value={bk.summary.confirmed} sub={`${bk.summary.notBooked} non réservées`} />
             <Kpi label="Conversion" value={`${bk.summary.conversionRate} %`} sub="Confirmées / tentatives" />
@@ -763,7 +745,7 @@ export function AdminStats() {
             />
           </section>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-2 md:grid-cols-2 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,2fr)]">
             <section className="glass glass-rounded space-y-3 p-5">
               <h2 className="text-lg font-semibold">Par où passent les réservations</h2>
               {!bk.byChannel.length ? (
@@ -810,9 +792,7 @@ export function AdminStats() {
                 </ul>
               )}
             </section>
-          </div>
-
-          <section className="glass glass-rounded space-y-3 p-5">
+          <section className="gf-tall glass glass-rounded space-y-3 p-5 md:col-span-2 xl:col-span-1">
             <h2 className="text-lg font-semibold">Toutes les réservations, les plus récentes en haut ({bk.recent.length})</h2>
             {!bk.recent.length ? (
               <p className="text-sm text-muted">Aucun événement enregistré.</p>
@@ -856,6 +836,7 @@ export function AdminStats() {
               </div>
             )}
           </section>
+          </div>
           <Legend
             items={[
               ['Tentatives', 'clics sur Réserver qui envoient le visiteur chez le club ou la plateforme. « En attente » : il n’a pas encore dit s’il a réservé.'],

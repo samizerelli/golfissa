@@ -36,8 +36,8 @@ export function DailyBars({
   onHover: (i: number | null) => void;
   label: string;
 }) {
-  const H = 70;
-  const top = 14;
+  const H = 56;
+  const top = 12;
   const bottom = 4;
   const innerW = width - padLeft - padRight;
   const innerH = H - top - bottom;

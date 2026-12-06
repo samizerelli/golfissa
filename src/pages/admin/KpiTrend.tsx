@@ -66,7 +66,7 @@ export function KpiTrend({ metric, platform, onClose }: { metric: SeriesMetric; 
   }, []);
   const [hover, setHover] = useState<number | null>(null);
 
-  const H = 180;
+  const H = 150;
   const pad = { top: 10, right: 12, bottom: 22, left: 44 };
   const innerW = width - pad.left - pad.right;
   const innerH = H - pad.top - pad.bottom;
@@ -157,7 +157,7 @@ export function KpiTrend({ metric, platform, onClose }: { metric: SeriesMetric; 
 
       <div ref={boxRef}>
         {q.isLoading ? (
-          <div className="skeleton h-[258px] w-full rounded-[16px]" aria-hidden />
+          <div className="skeleton h-[206px] w-full rounded-[16px]" aria-hidden />
         ) : q.error ? (
           <p className="text-sm text-muted">Impossible de charger l’évolution.</p>
         ) : (

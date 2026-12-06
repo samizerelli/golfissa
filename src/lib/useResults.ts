@@ -154,9 +154,10 @@ export function useResults() {
     // Ceux dont l'ouverture sur le créneau est confirmée passent en premier, puis tri par distance.
     // Seuls les golfs dont l'indisponibilité est connue sont écartés : complet sur le créneau pour ce nombre de joueurs.
     // Ceux dont le moteur ne publie pas les départs restent proposés (« disponibilité à vérifier »).
-    // Tout golf identifié (nommé ou joignable) reste visible : ne pas masquer des parcours réels d'OSM dont
-    // le téléphone ou le site web n'a pas encore été renseigné (ex. Torrequebrada, Estepona, Sotogrande…).
-    const reachable = (g: (typeof all)[number]) => !!(g.name?.trim() || g.phone || g.website || g.bookingUrl || g.offers?.length);
+    // Par défaut (choix du propriétaire, 2026-12-06) : seuls les golfs joignables sont listés, c'est-à-dire ceux
+    // qu'on peut réserver en ligne ou contacter (téléphone, e-mail ou site). Un golf connu seulement par son nom
+    // n'apparaît plus. Le filtre « Réservable en ligne » restreint ensuite aux golfs réservables en ligne.
+    const reachable = (g: (typeof all)[number]) => !!(g.phone || g.email || g.website || g.bookingUrl || g.offers?.length);
     // Réservables avec tarif d'abord, puis en grisé : complets, sans tarif, sans résa en ligne, sans infos, clubs privés.
     // À l'intérieur de chaque section : tri choisi (distance, prix croissant converti en EUR pour comparer, ou note).
     const section = (g: GolfSummary) => (isListedFirst(g, criteria, avail?.[g.id]) ? 0 : STATUS_ORDER[golfStatus(g, criteria, avail?.[g.id])]);

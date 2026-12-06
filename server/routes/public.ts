@@ -13,6 +13,7 @@ import { CURATED_IT } from '../db/curatedIT.ts';
 import { CURATED_NORDIC } from '../db/curatedNordic.ts';
 import { CURATED_ZA } from '../db/curatedZA.ts';
 import { db } from '../db/index.ts';
+import { destinationOrder } from '../lib/destinationOrder.ts';
 import { isLat, isLon } from '../lib/geo.ts';
 import { parse } from '../lib/http-helpers.ts';
 import { dbRateLimit, rateLimit } from '../lib/rateLimit.ts';
@@ -80,6 +81,16 @@ function curatedSetFor(code: NonNullable<import('../../shared/destinations.ts').
 }
 
 /** Parcours d'une destination SEO (`/golfs/:slug`) : fiches vérifiées nationales en lecture seule ou rayon géo. */
+/** Ordre de la page /golfs : destinations les plus cherchées d'abord (seul l'ordre est public, pas les chiffres) */
+publicRouter.get('/destination-order', rateLimit(60, 60_000), async (_req, res) => {
+  try {
+    res.set('Cache-Control', 'public, max-age=600');
+    res.json({ order: await destinationOrder() });
+  } catch {
+    res.json({ order: [] });
+  }
+});
+
 publicRouter.get('/destinations/:slug', async (req, res) => {
   const slug = String(req.params.slug ?? '').trim().toLowerCase();
   const dest = SEO_DESTINATIONS_BY_SLUG.get(slug);

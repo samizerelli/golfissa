@@ -559,6 +559,8 @@ export interface AdminReport {
 export const api = {
   golfs: (lat: number, lon: number, radius: RadiusKm, signal?: AbortSignal) =>
     request<GolfsResponse>(`/golfs?${q({ lat, lon, radius })}`, { signal }),
+  /** Ordre de la page /golfs selon les recherches réelles (slugs) */
+  destinationOrder: () => request<{ order: string[] }>('/destination-order'),
   destinationGolfs: (slug: string, signal?: AbortSignal) =>
     request<GolfsResponse>(`/destinations/${encodeURIComponent(slug)}`, { signal }),
   golf: (id: string) => request<GolfDetail>(`/golfs/${encodeURIComponent(id)}`),

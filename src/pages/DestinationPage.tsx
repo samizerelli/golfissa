@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Compass, ExternalLink, MapPin, Search, ShieldCheck, Star, X } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { SEO_DESTINATIONS, SEO_DESTINATIONS_BY_SLUG } from '../../shared/destinations';
 import { isLiveBookingUrl, realBookingUrl } from '../../shared/engines';
@@ -88,10 +88,24 @@ const COPY = {
   },
 } as const;
 
+/** Destinations triées selon les recherches réelles des visiteurs (ordre du fichier en attendant ou en cas d'échec) */
+function useOrderedDestinations() {
+  const q = useQuery({ queryKey: ['destination-order'], queryFn: api.destinationOrder, staleTime: 30 * 60_000, retry: false });
+  return useMemo(() => {
+    const order = q.data?.order ?? [];
+    if (!order.length) return SEO_DESTINATIONS;
+    const rank = new Map(order.map((slug, i) => [slug, i]));
+    return SEO_DESTINATIONS.map((d, i) => ({ d, r: rank.get(d.slug) ?? order.length + i }))
+      .sort((a, b) => a.r - b.r)
+      .map((x) => x.d);
+  }, [q.data]);
+}
+
 export function DestinationsIndexPage() {
   const { lang } = useI18n();
   const c = COPY[lang] ?? COPY.fr;
   useSeo({ title: c.dirTitle, description: c.dirDesc, canonicalPath: '/golfs' });
+  const destinations = useOrderedDestinations();
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 pb-20">
@@ -114,7 +128,7 @@ export function DestinationsIndexPage() {
         </GlassCard>
 
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {SEO_DESTINATIONS.map((d) => (
+          {destinations.map((d) => (
             <li key={d.slug}>
               <Link
                 to={`/golfs/${d.slug}`}
@@ -147,6 +161,7 @@ export function DestinationPage() {
   const [filterText, setFilterText] = useState('');
   const [onlyOnline, setOnlyOnline] = useState(false);
   const [onlyVerified, setOnlyVerified] = useState(false);
+  const ordered = useOrderedDestinations();
 
   const q = useQuery({
     queryKey: ['dest-golfs', dest?.slug],
@@ -213,7 +228,7 @@ export function DestinationPage() {
     return hay.includes(needle);
   });
   const hasActiveFilter = Boolean(needle) || onlyOnline || onlyVerified;
-  const others = SEO_DESTINATIONS.filter((d) => d.slug !== dest.slug).slice(0, 10);
+  const others = ordered.filter((d) => d.slug !== dest.slug).slice(0, 10);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 pb-20">

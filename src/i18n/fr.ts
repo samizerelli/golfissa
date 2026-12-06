@@ -533,7 +533,7 @@ export const fr = {
   'price.greenFee': 'Green fee',
   'price.notProvided': 'Tarif non communiqué',
   'price.nearestPeriod': 'Tarif du {from} au {to}',
-  'price.indicativeShort': 'Indicatif',
+  'price.indicativeTag': 'Indicatif',
   'price.visitorClosed': 'Fermé aux visiteurs à cette date',
   'price.visitorClosedPeriod': 'Le club n’accueille pas les visiteurs du {from} au {to}',
   'price.visitorClosedShort': 'Fermé aux visiteurs',

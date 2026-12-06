@@ -180,7 +180,7 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
                             </span>
                           ) : approx ? (
                             <span className="text-right leading-none">
-                              <span className="block text-[11px] text-muted">{t('price.indicativeShort')}</span>
+                              <span className="block text-[11px] text-muted">{t('price.indicativeTag')}</span>
                               <span className="text-xl font-semibold whitespace-nowrap tabular-nums">
                                 ≈{' '}
                                 {approx.min === approx.max

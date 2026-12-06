@@ -535,7 +535,7 @@ export const es: Dict = {
   'price.greenFee': 'Green fee',
   'price.notProvided': 'Precio no disponible',
   'price.nearestPeriod': 'Tarifa del {from} al {to}',
-  'price.indicativeShort': 'Orientativo',
+  'price.indicativeTag': 'Orientativo',
   'price.visitorClosed': 'Cerrado a visitantes en esta fecha',
   'price.visitorClosedPeriod': 'El club no admite visitantes del {from} al {to}',
   'price.visitorClosedShort': 'Cerrado a visitantes',

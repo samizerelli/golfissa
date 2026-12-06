@@ -45,6 +45,9 @@ test('couverture : rapport calculé sur la base (fiches relevées importées)', 
   assert.equal(r.regions.find((x) => !x.country), undefined);
   assert.ok(r.totals.live >= 1);
   assert.ok(r.totals.withPrice <= r.totals.golfs);
+  // Entonnoir : connus ≥ joignables ≥ avec infos de réservation ≥ avec tarif
+  assert.ok(r.contactable >= r.totals.golfs);
+  assert.ok(r.regions.every((x) => (x.osmGolfs ?? 0) >= x.contactable && x.contactable >= x.golfs));
   assert.ok(r.regions.every((x) => typeof x.osmGolfs === 'number' && x.osmGolfs >= x.golfs));
   const tracked = r.regions.filter((x) => x.country);
   for (let i = 1; i < tracked.length; i++) {

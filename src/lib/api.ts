@@ -393,6 +393,8 @@ export interface AdminCoverageRegion {
   oldestUpdate: string | null;
   newestUpdate: string | null;
   osmGolfs: number | null;
+  /** Golfs joignables : téléphone, e-mail ou site connu, ou fiche avec infos de réservation */
+  contactable: number;
   stale: number;
 }
 
@@ -400,6 +402,7 @@ export interface AdminCoverageCountry {
   country: string;
   worldGolfs: number;
   withWebsite: number;
+  contactable: number;
   golfs: number;
   withPrice: number;
   live: number;
@@ -410,6 +413,7 @@ export interface AdminCoverage {
   totals: { golfs: number; withPrice: number; bookingLink: number; live: number; regions: number; stale: number };
   regions: AdminCoverageRegion[];
   world: { golfs: number; countries: number; withWebsite: number; updatedAt: string | null };
+  contactable: number;
   countries: AdminCoverageCountry[];
   osmSurveyDate: string;
   engineDefs: { id: string; label: string; live: boolean }[];

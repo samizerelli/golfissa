@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { Activity, ArrowLeft, Map as MapIcon, BarChart3, Download, Flag, Globe, MapPin, RefreshCw, Smartphone, Ticket, Users } from 'lucide-react';
+import { ArrowLeft, BarChart3, CalendarClock, Download, Globe, Map as MapIcon, MapPin, Plug, RefreshCw, Search, Smartphone, Ticket, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Badge, Button, buttonClass, cx, Notice } from '../../components/ui';
-import { AdminCoverage } from './AdminCoverage';
+import { AdminCoverage, type CoverageView } from './AdminCoverage';
 import { api, type StatsPeriod, type StatsPlatform } from '../../lib/api';
 
 const CHANNEL_LABEL: Record<string, string> = {
@@ -60,16 +60,29 @@ const PLATFORMS: { value: StatsPlatform; label: string }[] = [
   { value: 'android', label: 'Android' },
 ];
 
-type TabKey = 'overview' | 'geo' | 'coverage' | 'clubs' | 'bookings' | 'live';
+type Family = 'visiteurs' | 'golfs';
+type TabKey = 'frequentation' | 'origine' | 'recherches' | 'reservations' | CoverageView;
 
-const TABS: { id: TabKey; label: string; icon: typeof BarChart3 }[] = [
-  { id: 'overview', label: 'Vue globale', icon: BarChart3 },
-  { id: 'geo', label: 'Monde & Régions', icon: Globe },
-  { id: 'coverage', label: 'Couverture prix', icon: MapIcon },
-  { id: 'clubs', label: 'Clubs', icon: Flag },
-  { id: 'bookings', label: 'Réservations', icon: Ticket },
-  { id: 'live', label: 'Flux en direct', icon: Activity },
+/** Deux familles de rapports, un rapport par onglet */
+const TABS: { id: TabKey; family: Family; label: string; icon: typeof BarChart3 }[] = [
+  { id: 'frequentation', family: 'visiteurs', label: 'Fréquentation', icon: BarChart3 },
+  { id: 'origine', family: 'visiteurs', label: 'Origine', icon: Globe },
+  { id: 'recherches', family: 'visiteurs', label: 'Recherches et clubs', icon: Search },
+  { id: 'reservations', family: 'visiteurs', label: 'Réservations', icon: Ticket },
+  { id: 'tarifs', family: 'golfs', label: 'Tarifs par région', icon: MapIcon },
+  { id: 'sources', family: 'golfs', label: 'Origine des tarifs', icon: Plug },
+  { id: 'monde', family: 'golfs', label: 'Golfs dans le monde', icon: Globe },
+  { id: 'a-jour', family: 'golfs', label: 'Tarifs à mettre à jour', icon: CalendarClock },
 ];
+
+const FAMILIES: { id: Family; label: string; first: TabKey }[] = [
+  { id: 'visiteurs', label: '👥 Les visiteurs', first: 'frequentation' },
+  { id: 'golfs', label: '⛳ Les golfs et les tarifs', first: 'tarifs' },
+];
+
+/** Anciennes adresses (?onglet=coverage&vue=engines…) redirigées vers le nouvel onglet */
+const LEGACY_TABS: Record<string, TabKey> = { overview: 'frequentation', live: 'frequentation', geo: 'origine', clubs: 'recherches', bookings: 'reservations', coverage: 'tarifs' };
+const LEGACY_VIEWS: Record<string, TabKey> = { engines: 'sources', countries: 'monde' };
 
 function countryFlag(code: string): string {
   const c = code.trim().toUpperCase();
@@ -102,9 +115,12 @@ export function AdminStats() {
   const [days, setDays] = useState<StatsPeriod>('30');
   const [platform, setPlatform] = useState<StatsPlatform>('all');
   const [params, setParams] = useSearchParams();
-  const tabParam = params.get('onglet');
-  const tab: TabKey = TABS.some((x) => x.id === tabParam) ? (tabParam as TabKey) : 'overview';
-  const setTab = (t: TabKey) => setParams(t === 'overview' ? {} : { onglet: t }, { replace: true });
+  const tabParam = params.get('onglet') ?? '';
+  const tab: TabKey = TABS.some((x) => x.id === tabParam)
+    ? (tabParam as TabKey)
+    : (tabParam === 'coverage' && LEGACY_VIEWS[params.get('vue') ?? '']) || LEGACY_TABS[tabParam] || 'frequentation';
+  const setTab = (t: TabKey) => setParams(t === 'frequentation' ? {} : { onglet: t }, { replace: true });
+  const family: Family = TABS.find((x) => x.id === tab)!.family;
 
   const ovQ = useQuery({
     queryKey: ['admin-analytics-overview', days, platform],
@@ -136,11 +152,12 @@ export function AdminStats() {
             <ArrowLeft className="size-4" aria-hidden /> Retour
           </Link>
           <div>
-            <h1 className="text-2xl font-semibold">Analytique & Traçabilité</h1>
-            <p className="text-xs text-muted">Activité Web (golfissa.com) & App iOS · 100 % propriétaire</p>
+            <h1 className="text-2xl font-semibold">Rapports</h1>
+            <p className="text-xs text-muted">Site golfissa.com, app iPhone et app Android · données 100 % GolFissa</p>
           </div>
         </div>
 
+        {family === 'visiteurs' && (
         <div className="flex flex-wrap items-center gap-2">
           <div className="frost inline-flex rounded-full p-1" role="group" aria-label="Période">
             {PERIODS.map((p) => (
@@ -191,11 +208,29 @@ export function AdminStats() {
             <Download className="size-4" aria-hidden /> CSV Résas
           </a>
         </div>
+        )}
       </div>
 
-      {/* Onglets */}
-      <nav className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1" aria-label="Sections analytiques">
-        {TABS.map(({ id, label, icon: Icon }) => (
+      {/* Famille de rapports, puis un onglet par rapport */}
+      <div className="frost inline-flex rounded-full p-1" role="tablist" aria-label="Famille de rapports">
+        {FAMILIES.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            role="tab"
+            aria-selected={family === f.id}
+            onClick={() => family !== f.id && setTab(f.first)}
+            className={cx(
+              'rounded-full px-4 py-2 text-sm font-semibold transition-colors',
+              family === f.id ? 'bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950' : 'text-muted hover:text-ink',
+            )}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+      <nav className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1" aria-label="Rapports">
+        {TABS.filter((x) => x.family === family).map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             type="button"
@@ -210,17 +245,17 @@ export function AdminStats() {
         ))}
       </nav>
 
-      {tab === 'coverage' && <AdminCoverage />}
+      {family === 'golfs' && <AdminCoverage view={tab as CoverageView} />}
 
-      {tab !== 'coverage' && (ovQ.isLoading || bkQ.isLoading) && <div className="skeleton h-48 w-full rounded-[24px]" aria-hidden />}
-      {tab !== 'coverage' && (ovQ.error || bkQ.error) && <Notice tone="error">Impossible de charger les statistiques.</Notice>}
+      {family === 'visiteurs' && (ovQ.isLoading || bkQ.isLoading) && <div className="skeleton h-48 w-full rounded-[24px]" aria-hidden />}
+      {family === 'visiteurs' && (ovQ.error || bkQ.error) && <Notice tone="error">Impossible de charger les statistiques.</Notice>}
 
-      {/* ───────── ONGLET 1 : VUE GLOBALE ───────── */}
-      {tab === 'overview' && ov && (
+      {/* ───────── FRÉQUENTATION ───────── */}
+      {tab === 'frequentation' && ov && (
         <div className="space-y-4">
           <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Kpi
-              label="Installations App iOS"
+              label="Installations app iPhone"
               value={ov.kpis.iosInstalls}
               sub={`+${ov.kpis.newIosInstalls} sur la période · ${ov.kpis.pushDevices} push actifs`}
             />
@@ -230,7 +265,7 @@ export function AdminStats() {
               sub={`+${ov.kpis.newWebVisitors} nouveaux sur la période`}
             />
             <Kpi
-              label="Abonnés / Comptes"
+              label="Comptes créés"
               value={ov.kpis.totalUsers}
               sub={`+${ov.kpis.newUsers} inscrits sur la période`}
             />
@@ -240,7 +275,7 @@ export function AdminStats() {
               sub={`${ov.kpis.activeInstalls} appareils actifs`}
             />
             <Kpi
-              label="Interactions totales"
+              label="Actions des visiteurs"
               value={ov.kpis.totalEvents}
               sub={`${ov.kpis.pageViews} pages / écrans vus`}
             />
@@ -261,11 +296,11 @@ export function AdminStats() {
             />
           </section>
 
-          {/* Communauté & Plateformes */}
-          <div className="grid gap-4 lg:grid-cols-2">
+          {/* Appareils */}
+          <div className="grid gap-4">
             <section className="glass glass-rounded space-y-3 p-5">
               <h2 className="flex items-center gap-2 text-lg font-semibold">
-                <Smartphone className="size-4 text-muted" aria-hidden /> Web vs App iOS
+                <Smartphone className="size-4 text-muted" aria-hidden /> Sur quel appareil les visiteurs utilisent GolFissa
               </h2>
               {!ov.byPlatform.length ? (
                 <p className="text-sm text-muted">Aucune activité enregistrée sur cette période.</p>
@@ -279,7 +314,7 @@ export function AdminStats() {
                         <th className="px-2 py-1.5 text-right">Sessions</th>
                         <th className="px-2 py-1.5 text-right">Recherches</th>
                         <th className="px-2 py-1.5 text-right">Fiches</th>
-                        <th className="py-1.5 pl-2 text-right">Clics/Évt</th>
+                        <th className="py-1.5 pl-2 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line tabular-nums">
@@ -316,38 +351,11 @@ export function AdminStats() {
               </div>
             </section>
 
-            <section className="glass glass-rounded space-y-3 p-5">
-              <h2 className="flex items-center gap-2 text-lg font-semibold">
-                <Users className="size-4 text-muted" aria-hidden /> Types d’interactions
-              </h2>
-              {!ov.eventBreakdown.length ? (
-                <p className="text-sm text-muted">Aucune interaction enregistrée.</p>
-              ) : (
-                <ul className="space-y-2">
-                  {ov.eventBreakdown.slice(0, 10).map((e) => {
-                    const pct = Math.round((e.count / maxEventType) * 100);
-                    return (
-                      <li key={e.eventType} className="space-y-1">
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="font-medium">{EVENT_LABEL[e.eventType] ?? e.eventType}</span>
-                          <span className="text-xs text-muted tabular-nums">
-                            <strong className="text-ink">{e.count}</strong> · {e.uniqueInstalls} uniq.
-                          </span>
-                        </div>
-                        <div className="h-1.5 overflow-hidden rounded-full bg-card-2">
-                          <div className="h-full rounded-full bg-fairway-700 dark:bg-fairway-300" style={{ width: `${Math.max(pct, 2)}%` }} />
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
           </div>
 
           {/* Évolution quotidienne */}
           <section className="glass glass-rounded space-y-3 p-5">
-            <h2 className="text-lg font-semibold">Évolution jour par jour</h2>
+            <h2 className="text-lg font-semibold">Jour par jour : visiteurs, recherches et réservations</h2>
             {!ov.byDay.length ? (
               <p className="text-sm text-muted">Aucune donnée quotidienne sur cette période.</p>
             ) : (
@@ -402,16 +410,68 @@ export function AdminStats() {
               </>
             )}
           </section>
+          <section className="glass glass-rounded space-y-3 p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-lg font-semibold">Dernières actions des visiteurs</h2>
+              <span className="text-xs text-muted">site, iPhone et Android, les plus récentes en haut</span>
+            </div>
+            {!ov.recentEvents.length ? (
+              <p className="text-sm text-muted">Aucune interaction enregistrée sur cette période.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="border-b border-line text-left text-xs text-muted">
+                    <tr>
+                      <th className="py-2 pr-3">Heure</th>
+                      <th className="px-2 py-2">App</th>
+                      <th className="px-2 py-2">Pays / Ville</th>
+                      <th className="px-2 py-2">Action</th>
+                      <th className="px-2 py-2">Club / Destination / Page</th>
+                      <th className="py-2 pl-2">Utilisateur</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {ov.recentEvents.slice(0, 20).map((e) => {
+                      const geoStr = [e.country ? `${countryFlag(e.country)} ${e.country}` : null, e.city || e.region].filter(Boolean).join(' · ') || '—';
+                      const detail = e.golfName || (e.searchLabel ? `${e.searchLabel}${e.radiusKm ? ` (${e.radiusKm} km)` : ''}` : null) || e.path || '—';
+                      return (
+                        <tr key={e.id}>
+                          <td className="py-2 pr-3 text-xs whitespace-nowrap text-muted tabular-nums">
+                            {new Date(e.createdAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                          </td>
+                          <td className="px-2 py-2">
+                            <Badge tone={e.platform === 'ios' || e.platform === 'android' ? 'green' : 'neutral'}>{e.platform.toUpperCase()}</Badge>
+                          </td>
+                          <td className="px-2 py-2 text-xs whitespace-nowrap text-muted">{geoStr}</td>
+                          <td className="px-2 py-2 font-medium">{EVENT_LABEL[e.eventType] ?? e.eventType}</td>
+                          <td className="px-2 py-2 text-xs">
+                            {e.golfId ? (
+                              <Link to={`/golf/${encodeURIComponent(e.golfId)}`} className="font-medium hover:underline">
+                                {detail}
+                              </Link>
+                            ) : (
+                              detail
+                            )}
+                          </td>
+                          <td className="py-2 pl-2 text-xs text-muted">{e.userName || e.userEmail || 'Visiteur'}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
         </div>
       )}
 
-      {/* ───────── ONGLET 2 : MONDE & RÉGIONS ───────── */}
-      {tab === 'geo' && ov && (
+      {/* ───────── ORIGINE DES VISITEURS ───────── */}
+      {tab === 'origine' && ov && (
         <div className="space-y-4">
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4">
             <section className="glass glass-rounded space-y-3 p-5">
               <h2 className="flex items-center gap-2 text-lg font-semibold">
-                <Globe className="size-4 text-muted" aria-hidden /> Utilisateurs par pays
+                <Globe className="size-4 text-muted" aria-hidden /> De quel pays viennent les visiteurs
               </h2>
               {!ov.byCountry.length ? (
                 <p className="text-sm text-muted">Aucune donnée géographique sur cette période.</p>
@@ -439,9 +499,53 @@ export function AdminStats() {
               )}
             </section>
 
+          </div>
+
+          <section className="glass glass-rounded space-y-3 p-5">
+            <h2 className="text-lg font-semibold">De quelles régions et villes viennent les visiteurs</h2>
+            {!ov.byRegion.length ? (
+              <p className="text-sm text-muted">Les villes/régions sont détectées automatiquement en production sur Netlify.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="border-b border-line text-left text-xs text-muted">
+                    <tr>
+                      <th className="py-1.5 pr-3">Pays</th>
+                      <th className="px-2 py-1.5">Région</th>
+                      <th className="px-2 py-1.5">Ville</th>
+                      <th className="px-2 py-1.5 text-right">Appareils</th>
+                      <th className="px-2 py-1.5 text-right">Sessions</th>
+                      <th className="py-1.5 pl-2 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line tabular-nums">
+                    {ov.byRegion.map((r, i) => (
+                      <tr key={`${r.country}-${r.region}-${r.city}-${i}`}>
+                        <td className="py-2 pr-3 font-medium">
+                          {countryFlag(r.country)} {countryName(r.country)}
+                        </td>
+                        <td className="px-2 py-2 text-muted">{r.region || '—'}</td>
+                        <td className="px-2 py-2">{r.city || '—'}</td>
+                        <td className="px-2 py-2 text-right">{r.installs}</td>
+                        <td className="px-2 py-2 text-right">{r.sessions}</td>
+                        <td className="py-2 pl-2 text-right font-semibold">{r.events}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* ───────── RECHERCHES ET CLUBS ───────── */}
+      {tab === 'recherches' && ov && (
+        <div className="space-y-4">
+          <div className="grid gap-4 lg:grid-cols-2">
             <section className="glass glass-rounded space-y-3 p-5">
               <h2 className="flex items-center gap-2 text-lg font-semibold">
-                <MapPin className="size-4 text-muted" aria-hidden /> Destinations golfiques recherchées
+                <MapPin className="size-4 text-muted" aria-hidden /> Quelles destinations de golf les visiteurs recherchent
               </h2>
               {!ov.topDestinations.length ? (
                 <p className="text-sm text-muted">Aucune recherche enregistrée sur cette période.</p>
@@ -470,52 +574,38 @@ export function AdminStats() {
                 </div>
               )}
             </section>
+            <section className="glass glass-rounded space-y-3 p-5">
+              <h2 className="flex items-center gap-2 text-lg font-semibold">
+                <Users className="size-4 text-muted" aria-hidden /> Ce que font les visiteurs dans GolFissa
+              </h2>
+              {!ov.eventBreakdown.length ? (
+                <p className="text-sm text-muted">Aucune action enregistrée.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {ov.eventBreakdown.slice(0, 10).map((e) => {
+                    const pct = Math.round((e.count / maxEventType) * 100);
+                    return (
+                      <li key={e.eventType} className="space-y-1">
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="font-medium">{EVENT_LABEL[e.eventType] ?? e.eventType}</span>
+                          <span className="text-xs text-muted tabular-nums">
+                            <strong className="text-ink">{e.count}</strong> · {e.uniqueInstalls} uniq.
+                          </span>
+                        </div>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-card-2">
+                          <div className="h-full rounded-full bg-fairway-700 dark:bg-fairway-300" style={{ width: `${Math.max(pct, 2)}%` }} />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
           </div>
-
-          <section className="glass glass-rounded space-y-3 p-5">
-            <h2 className="text-lg font-semibold">Régions & villes d’origine des visiteurs</h2>
-            {!ov.byRegion.length ? (
-              <p className="text-sm text-muted">Les villes/régions sont détectées automatiquement en production sur Netlify.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="border-b border-line text-left text-xs text-muted">
-                    <tr>
-                      <th className="py-1.5 pr-3">Pays</th>
-                      <th className="px-2 py-1.5">Région</th>
-                      <th className="px-2 py-1.5">Ville</th>
-                      <th className="px-2 py-1.5 text-right">Appareils</th>
-                      <th className="px-2 py-1.5 text-right">Sessions</th>
-                      <th className="py-1.5 pl-2 text-right">Interactions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line tabular-nums">
-                    {ov.byRegion.map((r, i) => (
-                      <tr key={`${r.country}-${r.region}-${r.city}-${i}`}>
-                        <td className="py-2 pr-3 font-medium">
-                          {countryFlag(r.country)} {countryName(r.country)}
-                        </td>
-                        <td className="px-2 py-2 text-muted">{r.region || '—'}</td>
-                        <td className="px-2 py-2">{r.city || '—'}</td>
-                        <td className="px-2 py-2 text-right">{r.installs}</td>
-                        <td className="px-2 py-2 text-right">{r.sessions}</td>
-                        <td className="py-2 pl-2 text-right font-semibold">{r.events}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        </div>
-      )}
-
-      {/* ───────── ONGLET 3 : CLUBS ───────── */}
-      {tab === 'clubs' && ov && (
         <section className="glass glass-rounded space-y-3 p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-lg font-semibold">Statistiques détaillées par club</h2>
-            <span className="text-xs text-muted">Top 40 clubs par interactions totales</span>
+            <h2 className="text-lg font-semibold">Quels clubs sont les plus consultés et cliqués</h2>
+            <span className="text-xs text-muted">Les 40 clubs avec le plus d’actions</span>
           </div>
           {!ov.topGolfs.length ? (
             <p className="text-sm text-muted">Aucune interaction sur un club pour cette période.</p>
@@ -562,10 +652,11 @@ export function AdminStats() {
             </div>
           )}
         </section>
+        </div>
       )}
 
-      {/* ───────── ONGLET 4 : RÉSERVATIONS ───────── */}
-      {tab === 'bookings' && bk && (
+      {/* ───────── RÉSERVATIONS ───────── */}
+      {tab === 'reservations' && bk && (
         <div className="space-y-4">
           <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             <Kpi label="Tentatives" value={bk.summary.totalAttempts} sub={`${bk.summary.pending} en attente`} />
@@ -581,7 +672,7 @@ export function AdminStats() {
 
           <div className="grid gap-4 lg:grid-cols-2">
             <section className="glass glass-rounded space-y-3 p-5">
-              <h2 className="text-lg font-semibold">Par canal de réservation</h2>
+              <h2 className="text-lg font-semibold">Par où passent les réservations</h2>
               {!bk.byChannel.length ? (
                 <p className="text-sm text-muted">Aucune tentative enregistrée sur cette période.</p>
               ) : (
@@ -608,7 +699,7 @@ export function AdminStats() {
             </section>
 
             <section className="glass glass-rounded space-y-3 p-5">
-              <h2 className="text-lg font-semibold">Top golfs réservés</h2>
+              <h2 className="text-lg font-semibold">Les golfs les plus réservés</h2>
               {!bk.topGolfs.length ? (
                 <p className="text-sm text-muted">Aucun golf réservé sur cette période.</p>
               ) : (
@@ -629,7 +720,7 @@ export function AdminStats() {
           </div>
 
           <section className="glass glass-rounded space-y-3 p-5">
-            <h2 className="text-lg font-semibold">Journal des réservations ({bk.recent.length})</h2>
+            <h2 className="text-lg font-semibold">Toutes les réservations, les plus récentes en haut ({bk.recent.length})</h2>
             {!bk.recent.length ? (
               <p className="text-sm text-muted">Aucun événement enregistré.</p>
             ) : (
@@ -675,61 +766,6 @@ export function AdminStats() {
         </div>
       )}
 
-      {/* ───────── ONGLET 5 : FLUX EN DIRECT ───────── */}
-      {tab === 'live' && ov && (
-        <section className="glass glass-rounded space-y-3 p-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-lg font-semibold">Dernières interactions ({ov.recentEvents.length})</h2>
-            <span className="text-xs text-muted">Web & App iOS en temps réel</span>
-          </div>
-          {!ov.recentEvents.length ? (
-            <p className="text-sm text-muted">Aucune interaction enregistrée sur cette période.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="border-b border-line text-left text-xs text-muted">
-                  <tr>
-                    <th className="py-2 pr-3">Heure</th>
-                    <th className="px-2 py-2">App</th>
-                    <th className="px-2 py-2">Pays / Ville</th>
-                    <th className="px-2 py-2">Action</th>
-                    <th className="px-2 py-2">Club / Destination / Page</th>
-                    <th className="py-2 pl-2">Utilisateur</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {ov.recentEvents.map((e) => {
-                    const geoStr = [e.country ? `${countryFlag(e.country)} ${e.country}` : null, e.city || e.region].filter(Boolean).join(' · ') || '—';
-                    const detail = e.golfName || (e.searchLabel ? `${e.searchLabel}${e.radiusKm ? ` (${e.radiusKm} km)` : ''}` : null) || e.path || '—';
-                    return (
-                      <tr key={e.id}>
-                        <td className="py-2 pr-3 text-xs whitespace-nowrap text-muted tabular-nums">
-                          {new Date(e.createdAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                        </td>
-                        <td className="px-2 py-2">
-                          <Badge tone={e.platform === 'ios' || e.platform === 'android' ? 'green' : 'neutral'}>{e.platform.toUpperCase()}</Badge>
-                        </td>
-                        <td className="px-2 py-2 text-xs whitespace-nowrap text-muted">{geoStr}</td>
-                        <td className="px-2 py-2 font-medium">{EVENT_LABEL[e.eventType] ?? e.eventType}</td>
-                        <td className="px-2 py-2 text-xs">
-                          {e.golfId ? (
-                            <Link to={`/golf/${encodeURIComponent(e.golfId)}`} className="font-medium hover:underline">
-                              {detail}
-                            </Link>
-                          ) : (
-                            detail
-                          )}
-                        </td>
-                        <td className="py-2 pl-2 text-xs text-muted">{e.userName || e.userEmail || 'Visiteur'}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      )}
     </div>
   );
 }

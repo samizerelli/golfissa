@@ -271,12 +271,16 @@ export interface CoverageRegion {
   osmGolfs: number | null;
   /** Fiches dont le dernier relevé date de plus de 6 mois */
   stale: number;
+  /** Golfs joignables : téléphone, e-mail ou site connu (répertoire mondial), ou fiche avec infos de réservation */
+  contactable: number;
 }
 
 export interface CoverageCountry {
   country: string;
   worldGolfs: number;
   withWebsite: number;
+  /** Golfs joignables (téléphone, e-mail ou site), fiches comprises */
+  contactable: number;
   golfs: number;
   withPrice: number;
   live: number;
@@ -288,6 +292,8 @@ export interface CoverageReport {
   regions: CoverageRegion[];
   /** Répertoire mondial en base (`world_golfs`) et ventilation pays par pays */
   world: { golfs: number; countries: number; withWebsite: number; updatedAt: string | null };
+  /** Golfs joignables au total (téléphone, e-mail ou site, fiches comprises) */
+  contactable: number;
   countries: CoverageCountry[];
   osmSurveyDate: string;
   engineDefs: { id: string; label: string; live: boolean }[];
@@ -300,7 +306,7 @@ const STALE_DAYS = 183;
 
 export async function coverageReport(): Promise<CoverageReport> {
   const [golfs, worldEnriched, worldRows, world] = await Promise.all([
-    db.all<{ id: string; lat: number | null; lon: number | null; booking_url: string | null; offers: string; price_updated_at: string | null; grid: number; world_country: string | null }>(
+    db.all<{ id: string; lat: number | null; lon: number | null; booking_url: string | null; offers: string; price_updated_at: string | null; grid: number; world_country: string | null}>(
       `SELECT g.id, g.lat, g.lon, g.booking_url, g.offers, g.price_updated_at, w.country AS world_country,
               (SELECT COUNT(*)::int FROM prices p WHERE p.golf_id = g.id AND p.category IN ('green_fee_18', 'green_fee_9', 'twilight')) AS grid
        FROM golfs g
@@ -323,7 +329,7 @@ export async function coverageReport(): Promise<CoverageReport> {
   const byName = new Map<string, CoverageRegion>();
   const byCountry = new Map<string, CoverageCountry>();
   for (const wr of worldRows) {
-    byCountry.set(wr.country, { country: wr.country, worldGolfs: wr.total, withWebsite: wr.with_site, golfs: 0, withPrice: 0, live: 0 });
+    byCountry.set(wr.country, { country: wr.country, worldGolfs: wr.total, withWebsite: wr.with_site, contactable: 0, golfs: 0, withPrice: 0, live: 0 });
   }
   const empty = (z: Zone | null): CoverageRegion => ({
     name: z?.name ?? 'Autres (hors zones suivies)',
@@ -342,11 +348,15 @@ export async function coverageReport(): Promise<CoverageReport> {
     newestUpdate: null,
     osmGolfs: z?.osmGolfs ?? OTHER_OSM_GOLFS,
     stale: 0,
+    contactable: 0,
   });
   // Destinations ciblées : présentes dans le rapport même sans fiche (couverture 0 %)
   for (const z of ZONES) if (z.target) byName.set(z.name, empty(z));
 
+  /** Golfs comptés dans une région (fiches + répertoire enrichi) : déjà joignables, à ne pas recompter */
+  const countedIds = new Set<string>();
   const countEntry = (e: {
+    id: string;
     lat: number;
     lon: number;
     bookingUrl: string | null;
@@ -366,6 +376,8 @@ export async function coverageReport(): Promise<CoverageReport> {
     const isLive = isLiveBookingUrl(e.bookingUrl);
     const hasPrice = grid || online || plat || isLive;
     r.golfs++;
+    r.contactable++;
+    countedIds.add(e.id);
     if (grid) r.officialGrid++;
     if (online) r.clubOnline++;
     if (plat) r.platform++;
@@ -385,8 +397,9 @@ export async function coverageReport(): Promise<CoverageReport> {
 
     const cc = e.worldCountry || z?.country || null;
     if (cc) {
-      const c = byCountry.get(cc) ?? { country: cc, worldGolfs: 0, withWebsite: 0, golfs: 0, withPrice: 0, live: 0 };
+      const c = byCountry.get(cc) ?? { country: cc, worldGolfs: 0, withWebsite: 0, contactable: 0, golfs: 0, withPrice: 0, live: 0 };
       c.golfs++;
+      c.contactable++;
       if (hasPrice) c.withPrice++;
       if (isLive) c.live++;
       byCountry.set(cc, c);
@@ -401,6 +414,7 @@ export async function coverageReport(): Promise<CoverageReport> {
       /* fiche sans offres lisibles */
     }
     countEntry({
+      id: g.id,
       lat: g.lat!,
       lon: g.lon!,
       bookingUrl: g.booking_url,
@@ -420,6 +434,7 @@ export async function coverageReport(): Promise<CoverageReport> {
     const hasGrid = parsedPrices.some((p) => p.category === 'green_fee_18' || p.category === 'green_fee_9' || p.category === 'twilight');
     if (!hasGrid && !w.booking_url) continue;
     countEntry({
+      id: w.id,
       lat: Number(w.lat),
       lon: Number(w.lon),
       bookingUrl: w.booking_url,
@@ -431,26 +446,43 @@ export async function coverageReport(): Promise<CoverageReport> {
   }
   // Si le répertoire mondial complet est synchronisé en base, on recompte exactement chaque zone depuis world_golfs
   if (world.golfs >= 1000) {
-    const allCoords = await db.all<{ lat: number; lon: number; country: string | null }>('SELECT lat, lon, country FROM world_golfs');
+    const allCoords = await db.all<{ id: string; lat: number; lon: number; country: string | null; reachable: boolean }>(
+      `SELECT id, lat, lon, country,
+              (NULLIF(phone, '') IS NOT NULL OR NULLIF(email, '') IS NOT NULL OR NULLIF(website, '') IS NOT NULL) AS reachable
+       FROM world_golfs`,
+    );
     const zoneTotals = new Map<string, number>();
     for (const c of allCoords) {
-      const zName = zoneOf(Number(c.lat), Number(c.lon), c.country)?.name ?? 'Autres (hors zones suivies)';
+      const z = zoneOf(Number(c.lat), Number(c.lon), c.country);
+      const zName = z?.name ?? 'Autres (hors zones suivies)';
       zoneTotals.set(zName, (zoneTotals.get(zName) ?? 0) + 1);
+      // Joignable d'après le répertoire mondial, sans fiche déjà comptée
+      if (c.reachable && !countedIds.has(c.id)) {
+        const r = byName.get(zName) ?? empty(z);
+        byName.set(zName, r);
+        r.contactable++;
+        const cc = c.country || z?.country || null;
+        if (cc) {
+          const row = byCountry.get(cc) ?? { country: cc, worldGolfs: 0, withWebsite: 0, contactable: 0, golfs: 0, withPrice: 0, live: 0 };
+          row.contactable++;
+          byCountry.set(cc, row);
+        }
+      }
     }
     for (const r of byName.values()) {
       const n = zoneTotals.get(r.name);
-      if (n != null && n > 0) r.osmGolfs = Math.max(n, r.golfs);
+      if (n != null && n > 0) r.osmGolfs = Math.max(n, r.golfs, r.contactable);
     }
   } else {
     for (const r of byName.values()) {
-      if (r.osmGolfs != null) r.osmGolfs = Math.max(r.osmGolfs, r.golfs);
+      if (r.osmGolfs != null) r.osmGolfs = Math.max(r.osmGolfs, r.golfs, r.contactable);
     }
   }
   const regions = [...byName.values()].sort(
     (a, b) => Number(a.country === '') - Number(b.country === '') || (b.osmGolfs ?? 0) - (a.osmGolfs ?? 0) || b.golfs - a.golfs,
   );
   const countries = [...byCountry.values()].sort((a, b) => Math.max(b.worldGolfs, b.golfs) - Math.max(a.worldGolfs, a.golfs) || b.golfs - a.golfs);
-  const sum = (k: 'golfs' | 'withPrice' | 'bookingLink' | 'live' | 'stale') => regions.reduce((s, r) => s + r[k], 0);
+  const sum = (k: 'golfs' | 'withPrice' | 'bookingLink' | 'live' | 'stale' | 'contactable') => regions.reduce((s, r) => s + r[k], 0);
 
   const auto = await db.get<{ scanned: number; priced: number }>(
     `SELECT COUNT(*)::int AS scanned, COUNT(*) FILTER (WHERE value NOT LIKE '%"prices":[]%')::int AS priced
@@ -463,6 +495,7 @@ export async function coverageReport(): Promise<CoverageReport> {
     generatedAt: new Date().toISOString(),
     totals: { golfs: sum('golfs'), withPrice: sum('withPrice'), bookingLink: sum('bookingLink'), live: sum('live'), stale: sum('stale'), regions: regions.filter((r) => r.country && r.golfs > 0).length },
     world,
+    contactable: sum('contactable'),
     countries,
     osmSurveyDate: OSM_SURVEY_DATE,
     engineDefs: [...ENGINE_DEFS.map((e) => ({ id: e.id, label: e.label, live: !!e.live })), { id: 'none', label: 'Aucun lien', live: false }],

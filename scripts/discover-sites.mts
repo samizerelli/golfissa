@@ -12,6 +12,13 @@
  *   npx tsx scripts/discover-sites.mts wikidata <wikidata.json> <sortie.jsonl>
  *   npx tsx scripts/discover-sites.mts guess <sortie.jsonl> [nombre=200] [graine=1]
  *   npx tsx scripts/discover-sites.mts apply <sortie.jsonl>      (ajoute les sites au répertoire)
+ *
+ * C. contacts : téléphone et e-mail publiés par le club lui-même sur son site officiel (page d'accueil, puis page
+ *    « Contact » du même site), pour les golfs qui ont un site mais pas de téléphone ou pas d'e-mail.
+ *    Seuls les liens explicites « tel: » / « mailto: » et les données structurées (schema.org) sont retenus ;
+ *    un e-mail doit appartenir au domaine du club. Robots.txt respecté, User-Agent GolFissa. Au moindre doute : rien.
+ *   npx tsx scripts/discover-sites.mts contacts <contacts.jsonl> [nombre=tous] [pays,…]
+ *   npx tsx scripts/discover-sites.mts apply-contacts <contacts.jsonl>   (complète téléphone / e-mail vides)
  */
 import dns from 'node:dns/promises';
 import fs from 'node:fs';
@@ -29,6 +36,7 @@ interface W {
   lon: number;
   country: string | null;
   phone: string | null;
+  email?: string | null;
   address: string | null;
   website: string | null;
 }
@@ -229,5 +237,177 @@ if (mode === 'apply') {
   }
   fs.writeFileSync(WORLD, zlib.gzipSync(world.map((w) => JSON.stringify(w)).join('\n') + '\n', { level: 9 }));
   console.log(`${n} sites ajoutés au répertoire`);
+  process.exit(0);
+}
+
+// ───────────────── C. Téléphone et e-mail publiés sur le site du club ─────────────────
+interface ContactFound {
+  id: string;
+  phone: string | null;
+  email: string | null;
+  source: string;
+}
+
+/** Domaine « de base » (golfclub.co.uk, golf-geneve.ch) pour comparer l'e-mail au site */
+function baseDomain(host: string) {
+  const h = host.toLowerCase().replace(/^www\./, '');
+  const parts = h.split('.');
+  const two = parts.slice(-2).join('.');
+  return /^(co|com|org|net|ac|gov|or|ne)\.[a-z]{2}$/.test(two) && parts.length >= 3 ? parts.slice(-3).join('.') : two;
+}
+
+const BAD_EMAIL = /(example|sentry|wixpress|domain\.com|yourdomain|email\.com|test@|noreply|no-reply|donotreply|\.(png|jpe?g|gif|svg|webp)$)/i;
+
+const ROLE_EMAIL =
+  /^(info|infos|information|contact|contacts|contacto|contatti|kontakt|hello|hola|office|admin|administration|reception|recepcion|accueil|secretariat|secretary|secretaria|sekretariat|sekretariaat|segreteria|golf|golfclub|club|clubhouse|proshop|pro-shop|pro\.shop|shop|teetimes|tee-times|booking|bookings|reservations?|reservas|reservierung|prenotazioni|enquiries|enquiry|inquiries|mail|email|bureau|kantoor|kansli|manager|gm|generalmanager|golfshop|caddiemaster|events|visitors|green-?fees?)([._-]?[a-z0-9]*)?$/;
+
+/** Indicatif et format national (préfixe 0 retiré, nombre de chiffres après le préfixe) des pays courants */
+const DIAL: Record<string, { cc: string; trunk: boolean; len: number[] }> = {
+  US: { cc: '1', trunk: false, len: [10] }, CA: { cc: '1', trunk: false, len: [10] }, GB: { cc: '44', trunk: true, len: [9, 10] },
+  IE: { cc: '353', trunk: true, len: [8, 9] }, AU: { cc: '61', trunk: true, len: [9] }, NZ: { cc: '64', trunk: true, len: [8, 9] },
+  FR: { cc: '33', trunk: true, len: [9] }, DE: { cc: '49', trunk: true, len: [6, 7, 8, 9, 10, 11] }, AT: { cc: '43', trunk: true, len: [6, 7, 8, 9, 10, 11, 12] },
+  CH: { cc: '41', trunk: true, len: [9] }, NL: { cc: '31', trunk: true, len: [9] }, BE: { cc: '32', trunk: true, len: [8, 9] },
+  SE: { cc: '46', trunk: true, len: [7, 8, 9] }, FI: { cc: '358', trunk: true, len: [6, 7, 8, 9, 10] }, ZA: { cc: '27', trunk: true, len: [9] },
+  ES: { cc: '34', trunk: false, len: [9] }, PT: { cc: '351', trunk: false, len: [9] }, NO: { cc: '47', trunk: false, len: [8] }, DK: { cc: '45', trunk: false, len: [8] },
+};
+
+/** Numéro au format international (+…) ; null si incomplet ou pays non géré (on ne devine pas) */
+export function toInternational(raw: string, country: string | null): string | null {
+  let t = raw.replace(/[^\d+]/g, '');
+  if (t.startsWith('00')) t = `+${t.slice(2)}`;
+  if (t.startsWith('+')) {
+    const d = t.slice(1);
+    return /^\d{10,15}$/.test(d) && !/^(\d)\1+$/.test(d) ? t : null;
+  }
+  const rule = DIAL[country ?? ''];
+  if (!rule) return null;
+  let d = t;
+  if (d.startsWith(rule.cc) && rule.len.includes(d.length - rule.cc.length)) return `+${d}`;
+  if (rule.trunk) {
+    if (!d.startsWith('0')) return null;
+    d = d.slice(1);
+  }
+  return rule.len.includes(d.length) && !/^(\d)\1+$/.test(d) ? `+${rule.cc}${d}` : null;
+}
+
+export function extractContacts(html: string, siteHost: string, country: string | null = null): { phone: string | null; email: string | null } {
+  const decoded = html.replace(/&#64;|&#x40;/gi, '@').replace(/%40/g, '@');
+  // Téléphone : lien tel: explicite, sinon donnée structurée schema.org « telephone »
+  const telRaw =
+    /href=["']tel:([^"']{6,40})["']/i.exec(decoded)?.[1] ?? /"telephone"\s*:\s*"([^"]{6,40})"/i.exec(decoded)?.[1] ?? null;
+  let phone: string | null = null;
+  if (telRaw) {
+    try {
+      phone = toInternational(decodeURIComponent(telRaw), country);
+    } catch {
+      phone = null;
+    }
+  }
+  // E-mail : lien mailto: ou schema.org « email », du même domaine que le site
+  const base = baseDomain(siteHost);
+  const mails = [
+    ...[...decoded.matchAll(/href=["']mailto:([^"'?]+)/gi)].map((m) => m[1]),
+    ...[...decoded.matchAll(/"email"\s*:\s*"(?:mailto:)?([^"]+)"/gi)].map((m) => m[1]),
+  ]
+    .map((m) => decodeURIComponent(m).trim().toLowerCase())
+    .filter((m) => /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(m) && !BAD_EMAIL.test(m) && baseDomain(m.split('@')[1]) === base);
+  // Adresses de service uniquement (accueil, secrétariat, pro-shop…) : jamais l'adresse personnelle d'un employé
+  return { phone, email: mails.find((m) => ROLE_EMAIL.test(m.split('@')[0])) ?? null };
+}
+
+async function readPage(url: string): Promise<{ body: string; finalUrl: string } | null> {
+  try {
+    if (!(await robotsAllows(new URL(url)))) return null;
+    return await fetchText(url, { timeoutMs: 6000, maxBytes: 800_000 });
+  } catch {
+    return null;
+  }
+}
+
+if (mode === 'contacts') {
+  const n = a2 && a2 !== 'tous' ? Number(a2) : Infinity;
+  const onlyCountries = a3 ? new Set(a3.split(',')) : null;
+  const done = new Set(fs.existsSync(a1) ? fs.readFileSync(a1, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).id) : []);
+  const pool = readWorld()
+    .filter((w) => w.website && (!w.phone || !w.email) && !done.has(w.id) && (!onlyCountries || onlyCountries.has(w.country ?? '')))
+    // Les golfs sans téléphone d'abord : c'est le manque le plus gênant pour réserver par appel
+    .sort((x, y) => Number(!!x.phone) - Number(!!y.phone))
+    .slice(0, n);
+  let tried = 0;
+  let phones = 0;
+  let emails = 0;
+  const work = [...pool];
+  const worker = async () => {
+    while (work.length) {
+      const w = work.shift()!;
+      tried++;
+      let site: URL;
+      try {
+        site = new URL(w.website!);
+      } catch {
+        continue;
+      }
+      const home = await readPage(site.href);
+      let found = { phone: null as string | null, email: null as string | null };
+      let source = site.href;
+      if (home) {
+        const host = new URL(home.finalUrl).hostname;
+        // Le site a été racheté / redirige ailleurs : on ne prend rien
+        if (baseDomain(host) !== baseDomain(site.hostname)) {
+          out(a1, [{ id: w.id, phone: null, email: null, source: 'redirection hors du site' } as unknown as Found]);
+          continue;
+        }
+        found = extractContacts(home.body, host, w.country);
+        if (!found.phone || !found.email) {
+          // Page « Contact » du même site
+          const href = /href=["']([^"'#]*(?:contact|kontakt|contacto|contatti|contato|contactez|find-us|getting-here|location)[^"'#]*)["']/i.exec(home.body)?.[1];
+          if (href) {
+            try {
+              const cu = new URL(href, home.finalUrl);
+              if (baseDomain(cu.hostname) === baseDomain(host)) {
+                const page = await readPage(cu.href);
+                if (page) {
+                  const more = extractContacts(page.body, host, w.country);
+                  if (!found.phone && more.phone) (found.phone = more.phone), (source = cu.href);
+                  if (!found.email && more.email) found.email = more.email;
+                }
+              }
+            } catch {
+              /* lien illisible */
+            }
+          }
+        }
+      }
+      const row: ContactFound = { id: w.id, phone: !w.phone ? found.phone : null, email: !w.email ? found.email : null, source };
+      if (row.phone) phones++;
+      if (row.email) emails++;
+      out(a1, [row as unknown as Found]);
+    }
+  };
+  const progress = setInterval(() => console.log(`… ${tried}/${pool.length} sites lus · ${phones} téléphones · ${emails} e-mails`), 60_000);
+  await Promise.all(Array.from({ length: Number(process.env.PARALLEL ?? 16) }, worker));
+  clearInterval(progress);
+  console.log(`Contacts : ${tried} sites lus · ${phones} téléphones · ${emails} e-mails trouvés`);
+  process.exit(0);
+}
+
+if (mode === 'apply-contacts') {
+  const rows = fs
+    .readFileSync(a1, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((l) => JSON.parse(l) as ContactFound);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const world = readWorld();
+  let p = 0;
+  let e = 0;
+  for (const w of world) {
+    const r = byId.get(w.id);
+    if (!r) continue;
+    if (!w.phone && r.phone) (w.phone = r.phone), p++;
+    if (!w.email && r.email) (w.email = r.email), e++;
+  }
+  fs.writeFileSync(WORLD, zlib.gzipSync(world.map((w) => JSON.stringify(w)).join('\n') + '\n', { level: 9 }));
+  console.log(`${p} téléphones et ${e} e-mails ajoutés au répertoire`);
   process.exit(0);
 }

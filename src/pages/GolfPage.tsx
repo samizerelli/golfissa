@@ -549,19 +549,17 @@ export function GolfPage() {
         )}
 
         <GlassCard strong className={cx('relative space-y-2 p-4 sm:p-5', hasPhoto && 'mx-1.5 -mt-12 sm:mx-4')}>
-          {(g.isDemo || g.holes || g.par || g.access === 'members' || g.priceReliability === 'verified') && (
-            <div className="flex flex-wrap gap-1.5">
-              {g.access === 'members' && <StatusBadge status="members" />}
-              {g.priceReliability === 'verified' && g.access !== 'members' && (
-                <Badge tone="green">
-                  <ShieldCheck className="size-3" aria-hidden /> {t('price.verifiedClubShort')}
-                </Badge>
-              )}
-              {g.isDemo && <Badge tone="demo">{t('demo.notice')}</Badge>}
-              {g.holes && <Badge>{t('card.holes', { n: g.holes })}</Badge>}
-              {g.par && <Badge>{t('card.par', { n: g.par })}</Badge>}
-            </div>
-          )}
+          <div className="flex flex-wrap gap-1.5">
+            {g.access === 'members' && <StatusBadge status="members" />}
+            {g.priceReliability === 'verified' && g.access !== 'members' && (
+              <Badge tone="green">
+                <ShieldCheck className="size-3" aria-hidden /> {t('price.verifiedClubShort')}
+              </Badge>
+            )}
+            {g.isDemo && <Badge tone="demo">{t('demo.notice')}</Badge>}
+            {g.holes ? <Badge>{t('card.holes', { n: g.holes })}</Badge> : <Badge>{t('s2.reason.holesUnknown')}</Badge>}
+            {g.par && <Badge>{t('card.par', { n: g.par })}</Badge>}
+          </div>
           <h1 id="golf-title" className="text-[26px] leading-[1.12] [overflow-wrap:anywhere] sm:text-3xl">
             {name}
           </h1>

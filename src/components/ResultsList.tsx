@@ -1,6 +1,7 @@
 import { CalendarClock, Car, ChevronRight, CircleHelp, Compass, Heart, Lock, Mail, MapPin, MessageCircle, Phone, PhoneCall, Search, ShieldCheck, Star, X } from 'lucide-react';
 import { Fragment, forwardRef, useRef, useState, type CSSProperties, type MouseEvent, type MutableRefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { computeDimReasons, resolveRatingAttribution, type DimReasonCode } from '../../shared/golfDisplay';
 import { RADII_KM, type Availability, type CommunityPrice, type Currency, type GolfSummary, type RadiusKm, type TravelInfo } from '../../shared/types';
 import { useI18n } from '../i18n';
 import type { ApiError } from '../lib/api';
@@ -11,7 +12,7 @@ import { formatIntervals, intervalsOn, parseHours, useHoursLib } from '../lib/ho
 import { telHref, whatsappMobile } from '../lib/links';
 import { useSettings } from '../lib/settings';
 import { trackEvent } from '../lib/analytics';
-import { golfStatus, useResults, type GolfStatus } from '../lib/useResults';
+import { golfStatus, hasDisplayPrice, useResults, type GolfStatus } from '../lib/useResults';
 import { DEFAULT_CRITERIA, useSearch, type Criteria, type SortKey } from '../state/search';
 import { BookingButton } from './BookingButton';
 import { FavoriteButton } from './GolfBits';
@@ -40,6 +41,13 @@ export function RatingBadge({ golf }: { golf: GolfSummary }) {
 export function RatingLine({ golf, size = 'sm', hideEmpty = false }: { golf: GolfSummary; size?: 'sm' | 'md'; hideEmpty?: boolean }) {
   const { t, tp, locale } = useI18n();
   if (!golf.rating) return hideEmpty ? null : <span className="text-xs text-muted">{t('s2.notRated')}</span>;
+  const attr = resolveRatingAttribution(golf.rating);
+  const label =
+    attr.kind === 'externalCount'
+      ? tp('s2.reviewsSource', attr.count, { source: attr.source })
+      : attr.kind === 'golfissa'
+        ? tp('s2.reviews', attr.count)
+        : attr.source;
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted">
       <Stars value={golf.rating.average} size={size} />
@@ -47,7 +55,7 @@ export function RatingLine({ golf, size = 'sm', hideEmpty = false }: { golf: Gol
         {golf.rating.average.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
       </span>
       <span className="text-[11px] text-muted">/ 5</span>
-      <span>· {golf.rating.count > 0 ? tp('s2.reviews', golf.rating.count) : (golf.rating.source ?? 'Web')}</span>
+      <span>· {label}</span>
     </span>
   );
 }
@@ -348,15 +356,78 @@ export function StatusBadge({ status, compact = false, extra }: { status: GolfSt
   );
 }
 
+/** Traduit un code de raison de grisement en libellé court dans la langue active. */
+function reasonLabel(code: DimReasonCode, criteria: Criteria, t: ReturnType<typeof useI18n>['t']): string {
+  switch (code) {
+    case 'wrongHoles':
+      return t('s2.reason.wrongHoles', { holes: criteria.holes });
+    case 'holesUnknown':
+      return t('s2.reason.holesUnknown');
+    case 'closedSlot':
+      return t('s2.reason.closedSlot');
+    case 'lowRating':
+      return t('s2.reason.lowRating', { min: criteria.minRating });
+    case 'members':
+      return t('status.members');
+    case 'full':
+      return t('s2.reason.full');
+    case 'visitorClosed':
+      return t('price.visitorClosedShort');
+    case 'outsideDated':
+      return t('price.noneForDate');
+    case 'noOnline':
+      return t('status.noOnline');
+    case 'noPriceForSlot':
+      return t('s2.reason.noPriceForSlot');
+    case 'noPrice':
+      return t('s2.reason.noPrice');
+  }
+}
+
+function golfDimReasons(golf: GolfSummary, criteria: Criteria, match: GolfMatch | undefined, avail: Availability | undefined) {
+  const dateObj = new Date(`${criteria.date}T12:00:00`);
+  return computeDimReasons({
+    status: golfStatus(golf, criteria, avail),
+    holesFilter: criteria.holes,
+    minRating: criteria.minRating,
+    match,
+    hasDisplayPrice: hasDisplayPrice(golf, criteria, avail),
+    hasAnyPrice: hasAnyPrice(golf),
+    visitorClosed: Boolean(visitorClosureOn(golf.visitorClosed, dateObj)),
+    outsideDated: isOutsideDatedPrices(golf.prices, dateObj),
+  });
+}
+
 /** Ligne de statut sous le nom : pastille + conseil (« Essayez un autre créneau », « Réservé aux membres »…) */
-function StatusLine({ status, compact = false }: { status: GolfStatus; compact?: boolean }) {
+function StatusLine({ status, extra, compact = false }: { status: GolfStatus; extra?: string[]; compact?: boolean }) {
   const { t } = useI18n();
   const hint = status === 'full' ? t('status.fullHint') : status === 'members' ? t('status.membersHint') : status === 'noOnline' ? t('status.noOnlineHint') : null;
-  if (!hint) return null;
+  const note = extra && extra.length > 0 ? extra.join(' · ') : hint;
+  if (!note) return null;
   return (
-    <div className="flex min-w-0 items-center gap-1.5">
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
       <StatusBadge status={status} compact={compact} />
-      <span className={cx('truncate text-muted', compact ? 'text-[11px]' : 'text-xs')}>{hint}</span>
+      <span className={cx('truncate text-muted', compact ? 'text-[11px]' : 'text-xs')}>{note}</span>
+    </div>
+  );
+}
+
+/** Explication affichée sur une carte grisée lorsqu'aucun StatusBadge dédié n'est déjà affiché. */
+function DimReasonLine({ reasons, compact = false }: { reasons: string[]; compact?: boolean }) {
+  if (!reasons.length) return null;
+  const [first, ...rest] = reasons;
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <span
+        className={cx(
+          'inline-flex shrink-0 items-center gap-1 rounded-full bg-[rgba(15,26,36,0.08)] font-semibold whitespace-nowrap text-[rgba(15,26,36,0.75)] dark:bg-white/10 dark:text-white/80',
+          compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px]',
+        )}
+      >
+        <CircleHelp className={compact ? 'size-3' : 'size-3.5'} aria-hidden />
+        {first}
+      </span>
+      {rest.length > 0 && <span className={cx('truncate text-muted', compact ? 'text-[11px]' : 'text-xs')}>{rest.join(' · ')}</span>}
     </div>
   );
 }
@@ -364,16 +435,15 @@ function StatusLine({ status, compact = false }: { status: GolfStatus; compact?:
 const ResultCard = forwardRef<
   HTMLLIElement,
   { golf: GolfSummary; match?: GolfMatch; travel?: TravelInfo; avail?: Availability; isPrimary?: boolean; selected: boolean; compact?: boolean; onHover: (on: boolean) => void; onOpen: () => void; style?: CSSProperties }
->(function ResultCard({ golf, travel, avail, isPrimary = true, selected, compact = false, onHover, onOpen, style }, ref) {
+>(function ResultCard({ golf, match, travel, avail, isPrimary = true, selected, compact = false, onHover, onOpen, style }, ref) {
   const { t, locale } = useI18n();
   const { criteria } = useSearch();
   const { convert } = useSettings();
   const status = golfStatus(golf, criteria, avail);
   // Sans tarif clair, sans réservation en ligne, complet sur le créneau ou club privé : carte grisée en fin de liste
   const dimmed = !isPrimary || status === 'full' || status === 'members';
-  // Pastille de statut uniquement pour les cartes grisées (pas pendant le chargement des disponibilités)
-  // (« Pas de résa en ligne » reste visible aussi sur les golfs avec tarif affichés en tête de liste)
-  // Ligne de statut sous la distance : seulement « Pas de résa en ligne » (complet / privé sont déjà en face de la distance)
+  const cardReasons = dimmed ? golfDimReasons(golf, criteria, match, avail).card.map((code) => reasonLabel(code, criteria, t)) : [];
+  // Ligne de statut sous la distance : « Pas de résa en ligne » (toujours) ou raison du grisement (tarif absent, trous inconnus, hors filtre…)
   const showStatus = status === 'noOnline';
   const action =
     // Complet : le bouton Réserver reste, pour choisir un autre créneau ou un autre jour sur le moteur du club
@@ -446,7 +516,7 @@ const ResultCard = forwardRef<
               </div>
               {priceSlot(true)}
             </div>
-            {showStatus && <StatusLine status={status} compact />}
+            {showStatus ? <StatusLine status={status} extra={cardReasons} compact /> : cardReasons.length > 0 && <DimReasonLine reasons={cardReasons} compact />}
           </div>
         </div>
       </li>
@@ -505,7 +575,7 @@ const ResultCard = forwardRef<
               {action}
             </span>
           </div>
-          {showStatus && <StatusLine status={status} />}
+          {showStatus ? <StatusLine status={status} extra={cardReasons} /> : cardReasons.length > 0 && <DimReasonLine reasons={cardReasons} />}
         </div>
       </div>
     </li>
@@ -530,6 +600,16 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
   const unconfirmedCount = firstUnconfirmed >= 0 ? visible.length - confirmedCount : 0;
   // Aucun golf avec tarif + dispo en ligne dans la zone
   const noneOnline = !searching && confirmedCount === 0 && unconfirmedCount > 0;
+  // Synthèse exacte des raisons pour lesquelles les parcours de la section « Autres parcours » sont grisés
+  const unconfirmedSummary = (() => {
+    if (firstUnconfirmed < 0 || unconfirmedCount <= 0) return '';
+    const seen = new Set<DimReasonCode>();
+    for (const g of visible.slice(firstUnconfirmed)) {
+      const a = avail ? (avail[g.id] ?? { status: 'unknown', source: null }) : undefined;
+      for (const code of golfDimReasons(g, c, matches.get(g.id), a).section) seen.add(code);
+    }
+    return [...seen].map((code) => reasonLabel(code, c, t)).join(' · ');
+  })();
   const topRef = useRef<HTMLDivElement>(null);
   const err = golfsQ.error as ApiError | null;
   const next = RADII_KM.find((r) => r > radius) as RadiusKm | undefined;
@@ -625,6 +705,9 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
           </div>
         )}
       </div>
+      {noneOnline && unconfirmedSummary && (
+        <p className="text-xs text-muted">{unconfirmedSummary}</p>
+      )}
       {searchOpen && (
         <label className="frost flex h-12 items-center gap-2 rounded-full px-4">
           <Search className="size-4 shrink-0 text-muted" aria-hidden />
@@ -692,13 +775,17 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
       {/* Rafraîchissement : fine barre animée, anciens résultats conservés (légèrement estompés) */}
       <div className={cx('shimmer-bar h-0.5 rounded-full transition-opacity duration-300', refreshing ? 'opacity-100' : 'opacity-0')} aria-hidden />
       <ul className={cx('space-y-2 transition-opacity duration-300', refreshing && 'opacity-60')} aria-label={t('results.list')} aria-busy={refreshing}>
-        {visible.map((g, i) => (
+        {visible.map((g, i) => {
+          const m = matches.get(g.id);
+          const failsFilter = Boolean(m && (!m.ratingOk || m.holesOk === false || m.openInSlot === false));
+          return (
           <Fragment key={g.id}>
           {i === firstUnconfirmed && unconfirmedCount > 0 && !noneOnline && (
-            <li className={cx(i > 0 && 'pt-4')}>
+            <li className={cx(i > 0 && 'pt-4', 'space-y-0.5')}>
               <h3 className={cx('font-semibold text-muted', compact ? 'text-xs uppercase tracking-wide' : 'text-[13px] uppercase tracking-wide')}>
                 {tp('s2.toConfirmTitle', unconfirmedCount)}
               </h3>
+              {unconfirmedSummary && <p className={cx('text-muted', compact ? 'text-[11px]' : 'text-xs')}>{unconfirmedSummary}</p>}
             </li>
           )}
           <ResultCard
@@ -708,10 +795,10 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
             }}
             style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}
             golf={g}
-            match={matches.get(g.id)}
+            match={m}
             travel={travel.get(g.id)}
             avail={avail ? (avail[g.id] ?? { status: 'unknown', source: null }) : undefined}
-            isPrimary={searching ? avail?.[g.id]?.status !== 'full' : confirmed(g)}
+            isPrimary={searching ? avail?.[g.id]?.status !== 'full' && !failsFilter : confirmed(g)}
             selected={g.id === selectedId || g.id === hoverId}
             compact={compact}
             onHover={(on) => setHoverId(on ? g.id : null)}
@@ -721,7 +808,8 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
             }}
           />
           </Fragment>
-        ))}
+          );
+        })}
       </ul>
       <footer className="space-y-1 pt-3 pb-2 text-center text-[11px] leading-snug text-muted">
         {all.length > 0 && <p>{t('footer.osm')}</p>}

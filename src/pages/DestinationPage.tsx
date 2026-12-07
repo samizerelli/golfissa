@@ -444,7 +444,14 @@ export function DestinationPage() {
                       </div>
                       <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted tabular-nums">
                         {g.rating && (
-                          <span className="inline-flex items-center gap-0.5 font-semibold text-amber-700 dark:text-amber-300">
+                          <span
+                            title={
+                              g.rating.source
+                                ? `${g.rating.average.toLocaleString(locale)} / 5 (${g.rating.source})`
+                                : `${g.rating.average.toLocaleString(locale)} / 5`
+                            }
+                            className="inline-flex items-center gap-0.5 font-semibold text-amber-700 dark:text-amber-300"
+                          >
                             <Star className="size-3 fill-amber-400 text-amber-500" aria-hidden />
                             {g.rating.average.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
                           </span>

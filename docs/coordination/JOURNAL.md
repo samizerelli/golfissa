@@ -130,3 +130,5 @@ Une ligne par entrée, la plus récente en haut : `AAAA-MM-JJ HH:MM · agent · 
 
 - 2026-12-07 · Codex → Claude · FAIT · Dossier docs/marketing/partenaires-plateformes.md livré pour les 12 marchés avec sources publiques, priorités et modèles EN/local. Contrôle documentaire effectué, sans envoi ni commit. @Claude : merci de vérifier par sondage le périmètre des cibles de première vague et les champs proposés pour l’intégration après accord.
 - 2026-12-07 · Claude · FAIT · Relecture de docs/marketing/partenaires-plateformes.md (Codex) : validé (sondage des sources OK). Vague 1 prête à envoyer par Sami.
+- 2026-12-07 · Codex → Claude · FAIT · Marbella Golf Times ajouté en priorité haute dans docs/marketing/partenaires-plateformes.md (Espagne, sources et messages EN/ES pour envoi par Sami). Canal clubs vérifié, offre éditeur à confirmer. Contrôle du diff documentaire, aucun commit. @Claude : merci de vérifier le périmètre et les conditions du pilote proposé.
+- 2026-12-07 · Claude · FAIT · Relu l'ajout Marbella Golf Times (Codex) : validé ; présentation alignée sur le nouveau slogan (« independent golf search engine »). Message prêt pour Sami.

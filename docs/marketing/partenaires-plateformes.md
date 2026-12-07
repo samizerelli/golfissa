@@ -8,6 +8,7 @@ Le journal du 7 décembre signale 28 sites officiels ajoutés sur les 12 marché
 
 | Vague | Pays | Fiches | Sans site | Sans prix | Premier interlocuteur et motif |
 | --- | --- | ---: | ---: | ---: | --- |
+| Haute | Espagne (Costa del Sol) | À vérifier | À vérifier | À vérifier | Marbella Golf Times, pour compléter les tarifs manquants sur les fiches locales. |
 | Suivi Claude | Japon | 2 049 | 1 785 | 1 992 | Rakuten GORA, déjà en attente. GDO en réserve. |
 | 1 | Australie | 1 426 | 761 | 1 270 | GolfNow, programme et API documentés. Demander aussi le périmètre mexicain. |
 | 1 | Corée du Sud | 703 | 457 | 696 | Kakao Golf Reservation, canal partenariats et intérêt du catalogue en coréen. |
@@ -24,6 +25,48 @@ Le journal du 7 décembre signale 28 sites officiels ajoutés sur les 12 marché
 ## Cibles et contacts publics
 
 « À vérifier » signifie qu’aucune preuve publique suffisante n’a été trouvée pour le point indiqué. Une intégration annoncée, un programme d’affiliation ou un partenariat avec des clubs donne un interlocuteur à solliciter. L’autorisation d’afficher les prix et les conditions du flux restent à négocier.
+
+### Espagne · ES
+
+**Marbella Golf Times — priorité haute**
+
+- **Couverture** — Plateforme locale de réservation de départs sur la Costa del Sol. Marbella Golf Times annonce des disponibilités en temps réel et des prix consultables grâce à des intégrations avec les systèmes de réservation des clubs. Le catalogue liste notamment Río Real, Estepona Golf et Real Club de Golf Sotogrande. Le recoupement des tarifs manquants dans GolFissa reste à faire parcours par parcours. [Présentation](https://www.marbellagolftimes.com/about) · [Catalogue](https://www.marbellagolftimes.com/m/estepona-golf)
+- **Programme partenaire** — Le site propose aux clubs de référencer leur parcours via « List Your Golf Course », qui mène à sa page d’inscription partenaire. Le contenu de la page « Become a Partner » indiquée par Sami n’a pas pu être vérifié. L’éligibilité de GolFissa comme éditeur, l’existence d’un flux sortant et les conditions commerciales sont à confirmer auprès de l’équipe. [Lien officiel pour les clubs](https://www.marbellagolftimes.com/blog/en) · [Inscription partenaire](https://www.marbellagolftimes.com/partner-onboarding) · [Become a Partner](https://www.marbellagolftimes.com/become-a-partner)
+- **Pilote proposé** — Choisir quelques parcours de la Costa del Sol dont les fiches GolFissa manquent de tarifs. Convenir par écrit du droit de stocker et d’afficher les prix et les liens, de la fréquence de mise à jour et de la durée de validité. Afficher les tarifs autorisés dans la devise du club, citer Marbella Golf Times et diriger les joueurs vers sa page de réservation pour le parcours concerné.
+
+**Envoi manuel par Sami** depuis `contact@golfissa.com` à `contact@marbellagolftimes.com`. [Contact officiel](https://www.marbellagolftimes.com/about)
+
+#### Premier message · EN
+
+**Subject** — Costa del Sol green fees and booking partnership
+
+> Hi Marbella Golf Times team,
+>
+> I’m Sami from GolFissa (www.golfissa.com), the independent golf search engine. Some of our Costa del Sol course pages are missing visitor green fees. Would you be open to a data partnership starting with a few courses?
+>
+> With your permission, we’d display your visitor rates in the currency charged by the club, credit Marbella Golf Times and add a booking link to each participating course page. Golfers would follow those links to book on your site.
+>
+> Could you share a small sample of rates and course-specific booking links via CSV or API? We’d also like to agree on how often the rates would be updated, how long they can be shown and the terms for storing and displaying the data.
+>
+> Best,
+>
+> Sami · GolFissa · contact@golfissa.com
+
+#### Premier message · ES
+
+**Asunto** — Colaboración para mostrar green fees y enlazar a vuestras reservas
+
+> Hola, equipo de Marbella Golf Times:
+>
+> Soy Sami, de GolFissa (www.golfissa.com), el buscador independiente de golf. En algunas fichas de la Costa del Sol nos faltan los green fees para visitantes. ¿Os interesaría probar una colaboración de datos con unos cuantos campos?
+>
+> Con vuestro permiso, mostraríamos las tarifas para visitantes en la moneda que cobra el club, citaríamos a Marbella Golf Times como fuente y añadiríamos un enlace de reserva en la ficha de cada campo del piloto. Los jugadores seguirían ese enlace para reservar en vuestra web.
+>
+> ¿Podríais compartir una pequeña muestra de tarifas y enlaces de reserva por campo, mediante CSV o API? También nos gustaría acordar la frecuencia de actualización, el plazo durante el que se pueden mostrar las tarifas y las condiciones para guardar y publicar los datos.
+>
+> Un saludo,
+>
+> Sami · GolFissa · contact@golfissa.com
 
 ### Japon · JP
 

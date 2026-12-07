@@ -6,7 +6,13 @@ process.env.AUTH_SECRET ??= 'secret-de-test-uniquement-0123456789';
 
 const { createApp } = await import('../app.ts');
 const { db } = await import('../db/index.ts');
-const { assertNoPiiInSnapshot } = await import('../services/marketingSnapshot.ts');
+const {
+  assertNoPiiInSnapshot,
+  zonesForCourse,
+  zonesForDestinationPath,
+  zonesForSearchEvent,
+  zonesForVisitorLocation,
+} = await import('../services/marketingSnapshot.ts');
 
 let root = '';
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
@@ -211,4 +217,120 @@ test('marketing-snapshot : agrégats exacts (pays, installations, recherches, cl
   // Le garde-fou détecte bien une clé ou valeur PII
   assert.throws(() => assertNoPiiInSnapshot({ nested: { userEmail: 'test@example.com' } }), /forbidden key/);
   assert.throws(() => assertNoPiiInSnapshot({ label: 'contact@example.com' }), /email-like/);
+});
+
+test('marketing-snapshot : regroupement emboîté par zone (Marbella ⊂ Costa del Sol ⊂ Espagne ⊂ Monde)', async () => {
+  process.env.MARKETING_READ_TOKEN = VALID_TOKEN;
+
+  // Vérification des règles de classification pures
+  assert.deepEqual(zonesForCourse('ES', 36.51, -4.88), ['marbella', 'costa-del-sol', 'espagne', 'monde']);
+  assert.deepEqual(zonesForCourse('ES', 36.28, -5.33), ['costa-del-sol', 'espagne', 'monde']); // Valderrama / Sotogrande (> 35 km)
+  assert.deepEqual(zonesForCourse('ES', 40.42, -3.7), ['espagne', 'monde']); // Madrid
+  assert.deepEqual(zonesForCourse('DE', 48.13, 11.58), ['monde']);
+
+  assert.deepEqual(zonesForVisitorLocation('ES', 'Benahavís'), ['marbella', 'costa-del-sol', 'espagne', 'monde']);
+  assert.deepEqual(zonesForVisitorLocation('ES', 'Málaga'), ['costa-del-sol', 'espagne', 'monde']);
+  assert.deepEqual(zonesForVisitorLocation('ES', 'Madrid'), ['espagne', 'monde']);
+  assert.deepEqual(zonesForVisitorLocation('DE', 'Munich'), ['monde']);
+
+  assert.deepEqual(zonesForSearchEvent('Marbella', 'DE', 'Munich'), ['marbella', 'costa-del-sol', 'espagne', 'monde']);
+  assert.deepEqual(zonesForSearchEvent('Sotogrande', 'GB', 'London'), ['costa-del-sol', 'espagne', 'monde']);
+  assert.deepEqual(zonesForSearchEvent('Mallorca', 'DE', 'Berlin'), ['espagne', 'monde']);
+  assert.deepEqual(zonesForSearchEvent('Ma position', 'ES', 'Málaga'), ['costa-del-sol', 'espagne', 'monde']);
+  assert.deepEqual(zonesForSearchEvent('Algarve', 'ES', 'Marbella'), ['monde']);
+
+  assert.deepEqual(zonesForDestinationPath('/en/golfs/marbella'), ['marbella', 'costa-del-sol', 'espagne', 'monde']);
+  assert.deepEqual(zonesForDestinationPath('/de/golfs/majorque'), ['espagne', 'monde']);
+  assert.deepEqual(zonesForDestinationPath('/golfs/algarve'), ['monde']);
+  assert.deepEqual(zonesForDestinationPath('/'), []);
+
+  // Ajoute un golf Costa del Sol hors Marbella (Sotogrande) et un golf Madrid (Espagne hors Costa del Sol)
+  await db.run(
+    `INSERT INTO world_golfs (id, name, lat, lon, country, website, booking_url, prices) VALUES
+     ('osm-w2001', 'Sotogrande Test Golf', 36.28, -5.33, 'ES', 'https://sotogrande.es', NULL, '[{"category":"green_fee_18","amount":120,"currency":"EUR"}]'),
+     ('osm-w2002', 'Madrid Test Golf', 40.42, -3.70, 'ES', 'https://madridgolf.es', NULL, '[]')`,
+  );
+  await db.run(
+    `INSERT INTO analytics_installs (install_id, platform, country, city) VALUES
+     ('inst-malaga-web-3', 'web', 'ES', 'Málaga'),
+     ('inst-madrid-ios-4', 'ios', 'ES', 'Madrid')`,
+  );
+  await db.run(
+    `INSERT INTO analytics_events (event_type, install_id, session_id, platform, path, country, city, golf_id, golf_name, search_label) VALUES
+     ('page_view', 'inst-real-and-2', 'sess-real-2', 'android', '/en/golfs/marbella', 'DE', 'Munich', NULL, NULL, NULL),
+     ('page_view', 'inst-real-and-2', 'sess-real-2', 'android', '/de/golfs/majorque', 'DE', 'Munich', NULL, NULL, NULL),
+     ('search', 'inst-malaga-web-3', 'sess-malaga-3', 'web', '/', 'ES', 'Málaga', NULL, NULL, 'Sotogrande'),
+     ('golf_view', 'inst-malaga-web-3', 'sess-malaga-3', 'web', '/golf/osm-w2001', 'ES', 'Málaga', 'osm-w2001', 'Sotogrande Test Golf', NULL),
+     ('golf_view', 'inst-madrid-ios-4', 'sess-madrid-4', 'ios', '/golf/osm-w2002', 'ES', 'Madrid', 'osm-w2002', 'Madrid Test Golf', NULL)`,
+  );
+  await db.run(
+    `INSERT INTO booking_events (id, user_id, session_id, platform, golf_id, golf_name, channel, status) VALUES
+     ('bk-soto-1', 'u-mkt-1', 'sess-malaga-3', 'web', 'osm-w2001', 'Sotogrande Test Golf', 'club_online', 'attempted')`,
+  );
+  await db.run(
+    `INSERT INTO user_favorites (user_id, golf_id, name, lat, lon, is_demo, added_at, removed_at) VALUES
+     ('u-mkt-1', 'osm-w2001', 'Sotogrande Test Golf', 36.28, -5.33, false, now(), NULL)`,
+  );
+
+  const res = await fetch(`${root}/api/admin/marketing-snapshot?days=30`, {
+    headers: { Authorization: `Bearer ${VALID_TOKEN}` },
+  });
+  assert.equal(res.status, 200);
+  const rawText = await res.text();
+  const data = JSON.parse(rawText) as {
+    byZone: {
+      id: string;
+      label: string;
+      golfs: { totalGolfs: number; withPrice: number; verifiedByClub: number };
+      installs: { total: number; ios: number; android: number; web: number; inWindow: number };
+      activity: { searches: number; destinationPageViews: number; golfViews: number; bookingClicks: number };
+      bookings: { attempts: number; confirmed: number };
+      favorites: { totalActive: number; uniqueGolfs: number };
+    }[];
+  };
+
+  assertNoPiiInSnapshot(data);
+  assert.deepEqual(
+    data.byZone.map((z) => z.id),
+    ['marbella', 'costa-del-sol', 'espagne', 'monde'],
+  );
+
+  const byId = Object.fromEntries(data.byZone.map((z) => [z.id, z]));
+  // Golfs cumulés : Marbella (1) ⊂ Costa del Sol (2) ⊂ Espagne (3) ⊂ Monde (4)
+  assert.equal(byId['marbella'].golfs.totalGolfs, 1);
+  assert.equal(byId['marbella'].golfs.verifiedByClub, 1);
+  assert.equal(byId['costa-del-sol'].golfs.totalGolfs, 2);
+  assert.equal(byId['costa-del-sol'].golfs.withPrice, 2);
+  assert.equal(byId['espagne'].golfs.totalGolfs, 3);
+  assert.equal(byId['monde'].golfs.totalGolfs, 4);
+
+  // Installations par localisation visiteur (propriétaire CH toujours exclu)
+  assert.equal(byId['marbella'].installs.total, 1); // inst-real-ios-1 (Marbella)
+  assert.equal(byId['costa-del-sol'].installs.total, 2); // + inst-malaga-web-3 (Málaga)
+  assert.equal(byId['espagne'].installs.total, 3); // + inst-madrid-ios-4 (Madrid)
+  assert.equal(byId['monde'].installs.total, 4); // + inst-real-and-2 (Munich)
+
+  // Demande ciblée (y compris voyageur allemand cherchant Marbella) + clics par parcours
+  assert.equal(byId['marbella'].activity.searches, 1); // recherche "Marbella" depuis Munich
+  assert.equal(byId['marbella'].activity.destinationPageViews, 1); // /en/golfs/marbella
+  assert.equal(byId['marbella'].activity.golfViews, 1);
+  assert.equal(byId['costa-del-sol'].activity.searches, 2); // + "Sotogrande"
+  assert.equal(byId['costa-del-sol'].activity.golfViews, 2); // + osm-w2001
+  assert.equal(byId['espagne'].activity.destinationPageViews, 2); // + /de/golfs/majorque
+  assert.equal(byId['espagne'].activity.golfViews, 3); // + osm-w2002
+  assert.equal(byId['monde'].activity.searches, 3); // + "12 Rue Privee Secret 75001" (jamais divulgué)
+
+  // Réservations & favoris par zone
+  assert.deepEqual(byId['marbella'].bookings, { attempts: 2, confirmed: 1 });
+  assert.deepEqual(byId['costa-del-sol'].bookings, { attempts: 3, confirmed: 1 });
+  assert.deepEqual(byId['monde'].bookings, { attempts: 3, confirmed: 1 });
+  assert.deepEqual(byId['marbella'].favorites, { totalActive: 2, uniqueGolfs: 1 });
+  assert.deepEqual(byId['costa-del-sol'].favorites, { totalActive: 3, uniqueGolfs: 2 });
+
+  // Aucune donnée personnelle ni chaîne privée de recherche n'a fuité
+  assert.ok(!rawText.includes('12 Rue Privee Secret'));
+  assert.ok(!rawText.includes('inst-malaga-web-3'));
+  assert.ok(!rawText.includes('inst-madrid-ios-4'));
+  assert.ok(!rawText.includes('sess-malaga-3'));
+  assert.ok(!rawText.includes('sess-madrid-4'));
 });

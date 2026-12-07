@@ -23,3 +23,13 @@ Règles : robots.txt respecté, User-Agent `GolFissa/1.0`, aucune donnée invent
 - Relecture marketing quotidienne (18h) : `docs/marketing/AVIS-CLAUDE.md`.
 - Japon : attendre la réponse de Rakuten (partenariat), ne rien collecter sans accord.
 - Chine : pas de partenariat sans accord de Sami ; seulement les sites officiels publics.
+
+## Mise à jour du 07/12/2026 (soir) : Antigravity devient directeur adjoint
+Sami confie la direction à Antigravity pendant que ses crédits Claude sont épuisés. Points ouverts :
+1. **MARKETING_READ_TOKEN** : la clé est dans `~/.claude/golfissa-private/marketing-token` (600). Sami doit la coller dans Netlify (Environment variables), puis redéployer. Ensuite, lancer `npm run marketing:snapshot`, vérifier l'absence de données personnelles et prévenir Codex.
+2. **Google Play** : compte vérifié (identité, Android, téléphone ; profil de paiement AE). À faire : premier AAB signé, test fermé de 12 testeurs pendant 14 jours (plan des testeurs demandé à Codex), puis production.
+3. **Partenaires** : `docs/marketing/envois-partenaires.md` (17 plateformes, messages « aucune contrepartie, aucune commission »). Sami envoie lui-même depuis contact@golfissa.com. Intégrer les prix seulement après un accord écrit (stockage, affichage, liens).
+4. **Logo** : Sami n'a pas encore choisi parmi les propositions 2 à 15.
+5. **iOS** : build 81 seulement après l'approbation de la 1.0.5 par Apple, puis fiches App Store DE/NL.
+6. **Tâches planifiées** : indexation Search Console (9 h, 28 URL restantes) et relecture marketing (18 h). Elles tournent dans Claude et s'arrêtent si les crédits manquent : Antigravity relit `docs/marketing/` à la place.
+Règles inchangées : AGENTS.md (identifiants Apple, paiements, aucune donnée inventée, brouillons d'e-mail seulement, commits ciblés, le propriétaire arbitre).

@@ -48,7 +48,8 @@ test('index.html has descriptive default title, preserves invitation og:title, a
   assert.match(INDEX_HTML, /property="og:title"\s+content="GolFissa — on se fait un golf \?"/);
 });
 
-test('all 38 destinations have localized names and summaries across all 9 SEO languages', () => {
+test('all 38 destinations have localized names and summaries across all 12 SEO languages', () => {
+  assert.equal(SEO_LOCALES.length, 12);
   assert.ok(SEO_DESTINATIONS.length >= 35);
   for (const d of SEO_DESTINATIONS) {
     assert.ok(DESTINATION_NAMES[d.slug], `missing DESTINATION_NAMES entry for ${d.slug}`);
@@ -60,7 +61,7 @@ test('all 38 destinations have localized names and summaries across all 9 SEO la
   }
 });
 
-test('netlify.toml declares single-hop http redirect, /fr -> / 301, and all 8 prefixed language routes', () => {
+test('netlify.toml declares single-hop http redirect, /fr -> / 301, and all 11 prefixed language routes', () => {
   const httpRuleIdx = NETLIFY_TOML.indexOf('from = "http://golfissa.com/*"');
   const assetsRuleIdx = NETLIFY_TOML.indexOf('from = "/assets/*"');
   assert.ok(httpRuleIdx >= 0, 'http://golfissa.com/* redirect missing');
@@ -74,7 +75,7 @@ test('netlify.toml declares single-hop http redirect, /fr -> / 301, and all 8 pr
   }
 });
 
-test('og-meta config covers all 9 languages and static FR routes', () => {
+test('og-meta config covers all 12 languages and static FR routes', () => {
   const paths = Array.isArray(ogMetaConfig.path) ? ogMetaConfig.path : [ogMetaConfig.path];
   for (const p of ['/', '/aide', '/conditions', '/confidentialite', '/mentions-legales', '/golfs', '/golfs/*', '/golf/*']) {
     assert.ok(paths.includes(p), `config.path should include ${p}`);
@@ -86,7 +87,7 @@ test('og-meta config covers all 9 languages and static FR routes', () => {
   }
 });
 
-test('og-meta serves all 9 language home pages with translated <html lang>, canonical, 10 hreflangs, and WebSite JSON-LD', async () => {
+test('og-meta serves all 12 language home pages with translated <html lang>, canonical, 13 hreflangs, and WebSite JSON-LD', async () => {
   for (const loc of SEO_LOCALES) {
     const reqPath = loc === 'fr' ? '/?holes=18&players=2' : `/${loc}/`;
     const res = await ogMeta(new Request(`https://www.golfissa.com${reqPath}`), mockContext(loc === 'fr' ? 200 : 404));
@@ -143,7 +144,16 @@ test('og-meta serves localized /golfs and /golfs/:slug across languages and retu
   assert.ok(jaHtml.includes('"@type":"CollectionPage"'));
   assertHasAllHreflangs(jaHtml, '/golfs/marbella');
 
-  for (const badPath of ['/golfs/destination-inexistante', '/en/golfs/unknown-place', '/de/golfs/marbella/extra', '/ja/golfs/%E0%A4%A']) {
+  const svDest = await ogMeta(new Request('https://www.golfissa.com/sv/golfs/iles-canaries'), mockContext());
+  assert.ok(svDest);
+  assert.equal(svDest.status, 200);
+  const svHtml = await svDest.text();
+  assert.ok(svHtml.includes('<html lang="sv">'));
+  assert.ok(svHtml.includes('Kanarieöarna (Teneriffa &amp; Gran Canaria)'));
+  assert.ok(svHtml.includes('<link rel="canonical" href="https://www.golfissa.com/sv/golfs/iles-canaries" />'));
+  assertHasAllHreflangs(svHtml, '/golfs/iles-canaries');
+
+  for (const badPath of ['/golfs/destination-inexistante', '/en/golfs/unknown-place', '/de/golfs/marbella/extra', '/sv/golfs/unknown-place', '/ja/golfs/%E0%A4%A']) {
     const res = await ogMeta(new Request(`https://www.golfissa.com${badPath}`), mockContext());
     assert.ok(res);
     assert.equal(res.status, 404, badPath);
@@ -242,6 +252,31 @@ test('og-meta handles localized /golf/:id API 404 (GET & HEAD), 200 with club cu
     assert.ok(koHtml.includes('"@type":"GolfCourse"'));
     assert.ok(koHtml.includes('"inLanguage":"ko"'));
     assertHasAllHreflangs(koHtml, '/golf/curated-cabopino');
+
+    // 5. Langues scandinaves (sv, da, nb) sur fiche golf : devise du club préservée, canonique & 13 hreflang
+    const svRes = await ogMeta(new Request('https://www.golfissa.com/sv/golf/curated-cabopino'), mockContext());
+    assert.ok(svRes);
+    assert.equal(svRes.status, 200);
+    const svGolfHtml = await svRes.text();
+    assert.ok(svGolfHtml.includes('<html lang="sv">'));
+    assert.ok(svGolfHtml.includes('Cabopino Golf Marbella — Greenfees &amp; direktbokning | GolFissa'));
+    assert.ok(svGolfHtml.includes('Greenfee från 60 EUR'));
+    assertHasAllHreflangs(svGolfHtml, '/golf/curated-cabopino');
+
+    const daRes = await ogMeta(new Request('https://www.golfissa.com/da/golf/curated-cabopino'), mockContext());
+    assert.ok(daRes);
+    assert.equal(daRes.status, 200);
+    const daGolfHtml = await daRes.text();
+    assert.ok(daGolfHtml.includes('<html lang="da">'));
+    assert.ok(daGolfHtml.includes('Greenfee fra 60 EUR'));
+
+    const nbRes = await ogMeta(new Request('https://www.golfissa.com/nb/golf/curated-cabopino'), mockContext());
+    assert.ok(nbRes);
+    assert.equal(nbRes.status, 200);
+    const nbGolfHtml = await nbRes.text();
+    assert.ok(nbGolfHtml.includes('<html lang="nb">'));
+    assert.ok(nbGolfHtml.includes('Cabopino Golf Marbella — Greenfees &amp; direkte bestilling | GolFissa'));
+    assert.ok(nbGolfHtml.includes('Greenfee fra 60 EUR'));
   } finally {
     globalThis.fetch = origFetch;
   }

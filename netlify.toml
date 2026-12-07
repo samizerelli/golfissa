@@ -114,7 +114,7 @@
   to = "/index.html"
   status = 200
 
-# Versions SEO multilingues (en, es, pt, de, nl, zh, ja, ko) : accueil, /golfs, destinations et fiches golf
+# Versions SEO multilingues (en, es, pt, de, nl, zh, ja, ko, sv, da, nb) : accueil, /golfs, destinations et fiches golf
 [[redirects]]
   from = "/en"
   to = "/index.html"
@@ -248,6 +248,57 @@
   status = 200
 [[redirects]]
   from = "/ko/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/sv"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/sv/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/sv/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/sv/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/da"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/da/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/da/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/da/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/nb"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/nb/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/nb/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/nb/golf/*"
   to = "/index.html"
   status = 200
 

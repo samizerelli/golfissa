@@ -1,5 +1,5 @@
 /**
- * Configuration et gabarits SEO multilingues (9 langues) partagés entre :
+ * Configuration et gabarits SEO multilingues (12 langues) partagés entre :
  * - l'Edge Function Netlify (`netlify/edge-functions/og-meta.ts`),
  * - le générateur d'index de sitemaps (`server/routes/seo.ts`),
  * - l'application React (`src/lib/seo.ts`, `MapLayout`, `DestinationPage`, `GolfPage`).
@@ -8,14 +8,14 @@
  * les tarifs restent toujours exprimés dans la devise du club.
  */
 
-export const SEO_LOCALES = ['fr', 'en', 'es', 'pt', 'de', 'nl', 'zh', 'ja', 'ko'] as const;
+export const SEO_LOCALES = ['fr', 'en', 'es', 'pt', 'de', 'nl', 'zh', 'ja', 'ko', 'sv', 'da', 'nb'] as const;
 export type SeoLocale = (typeof SEO_LOCALES)[number];
 
 /** Langues servies avec un préfixe dans l'URL (le français reste sans préfixe). */
-export const SEO_PREFIX_LOCALES = ['en', 'es', 'pt', 'de', 'nl', 'zh', 'ja', 'ko'] as const;
+export const SEO_PREFIX_LOCALES = ['en', 'es', 'pt', 'de', 'nl', 'zh', 'ja', 'ko', 'sv', 'da', 'nb'] as const;
 export type SeoPrefixLocale = (typeof SEO_PREFIX_LOCALES)[number];
 
-export type ExtraSeoLocale = 'pt' | 'de' | 'nl' | 'zh' | 'ja' | 'ko';
+export type ExtraSeoLocale = 'pt' | 'de' | 'nl' | 'zh' | 'ja' | 'ko' | 'sv' | 'da' | 'nb';
 
 /** Langue internationale par défaut pour `<link rel="alternate" hreflang="x-default">`. */
 export const X_DEFAULT_LOCALE: SeoLocale = 'en';
@@ -33,6 +33,9 @@ export const OG_LOCALE_MAP: Record<SeoLocale, string> = {
   zh: 'zh_CN',
   ja: 'ja_JP',
   ko: 'ko_KR',
+  sv: 'sv_SE',
+  da: 'da_DK',
+  nb: 'nb_NO',
 };
 
 export function isSeoLocale(v: string): v is SeoLocale {
@@ -58,7 +61,7 @@ export function parseLocalizedPath(pathname: string): { locale: SeoLocale; baseP
   return { locale: 'fr', basePath: clean, hasPrefix: false };
 }
 
-/** Construit les 10 liens `hreflang` réciproques (9 langues + `x-default`). */
+/** Construit les 13 liens `hreflang` réciproques (12 langues + `x-default`). */
 export function buildHreflangs(origin: string, basePath: string): { hreflang: string; href: string }[] {
   const baseOrigin = origin.replace(/\/+$/, '');
   const list: { hreflang: string; href: string }[] = SEO_LOCALES.map((loc) => ({
@@ -72,7 +75,7 @@ export function buildHreflangs(origin: string, basePath: string): { hreflang: st
   return list;
 }
 
-/** Noms localisés des 38 destinations phares pour les 6 langues supplémentaires (FR/EN/ES proviennent de `shared/destinations.ts`). */
+/** Noms localisés des 38 destinations phares pour les 9 langues supplémentaires (FR/EN/ES proviennent de `shared/destinations.ts`). */
 export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> = {
   marbella: {
     pt: 'Marbella e Costa del Sol',
@@ -81,6 +84,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '马贝拉和太阳海岸',
     ja: 'マルベージャ＆コスタ・デル・ソル',
     ko: '마르베야 & 코스타 델 솔',
+    sv: 'Marbella & Costa del Sol',
+    da: 'Marbella & Costa del Sol',
+    nb: 'Marbella & Costa del Sol',
   },
   algarve: {
     pt: 'Algarve (Vilamoura e Faro)',
@@ -89,6 +95,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '阿尔加维（维拉摩拉和法鲁）',
     ja: 'アルガルヴェ（ヴィラモウラ＆ファロ）',
     ko: '알가르브 (빌라모라 & 파루)',
+    sv: 'Algarve (Vilamoura & Faro)',
+    da: 'Algarve (Vilamoura & Faro)',
+    nb: 'Algarve (Vilamoura & Faro)',
   },
   majorque: {
     pt: 'Maiorca (Palma)',
@@ -97,6 +106,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '马略卡岛（帕尔马）',
     ja: 'マヨルカ島（パルマ）',
     ko: '마요르카 (팔마)',
+    sv: 'Mallorca (Palma)',
+    da: 'Mallorca (Palma)',
+    nb: 'Mallorca (Palma)',
   },
   'costa-blanca': {
     pt: 'Costa Blanca (Alicante e Múrcia)',
@@ -105,6 +117,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '白色海岸（阿利坎特和穆尔西亚）',
     ja: 'コスタ・ブランカ（アリカンテ＆ムルシア）',
     ko: '코스타 블랑카 (알리칸테 & 무르시아)',
+    sv: 'Costa Blanca (Alicante & Murcia)',
+    da: 'Costa Blanca (Alicante & Murcia)',
+    nb: 'Costa Blanca (Alicante & Murcia)',
   },
   'iles-canaries': {
     pt: 'Ilhas Canárias (Tenerife e Gran Canaria)',
@@ -113,6 +128,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '加那利群岛（特内里费和大加那利）',
     ja: 'カナリア諸島（テネリフェ＆グラン・カナリア）',
     ko: '카나리아 제도 (테네리페 & 그란카나리아)',
+    sv: 'Kanarieöarna (Teneriffa & Gran Canaria)',
+    da: 'De Kanariske Øer (Tenerife & Gran Canaria)',
+    nb: 'Kanariøyene (Tenerife & Gran Canaria)',
   },
   geneve: {
     pt: 'Genebra, Lago Léman e Annecy',
@@ -121,6 +139,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '日内瓦、莱芒湖和安纳西',
     ja: 'ジュネーブ・レマン湖＆アヌシー',
     ko: '제네바·레만호 & 안시',
+    sv: 'Genève, Genèvesjön & Annecy',
+    da: 'Genève, Genèvesøen & Annecy',
+    nb: 'Genève, Genèvesjøen & Annecy',
   },
   paris: {
     pt: 'Paris e Île-de-France',
@@ -129,6 +150,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '巴黎和法兰西岛',
     ja: 'パリ＆イル・ド・フランス',
     ko: '파리 & 일드프랑스',
+    sv: 'Paris & Île-de-France',
+    da: 'Paris & Île-de-France',
+    nb: 'Paris & Île-de-France',
   },
   londres: {
     pt: 'Londres e Surrey',
@@ -137,6 +161,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '伦敦和萨里',
     ja: 'ロンドン＆サリー',
     ko: '런던 & 서리',
+    sv: 'London & Surrey',
+    da: 'London & Surrey',
+    nb: 'London & Surrey',
   },
   ecosse: {
     pt: 'Escócia (Edimburgo e St Andrews)',
@@ -145,6 +172,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '苏格兰（爱丁堡和圣安德鲁斯）',
     ja: 'スコットランド（エディンバラ＆セント・アンドリュース）',
     ko: '스코틀랜드 (에든버러 & 세인트앤드루스)',
+    sv: 'Skottland (Edinburgh & St Andrews)',
+    da: 'Skotland (Edinburgh & St Andrews)',
+    nb: 'Skottland (Edinburgh & St Andrews)',
   },
   irlande: {
     pt: 'Irlanda',
@@ -153,6 +183,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '爱尔兰',
     ja: 'アイルランド',
     ko: '아일랜드',
+    sv: 'Irland',
+    da: 'Irland',
+    nb: 'Irland',
   },
   lisbonne: {
     pt: 'Lisboa, Cascais e Óbidos',
@@ -161,6 +194,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '里斯本、卡斯凯什和奥比都斯',
     ja: 'リスボン・カスカイス＆オビドス',
     ko: '리스본·카스카이스 & 오비두스',
+    sv: 'Lissabon, Cascais & Óbidos',
+    da: 'Lissabon, Cascais & Óbidos',
+    nb: 'Lissabon, Cascais & Óbidos',
   },
   italie: {
     pt: 'Itália',
@@ -169,6 +205,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '意大利',
     ja: 'イタリア',
     ko: '이탈리아',
+    sv: 'Italien',
+    da: 'Italien',
+    nb: 'Italia',
   },
   rome: {
     pt: 'Roma e Lácio',
@@ -177,6 +216,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '罗马和拉齐奥',
     ja: 'ローマ＆ラツィオ',
     ko: '로마 & 라치오',
+    sv: 'Rom & Lazio',
+    da: 'Rom & Lazio',
+    nb: 'Roma & Lazio',
   },
   gand: {
     pt: 'Gante, Flandres e Bruxelas',
@@ -185,6 +227,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '根特、佛兰德斯和布鲁塞尔',
     ja: 'ヘント・フランダース＆ブリュッセル',
     ko: '헨트·플랑드르 & 브뤼셀',
+    sv: 'Gent, Flandern & Bryssel',
+    da: 'Gent, Flandern & Bruxelles',
+    nb: 'Gent, Flandern & Brussel',
   },
   'pays-bas': {
     pt: 'Países Baixos',
@@ -193,6 +238,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '荷兰',
     ja: 'オランダ',
     ko: '네덜란드',
+    sv: 'Nederländerna',
+    da: 'Holland',
+    nb: 'Nederland',
   },
   autriche: {
     pt: 'Áustria',
@@ -201,6 +249,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '奥地利',
     ja: 'オーストリア',
     ko: '오스트리아',
+    sv: 'Österrike',
+    da: 'Østrig',
+    nb: 'Østerrike',
   },
   danemark: {
     pt: 'Dinamarca',
@@ -209,6 +260,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '丹麦',
     ja: 'デンマーク',
     ko: '덴마크',
+    sv: 'Danmark',
+    da: 'Danmark',
+    nb: 'Danmark',
   },
   suede: {
     pt: 'Suécia',
@@ -217,6 +271,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '瑞典',
     ja: 'スウェーデン',
     ko: '스웨덴',
+    sv: 'Sverige',
+    da: 'Sverige',
+    nb: 'Sverige',
   },
   norvege: {
     pt: 'Noruega',
@@ -225,6 +282,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '挪威',
     ja: 'ノルウェー',
     ko: '노르웨이',
+    sv: 'Norge',
+    da: 'Norge',
+    nb: 'Norge',
   },
   finlande: {
     pt: 'Finlândia',
@@ -233,6 +293,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '芬兰',
     ja: 'フィンランド',
     ko: '핀란드',
+    sv: 'Finland',
+    da: 'Finland',
+    nb: 'Finland',
   },
   belek: {
     pt: 'Belek (Antália, Turquia)',
@@ -241,6 +304,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '贝莱克（土耳其安塔利亚）',
     ja: 'ベレク（トルコ・アンタルヤ）',
     ko: '벨렉 (튀르키예 안탈리아)',
+    sv: 'Belek (Antalya, Turkiet)',
+    da: 'Belek (Antalya, Tyrkiet)',
+    nb: 'Belek (Antalya, Tyrkia)',
   },
   maroc: {
     pt: 'Marraquexe e Marrocos',
@@ -249,6 +315,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '马拉喀什和摩洛哥',
     ja: 'マラケシュ＆モロッコ',
     ko: '마라케시 & 모로코',
+    sv: 'Marrakech & Marocko',
+    da: 'Marrakech & Marokko',
+    nb: 'Marrakech & Marokko',
   },
   dubai: {
     pt: 'Dubai e Sharjah',
@@ -257,6 +326,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '迪拜和沙迦',
     ja: 'ドバイ＆シャルジャ',
     ko: '두바이 & 샤르자',
+    sv: 'Dubai & Sharjah',
+    da: 'Dubai & Sharjah',
+    nb: 'Dubai & Sharjah',
   },
   'abu-dhabi': {
     pt: 'Abu Dhabi',
@@ -265,6 +337,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '阿布扎比',
     ja: 'アブダビ',
     ko: '아부다비',
+    sv: 'Abu Dhabi',
+    da: 'Abu Dhabi',
+    nb: 'Abu Dhabi',
   },
   'ile-maurice': {
     pt: 'Ilhas Maurícias',
@@ -273,6 +348,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '毛里求斯',
     ja: 'モーリシャス',
     ko: '모리셔스',
+    sv: 'Mauritius',
+    da: 'Mauritius',
+    nb: 'Mauritius',
   },
   miami: {
     pt: 'Miami e Sul da Flórida',
@@ -281,6 +359,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '迈阿密和南佛罗里达',
     ja: 'マイアミ＆南フロリダ',
     ko: '마이애미 & 남부 플로리다',
+    sv: 'Miami & södra Florida',
+    da: 'Miami & Sydflorida',
+    nb: 'Miami & Sør-Florida',
   },
   orlando: {
     pt: 'Orlando (Flórida)',
@@ -289,6 +370,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '奥兰多（佛罗里达）',
     ja: 'オーランド（フロリダ）',
     ko: '올랜도 (플로리다)',
+    sv: 'Orlando (Florida)',
+    da: 'Orlando (Florida)',
+    nb: 'Orlando (Florida)',
   },
   scottsdale: {
     pt: 'Scottsdale e Phoenix (Arizona)',
@@ -297,6 +381,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '斯科茨代尔和菲尼克斯（亚利桑那）',
     ja: 'スコッツデール＆フェニックス（アリゾナ）',
     ko: '스코츠데일 & 피닉스 (애리조나)',
+    sv: 'Scottsdale & Phoenix (Arizona)',
+    da: 'Scottsdale & Phoenix (Arizona)',
+    nb: 'Scottsdale & Phoenix (Arizona)',
   },
   'los-angeles': {
     pt: 'Los Angeles e Sul da Califórnia',
@@ -305,6 +392,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '洛杉矶和南加州',
     ja: 'ロサンゼルス＆南カリフォルニア',
     ko: '로스앤젤레스 & 남부 캘리포니아',
+    sv: 'Los Angeles & södra Kalifornien',
+    da: 'Los Angeles & Sydcalifornien',
+    nb: 'Los Angeles & Sør-California',
   },
   'las-vegas': {
     pt: 'Las Vegas (Nevada)',
@@ -313,6 +403,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '拉斯维加斯（内华达）',
     ja: 'ラスベガス（ネバダ）',
     ko: '라스베이거스 (네바다)',
+    sv: 'Las Vegas (Nevada)',
+    da: 'Las Vegas (Nevada)',
+    nb: 'Las Vegas (Nevada)',
   },
   'myrtle-beach': {
     pt: 'Myrtle Beach (Carolina do Sul)',
@@ -321,6 +414,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '默特尔比奇（南卡罗来纳）',
     ja: 'マートルビーチ（サウスカロライナ）',
     ko: '머틀 비치 (사우스캐롤라이나)',
+    sv: 'Myrtle Beach (South Carolina)',
+    da: 'Myrtle Beach (South Carolina)',
+    nb: 'Myrtle Beach (South Carolina)',
   },
   'new-york': {
     pt: 'Nova Iorque e Tri-State',
@@ -329,6 +425,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '纽约和三州地区',
     ja: 'ニューヨーク＆トライステート',
     ko: '뉴욕 & 트라이스테이트',
+    sv: 'New York & Tri-State',
+    da: 'New York & Tri-State',
+    nb: 'New York & Tri-State',
   },
   toronto: {
     pt: 'Toronto e Ontário (Canadá)',
@@ -337,6 +436,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '多伦多和安大略（加拿大）',
     ja: 'トロント＆オンタリオ（カナダ）',
     ko: '토론토 & 온타리오 (캐나다)',
+    sv: 'Toronto & Ontario (Kanada)',
+    da: 'Toronto & Ontario (Canada)',
+    nb: 'Toronto & Ontario (Canada)',
   },
   sydney: {
     pt: 'Sydney (Austrália)',
@@ -345,6 +447,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '悉尼（澳大利亚）',
     ja: 'シドニー（オーストラリア）',
     ko: '시드니 (호주)',
+    sv: 'Sydney (Australien)',
+    da: 'Sydney (Australien)',
+    nb: 'Sydney (Australia)',
   },
   tokyo: {
     pt: 'Tóquio e Kanto (Japão)',
@@ -353,6 +458,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '东京和关东（日本）',
     ja: '東京・関東（日本）',
     ko: '도쿄 & 간토 (일본)',
+    sv: 'Tokyo & Kanto (Japan)',
+    da: 'Tokyo & Kanto (Japan)',
+    nb: 'Tokyo & Kanto (Japan)',
   },
   bangkok: {
     pt: 'Banguecoque (Tailândia)',
@@ -361,6 +469,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '曼谷（泰国）',
     ja: 'バンコク（タイ）',
     ko: '방콕 (태국)',
+    sv: 'Bangkok (Thailand)',
+    da: 'Bangkok (Thailand)',
+    nb: 'Bangkok (Thailand)',
   },
   'afrique-du-sud': {
     pt: 'África do Sul',
@@ -369,6 +480,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '南非',
     ja: '南アフリカ',
     ko: '남아프리카공화국',
+    sv: 'Sydafrika',
+    da: 'Sydafrika',
+    nb: 'Sør-Afrika',
   },
   'le-cap': {
     pt: 'Cidade do Cabo (África do Sul)',
@@ -377,6 +491,9 @@ export const DESTINATION_NAMES: Record<string, Record<ExtraSeoLocale, string>> =
     zh: '开普敦（南非）',
     ja: 'ケープタウン（南アフリカ）',
     ko: '케이프타운 (남아프리카공화국)',
+    sv: 'Kapstaden (Sydafrika)',
+    da: 'Cape Town (Sydafrika)',
+    nb: 'Cape Town (Sør-Afrika)',
   },
 };
 
@@ -386,7 +503,7 @@ export interface DestinationLike {
   summary: { fr: string; en: string; es: string };
 }
 
-/** Retourne le nom et le résumé d'une destination dans l'une des 9 langues SEO (sans jamais inventer de chiffres). */
+/** Retourne le nom et le résumé d'une destination dans l'une des 12 langues SEO (sans jamais inventer de chiffres). */
 export function getDestinationCopy(dest: DestinationLike, locale: SeoLocale): { name: string; summary: string } {
   if (locale === 'fr' || locale === 'en' || locale === 'es') {
     return { name: dest.name[locale], summary: dest.summary[locale] };
@@ -399,6 +516,9 @@ export function getDestinationCopy(dest: DestinationLike, locale: SeoLocale): { 
     zh: (n) => `在 GolFissa 比较${n}高尔夫球场果岭费与开球时间，直接向球会预订，零佣金。`,
     ja: (n) => `GolFissaで${n}のゴルフ場グリーンフィーとスタート時間を比較し、手数料0%で直接予約。`,
     ko: (n) => `GolFissa에서 ${n} 골프장 그린피와 티타임을 비교하고 수수료 0%로 클럽에 직접 예약하세요.`,
+    sv: (n) => `Jämför greenfees och starttider i ${n} på GolFissa och boka direkt hos klubben utan provision.`,
+    da: (n) => `Sammenlign greenfees og starttider i ${n} på GolFissa og book direkte hos klubben uden kommission.`,
+    nb: (n) => `Sammenlign greenfees og starttider i ${n} på GolFissa og bestill direkte hos klubben uten provisjon.`,
   };
   return { name, summary: summaryByLocale[locale](name) };
 }
@@ -451,6 +571,21 @@ export const HOME_SEO_COPY: Record<SeoLocale, HomeSeoCopy> = {
     title: 'GolFissa — 골프장 검색, 그린피 비교 및 직접 예약',
     description: '주변이나 여행지의 골프장을 찾고 수수료 0%로 그린피를 비교·직접 예약하며 친구들과 라운드를 계획하세요.',
   },
+  sv: {
+    title: 'GolFissa — Hitta golfbanor, jämför greenfees & boka direkt',
+    description:
+      'Hitta golfbanor nära dig eller på resmålet, jämför greenfees direkt utan provision och bjud in vänner att spela.',
+  },
+  da: {
+    title: 'GolFissa — Find golfbaner, sammenlign greenfees & book direkte',
+    description:
+      'Find golfbaner nær dig eller på din rejsedestination, sammenlign greenfees direkte uden kommission og inviter venner med på runden.',
+  },
+  nb: {
+    title: 'GolFissa — Finn golfbaner, sammenlign greenfees & bestill direkte',
+    description:
+      'Finn golfbaner nær deg eller på feriemålet, sammenlign greenfees direkte uten provisjon og inviter venner til å spille.',
+  },
 };
 
 export function destinationsIndexCopy(locale: SeoLocale, count: number): { title: string; description: string } {
@@ -500,6 +635,21 @@ export function destinationsIndexCopy(locale: SeoLocale, count: number): { title
         title: '전 세계 골프 여행지 | GolFissa',
         description: `GolFissa에서 전 세계 ${count}개 인기 골프 여행지의 그린피와 직접 예약을 비교하세요 (수수료 0%).`,
       };
+    case 'sv':
+      return {
+        title: 'Golfdestinationer i världen | GolFissa',
+        description: `Jämför greenfees och direktbokning online på ${count} populära golfdestinationer på GolFissa (0 % provision).`,
+      };
+    case 'da':
+      return {
+        title: 'Golfdestinationer i hele verden | GolFissa',
+        description: `Sammenlign greenfees og direkte online starttider på ${count} populære golfdestinationer på GolFissa (0 % kommission).`,
+      };
+    case 'nb':
+      return {
+        title: 'Golfdestinasjoner i verden | GolFissa',
+        description: `Sammenlign greenfees og direkte online starttider på ${count} populære golfdestinasjoner på GolFissa (0 % provisjon).`,
+      };
   }
 }
 
@@ -523,6 +673,12 @@ export function destinationTitleCopy(locale: SeoLocale, destName: string): { tit
       return { title: `${destName}のゴルフ場 — グリーンフィー・スタート時間 | GolFissa`, collectionName: `${destName}のゴルフ場` };
     case 'ko':
       return { title: `${destName} 골프장 — 그린피 및 티타임 | GolFissa`, collectionName: `${destName} 골프장` };
+    case 'sv':
+      return { title: `Golf i ${destName} — Greenfees & starttider | GolFissa`, collectionName: `Golf i ${destName}` };
+    case 'da':
+      return { title: `Golf i ${destName} — Greenfees & starttider | GolFissa`, collectionName: `Golf i ${destName}` };
+    case 'nb':
+      return { title: `Golf i ${destName} — Greenfees & starttider | GolFissa`, collectionName: `Golf i ${destName}` };
   }
 }
 
@@ -534,7 +690,7 @@ export interface GolfMetaInput {
   address?: string | null;
 }
 
-/** Construit `<title>` et `<meta description>` d'une fiche golf dans l'une des 9 langues (tarifs toujours dans la devise du club). */
+/** Construit `<title>` et `<meta description>` d'une fiche golf dans l'une des 12 langues (tarifs toujours dans la devise du club). */
 export function golfSeoCopy(locale: SeoLocale, g: GolfMetaInput): { title: string; description: string } {
   const amt = g.minPrice ? Math.round(g.minPrice.amount) : null;
   const cur = g.minPrice?.currency ?? '';
@@ -665,6 +821,48 @@ export function golfSeoCopy(locale: SeoLocale, g: GolfMetaInput): { title: strin
           : `GolFissa에서 ${g.name}의 그린피, 티타임 및 클럽 정보를 확인하세요.`,
       };
     }
+    case 'sv': {
+      const bits = [
+        g.holes ? `${g.holes} hål` : null,
+        amt != null ? `Greenfee från ${amt} ${cur}` : null,
+        g.rating ? `Betyg ${g.rating.average}/5` : null,
+        g.address || null,
+      ].filter(Boolean);
+      return {
+        title: `${g.name} — Greenfees & direktbokning | GolFissa`,
+        description: bits.length
+          ? `${g.name}: ${bits.join(' · ')}. Jämför priser och boka direkt utan provision på GolFissa.`
+          : `Se greenfees, starttider och klubbuppgifter för ${g.name} på GolFissa.`,
+      };
+    }
+    case 'da': {
+      const bits = [
+        g.holes ? `${g.holes} huller` : null,
+        amt != null ? `Greenfee fra ${amt} ${cur}` : null,
+        g.rating ? `Bedømmelse ${g.rating.average}/5` : null,
+        g.address || null,
+      ].filter(Boolean);
+      return {
+        title: `${g.name} — Greenfees & direkte booking | GolFissa`,
+        description: bits.length
+          ? `${g.name}: ${bits.join(' · ')}. Sammenlign priser og book direkte uden kommission på GolFissa.`
+          : `Se greenfees, starttider og kluboplysninger for ${g.name} på GolFissa.`,
+      };
+    }
+    case 'nb': {
+      const bits = [
+        g.holes ? `${g.holes} hull` : null,
+        amt != null ? `Greenfee fra ${amt} ${cur}` : null,
+        g.rating ? `Vurdering ${g.rating.average}/5` : null,
+        g.address || null,
+      ].filter(Boolean);
+      return {
+        title: `${g.name} — Greenfees & direkte bestilling | GolFissa`,
+        description: bits.length
+          ? `${g.name}: ${bits.join(' · ')}. Sammenlign priser og bestill direkte uten provisjon på GolFissa.`
+          : `Se greenfees, starttider og klubbinformasjon for ${g.name} på GolFissa.`,
+      };
+    }
   }
 }
 
@@ -679,6 +877,9 @@ export function notFoundSeoCopy(locale: SeoLocale, kind: 'dest' | 'golf'): { tit
     zh: { title: '未找到目的地 | GolFissa', description: 'GolFissa 上不存在此高尔夫目的地。' },
     ja: { title: '目的地が見つかりません | GolFissa', description: 'このゴルフ目的地はGolFissaに存在しません。' },
     ko: { title: '목적지를 찾을 수 없습니다 | GolFissa', description: '해당 골프 여행지가 GolFissa에 존재하지 않습니다.' },
+    sv: { title: 'Destinationen hittades inte | GolFissa', description: 'Denna golfdestination finns inte på GolFissa.' },
+    da: { title: 'Destination ikke fundet | GolFissa', description: 'Denne golfdestination findes ikke på GolFissa.' },
+    nb: { title: 'Destinasjonen ble ikke funnet | GolFissa', description: 'Denne golfdestinasjonen finnes ikke på GolFissa.' },
   };
   const golfMap: Record<SeoLocale, { title: string; description: string }> = {
     fr: { title: 'Golf introuvable | GolFissa', description: 'Cette fiche golf n’existe pas ou a été retirée sur GolFissa.' },
@@ -690,6 +891,9 @@ export function notFoundSeoCopy(locale: SeoLocale, kind: 'dest' | 'golf'): { tit
     zh: { title: '未找到球场 | GolFissa', description: 'GolFissa 上不存在此高尔夫球场页面。' },
     ja: { title: 'ゴルフ場が見つかりません | GolFissa', description: 'このゴルフ場ページはGolFissaに存在しません。' },
     ko: { title: '골프장을 찾을 수 없습니다 | GolFissa', description: '해당 골프장 페이지가 GolFissa에 존재하지 않습니다.' },
+    sv: { title: 'Golfbanan hittades inte | GolFissa', description: 'Denna golfbanesida finns inte på GolFissa.' },
+    da: { title: 'Golfbane ikke fundet | GolFissa', description: 'Denne golfbaneside findes ikke på GolFissa.' },
+    nb: { title: 'Golfbanen ble ikke funnet | GolFissa', description: 'Denne golfbanesiden finnes ikke på GolFissa.' },
   };
   return kind === 'dest' ? destMap[locale] : golfMap[locale];
 }

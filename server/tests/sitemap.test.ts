@@ -28,7 +28,7 @@ before(async () => {
 });
 after(() => server.close());
 
-test('sitemap : /sitemap.xml sert un index des 9 sitemaps par langue, chaque langue expose ses URL propres', async () => {
+test('sitemap : /sitemap.xml sert un index des 12 sitemaps par langue, chaque langue expose ses URL propres', async () => {
   const idxRes = await fetch(`${root}/sitemap.xml`);
   assert.equal(idxRes.status, 200);
   assert.match(idxRes.headers.get('content-type') ?? '', /^application\/xml/);
@@ -51,8 +51,8 @@ test('sitemap : /sitemap.xml sert un index des 9 sitemaps par langue, chaque lan
   assert.match(frXml, /<loc>[^<]+\/golf\/curated-sitemap-test<\/loc>/);
   assert.match(frXml, /<loc>[^<]+\/golf\/osm-w42424242<\/loc>/);
 
-  // Langues préfixées (ex. en, de, ja, ko) : préfixe présent, pas de pages légales FR
-  for (const loc of ['en', 'de', 'ja', 'ko'] as const) {
+  // Langues préfixées (ex. en, de, ja, ko, sv, da, nb) : préfixe présent, pas de pages légales FR
+  for (const loc of ['en', 'de', 'ja', 'ko', 'sv', 'da', 'nb'] as const) {
     const res = await fetch(`${root}/sitemaps/${loc}.xml`);
     assert.equal(res.status, 200, loc);
     assert.match(res.headers.get('content-type') ?? '', /^application\/xml/);

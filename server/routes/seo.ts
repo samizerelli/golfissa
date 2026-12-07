@@ -9,8 +9,8 @@ const xmlEsc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').rep
 const SITEMAP_CACHE = 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400';
 
 /**
- * Index de sitemaps XML (`/sitemap.xml`) : référence les 9 sitemaps par langue (`/sitemaps/{lang}.xml`).
- * Nécessaire car 9 langues × ~7 500 pages ≈ 67 500 URL (au-delà du plafond Google de 50 000 URL par fichier),
+ * Index de sitemaps XML (`/sitemap.xml`) : référence les 12 sitemaps par langue (`/sitemaps/{lang}.xml`).
+ * Nécessaire car 12 langues × ~7 500 pages ≈ 90 000 URL (au-delà du plafond Google de 50 000 URL par fichier),
  * tout en gardant chaque fichier autour de ~1,1 Mo (bien sous la limite 6 Mo de Netlify Functions et 50 Mo Google).
  */
 export async function sitemapXml(_req: Request, res: Response) {

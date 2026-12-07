@@ -107,10 +107,10 @@ function injectMeta(html: string, opts: MetaOptions) {
 }
 
 /**
- * Edge Function SEO multilingue (9 langues) & OpenGraph :
+ * Edge Function SEO multilingue (12 langues) & OpenGraph :
  * injecte `<html lang>`, `<title>`, `<meta description>`, `<link rel="canonical">`,
  * balises `hreflang` réciproques (+ `x-default`), OpenGraph et JSON-LD sur l'accueil, `/golfs`,
- * les 38 destinations et les fiches golf (FR sans préfixe ; EN/ES/PT/DE/NL/ZH/JA/KO préfixées),
+ * les 38 destinations et les fiches golf (FR sans préfixe ; EN/ES/PT/DE/NL/ZH/JA/KO/SV/DA/NB préfixées),
  * ainsi que sur les pages légales/aide FR. Renvoie un vrai 404 (+ `noindex`) pour les pages inexistantes.
  */
 export default async (request: Request, context: Context) => {
@@ -325,6 +325,21 @@ export const config: Config = {
     '/ko/golfs',
     '/ko/golfs/*',
     '/ko/golf/*',
+    '/sv',
+    '/sv/',
+    '/sv/golfs',
+    '/sv/golfs/*',
+    '/sv/golf/*',
+    '/da',
+    '/da/',
+    '/da/golfs',
+    '/da/golfs/*',
+    '/da/golf/*',
+    '/nb',
+    '/nb/',
+    '/nb/golfs',
+    '/nb/golfs/*',
+    '/nb/golf/*',
   ],
   cache: 'manual',
   onError: 'bypass',

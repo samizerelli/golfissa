@@ -19,6 +19,7 @@
     "start": "NODE_ENV=production tsx --env-file-if-exists=.env server/index.ts",
     "seed": "tsx --env-file-if-exists=.env server/db/seed.ts",
     "prewarm:ch": "tsx --env-file-if-exists=.env scripts/prewarm-ch.mts",
+    "marketing:snapshot": "tsx --env-file-if-exists=.env scripts/marketing-snapshot.mts",
     "test": "DATABASE_PATH=:memory: tsx --test server/tests/*.test.ts",
     "typecheck": "tsc -b",
     "check:data": "tsx scripts/check-i18n.mts && tsx scripts/check-curated.mts",

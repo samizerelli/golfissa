@@ -136,3 +136,8 @@ export function assertAdminConfigured() {
   const weak = ['', 'change-moi'];
   return !weak.includes(config.adminPassword) && config.adminSecret.length >= 16;
 }
+
+/** Jeton dédié lecture seule pour GET /api/admin/marketing-snapshot (jamais dans le code ni côté client). */
+export function getMarketingReadToken(): string {
+  return process.env.MARKETING_READ_TOKEN?.trim() || '';
+}

@@ -2,14 +2,16 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { hashPassword } from '../auth/password.ts';
 import { db } from '../db/index.ts';
-import { assertAdminConfigured } from '../config.ts';
+import { assertAdminConfigured, getMarketingReadToken } from '../config.ts';
 import { isAdmin, login, logout, requireAdmin } from '../auth.ts';
+import { rateLimit } from '../lib/rateLimit.ts';
 import { isValidOpeningHours, sanitizeGolf } from '../lib/validate.ts';
 import { realBookingUrl } from '../../shared/engines.ts';
 import { AUTO_KEY_PREFIX, deleteGolf, deleteReview, getEditable, getGolf, getReviews, listCurated, saveGolf, selectAutoPrices } from '../services/golfs.ts';
 import { extractFromSite, type Extraction } from '../services/siteExtract.ts';
 import { pushTest } from '../services/push.ts';
 import { coverageReport } from '../services/coverage.ts';
+import { buildMarketingSnapshot, parseSnapshotWindowDays } from '../services/marketingSnapshot.ts';
 import { importWorldBatch, loadWorldDataset, pruneWorldGolfsDetailed, WORLD_DATA_VERSION, worldSummary, type PruneResult } from '../db/worldGolfs.ts';
 import {
   ADMIN_INVITE_DOMAIN,
@@ -23,6 +25,27 @@ export const adminRouter = Router();
 adminRouter.get('/session', (req, res) => res.json({ configured: assertAdminConfigured(), admin: isAdmin(req) }));
 adminRouter.post('/login', login);
 adminRouter.post('/logout', logout);
+
+/**
+ * Snapshot marketing en lecture seule (agrégats anonymes uniquement, aucune donnée personnelle).
+ * Protégé exclusivement par le jeton dédié `MARKETING_READ_TOKEN` (Authorization: Bearer …), jamais par cookie ni query string.
+ */
+adminRouter.get('/marketing-snapshot', rateLimit(20, 60_000), async (req, res) => {
+  const expected = getMarketingReadToken();
+  if (expected.length < 24) {
+    return res.status(503).json({ error: 'marketing_snapshot_not_configured' });
+  }
+  const authHeader = req.get('authorization') ?? '';
+  const match = authHeader.match(/^Bearer\s+(\S+)$/i);
+  const provided = match?.[1] ?? '';
+  const sha = (s: string) => crypto.createHash('sha256').update(s).digest();
+  if (!provided || !crypto.timingSafeEqual(sha(provided), sha(expected))) {
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  const days = parseSnapshotWindowDays(req.query.days);
+  const snapshot = await buildMarketingSnapshot(days);
+  res.set('Cache-Control', 'no-store').json(snapshot);
+});
 
 adminRouter.use(requireAdmin);
 

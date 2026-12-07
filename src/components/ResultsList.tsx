@@ -1,16 +1,19 @@
-import { CalendarClock, Car, ChevronRight, CircleHelp, Compass, Heart, Lock, Mail, MapPin, MessageCircle, Phone, PhoneCall, Search, Star, X } from 'lucide-react';
+import { CalendarClock, Car, ChevronRight, CircleHelp, Compass, Heart, Lock, Mail, MapPin, MessageCircle, Phone, PhoneCall, Search, ShieldCheck, Star, X } from 'lucide-react';
 import { Fragment, forwardRef, useRef, useState, type CSSProperties, type MouseEvent, type MutableRefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { RADII_KM, type Availability, type Currency, type GolfSummary, type RadiusKm, type TravelInfo } from '../../shared/types';
+import { computeDimReasons, resolveRatingAttribution, type DimReasonCode } from '../../shared/golfDisplay';
+import { RADII_KM, type Availability, type CommunityPrice, type Currency, type GolfSummary, type RadiusKm, type TravelInfo } from '../../shared/types';
 import { useI18n } from '../i18n';
 import type { ApiError } from '../lib/api';
 import { bookingChoices, cheaperElsewhere } from '../lib/booking';
 import { pricePerPerson, type GolfMatch } from '../lib/criteria';
+import { isOutsideDatedPrices, visitorClosureOn } from '../lib/prices';
 import { formatIntervals, intervalsOn, parseHours, useHoursLib } from '../lib/hours';
 import { telHref, whatsappMobile } from '../lib/links';
 import { useSettings } from '../lib/settings';
-import { golfStatus, useResults, type GolfStatus } from '../lib/useResults';
-import { DEFAULT_CRITERIA, useSearch, type Criteria } from '../state/search';
+import { trackEvent } from '../lib/analytics';
+import { golfStatus, hasDisplayPrice, useResults, type GolfStatus } from '../lib/useResults';
+import { DEFAULT_CRITERIA, useSearch, type Criteria, type SortKey } from '../state/search';
 import { BookingButton } from './BookingButton';
 import { FavoriteButton } from './GolfBits';
 import { Badge, Button, cx, haptic, Notice, Stars } from './ui';
@@ -38,6 +41,13 @@ export function RatingBadge({ golf }: { golf: GolfSummary }) {
 export function RatingLine({ golf, size = 'sm', hideEmpty = false }: { golf: GolfSummary; size?: 'sm' | 'md'; hideEmpty?: boolean }) {
   const { t, tp, locale } = useI18n();
   if (!golf.rating) return hideEmpty ? null : <span className="text-xs text-muted">{t('s2.notRated')}</span>;
+  const attr = resolveRatingAttribution(golf.rating);
+  const label =
+    attr.kind === 'externalCount'
+      ? tp('s2.reviewsSource', attr.count, { source: attr.source })
+      : attr.kind === 'golfissa'
+        ? tp('s2.reviews', attr.count)
+        : attr.source;
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-muted">
       <Stars value={golf.rating.average} size={size} />
@@ -45,7 +55,7 @@ export function RatingLine({ golf, size = 'sm', hideEmpty = false }: { golf: Gol
         {golf.rating.average.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
       </span>
       <span className="text-[11px] text-muted">/ 5</span>
-      <span>· {golf.rating.count > 0 ? tp('s2.reviews', golf.rating.count) : (golf.rating.source ?? 'Web')}</span>
+      <span>· {label}</span>
     </span>
   );
 }
@@ -58,11 +68,25 @@ function hasAnyPrice(golf: GolfSummary): boolean {
 }
 
 /**
- * Mention à la place du prix quand aucun tarif ne correspond : « Complet » si le club publie des tarifs
- * mais aucun pour ce créneau / ces filtres, « Contacter le club » s'il est joignable, sinon « Infos à vérifier ».
+ * Mention à la place du prix quand aucun tarif ne correspond : « Pas de tarif publié pour cette date » si toutes
+ * les lignes de prix du club sont datées et hors période, sinon « Complet », « Contacter le club » ou « Infos à vérifier ».
  */
-function NoPriceLabel({ golf, compact = false }: { golf: GolfSummary; compact?: boolean }) {
+function NoPriceLabel({ golf, criteria, compact = false }: { golf: GolfSummary; criteria: Criteria; compact?: boolean }) {
   const { t } = useI18n();
+  if (visitorClosureOn(golf.visitorClosed, new Date(`${criteria.date}T12:00:00`))) {
+    return (
+      <span className={cx('ml-auto shrink-0 text-right text-muted', compact ? 'max-w-[140px] text-[10.5px] leading-tight' : 'max-w-[180px] text-xs leading-tight')}>
+        {t('price.visitorClosedShort')}
+      </span>
+    );
+  }
+  if (isOutsideDatedPrices(golf.prices, new Date(`${criteria.date}T12:00:00`))) {
+    return (
+      <span className={cx('ml-auto shrink-0 text-right text-muted', compact ? 'max-w-[140px] text-[10.5px] leading-tight' : 'max-w-[180px] text-xs leading-tight')}>
+        {t('price.noneForDate')}
+      </span>
+    );
+  }
   return (
     <span className={cx('ml-auto shrink-0 text-right whitespace-nowrap text-muted', compact ? 'text-[11px] leading-none' : 'text-xs leading-tight')}>
       {hasAnyPrice(golf) ? t('status.full') : golf.phone || golf.email || golf.website || golf.bookingUrl ? t('price.contactClub') : t('price.noInfo')}
@@ -75,20 +99,26 @@ function lowestCardPrice(
   criteria: Criteria,
   avail: Availability | undefined,
   convert: (amount: number, from: Currency) => number | null,
-): { amount: number; currency: Currency } | null {
-  const list: { amount: number; currency: Currency }[] = [];
-  if (avail?.status === 'available' && avail.minPrice != null) list.push({ amount: avail.minPrice, currency: 'EUR' });
+): { amount: number; currency: Currency; live: boolean; community?: CommunityPrice } | null {
+  const list: { amount: number; currency: Currency; live: boolean }[] = [];
+  // Prix Rakuten GORA : repris via bookingChoices (ligne « Rakuten GORA »), jamais comme prix du club
+  if (avail?.status === 'available' && avail.source !== 'gora' && avail.minPrice != null) list.push({ amount: avail.minPrice, currency: avail.currency ?? 'EUR', live: true });
   const p = pricePerPerson(golf, criteria);
-  if (p) list.push({ amount: p.amount, currency: p.currency });
+  if (p) list.push({ amount: p.amount, currency: p.currency, live: false });
   for (const c of bookingChoices(golf, criteria, avail, convert)) {
-    if (c.amount != null) list.push({ amount: c.amount, currency: c.currency });
+    if (c.amount != null) list.push({ amount: c.amount, currency: c.currency, live: c.live });
   }
-  if (!list.length) return null;
+  if (!list.length) {
+    if (golf.communityPrice && (criteria.holes === 'any' || String(golf.communityPrice.holes) === criteria.holes)) {
+      return { amount: golf.communityPrice.amount, currency: golf.communityPrice.currency, live: false, community: golf.communityPrice };
+    }
+    return null;
+  }
   let best = list[0];
   let bestVal = convert(best.amount, best.currency) ?? best.amount;
   for (let i = 1; i < list.length; i++) {
     const val = convert(list[i].amount, list[i].currency) ?? list[i].amount;
-    if (val < bestVal) {
+    if (val < bestVal || (val === bestVal && list[i].live && !best.live)) {
       best = list[i];
       bestVal = val;
     }
@@ -96,30 +126,62 @@ function lowestCardPrice(
   return best;
 }
 
+function shortDayMonth(isoDate: string, locale: string): string {
+  const d = new Date(`${isoDate}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return isoDate;
+  return d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
+}
+
 /** Prix par personne pour la date et le créneau choisis (toujours le prix le plus bas sur les cartes). */
 export function PricePerPerson({ golf, criteria, avail, large = false, inCard = false }: { golf: GolfSummary; criteria: Criteria; avail?: Availability; large?: boolean; inCard?: boolean }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { money, convert } = useSettings();
   if (inCard) {
     const best = lowestCardPrice(golf, criteria, avail, convert);
     if (!best) {
-      return <NoPriceLabel golf={golf} />;
+      return <NoPriceLabel golf={golf} criteria={criteria} />;
     }
     const v = money(best.amount, best.currency);
+    if (best.community) {
+      const dateStr = shortDayMonth(best.community.playedOn, locale);
+      return (
+        <span className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap" title={t('paid.cardTitle', { date: dateStr, holes: best.community.holes })}>
+          <span className="text-lg font-semibold tracking-tight tabular-nums">{v.text}</span>
+          <span className="block text-[10px] font-medium text-muted">{t('paid.cardTag', { date: dateStr })}</span>
+        </span>
+      );
+    }
+    const verifiedClub = !best.live && golf.priceReliability === 'verified';
     return (
-      <span className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap">
+      <span
+        className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap"
+        title={best.live ? undefined : verifiedClub ? t('price.verifiedClubTitle') : t('price.indicative')}
+      >
         <span className="text-xs text-muted">{t('s2.from')} </span>
         <span className="text-lg font-semibold tracking-tight tabular-nums" title={v.converted ? v.original : undefined}>
           {v.text}
         </span>
         <span className="text-xs text-muted"> {t('s2.perPerson')}</span>
+        <span className={cx('block text-[10px] font-medium', best.live || verifiedClub ? 'text-fairway-700 dark:text-fairway-300' : 'text-muted')}>
+          {best.live ? (
+            t('price.liveShort')
+          ) : verifiedClub ? (
+            <span className="inline-flex items-center gap-0.5">
+              <ShieldCheck className="size-2.5" aria-hidden />
+              {t('price.verifiedClubShort')}
+            </span>
+          ) : (
+            t('price.indicativeShort')
+          )}
+        </span>
       </span>
     );
   }
-  const liveMin = avail?.status === 'available' && avail.minPrice != null ? avail.minPrice : null;
+  const liveMin = avail?.status === 'available' && avail.source !== 'gora' && avail.minPrice != null ? avail.minPrice : null;
+  const liveCurrency: Currency = avail?.status === 'available' && avail.currency ? avail.currency : 'EUR';
   const p = pricePerPerson(golf, criteria);
   const clubFallback = !liveMin && !p ? bookingChoices(golf, criteria, avail, convert).find((x) => x.amount != null) ?? null : null;
-  const primary = liveMin != null ? { amount: liveMin, currency: 'EUR' as const, varies: false, fromTime: null, toTime: null, category: 'green_fee_18' as const } : p;
+  const primary = liveMin != null ? { amount: liveMin, currency: liveCurrency, varies: false, fromTime: null, toTime: null, category: 'green_fee_18' as const } : p;
   const alt = cheaperElsewhere(golf, criteria, avail, convert);
   const altLine = alt && alt.amount != null && (
     <span className="block text-[11px] font-semibold text-fairway-700 tabular-nums">
@@ -135,10 +197,13 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
         {clubFallback.kind === 'platform' && <span className="block text-[11px] text-muted">{clubFallback.name}</span>}
       </span>
     );
-  if (!primary)
+  if (!primary) {
+    const outsideDated = isOutsideDatedPrices(golf.prices, new Date(`${criteria.date}T12:00:00`));
     return (
       <span className="flex flex-col items-end gap-1 text-right">
-        <span className={cx('font-semibold', large ? 'text-lg' : 'text-sm')}>{t('s2.priceToConfirm')}</span>
+        <span className={cx('font-semibold', large ? 'text-lg' : 'text-sm')}>
+          {outsideDated ? t('price.noneForDate') : t('s2.priceToConfirm')}
+        </span>
         {golf.phone && (
           <a href={telHref(golf.phone)} onClick={(e) => e.stopPropagation()} className="inline-flex h-9 items-center gap-1 rounded-full px-2 text-xs font-semibold text-link hover:underline">
             <Phone className="size-3.5" aria-hidden /> {t('action.call')}
@@ -146,6 +211,7 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
         )}
       </span>
     );
+  }
   const v = money(primary.amount, primary.currency);
   const window = primary.category === 'twilight' && primary.fromTime ? t('s2.twilightFrom', { t: primary.fromTime }) : primary.fromTime || primary.toTime ? t('s2.window', { a: primary.fromTime ?? '', b: primary.toTime ?? '' }) : null;
   return (
@@ -225,24 +291,49 @@ export function SlotStatus({ golf, match, date, hideUnknown = false }: { golf: G
 
 /** Prix de la version compacte : toujours le tarif le plus bas toutes sources confondues, ou « Tarif non communiqué ». */
 function CompactPrice({ golf, criteria, avail }: { golf: GolfSummary; criteria: Criteria; avail?: Availability }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { money, convert } = useSettings();
   const shown = lowestCardPrice(golf, criteria, avail, convert);
   if (!shown) {
     // Aucun tarif publié : on le dit clairement (jamais de faux prix ni de « €--.-- »)
-    return <NoPriceLabel golf={golf} compact />;
+    return <NoPriceLabel golf={golf} criteria={criteria} compact />;
   }
+  if (shown.community) {
+    const dateStr = shortDayMonth(shown.community.playedOn, locale);
+    return (
+      <span className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap" title={t('paid.cardTitle', { date: dateStr, holes: shown.community.holes })}>
+        <span className="text-[15px] font-semibold tracking-tight tabular-nums">{money(shown.amount, shown.currency).text}</span>
+        <span className="block text-[9px] font-medium text-muted">{t('paid.cardTag', { date: dateStr })}</span>
+      </span>
+    );
+  }
+  const verifiedClub = !shown.live && golf.priceReliability === 'verified';
   return (
-    <span className="ml-auto shrink-0 text-right leading-none whitespace-nowrap">
+    <span
+      className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap"
+      title={shown.live ? undefined : verifiedClub ? t('price.verifiedClubTitle') : t('price.indicative')}
+    >
       <span className="text-[10px] text-muted">{t('s2.from')} </span>
       <span className="text-[15px] font-semibold tracking-tight tabular-nums">{money(shown.amount, shown.currency).text}</span>
       <span className="text-[10px] text-muted"> {t('s2.perPerson')}</span>
+      <span className={cx('block text-[9px] font-medium', shown.live || verifiedClub ? 'text-fairway-700 dark:text-fairway-300' : 'text-muted')}>
+        {shown.live ? (
+          t('price.liveShort')
+        ) : verifiedClub ? (
+          <span className="inline-flex items-center gap-0.5">
+            <ShieldCheck className="size-2.5" aria-hidden />
+            {t('price.verifiedClubShort')}
+          </span>
+        ) : (
+          t('price.indicativeShort')
+        )}
+      </span>
     </span>
   );
 }
 
 /** Statut des parcours grisés : complet (autre créneau possible), pas de réservation en ligne, ou club privé. */
-export function StatusBadge({ status, compact = false }: { status: GolfStatus; compact?: boolean }) {
+export function StatusBadge({ status, compact = false, extra }: { status: GolfStatus; compact?: boolean; extra?: string }) {
   const { t } = useI18n();
   const conf = {
     full: { Icon: CalendarClock, label: t('status.full'), hint: t('status.fullDetail') },
@@ -255,25 +346,88 @@ export function StatusBadge({ status, compact = false }: { status: GolfStatus; c
     <span
       title={hint}
       className={cx(
-        'inline-flex shrink-0 items-center gap-1 rounded-full bg-[rgba(15,26,36,0.08)] font-semibold whitespace-nowrap text-[rgba(15,26,36,0.75)] dark:bg-white/10 dark:text-white/80',
+        'inline-flex shrink-0 items-center gap-1 rounded-full bg-[rgba(15,26,36,0.08)] font-semibold whitespace-nowrap tabular-nums text-[rgba(15,26,36,0.75)] dark:bg-white/10 dark:text-white/80',
         compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px]',
       )}
     >
       <Icon className={compact ? 'size-3' : 'size-3.5'} aria-hidden />
-      {label}
+      {extra ? `${label} · ${extra}` : label}
     </span>
   );
 }
 
+/** Traduit un code de raison de grisement en libellé court dans la langue active. */
+function reasonLabel(code: DimReasonCode, criteria: Criteria, t: ReturnType<typeof useI18n>['t']): string {
+  switch (code) {
+    case 'wrongHoles':
+      return t('s2.reason.wrongHoles', { holes: criteria.holes });
+    case 'holesUnknown':
+      return t('s2.reason.holesUnknown');
+    case 'closedSlot':
+      return t('s2.reason.closedSlot');
+    case 'lowRating':
+      return t('s2.reason.lowRating', { min: criteria.minRating });
+    case 'members':
+      return t('status.members');
+    case 'full':
+      return t('s2.reason.full');
+    case 'visitorClosed':
+      return t('price.visitorClosedShort');
+    case 'outsideDated':
+      return t('price.noneForDate');
+    case 'noOnline':
+      return t('status.noOnline');
+    case 'noPriceForSlot':
+      return t('s2.reason.noPriceForSlot');
+    case 'noPrice':
+      return t('s2.reason.noPrice');
+  }
+}
+
+function golfDimReasons(golf: GolfSummary, criteria: Criteria, match: GolfMatch | undefined, avail: Availability | undefined) {
+  const dateObj = new Date(`${criteria.date}T12:00:00`);
+  return computeDimReasons({
+    status: golfStatus(golf, criteria, avail),
+    holesFilter: criteria.holes,
+    minRating: criteria.minRating,
+    match,
+    hasDisplayPrice: hasDisplayPrice(golf, criteria, avail),
+    hasAnyPrice: hasAnyPrice(golf),
+    visitorClosed: Boolean(visitorClosureOn(golf.visitorClosed, dateObj)),
+    outsideDated: isOutsideDatedPrices(golf.prices, dateObj),
+  });
+}
+
 /** Ligne de statut sous le nom : pastille + conseil (« Essayez un autre créneau », « Réservé aux membres »…) */
-function StatusLine({ status, compact = false }: { status: GolfStatus; compact?: boolean }) {
+function StatusLine({ status, extra, compact = false }: { status: GolfStatus; extra?: string[]; compact?: boolean }) {
   const { t } = useI18n();
   const hint = status === 'full' ? t('status.fullHint') : status === 'members' ? t('status.membersHint') : status === 'noOnline' ? t('status.noOnlineHint') : null;
-  if (!hint) return null;
+  const note = extra && extra.length > 0 ? extra.join(' · ') : hint;
+  if (!note) return null;
   return (
-    <div className="flex min-w-0 items-center gap-1.5">
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
       <StatusBadge status={status} compact={compact} />
-      <span className={cx('truncate text-muted', compact ? 'text-[11px]' : 'text-xs')}>{hint}</span>
+      <span className={cx('truncate text-muted', compact ? 'text-[11px]' : 'text-xs')}>{note}</span>
+    </div>
+  );
+}
+
+/** Explication affichée sur une carte grisée lorsqu'aucun StatusBadge dédié n'est déjà affiché. */
+function DimReasonLine({ reasons, compact = false }: { reasons: string[]; compact?: boolean }) {
+  if (!reasons.length) return null;
+  const [first, ...rest] = reasons;
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <span
+        className={cx(
+          'inline-flex shrink-0 items-center gap-1 rounded-full bg-[rgba(15,26,36,0.08)] font-semibold whitespace-nowrap text-[rgba(15,26,36,0.75)] dark:bg-white/10 dark:text-white/80',
+          compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px]',
+        )}
+      >
+        <CircleHelp className={compact ? 'size-3' : 'size-3.5'} aria-hidden />
+        {first}
+      </span>
+      {rest.length > 0 && <span className={cx('truncate text-muted', compact ? 'text-[11px]' : 'text-xs')}>{rest.join(' · ')}</span>}
     </div>
   );
 }
@@ -281,15 +435,15 @@ function StatusLine({ status, compact = false }: { status: GolfStatus; compact?:
 const ResultCard = forwardRef<
   HTMLLIElement,
   { golf: GolfSummary; match?: GolfMatch; travel?: TravelInfo; avail?: Availability; isPrimary?: boolean; selected: boolean; compact?: boolean; onHover: (on: boolean) => void; onOpen: () => void; style?: CSSProperties }
->(function ResultCard({ golf, travel, avail, isPrimary = true, selected, compact = false, onHover, onOpen, style }, ref) {
+>(function ResultCard({ golf, match, travel, avail, isPrimary = true, selected, compact = false, onHover, onOpen, style }, ref) {
   const { t, locale } = useI18n();
   const { criteria } = useSearch();
+  const { convert } = useSettings();
   const status = golfStatus(golf, criteria, avail);
   // Sans tarif clair, sans réservation en ligne, complet sur le créneau ou club privé : carte grisée en fin de liste
   const dimmed = !isPrimary || status === 'full' || status === 'members';
-  // Pastille de statut uniquement pour les cartes grisées (pas pendant le chargement des disponibilités)
-  // (« Pas de résa en ligne » reste visible aussi sur les golfs avec tarif affichés en tête de liste)
-  // Ligne de statut sous la distance : seulement « Pas de résa en ligne » (complet / privé sont déjà en face de la distance)
+  const cardReasons = dimmed ? golfDimReasons(golf, criteria, match, avail).card.map((code) => reasonLabel(code, criteria, t)) : [];
+  // Ligne de statut sous la distance : « Pas de résa en ligne » (toujours) ou raison du grisement (tarif absent, trous inconnus, hors filtre…)
   const showStatus = status === 'noOnline';
   const action =
     // Complet : le bouton Réserver reste, pour choisir un autre créneau ou un autre jour sur le moteur du club
@@ -298,13 +452,24 @@ const ResultCard = forwardRef<
     ) : (
       <BookingButton golf={golf} avail={avail} compact />
     );
+  // Complet sur le créneau : pastille « Complet » (+ prochain créneau libre du jour si connu) + prix indicatif quand le club en a un
+  const nextSlot = avail?.status === 'full' ? avail.nextSlot : undefined;
+  const fullPrice = status === 'full' && lowestCardPrice(golf, criteria, avail, convert) != null;
   // Complet / club privé : pastille (cadenas, calendrier) + conseil, une seule fois, en face de la distance
   const priceSlot = (c: boolean) =>
-    status === 'full' || status === 'members' ? (
+    fullPrice ? (
+      <span className="ml-auto flex shrink-0 items-center gap-1.5">
+        <StatusBadge status={status} compact={c} extra={c && nextSlot ? nextSlot : undefined} />
+        {!c && nextSlot && (
+          <span className="whitespace-nowrap text-[11px] font-medium text-muted tabular-nums">{t('status.nextSlot', { t: nextSlot })}</span>
+        )}
+        {c ? <CompactPrice golf={golf} criteria={criteria} avail={avail} /> : <PricePerPerson golf={golf} criteria={criteria} avail={avail} inCard />}
+      </span>
+    ) : status === 'full' || status === 'members' ? (
       <span className="ml-auto flex shrink-0 items-center gap-1.5">
         <StatusBadge status={status} compact={c} />
-        <span className={cx('whitespace-nowrap text-muted', c ? 'text-[11px]' : 'text-xs')}>
-          {status === 'members' ? t('status.membersHint') : t('status.fullHint')}
+        <span className={cx('whitespace-nowrap text-muted tabular-nums', c ? 'text-[11px]' : 'text-xs')}>
+          {status === 'members' ? t('status.membersHint') : nextSlot ? t('status.nextSlot', { t: nextSlot }) : t('status.fullHint')}
         </span>
       </span>
     ) : c ? (
@@ -351,7 +516,7 @@ const ResultCard = forwardRef<
               </div>
               {priceSlot(true)}
             </div>
-            {showStatus && <StatusLine status={status} compact />}
+            {showStatus ? <StatusLine status={status} extra={cardReasons} compact /> : cardReasons.length > 0 && <DimReasonLine reasons={cardReasons} compact />}
           </div>
         </div>
       </li>
@@ -410,7 +575,7 @@ const ResultCard = forwardRef<
               {action}
             </span>
           </div>
-          {showStatus && <StatusLine status={status} />}
+          {showStatus ? <StatusLine status={status} extra={cardReasons} /> : cardReasons.length > 0 && <DimReasonLine reasons={cardReasons} />}
         </div>
       </div>
     </li>
@@ -421,7 +586,7 @@ const ResultCard = forwardRef<
 export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRefObject<Map<string, HTMLElement>>; compact?: boolean }) {
   const { t, tp, locale } = useI18n();
   const navigate = useNavigate();
-  const { criteria: c, setCriteria, origin, radius, setRadius, selectedId, setSelectedId, hoverId, setHoverId } = useSearch();
+  const { criteria: c, setCriteria, origin, radius, setRadius, selectedId, setSelectedId, hoverId, setHoverId, sort, setSort } = useSearch();
   const { golfsQ, all, visible: listed, matches, travel, avail, availLoading, availKnown, confirmed, confirmedCount, hiddenFull, refreshing } = useResults();
   // Recherche d'un parcours par son nom (loupe) : parmi tous les golfs du rayon, sans les autres filtres
   const [searchOpen, setSearchOpen] = useState(false);
@@ -435,14 +600,62 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
   const unconfirmedCount = firstUnconfirmed >= 0 ? visible.length - confirmedCount : 0;
   // Aucun golf avec tarif + dispo en ligne dans la zone
   const noneOnline = !searching && confirmedCount === 0 && unconfirmedCount > 0;
+  // Synthèse exacte des raisons pour lesquelles les parcours de la section « Autres parcours » sont grisés
+  const unconfirmedSummary = (() => {
+    if (firstUnconfirmed < 0 || unconfirmedCount <= 0) return '';
+    const seen = new Set<DimReasonCode>();
+    for (const g of visible.slice(firstUnconfirmed)) {
+      const a = avail ? (avail[g.id] ?? { status: 'unknown', source: null }) : undefined;
+      for (const code of golfDimReasons(g, c, matches.get(g.id), a).section) seen.add(code);
+    }
+    return [...seen].map((code) => reasonLabel(code, c, t)).join(' · ');
+  })();
   const topRef = useRef<HTMLDivElement>(null);
   const err = golfsQ.error as ApiError | null;
   const next = RADII_KM.find((r) => r > radius) as RadiusKm | undefined;
 
+  // Boutons de tri : sur la ligne du titre, à l'ordinateur comme sur mobile (tailles réglées sur la largeur de la ligne)
+  const sortGroup = origin && golfsQ.data && !searching && visible.length > 1 && (
+    <div role="group" aria-label={t('s2.sortLabel')} className="flex shrink-0 items-center gap-0.5">
+      {(
+        [
+          ['distance', 's2.sortDistance'],
+          ['price', 's2.sortPrice'],
+          ['rating', 's2.sortRating'],
+        ] as [SortKey, 's2.sortDistance' | 's2.sortPrice' | 's2.sortRating'][]
+      ).map(([key, labelKey]) => {
+        const active = sort === key;
+        return (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={active}
+            onClick={() => {
+              if (active) return;
+              haptic();
+              setSort(key);
+              trackEvent({ type: 'filter_change', meta: { filter: 'sort', value: key } });
+            }}
+            className={cx(
+              'h-7 rounded-full border px-1 text-[11px] font-semibold transition-all active:scale-95 @max-[22.5rem]:text-[10.5px] @min-[26rem]:px-2.5 @min-[26rem]:text-xs',
+              active
+                ? 'border-fairway-700 bg-fairway-700 text-white shadow-xs dark:border-fairway-300 dark:bg-fairway-300 dark:text-fairway-950'
+                : 'border-line bg-white/75 text-muted hover:text-ink dark:bg-white/10',
+            )}
+          >
+            {t(labelKey)}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <div className={compact ? 'space-y-2' : 'space-y-3'} ref={topRef}>
-      <div className="flex items-center gap-2">
-        <h2 className={cx('min-w-0 flex-1 font-semibold', compact ? 'text-[15px]' : 'text-[17px]')} aria-live="polite">
+      <div className="@container flex items-center gap-1 @min-[26rem]:gap-2">
+        <h2 className={cx('min-w-0 flex-1 leading-tight font-semibold', 'truncate text-[13px] whitespace-nowrap @max-[22.5rem]:text-[12px] @min-[24rem]:text-[15px] @min-[26rem]:text-[16px]')}
+          aria-live="polite"
+        >
           {!origin
             ? t('s2.pickPlace')
             : !golfsQ.data
@@ -455,8 +668,9 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
                     ? tp('s2.toConfirmTitle', visible.length)
                     : tp('s2.count', confirmedCount)}
         </h2>
+        {sortGroup}
         {origin && golfsQ.data && all.length > 0 && (
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-0.5 @min-[26rem]:gap-1.5">
             <button
               type="button"
               onClick={() => {
@@ -467,7 +681,8 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
               aria-label={t('s1.favoritesOnly')}
               title={t('s1.favoritesOnly')}
               className={cx(
-                'grid size-10 shrink-0 place-items-center rounded-full border shadow-xs transition-transform active:scale-95',
+                'grid shrink-0 place-items-center rounded-full border shadow-xs transition-transform active:scale-95',
+                'size-7 @min-[26rem]:size-8',
                 c.onlyFavorites
                   ? 'border-rose-500/40 bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
                   : 'border-line bg-white text-muted hover:text-ink dark:bg-white/10',
@@ -481,7 +696,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
                 setSearchOpen((o) => !o);
                 setQuery('');
               }}
-              className={cx('grid size-10 shrink-0 place-items-center rounded-full border border-line bg-white text-ink shadow-xs transition-transform active:scale-95 dark:bg-white/10', searchOpen && 'bg-fairway-50 border-fairway-600/30')}
+              className={cx('grid shrink-0 place-items-center rounded-full border border-line bg-white text-ink shadow-xs transition-transform active:scale-95 dark:bg-white/10', 'size-7 @min-[26rem]:size-8', searchOpen && 'bg-fairway-50 border-fairway-600/30')}
               aria-label={t('s2.searchOpen')}
               aria-expanded={searchOpen}
             >
@@ -490,6 +705,9 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
           </div>
         )}
       </div>
+      {noneOnline && unconfirmedSummary && (
+        <p className="text-xs text-muted">{unconfirmedSummary}</p>
+      )}
       {searchOpen && (
         <label className="frost flex h-12 items-center gap-2 rounded-full px-4">
           <Search className="size-4 shrink-0 text-muted" aria-hidden />
@@ -546,7 +764,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
               onClick={() => {
                 const d = DEFAULT_CRITERIA();
                 const date = c.date ?? d.date;
-                setCriteria({ holes: 'any', minRating: 0, onlyFavorites: false, hideUnknown: false, timeFrom: date === d.date ? d.timeFrom : '06:00', timeTo: '21:00', players: c.players, date });
+                setCriteria({ holes: 'any', minRating: 0, onlyFavorites: false, onlineBookingOnly: false, hideUnknown: false, timeFrom: date === d.date ? d.timeFrom : '06:00', timeTo: '21:00', players: c.players, date });
               }}
             >
               {t('s2.relax')}
@@ -557,13 +775,17 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
       {/* Rafraîchissement : fine barre animée, anciens résultats conservés (légèrement estompés) */}
       <div className={cx('shimmer-bar h-0.5 rounded-full transition-opacity duration-300', refreshing ? 'opacity-100' : 'opacity-0')} aria-hidden />
       <ul className={cx('space-y-2 transition-opacity duration-300', refreshing && 'opacity-60')} aria-label={t('results.list')} aria-busy={refreshing}>
-        {visible.map((g, i) => (
+        {visible.map((g, i) => {
+          const m = matches.get(g.id);
+          const failsFilter = Boolean(m && (!m.ratingOk || m.holesOk === false || m.openInSlot === false));
+          return (
           <Fragment key={g.id}>
           {i === firstUnconfirmed && unconfirmedCount > 0 && !noneOnline && (
-            <li className={cx(i > 0 && 'pt-4')}>
+            <li className={cx(i > 0 && 'pt-4', 'space-y-0.5')}>
               <h3 className={cx('font-semibold text-muted', compact ? 'text-xs uppercase tracking-wide' : 'text-[13px] uppercase tracking-wide')}>
                 {tp('s2.toConfirmTitle', unconfirmedCount)}
               </h3>
+              {unconfirmedSummary && <p className={cx('text-muted', compact ? 'text-[11px]' : 'text-xs')}>{unconfirmedSummary}</p>}
             </li>
           )}
           <ResultCard
@@ -573,10 +795,10 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
             }}
             style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}
             golf={g}
-            match={matches.get(g.id)}
+            match={m}
             travel={travel.get(g.id)}
             avail={avail ? (avail[g.id] ?? { status: 'unknown', source: null }) : undefined}
-            isPrimary={searching ? avail?.[g.id]?.status !== 'full' : confirmed(g)}
+            isPrimary={searching ? avail?.[g.id]?.status !== 'full' && !failsFilter : confirmed(g)}
             selected={g.id === selectedId || g.id === hoverId}
             compact={compact}
             onHover={(on) => setHoverId(on ? g.id : null)}
@@ -586,7 +808,8 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
             }}
           />
           </Fragment>
-        ))}
+          );
+        })}
       </ul>
       <footer className="space-y-1 pt-3 pb-2 text-center text-[11px] leading-snug text-muted">
         {all.length > 0 && <p>{t('footer.osm')}</p>}

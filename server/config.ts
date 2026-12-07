@@ -15,7 +15,47 @@ export function pemKey(raw: string | undefined) {
   const v = (raw || '').replace(/\\n/g, '\n').trim().replace(/^["']|["']$/g, '');
   if (!v) return '';
   const body = v.replace(/-----(BEGIN|END)[A-Z ]*-----/g, '').replace(/[^A-Za-z0-9+/=]/g, '');
+  if (!body) return '';
   return `-----BEGIN PRIVATE KEY-----\n${body.match(/.{1,64}/g)!.join('\n')}\n-----END PRIVATE KEY-----\n`;
+}
+
+export interface FcmConfig {
+  projectId: string;
+  clientEmail: string;
+  privateKey: string;
+  tokenUri: string;
+}
+
+/**
+ * Compte de service Firebase (secret serveur `FCM_SERVICE_ACCOUNT`, JSON brut ou encodé base64).
+ * Sans lui, aucun push Android n'est envoyé : les notifications restent dans l'app.
+ */
+export function parseFcmServiceAccount(raw: string | undefined): FcmConfig | null {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return null;
+  let jsonStr = trimmed;
+  if (!jsonStr.startsWith('{')) {
+    try {
+      const decoded = Buffer.from(jsonStr, 'base64').toString('utf8').trim();
+      if (decoded.startsWith('{')) jsonStr = decoded;
+    } catch {
+      return null;
+    }
+  }
+  try {
+    const obj = JSON.parse(jsonStr) as Record<string, unknown>;
+    const projectId = typeof obj.project_id === 'string' ? obj.project_id.trim() : '';
+    const clientEmail = typeof obj.client_email === 'string' ? obj.client_email.trim() : '';
+    const privateKey = pemKey(typeof obj.private_key === 'string' ? obj.private_key : '');
+    const tokenUri =
+      typeof obj.token_uri === 'string' && obj.token_uri.startsWith('https://')
+        ? obj.token_uri.trim()
+        : 'https://oauth2.googleapis.com/token';
+    if (!projectId || !clientEmail || !privateKey) return null;
+    return { projectId, clientEmail, privateKey, tokenUri };
+  } catch {
+    return null;
+  }
 }
 
 export const config = {
@@ -42,16 +82,25 @@ export const config = {
     // false = serveur « sandbox » (app lancée depuis Xcode) ; true = TestFlight et App Store
     production: bool(process.env.APNS_PRODUCTION, true),
   },
+  /** Notifications push Android (Firebase Cloud Messaging HTTP v1, secret serveur FCM_SERVICE_ACCOUNT) */
+  fcm: parseFcmServiceAccount(process.env.FCM_SERVICE_ACCOUNT),
   /** « Se connecter avec Apple » : clé facultative, sert seulement à révoquer l'accès à la suppression du compte */
   appleNative: {
     siwaKeyId: process.env.APPLE_SIWA_KEY_ID?.trim() || '',
     siwaPrivateKey: pemKey(process.env.APPLE_SIWA_PRIVATE_KEY),
   },
-  /** Origines de l'app iOS (Capacitor) autorisées à appeler l'API (CORS) */
-  appOrigins: (process.env.APP_ORIGINS || 'capacitor://localhost,ionic://localhost')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean),
+  /** Origines des apps mobiles Capacitor (iOS : capacitor://localhost, Android : https://localhost) toujours autorisées en CORS */
+  appOrigins: Array.from(
+    new Set([
+      'capacitor://localhost',
+      'ionic://localhost',
+      'https://localhost',
+      ...(process.env.APP_ORIGINS || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ]),
+  ),
   overpassUrls: (
     process.env.OVERPASS_URLS ||
     'https://overpass-api.de/api/interpreter,https://maps.mail.ru/osm/tools/overpass/api/interpreter,https://overpass.kumi.systems/api/interpreter'
@@ -62,6 +111,9 @@ export const config = {
   osrmUrl: (process.env.OSRM_URL || 'https://router.project-osrm.org').replace(/\/$/, ''),
   orsKey: process.env.ORS_API_KEY?.trim() || null,
   googlePlacesKey: process.env.GOOGLE_PLACES_API_KEY?.trim() || null,
+  /** Rakuten Web Service (GORA, Japon) : identifiant d'application et identifiant d'affilié, côté serveur uniquement */
+  rakutenAppId: process.env.RAKUTEN_APP_ID?.trim() || null,
+  rakutenAffiliateId: process.env.RAKUTEN_AFFILIATE_ID?.trim() || null,
   googlePlacesMonthlyLimit: Number(process.env.GOOGLE_PLACES_MONTHLY_LIMIT ?? 900),
 
   // Comptes (Auth.js)
@@ -83,4 +135,9 @@ export const config = {
 export function assertAdminConfigured() {
   const weak = ['', 'change-moi'];
   return !weak.includes(config.adminPassword) && config.adminSecret.length >= 16;
+}
+
+/** Jeton dédié lecture seule pour GET /api/admin/marketing-snapshot (jamais dans le code ni côté client). */
+export function getMarketingReadToken(): string {
+  return process.env.MARKETING_READ_TOKEN?.trim() || '';
 }

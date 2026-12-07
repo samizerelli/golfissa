@@ -2,19 +2,50 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { hashPassword } from '../auth/password.ts';
 import { db } from '../db/index.ts';
-import { assertAdminConfigured } from '../config.ts';
+import { assertAdminConfigured, getMarketingReadToken } from '../config.ts';
 import { isAdmin, login, logout, requireAdmin } from '../auth.ts';
+import { rateLimit } from '../lib/rateLimit.ts';
 import { isValidOpeningHours, sanitizeGolf } from '../lib/validate.ts';
-import { deleteGolf, deleteReview, getEditable, getGolf, getReviews, listCurated, saveGolf } from '../services/golfs.ts';
-import { extractFromSite } from '../services/siteExtract.ts';
+import { realBookingUrl } from '../../shared/engines.ts';
+import { AUTO_KEY_PREFIX, deleteGolf, deleteReview, getEditable, getGolf, getReviews, listCurated, saveGolf, selectAutoPrices } from '../services/golfs.ts';
+import { extractFromSite, type Extraction } from '../services/siteExtract.ts';
 import { pushTest } from '../services/push.ts';
 import { coverageReport } from '../services/coverage.ts';
+import { buildMarketingSnapshot, parseSnapshotWindowDays } from '../services/marketingSnapshot.ts';
+import { importWorldBatch, loadWorldDataset, pruneWorldGolfsDetailed, WORLD_DATA_VERSION, worldSummary, type PruneResult } from '../db/worldGolfs.ts';
+import {
+  ADMIN_INVITE_DOMAIN,
+  ADMIN_INVITE_EMAIL,
+  createClubPortalToken,
+  extractRegistrableDomain,
+} from './clubPortal.ts';
 
 export const adminRouter = Router();
 
 adminRouter.get('/session', (req, res) => res.json({ configured: assertAdminConfigured(), admin: isAdmin(req) }));
 adminRouter.post('/login', login);
 adminRouter.post('/logout', logout);
+
+/**
+ * Snapshot marketing en lecture seule (agrégats anonymes uniquement, aucune donnée personnelle).
+ * Protégé exclusivement par le jeton dédié `MARKETING_READ_TOKEN` (Authorization: Bearer …), jamais par cookie ni query string.
+ */
+adminRouter.get('/marketing-snapshot', rateLimit(20, 60_000), async (req, res) => {
+  const expected = getMarketingReadToken();
+  if (expected.length < 24) {
+    return res.status(503).json({ error: 'marketing_snapshot_not_configured' });
+  }
+  const authHeader = req.get('authorization') ?? '';
+  const match = authHeader.match(/^Bearer\s+(\S+)$/i);
+  const provided = match?.[1] ?? '';
+  const sha = (s: string) => crypto.createHash('sha256').update(s).digest();
+  if (!provided || !crypto.timingSafeEqual(sha(provided), sha(expected))) {
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+  const days = parseSnapshotWindowDays(req.query.days);
+  const snapshot = await buildMarketingSnapshot(days);
+  res.set('Cache-Control', 'no-store').json(snapshot);
+});
 
 adminRouter.use(requireAdmin);
 
@@ -44,6 +75,211 @@ adminRouter.put('/golfs/:id', async (req, res) => {
 
 adminRouter.delete('/golfs/:id', async (req, res) => {
   await deleteGolf(req.params.id);
+  res.json({ ok: true });
+});
+
+/** Génère en un clic un lien privé gratuit (valable 30 jours par défaut, usage unique à l'enregistrement) pour un club. */
+adminRouter.post('/golfs/:id/club-portal-link', async (req, res) => {
+  const id = String(req.params.id ?? '');
+  if (!/^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+|curated-[\w-]+)$/.test(id)) return res.status(400).json({ error: 'invalid_id' });
+  const editable = await getEditable(id);
+  if (!editable) return res.status(404).json({ error: 'not_found' });
+
+  const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)
+    ? rawEmail
+    : editable.golf.email || editable.osm?.email || ADMIN_INVITE_EMAIL;
+  const domain =
+    extractRegistrableDomain(rawEmail || editable.golf.website || editable.osm?.website || editable.golf.email || editable.osm?.email) ||
+    ADMIN_INVITE_DOMAIN;
+  const ttlRaw = Number(req.body?.ttlDays);
+  const ttlDays = Number.isFinite(ttlRaw) ? Math.min(90, Math.max(1, Math.round(ttlRaw))) : 30;
+
+  const { url, expiresAt } = await createClubPortalToken({
+    golfId: id,
+    email,
+    domain,
+    ttlMs: ttlDays * 24 * 3600_000,
+  });
+  res.set('Cache-Control', 'no-store').json({
+    url,
+    expiresAt,
+    ttlDays,
+    golfId: id,
+    golfName: editable.golf.name ?? editable.osm?.name ?? null,
+  });
+});
+
+/** Recherche rapide d'un parcours par nom ou ID parmi les fiches curatées et les 29 800+ golfs mondiaux. */
+adminRouter.get('/golfs-search', async (req, res) => {
+  const raw = String(req.query.q ?? '').trim();
+  if (raw.length < 2) return res.json([]);
+  const lower = raw.toLowerCase();
+  const escaped = lower.replace(/[%_\\]/g, '\\$&');
+  const prefix = `${escaped}%`;
+  const contains = `%${escaped}%`;
+
+  const [curated, world] = await Promise.all([
+    db.all<{
+      id: string;
+      name: string | null;
+      address: string | null;
+      website: string | null;
+      email: string | null;
+      priceReliability: string;
+      priceCount: number;
+    }>(
+      `SELECT g.id, g.name, g.address, g.website, g.email, g.price_reliability AS "priceReliability",
+              (SELECT COUNT(*)::int FROM prices p WHERE p.golf_id = g.id) AS "priceCount"
+       FROM golfs g
+       WHERE g.is_demo = 0 AND (LOWER(COALESCE(g.name, '')) LIKE ? ESCAPE '\\' OR LOWER(g.id) = ?)
+       ORDER BY CASE WHEN LOWER(g.id) = ? THEN 0 WHEN LOWER(COALESCE(g.name, '')) LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END, LENGTH(COALESCE(g.name, '')) ASC
+       LIMIT 20`,
+      contains,
+      lower,
+      lower,
+      prefix,
+    ),
+    db.all<{
+      id: string;
+      name: string;
+      country: string | null;
+      address: string | null;
+      website: string | null;
+      email: string | null;
+    }>(
+      `SELECT id, name, country, address, website, email
+       FROM world_golfs
+       WHERE LOWER(name) LIKE ? ESCAPE '\\' OR LOWER(id) = ?
+       ORDER BY CASE WHEN LOWER(id) = ? THEN 0 WHEN LOWER(name) LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END, (website IS NOT NULL) DESC, LENGTH(name) ASC
+       LIMIT 25`,
+      contains,
+      lower,
+      lower,
+      prefix,
+    ),
+  ]);
+
+  const seen = new Set<string>();
+  const out: {
+    id: string;
+    name: string;
+    country: string | null;
+    address: string | null;
+    website: string | null;
+    email: string | null;
+    priceReliability: string;
+    priceCount: number;
+    inCurated: boolean;
+  }[] = [];
+
+  for (const g of curated) {
+    seen.add(g.id);
+    out.push({
+      id: g.id,
+      name: g.name || g.id,
+      country: null,
+      address: g.address,
+      website: g.website,
+      email: g.email,
+      priceReliability: g.priceReliability,
+      priceCount: g.priceCount,
+      inCurated: true,
+    });
+  }
+  for (const w of world) {
+    if (seen.has(w.id)) {
+      const existing = out.find((x) => x.id === w.id);
+      if (existing && !existing.country) existing.country = w.country;
+      continue;
+    }
+    seen.add(w.id);
+    out.push({
+      id: w.id,
+      name: w.name,
+      country: w.country,
+      address: w.address,
+      website: w.website,
+      email: w.email,
+      priceReliability: 'unknown',
+      priceCount: 0,
+      inCurated: false,
+    });
+    if (out.length >= 25) break;
+  }
+  res.set('Cache-Control', 'no-store').json(out);
+});
+
+/** Vue de suivi du Portail Club : liens privés générés (actifs / utilisés / expirés) et mises à jour soumises par les clubs. */
+adminRouter.get('/club-portal/overview', async (_req, res) => {
+  const [tokenRows, updateRows, verifiedRow] = await Promise.all([
+    db.all<{
+      tokenHash: string;
+      golfId: string;
+      golfName: string | null;
+      email: string;
+      domain: string;
+      createdAt: string;
+      expiresAt: string;
+      usedAt: string | null;
+    }>(
+      `SELECT t.token_hash AS "tokenHash", t.golf_id AS "golfId",
+              COALESCE(g.name, w.name) AS "golfName",
+              t.email, t.domain, t.created_at AS "createdAt", t.expires_at AS "expiresAt", t.used_at AS "usedAt"
+       FROM club_claim_tokens t
+       LEFT JOIN golfs g ON g.id = t.golf_id
+       LEFT JOIN world_golfs w ON w.id = t.golf_id
+       ORDER BY t.created_at DESC
+       LIMIT 100`,
+    ),
+    db.all<{ id: number; email: string; message: string; createdAt: string; handledAt: string | null }>(
+      `SELECT id, email, message, created_at AS "createdAt", handled_at AS "handledAt"
+       FROM contact_messages
+       WHERE topic = 'club_portal'
+       ORDER BY created_at DESC
+       LIMIT 50`,
+    ),
+    db.get<{ cnt: number }>("SELECT COUNT(*)::int AS cnt FROM golfs WHERE is_demo = 0 AND price_reliability = 'verified'"),
+  ]);
+
+  const now = Date.now();
+  let activeLinks = 0;
+  let usedLinks = 0;
+  let expiredLinks = 0;
+  const links = tokenRows.map((r) => {
+    const status: 'used' | 'active' | 'expired' = r.usedAt
+      ? 'used'
+      : new Date(r.expiresAt).getTime() > now
+        ? 'active'
+        : 'expired';
+    if (status === 'active') activeLinks++;
+    else if (status === 'used') usedLinks++;
+    else expiredLinks++;
+    return {
+      ...r,
+      status,
+      isAdminInvite: r.email === ADMIN_INVITE_EMAIL,
+    };
+  });
+
+  res.set('Cache-Control', 'no-store').json({
+    summary: {
+      activeLinks,
+      usedLinks,
+      expiredLinks,
+      verifiedClubs: verifiedRow?.cnt ?? 0,
+    },
+    links,
+    updates: updateRows,
+  });
+});
+
+/** Révoque immédiatement un lien Portail Club actif non utilisé. */
+adminRouter.delete('/club-portal/links/:hash', async (req, res) => {
+  const hash = String(req.params.hash ?? '').trim();
+  if (!/^[a-f0-9]{64}$/i.test(hash)) return res.status(400).json({ error: 'invalid_hash' });
+  const r = await db.run('UPDATE club_claim_tokens SET expires_at = now() WHERE token_hash = ? AND used_at IS NULL', hash);
+  if (!r.changes) return res.status(404).json({ error: 'not_found' });
   res.json({ ok: true });
 });
 
@@ -176,16 +412,83 @@ adminRouter.get('/extractions/latest/:golfId', async (req, res) => {
   res.json(r ? { id: r.id, status: r.status, createdAt: r.created_at, ...JSON.parse(r.data) } : null);
 });
 
-/** File de vérification */
+/** File de vérification rapide (inclut l'aperçu des tarifs suggérés + lien moteur pour validation en 1 clic). */
 adminRouter.get('/extractions', async (req, res) => {
   const status = ['pending', 'applied', 'dismissed'].includes(String(req.query.status)) ? String(req.query.status) : 'pending';
-  res.json(
-    await db.all(
-      `SELECT id, golf_id AS "golfId", golf_name AS "golfName", site, price_count AS "priceCount", suggested_count AS "suggestedCount", status, created_at AS "createdAt"
-       FROM site_extractions WHERE status = ? ORDER BY created_at DESC LIMIT 200`,
-      status,
-    ),
+  const rows = await db.all<{
+    id: number;
+    golfId: string;
+    golfName: string | null;
+    site: string;
+    priceCount: number;
+    suggestedCount: number;
+    status: string;
+    createdAt: string;
+    data: string;
+  }>(
+    `SELECT id, golf_id AS "golfId", golf_name AS "golfName", site, price_count AS "priceCount",
+            suggested_count AS "suggestedCount", status, created_at AS "createdAt", data
+     FROM site_extractions WHERE status = ? ORDER BY created_at DESC LIMIT 200`,
+    status,
   );
+  res.json(
+    rows.map(({ data, ...meta }) => {
+      let parsed: Extraction | null = null;
+      try {
+        parsed = JSON.parse(data) as Extraction;
+      } catch {
+        parsed = null;
+      }
+      return {
+        ...meta,
+        bookingUrl: parsed?.bookingUrl ?? null,
+        pricingUrl: parsed?.pricingUrl ?? null,
+        suggestedPrices: parsed ? selectAutoPrices(parsed.prices) : [],
+        usedPdf: Boolean(parsed?.pages?.some((p) => p.note === 'PDF' && p.status === 'ok')),
+      };
+    }),
+  );
+});
+
+/** Publication en 1 clic depuis la file `/admin/collecte` : applique les tarifs suggérés et liens sur la fiche. */
+adminRouter.post('/extractions/:id/apply', async (req, res) => {
+  const id = Number(req.params.id);
+  const row = await db.get<{ id: number; golf_id: string; site: string; data: string }>(
+    'SELECT id, golf_id, site, data FROM site_extractions WHERE id = ?',
+    id,
+  );
+  if (!row) return res.status(404).json({ error: 'not_found' });
+  const data = JSON.parse(row.data) as Extraction;
+  const editable = await getEditable(row.golf_id);
+  if (!editable) return res.status(404).json({ error: 'golf_not_found' });
+
+  const suggested = selectAutoPrices(data.prices);
+  const base = editable.golf;
+  const osm = editable.osm;
+  const website = base.website ?? osm?.website ?? row.site ?? null;
+  const bookingUrl = realBookingUrl(data.bookingUrl, website) ?? realBookingUrl(base.bookingUrl, website) ?? null;
+  const today = new Date().toISOString().slice(0, 10);
+
+  await saveGolf({
+    ...base,
+    name: base.name ?? osm?.name ?? null,
+    lat: base.lat ?? osm?.lat ?? null,
+    lon: base.lon ?? osm?.lon ?? null,
+    holes: base.holes ?? osm?.holes ?? data.holes ?? null,
+    par: base.par ?? osm?.par ?? null,
+    website,
+    bookingUrl,
+    pricingUrl: data.pricingUrl ?? base.pricingUrl ?? null,
+    phone: base.phone ?? osm?.phone ?? data.phones[0] ?? null,
+    email: base.email ?? osm?.email ?? data.emails[0] ?? null,
+    openingHours: base.openingHours ?? osm?.openingHours ?? data.openingHours ?? null,
+    prices: suggested.length ? suggested : base.prices,
+    priceReliability: suggested.length ? 'indicative' : base.priceReliability,
+    priceUpdatedAt: suggested.length || bookingUrl ? today : base.priceUpdatedAt,
+  });
+  await db.run('UPDATE site_extractions SET status = ? WHERE id = ?', 'applied', id);
+  await db.run('DELETE FROM api_cache WHERE key = ?', `${AUTO_KEY_PREFIX}${row.golf_id}`).catch(() => {});
+  res.json({ ok: true, appliedPrices: suggested.length, bookingUrl });
 });
 
 adminRouter.post('/extractions/:id/status', async (req, res) => {
@@ -206,12 +509,26 @@ function statsSince(daysParam: unknown): string | null {
   return null;
 }
 
-function statsPlatform(p: unknown): 'web' | 'ios' | null {
-  return p === 'web' || p === 'ios' ? p : null;
+function statsPlatform(p: unknown): 'web' | 'ios' | 'android' | null {
+  return p === 'web' || p === 'ios' || p === 'android' ? p : null;
 }
 
-function buildFilter(alias: string, since: string | null, platform: 'web' | 'ios' | null, dateCol = 'created_at') {
-  const conds: string[] = [];
+/**
+ * Appareils du propriétaire, retirés de tous les rapports (y compris leur historique) :
+ * visites par identifiant d'installation, réservations par session de réservation et par le compte qui les a faites.
+ */
+const EXCLUDED_INSTALLS = 'SELECT install_id FROM analytics_excluded_devices';
+const EXCLUDED_BOOKING_SESSIONS = 'SELECT booking_session_id FROM analytics_excluded_devices WHERE booking_session_id IS NOT NULL';
+
+function excludeOwner(alias: string) {
+  if (alias === 'b') {
+    return `NOT (b.session_id IN (${EXCLUDED_BOOKING_SESSIONS}) OR (b.user_id IS NOT NULL AND b.user_id IN (SELECT x.user_id FROM booking_events x WHERE x.user_id IS NOT NULL AND x.session_id IN (${EXCLUDED_BOOKING_SESSIONS}))))`;
+  }
+  return `${alias}.install_id NOT IN (${EXCLUDED_INSTALLS})`;
+}
+
+function buildFilter(alias: string, since: string | null, platform: 'web' | 'ios' | 'android' | null, dateCol = 'created_at') {
+  const conds: string[] = [excludeOwner(alias)];
   const args: unknown[] = [];
   if (since) {
     conds.push(`${alias}.${dateCol} >= ?`);
@@ -225,6 +542,81 @@ function buildFilter(alias: string, since: string | null, platform: 'web' | 'ios
 }
 
 adminRouter.get('/stats/coverage', async (_req, res) => res.json(await coverageReport()));
+
+/** Appareils récents (anonymes) pour choisir les siens, et appareils déjà exclus des statistiques */
+adminRouter.get('/stats/devices', async (_req, res) => {
+  const rows = await db.all<{ installId: string; platform: string; country: string | null; city: string | null; lastSeenAt: string; firstSeenAt: string; sessions: number; excluded: boolean; label: string | null }>(
+    `SELECT COALESCE(i.install_id, x.install_id) AS "installId",
+            COALESCE(i.platform, 'web') AS platform,
+            i.country,
+            i.city,
+            COALESCE(i.last_seen_at, x.created_at) AS "lastSeenAt",
+            COALESCE(i.first_seen_at, x.created_at) AS "firstSeenAt",
+            COALESCE(i.session_count, 0)::int AS sessions,
+            (x.install_id IS NOT NULL) AS excluded,
+            x.label
+     FROM analytics_installs i
+     FULL OUTER JOIN analytics_excluded_devices x ON x.install_id = i.install_id
+     WHERE x.install_id IS NOT NULL OR i.last_seen_at >= now() - interval '30 days'
+     ORDER BY (x.install_id IS NOT NULL) DESC, COALESCE(i.last_seen_at, x.created_at) DESC
+     LIMIT 60`,
+  );
+  res.json(rows);
+});
+
+adminRouter.post('/stats/exclude', async (req, res) => {
+  const installId = String(req.body?.installId ?? '').trim();
+  const bookingSessionId = req.body?.bookingSessionId ? String(req.body.bookingSessionId).trim() : null;
+  const label = req.body?.label ? String(req.body.label).trim().slice(0, 60) : null;
+  if (!/^[A-Za-z0-9_-]{6,80}$/.test(installId) || (bookingSessionId && !/^[A-Za-z0-9_-]{6,80}$/.test(bookingSessionId))) {
+    return res.status(400).json({ error: 'Identifiant invalide' });
+  }
+  await db.run(
+    `INSERT INTO analytics_excluded_devices (install_id, booking_session_id, label) VALUES (?, ?, ?)
+     ON CONFLICT (install_id) DO UPDATE SET
+       booking_session_id = COALESCE(EXCLUDED.booking_session_id, analytics_excluded_devices.booking_session_id),
+       label = COALESCE(EXCLUDED.label, analytics_excluded_devices.label)`,
+    installId,
+    bookingSessionId,
+    label,
+  );
+  res.json({ ok: true });
+});
+
+adminRouter.delete('/stats/exclude/:installId', async (req, res) => {
+  await db.run('DELETE FROM analytics_excluded_devices WHERE install_id = ?', req.params.installId);
+  res.json({ ok: true });
+});
+
+/** Synchronisation par tranches (compatible timeout Netlify 10 s) du répertoire mondial compressé vers `world_golfs`. */
+adminRouter.post('/world/sync', async (req, res) => {
+  try {
+    const offset = Math.max(0, Math.floor(Number(req.body?.offset ?? 0) || 0));
+    const limit = Math.min(8000, Math.max(500, Math.floor(Number(req.body?.limit ?? 4000) || 4000)));
+    const host = req.get('x-forwarded-host') || req.get('host');
+    const proto = req.get('x-forwarded-proto') || req.protocol || 'https';
+    const origin = host ? `${proto}://${host}` : undefined;
+    const all = await loadWorldDataset(origin);
+    const slice = all.slice(offset, offset + limit);
+    const imported = await importWorldBatch(slice);
+    const nextOffset = offset + imported;
+    const done = nextOffset >= all.length;
+    let prune: PruneResult | null = null;
+    if (done) {
+      prune = await pruneWorldGolfsDetailed(all);
+      await db.run(
+        'INSERT INTO api_cache (key, value, expires_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at',
+        'world:version',
+        WORLD_DATA_VERSION,
+        Number.MAX_SAFE_INTEGER,
+      );
+    }
+    const summary = done ? await worldSummary() : null;
+    res.json({ total: all.length, imported, removed: prune?.removed ?? 0, prune, nextOffset, done, summary });
+  } catch (e) {
+    res.status(500).json({ error: (e as Error).message });
+  }
+});
 
 adminRouter.get('/stats/overview', async (req, res) => {
   const since = statsSince(req.query.days);
@@ -256,16 +648,18 @@ adminRouter.get('/stats/overview', async (req, res) => {
     eventBreakdown,
     recentEvents,
   ] = await Promise.all([
-    db.get<{ total: number; ios: number; web: number }>(
+    db.get<{ total: number; ios: number; android: number; web: number }>(
       `SELECT COUNT(*)::int AS total,
               COALESCE(SUM(CASE WHEN i.platform = 'ios' THEN 1 ELSE 0 END), 0)::int AS ios,
+              COALESCE(SUM(CASE WHEN i.platform = 'android' THEN 1 ELSE 0 END), 0)::int AS android,
               COALESCE(SUM(CASE WHEN i.platform = 'web' THEN 1 ELSE 0 END), 0)::int AS web
        FROM analytics_installs i ${instAllF.where}`,
       ...instAllF.args,
     ),
-    db.get<{ total: number; ios: number; web: number }>(
+    db.get<{ total: number; ios: number; android: number; web: number }>(
       `SELECT COUNT(*)::int AS total,
               COALESCE(SUM(CASE WHEN i.platform = 'ios' THEN 1 ELSE 0 END), 0)::int AS ios,
+              COALESCE(SUM(CASE WHEN i.platform = 'android' THEN 1 ELSE 0 END), 0)::int AS android,
               COALESCE(SUM(CASE WHEN i.platform = 'web' THEN 1 ELSE 0 END), 0)::int AS web
        FROM analytics_installs i ${instNewF.where}`,
       ...instNewF.args,
@@ -539,9 +933,11 @@ adminRouter.get('/stats/overview', async (req, res) => {
     kpis: {
       totalInstalls: installAll?.total ?? 0,
       iosInstalls: installAll?.ios ?? 0,
+      androidInstalls: installAll?.android ?? 0,
       webVisitors: installAll?.web ?? 0,
       newInstalls: installNew?.total ?? 0,
       newIosInstalls: installNew?.ios ?? 0,
+      newAndroidInstalls: installNew?.android ?? 0,
       newWebVisitors: installNew?.web ?? 0,
       activeInstalls: eventSummary?.activeInstalls ?? 0,
       sessions: eventSummary?.sessions ?? 0,
@@ -568,6 +964,138 @@ adminRouter.get('/stats/overview', async (req, res) => {
     topGolfs,
     eventBreakdown,
     recentEvents,
+  });
+});
+
+/**
+ * Évolution jour par jour d'un chiffre du rapport Fréquentation (graphique façon cours de bourse).
+ * Cumulés (installations iPhone, visiteurs Web, comptes) : total atteint chaque jour depuis le lancement.
+ * Quotidiens (sessions, actions, recherches, clics, réservations) : valeur de chaque jour.
+ * Appareils du propriétaire exclus comme partout ; jours sans activité renvoyés à 0.
+ */
+const SERIES_METRICS = ['iosInstalls', 'androidInstalls', 'webVisitors', 'accounts', 'sessions', 'events', 'searches', 'golfClicks', 'bookings', 'newVisitors', 'returningVisitors'] as const;
+type SeriesMetric = (typeof SERIES_METRICS)[number];
+const GOLF_CLICK_TYPES = `('golf_view','golf_map_click','golf_book_click','golf_website_click','golf_call_click','golf_directions_click','golf_share','golf_favorite')`;
+
+adminRouter.get('/stats/series', async (req, res) => {
+  const metric = String(req.query.metric) as SeriesMetric;
+  if (!SERIES_METRICS.includes(metric)) return res.status(400).json({ error: 'metric invalide' });
+  const n = Number(req.query.days);
+  const days = [7, 30, 90, 180, 365].includes(n) ? n : null;
+  const platform = statsPlatform(req.query.platform);
+  const dayExpr = (col: string) => `to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`;
+  const cumulative = metric === 'iosInstalls' || metric === 'androidInstalls' || metric === 'webVisitors' || metric === 'accounts';
+
+  // Début de la série : la période choisie, ou le premier jour connu pour « Tout »
+  let rows: { day: string; value: number; value2?: number }[] = [];
+  let base = 0;
+  let firstDay: string | null = null;
+  const sinceIso = days ? new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10) : null;
+
+  if (metric === 'iosInstalls' || metric === 'androidInstalls' || metric === 'webVisitors') {
+    const plat = metric === 'iosInstalls' ? 'ios' : metric === 'androidInstalls' ? 'android' : 'web';
+    const f = buildFilter('i', null, plat, 'first_seen_at');
+    rows = await db.all(`SELECT ${dayExpr('i.first_seen_at')} AS day, COUNT(*)::int AS value FROM analytics_installs i ${f.where} GROUP BY day ORDER BY day`, ...f.args);
+  } else if (metric === 'accounts') {
+    rows = await db.all(`SELECT ${dayExpr('created_at')} AS day, COUNT(*)::int AS value FROM users GROUP BY day ORDER BY day`);
+  } else if (metric === 'newVisitors') {
+    // Appareils venus pour la première fois ce jour-là (site + apps, ou la plateforme choisie)
+    const f = buildFilter('i', sinceIso, platform, 'first_seen_at');
+    rows = await db.all(`SELECT ${dayExpr('i.first_seen_at')} AS day, COUNT(*)::int AS value FROM analytics_installs i ${f.where} GROUP BY day ORDER BY day`, ...f.args);
+  } else if (metric === 'returningVisitors') {
+    // Appareils actifs ce jour-là et déjà venus un jour précédent
+    const f = buildFilter('e', sinceIso, platform);
+    rows = await db.all(
+      `SELECT ${dayExpr('e.created_at')} AS day, COUNT(DISTINCT e.install_id)::int AS value
+       FROM analytics_events e JOIN analytics_installs i ON i.install_id = e.install_id
+       ${f.where ? `${f.where} AND` : 'WHERE'} ${dayExpr('i.first_seen_at')} < ${dayExpr('e.created_at')}
+       GROUP BY day ORDER BY day`,
+      ...f.args,
+    );
+  } else if (metric === 'bookings') {
+    const f = buildFilter('b', sinceIso, platform);
+    rows = await db.all(
+      `SELECT ${dayExpr('b.created_at')} AS day,
+              COALESCE(SUM(CASE WHEN b.status = 'confirmed' THEN 1 ELSE 0 END), 0)::int AS value,
+              COUNT(*)::int AS value2
+       FROM booking_events b ${f.where} GROUP BY day ORDER BY day`,
+      ...f.args,
+    );
+  } else {
+    const f = buildFilter('e', sinceIso, platform);
+    const expr =
+      metric === 'sessions'
+        ? 'COUNT(DISTINCT e.session_id)'
+        : metric === 'events'
+          ? 'COUNT(*)'
+          : metric === 'searches'
+            ? `COALESCE(SUM(CASE WHEN e.event_type = 'search' THEN 1 ELSE 0 END), 0)`
+            : `COALESCE(SUM(CASE WHEN e.event_type IN ${GOLF_CLICK_TYPES} THEN 1 ELSE 0 END), 0)`;
+    rows = await db.all(`SELECT ${dayExpr('e.created_at')} AS day, ${expr}::int AS value FROM analytics_events e ${f.where} GROUP BY day ORDER BY day`, ...f.args);
+  }
+
+  if (cumulative && sinceIso) {
+    base = rows.filter((r) => r.day < sinceIso).reduce((s, r) => s + r.value, 0);
+    rows = rows.filter((r) => r.day >= sinceIso);
+  }
+  firstDay = sinceIso ?? rows[0]?.day ?? new Date().toISOString().slice(0, 10);
+
+  // Une valeur par jour, du premier jour à aujourd'hui (UTC)
+  const byDay = new Map(rows.map((r) => [r.day, r]));
+  const points: { day: string; value: number; value2?: number }[] = [];
+  let running = base;
+  const end = new Date().toISOString().slice(0, 10);
+  for (let d = new Date(`${firstDay}T00:00:00Z`); d.toISOString().slice(0, 10) <= end; d = new Date(d.getTime() + 86_400_000)) {
+    const day = d.toISOString().slice(0, 10);
+    const r = byDay.get(day);
+    if (cumulative) {
+      running += r?.value ?? 0;
+      points.push({ day, value: running });
+    } else {
+      points.push(metric === 'bookings' ? { day, value: r?.value ?? 0, value2: r?.value2 ?? 0 } : { day, value: r?.value ?? 0 });
+    }
+  }
+  res.set('Cache-Control', 'no-store').json({ metric, kind: cumulative ? 'cumulative' : 'daily', base: cumulative ? base : 0, points });
+});
+
+/**
+ * Nouveaux et fidèles : parmi les appareils venus sur la période, ceux venus pour la première fois et ceux qui reviennent,
+ * leur nombre total de visites (sessions depuis la première venue) et la part des nouveaux déjà revenus.
+ * Appareils du propriétaire exclus ; un appareil = un navigateur ou une app installée (anonyme).
+ */
+adminRouter.get('/stats/loyalty', async (req, res) => {
+  const since = statsSince(req.query.days);
+  const platform = statsPlatform(req.query.platform);
+  const evF = buildFilter('e', since, platform);
+  const isNew = since ? 'i.first_seen_at >= ?' : 'TRUE';
+  const newArgs = since ? [since, since] : [];
+  const r = await db.get<{ active: number; newCount: number; newReturned: number; v1: number; v2: number; v4: number; v10: number }>(
+    `SELECT COUNT(*)::int AS active,
+            COALESCE(SUM(CASE WHEN ${isNew} THEN 1 ELSE 0 END), 0)::int AS "newCount",
+            COALESCE(SUM(CASE WHEN ${isNew} AND i.session_count >= 2 THEN 1 ELSE 0 END), 0)::int AS "newReturned",
+            COALESCE(SUM(CASE WHEN i.session_count <= 1 THEN 1 ELSE 0 END), 0)::int AS v1,
+            COALESCE(SUM(CASE WHEN i.session_count BETWEEN 2 AND 3 THEN 1 ELSE 0 END), 0)::int AS v2,
+            COALESCE(SUM(CASE WHEN i.session_count BETWEEN 4 AND 9 THEN 1 ELSE 0 END), 0)::int AS v4,
+            COALESCE(SUM(CASE WHEN i.session_count >= 10 THEN 1 ELSE 0 END), 0)::int AS v10
+     FROM analytics_installs i
+     WHERE i.install_id IN (SELECT e.install_id FROM analytics_events e ${evF.where})`,
+    ...newArgs,
+    ...evF.args,
+  );
+  const active = r?.active ?? 0;
+  const newCount = r?.newCount ?? 0;
+  res.set('Cache-Control', 'no-store').json({
+    active,
+    newCount,
+    returningCount: active - newCount,
+    newReturned: r?.newReturned ?? 0,
+    allTime: !since,
+    visits: [
+      { label: '1 visite', count: r?.v1 ?? 0 },
+      { label: '2 à 3 visites', count: r?.v2 ?? 0 },
+      { label: '4 à 9 visites', count: r?.v4 ?? 0 },
+      { label: '10 visites et plus', count: r?.v10 ?? 0 },
+    ],
   });
 });
 
@@ -612,6 +1140,7 @@ adminRouter.get('/stats/bookings', async (req, res) => {
       withInvites: number;
       webCount: number;
       iosCount: number;
+      androidCount: number;
     }>(
       `SELECT COUNT(*)::int AS total,
               SUM(CASE WHEN b.status = 'confirmed' THEN 1 ELSE 0 END)::int AS confirmed,
@@ -619,7 +1148,8 @@ adminRouter.get('/stats/bookings', async (req, res) => {
               SUM(CASE WHEN b.status = 'attempted' THEN 1 ELSE 0 END)::int AS pending,
               SUM(CASE WHEN b.outing_id IS NOT NULL THEN 1 ELSE 0 END)::int AS "withInvites",
               SUM(CASE WHEN b.platform = 'web' THEN 1 ELSE 0 END)::int AS "webCount",
-              SUM(CASE WHEN b.platform = 'ios' THEN 1 ELSE 0 END)::int AS "iosCount"
+              SUM(CASE WHEN b.platform = 'ios' THEN 1 ELSE 0 END)::int AS "iosCount",
+              SUM(CASE WHEN b.platform = 'android' THEN 1 ELSE 0 END)::int AS "androidCount"
        FROM booking_events b ${where}`,
       ...args,
     ),
@@ -679,6 +1209,7 @@ adminRouter.get('/stats/bookings', async (req, res) => {
       withInvites: summaryRow?.withInvites ?? 0,
       webCount: summaryRow?.webCount ?? 0,
       iosCount: summaryRow?.iosCount ?? 0,
+      androidCount: summaryRow?.androidCount ?? 0,
     },
     byChannel,
     byDay,

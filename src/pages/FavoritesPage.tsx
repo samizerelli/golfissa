@@ -15,7 +15,7 @@ export function FavoritesPage() {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto w-full max-w-2xl space-y-4 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-32">
+      <div className="mx-auto w-full max-w-2xl space-y-4 px-4 pt-[max(1.25rem,var(--gf-safe-top))] pb-32">
         <BackLink home />
         <h1 className="text-[28px] leading-tight">{t('fav.title')}</h1>
         <FavSyncNote />

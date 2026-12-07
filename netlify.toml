@@ -1,7 +1,10 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
 # Déploiement Netlify : site (Vite) + API (Netlify Function « api », voir netlify/functions/api.mts)
 [build]
   command = "npm run build"
   publish = "dist"
+  # Ne pas déclencher un build web (15 crédits) si seuls les fichiers iOS, Android ou la doc ont changé
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- . ':!ios' ':!android' ':!*.md'"
 
 [build.environment]
   # node:sqlite (utilisé par l'API) exige Node 22.13 ou plus récent
@@ -11,6 +14,33 @@
   directory = "netlify/functions"
   # PGlite ne sert qu'en local : jamais embarqué dans la fonction (en ligne, c'est Netlify Database)
   external_node_modules = ["@electric-sql/pglite"]
+
+# Jeu de données mondial embarqué uniquement côté serveur (jamais exposé publiquement ni dans l'app iOS)
+[functions."sync-world"]
+  included_files = ["server/data/world-golfs.ndjson.gz"]
+
+[functions."api"]
+  included_files = ["server/data/world-golfs.ndjson.gz"]
+
+# Redirection directe en un seul saut depuis http://golfissa.com vers https://www.golfissa.com
+[[redirects]]
+  from = "http://golfissa.com/*"
+  to = "https://www.golfissa.com/:splat"
+  status = 301
+  force = true
+
+# Le français reste sans préfixe (/fr/... redirige en 301 vers l'adresse canonique sans préfixe)
+[[redirects]]
+  from = "/fr"
+  to = "/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/fr/*"
+  to = "/:splat"
+  status = 301
+  force = true
 
 # Fichier d'une ancienne version absent : vraie erreur 404 (et non la page d'accueil), l'app se recharge alors
 [[redirects]]
@@ -75,12 +105,220 @@
   status = 200
 
 [[redirects]]
+  from = "/golfs"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/golfs/*"
+  to = "/index.html"
+  status = 200
+
+# Versions SEO multilingues (en, es, pt, de, nl, zh, ja, ko, sv, da, nb) : accueil, /golfs, destinations et fiches golf
+[[redirects]]
+  from = "/en"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/en/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/en/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/en/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/es"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/es/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/es/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/es/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/pt"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/pt/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/pt/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/pt/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/de"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/de/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/de/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/de/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/nl"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/nl/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/nl/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/nl/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/zh"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/zh/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/zh/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/zh/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/ja"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/ja/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/ja/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/ja/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/ko"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/ko/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/ko/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/ko/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/sv"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/sv/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/sv/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/sv/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/da"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/da/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/da/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/da/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/nb"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/nb/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/nb/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/nb/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
   from = "/invitation/*"
   to = "/index.html"
   status = 200
 
 [[redirects]]
   from = "/inviter/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/rejoindre/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/gerer/*"
   to = "/index.html"
   status = 200
 

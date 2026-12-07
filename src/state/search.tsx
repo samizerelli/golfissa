@@ -40,6 +40,8 @@ export interface Criteria {
   players: number;
   /** Afficher uniquement les parcours enregistrés en favoris */
   onlyFavorites?: boolean;
+  /** Afficher uniquement les parcours réservables en ligne */
+  onlineBookingOnly?: boolean;
   /** Masquer les golfs dont une information filtrée (horaires, trous) est inconnue */
   hideUnknown: boolean;
 }
@@ -100,7 +102,7 @@ export function defaultSlot(
 /** Périmètre par défaut, au démarrage comme à chaque changement de ville */
 export const DEFAULT_RADIUS_KM: RadiusKm = 25;
 
-export const DEFAULT_CRITERIA = (now = new Date()): Criteria => ({ ...defaultSlot(now), holes: '18', minRating: 0, players: 2, onlyFavorites: false, hideUnknown: false });
+export const DEFAULT_CRITERIA = (now = new Date()): Criteria => ({ ...defaultSlot(now), holes: '18', minRating: 0, players: 2, onlyFavorites: false, onlineBookingOnly: false, hideUnknown: false });
 
 /** Filtres repris de l'adresse (?date=&from=&to=&holes=&players=&radius=&minRating=) ; valeurs invalides ou passées ignorées. */
 export function criteriaFromUrl(search: string, now = new Date()): { criteria: Criteria; radius: RadiusKm | null; hasExplicitSlot: boolean } {
@@ -127,6 +129,7 @@ export function criteriaFromUrl(search: string, now = new Date()): { criteria: C
   const players = Number(q.get('players'));
   if (Number.isInteger(players) && players >= 1 && players <= 8) c.players = players;
   if (q.get('favorites') === '1') c.onlyFavorites = true;
+  if (q.get('online') === '1') c.onlineBookingOnly = true;
   const r = Number(q.get('radius'));
   return { criteria: c, radius: [10, 25, 50, 100].includes(r) ? (r as RadiusKm) : null, hasExplicitSlot };
 }
@@ -139,6 +142,8 @@ interface Ctx {
   /** Vrai dès que l'utilisateur a modifié manuellement date ou plage horaire */
   slotTouched: boolean;
   setCriteria: (c: Partial<Criteria>) => void;
+  /** Remet tous les filtres (et le rayon) à leurs valeurs de départ sans marquer le créneau comme modifié à la main */
+  resetFilters: () => void;
   /** Applique immédiatement les critères en attente (ex. clic sur Appliquer) */
   flushCriteria: () => void;
   /** Si l'utilisateur a saisi une ville sans cliquer une suggestion, callback pour la résoudre au clic sur Appliquer */
@@ -162,6 +167,9 @@ interface Ctx {
   /** Golf survolé dans la liste : simple surbrillance sur la carte, sans déplacer la carte */
   hoverId: string | null;
   setHoverId: (id: string | null) => void;
+  /** Tri des résultats dans chaque section (distance, prix croissant ou meilleure note) */
+  sort: SortKey;
+  setSort: (s: SortKey) => void;
 }
 
 const SearchContext = createContext<Ctx | null>(null);
@@ -178,6 +186,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   const [viewport, setViewportState] = useState<MapViewport | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hoverId, setHoverId] = useState<string | null>(null);
+  const [sort, setSort] = useState<SortKey>('distance');
   const [draft, setDraft] = useState<Criteria>(initial.criteria);
   const [criteria, setApplied] = useState<Criteria>(initial.criteria);
   const [mapHint, setMapHint] = useState<{ lat: number; lon: number } | null>(null);
@@ -252,6 +261,28 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         const onlyTime = Object.keys(c).every((k) => k === 'timeFrom' || k === 'timeTo');
         if (!onlyTime) setApplied(next);
       },
+      resetFilters: () => {
+        const slot = defaultSlot(new Date(), origin ?? undefined);
+        const next: Criteria = {
+          ...slot,
+          holes: '18',
+          minRating: 0,
+          players: 2,
+          onlyFavorites: false,
+          onlineBookingOnly: false,
+          hideUnknown: false,
+        };
+        userTouchedSlotRef.current = false;
+        setSlotTouched(false);
+        draftRef.current = next;
+        setDraft(next);
+        setApplied(next);
+        if (radius !== DEFAULT_RADIUS_KM) {
+          setRadiusState(DEFAULT_RADIUS_KM);
+          setViewportState(null);
+          setFitTrigger((n) => n + 1);
+        }
+      },
       flushCriteria: () => setApplied(draftRef.current),
       resolvePendingPlaceRef,
       mapHint,
@@ -294,8 +325,10 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       setSelectedId,
       hoverId,
       setHoverId,
+      sort,
+      setSort,
     };
-  }, [hoverId, origin, radius, fitTrigger, viewport, selectedId, now, criteria, draft, slotTouched, mapHint]);
+  }, [hoverId, origin, radius, fitTrigger, viewport, selectedId, now, criteria, draft, slotTouched, mapHint, sort]);
 
   return <SearchContext.Provider value={value}>{children}</SearchContext.Provider>;
 }

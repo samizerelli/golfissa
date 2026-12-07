@@ -1,7 +1,39 @@
 // Types partagés entre le serveur et le client.
 
 /** Devises des tarifs, toujours affichés tels que publiés par le club ou la plateforme (jamais convertis) */
-export const CURRENCIES = ['EUR', 'CHF', 'USD', 'GBP', 'AED', 'MAD'] as const;
+export const CURRENCIES = [
+  'EUR',
+  'CHF',
+  'USD',
+  'GBP',
+  'CAD',
+  'AUD',
+  'NZD',
+  'SEK',
+  'NOK',
+  'DKK',
+  'ZAR',
+  'JPY',
+  'KRW',
+  'MXN',
+  'AED',
+  'MAD',
+  'THB',
+  'MUR',
+  'CZK',
+  'PLN',
+  'HUF',
+  'CNY',
+  'INR',
+  'IDR',
+  'MYR',
+  'PHP',
+  'VND',
+  'TWD',
+  'BRL',
+  'ARS',
+  'CLP',
+] as const;
 export type Currency = (typeof CURRENCIES)[number];
 
 export const RADII_KM = [10, 25, 50, 100] as const;
@@ -66,9 +98,21 @@ export interface BookingOffer {
  * Disponibilité des départs pour le jour, le créneau et le nombre de joueurs choisis.
  * unknown = le moteur de réservation du golf ne la publie pas (le golf reste proposé).
  */
+export type AvailabilitySource = 'golfmanager' | 'teeitup' | 'brsgolf' | 'intelligentgolf' | 'clubv1' | 'gora';
 export type Availability =
-  | { status: 'available'; source: 'golfmanager'; count: number; first: string; minPrice: number | null }
-  | { status: 'full'; source: 'golfmanager'; count: number }
+  | {
+      status: 'available';
+      source: AvailabilitySource;
+      count: number;
+      first: string;
+      /** Heure de départ connue seulement à l'heure près (« 7時台 » chez Rakuten GORA) */
+      firstApprox?: boolean;
+      minPrice: number | null;
+      currency?: Currency;
+      /** Page de réservation de la plateforme (Rakuten GORA) : seul lien proposé pour ce prix */
+      bookUrl?: string;
+    }
+  | { status: 'full'; source: AvailabilitySource; count: number; /** Premier créneau libre ce jour-là hors de la plage demandée (HH:MM) */ nextSlot?: string }
   | { status: 'unknown'; source: null };
 
 export const SERVICE_KEYS = ['clubRental', 'drivingRange', 'restaurant', 'buggy', 'proShop', 'lessons'] as const;
@@ -90,6 +134,8 @@ export interface Localized {
   fr?: string;
   en?: string;
   es?: string;
+  de?: string;
+  nl?: string;
 }
 
 export interface Rating {
@@ -97,6 +143,17 @@ export interface Rating {
   count: number;
   /** Source publique si aucun avis GolFissa (ex. "Leading Courses") */
   source?: string | null;
+}
+
+/** Prix payé partagé par un ou plusieurs golfeurs (daté et sourcé, utilisé uniquement en complément sans tarif officiel). */
+export interface CommunityPrice {
+  amount: number;
+  currency: Currency;
+  holes: 9 | 18;
+  /** Date de la partie (YYYY-MM-DD) */
+  playedOn: string;
+  /** Nombre de retours récents agrégés (médiane dès 3 retours) */
+  reports: number;
 }
 
 export interface GolfSummary {
@@ -133,6 +190,17 @@ export interface GolfSummary {
   access?: GolfAccess | null;
   /** Page du site officiel du club qui l'indique */
   accessSource?: string | null;
+  /** Prix payé récemment partagé par un ou plusieurs golfeurs (daté, sans valeur officielle) */
+  communityPrice?: CommunityPrice | null;
+  /** Périodes de l'année (MM-JJ, bornes incluses) où le club n'accueille pas les visiteurs, d'après son site officiel */
+  visitorClosed?: VisitorClosure[];
+}
+
+export interface VisitorClosure {
+  fromDate: string;
+  toDate: string;
+  /** Précision du club, ex. « Membres uniquement » */
+  note?: string | null;
 }
 
 export type GolfAccess = 'members';

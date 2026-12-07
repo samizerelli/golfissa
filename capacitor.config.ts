@@ -19,9 +19,16 @@ const config: CapacitorConfig = {
     zoomEnabled: false,
     allowsLinkPreview: false,
   },
+  // App Android : identifiant définitif com.golfissa.app (fixé dans android/app/build.gradle, voir docs/coordination/ANDROID.md).
+  // Pages servies depuis https://localhost : origine à autoriser côté serveur (APP_ORIGINS, lot C d'Antigravity).
+  android: {
+    backgroundColor: '#0e2a20',
+    allowMixedContent: false,
+  },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 3800, // +3 s : le temps que la géolocalisation se fasse
+      // Plafond court (1,4 s) + masquage anticipé par code dans src/lib/native.ts dès le 1er rendu
+      launchShowDuration: 1400,
       launchAutoHide: true,
       backgroundColor: '#0e2a20',
       showSpinner: false,
@@ -33,6 +40,10 @@ const config: CapacitorConfig = {
     },
     StatusBar: {
       overlaysWebView: true,
+    },
+    // Notification reçue app ouverte : bannière et son quand même (sinon iOS la masque)
+    PushNotifications: {
+      presentationOptions: ['badge', 'sound', 'alert'],
     },
   },
 };

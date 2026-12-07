@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { ErrorBoundary, watchStaleAssets } from './components/ErrorBoundary';
+import { watchForNewVersion } from './lib/autoUpdate';
 import { initNative } from './lib/native';
 import { I18nProvider } from './i18n';
 import { AuthProvider } from './lib/auth';
@@ -19,6 +20,7 @@ const queryClient = new QueryClient({
 });
 
 watchStaleAssets();
+watchForNewVersion();
 
 
 function render() {

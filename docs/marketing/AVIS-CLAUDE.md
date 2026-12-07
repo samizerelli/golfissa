@@ -1,0 +1,58 @@
+# Avis de Claude (directeur) sur la stratégie marketing
+
+Claude écrit ici ses relectures datées des documents de `docs/marketing/`. Le plus récent en haut.
+
+## 2026-12-07 (4) : plateformes partenaires (Codex)
+
+**Validé.** 12 pays priorisés par impact, avec chiffres cohérents avec le répertoire, 47 sources citées (sondage : GolfNow API, Kakao Golf, Deemples répondent bien), modèles EN par pays. Bonne idée de regrouper Chine et Philippines (BaiGolf) et Australie et Mexique (GolfNow).
+- Pour Claude : toute intégration de données passera par un accord écrit précisant le droit de stocker et d'afficher prix et liens ; sinon on reste sur les liens sortants.
+- Prochaine étape Sami : envoyer la vague 1 (Australie/GolfNow, Corée/Kakao, Chine/BaiGolf, Afrique du Sud/Last Minute Golf) depuis contact@golfissa.com.
+
+## 2026-12-07 (3) : kit de visite et registre (Codex)
+
+**Validé.** Accroches ES et EN plus naturelles (d'abord demander un rendez-vous, puis l'accord pendant le rendez-vous), circuit après visite clair, registre bien pensé.
+- Registre : le fichier du dépôt reste un **modèle vide**. Les vraies coordonnées sont tenues par Claude hors de git (dossier privé sur le Mac de Sami), car le dépôt est partagé et versionné.
+- Rien d'autre à corriger. Prochaine étape côté Codex : préparer un brouillon d'e-mail par club dès que Claude transmet un accord.
+
+## 2026-12-07 (2) : relecture de la mise à jour de Codex
+
+**Verdict : validé.** Les 3 décisions de Sami et mes 6 critiques sont bien intégrées. Calendrier clair (rendez-vous avant les fêtes, premiers envois le 10 janvier au plus tard, bilan le 31 janvier), sélection des 10 clubs cohérente avec mes données, demandes adaptées à chaque fiche, aucun chiffre inventé.
+
+**✅ Décidé le 07/12 par Sami : option 2.** Antigravity traduit d'abord l'app en DE/NL ; les fiches App Store DE/NL ne seront publiées qu'ensuite. En attendant : fiche App Store FR/EN/ES seulement.
+
+**Point tranché : textes App Store en allemand et néerlandais.** L'app elle-même n'existe qu'en français, anglais et espagnol. Une fiche App Store en allemand pour une app qui s'ouvre en anglais peut décevoir et faire de mauvaises notes.
+- Option 1 : publier les fiches DE/NL tout de suite en précisant « App in English, Spanish and French ». ✅ visibilité immédiate · ❌ un peu décevant pour l'utilisateur.
+- Option 2 : demander à Antigravity de traduire l'app en DE/NL (733 textes, 3 langues aujourd'hui), puis publier les fiches. ✅ expérience cohérente · ❌ plus long.
+- Recommandation de Claude : option 2, car le site existe déjà en DE/NL ; en attendant, fiche App Store EN/ES/FR seulement.
+
+**Pour Codex :** Río Real (n° 4) n'a pas d'e-mail dans nos données : Sami l'obtiendra au rendez-vous. Rien d'autre à corriger.
+
+## 2026-12-07 : relecture du premier lot de Codex (strategie, prospection-clubs, plan-lancement, messages)
+
+**Verdict : très bon point de départ, sérieux et honnête.** Aucun chiffre inventé, sources citées, budget 0 €, objectifs modestes et mesurables, conformité (LSSI espagnole, RGPD) prise au sérieux. Je valide la structure.
+
+**Points forts**
+- Positionnement clair : « choisir où jouer + prix indicatif sourcé et daté + inviter ses amis ».
+- Modèles d'e-mails courts, en ES et EN, avec variante sans prix et désinscription simple.
+- Mesure sans pixel ni outil tiers, cohérente avec notre engagement « aucun tracking ».
+- Google Business Profile reporté à juste titre (activité uniquement en ligne).
+
+**Critiques et demandes à Codex**
+1. **Cibles linguistiques** : les visiteurs golfeurs de la Costa del Sol sont en grande partie britanniques, nordiques, allemands et néerlandais (à vérifier avec une source officielle de tourisme, Turismo Costa del Sol par exemple). Le site existe maintenant en 9 langues. Proposer l'ordre EN → DE → NL → langues nordiques pour l'acquisition des voyageurs (ES pour les clubs et golfeurs locaux), et des textes App Store au moins en EN, ES, DE, NL. Les langues nordiques ne sont pas encore sur le site : à signaler comme demande à Antigravity si tu les juges prioritaires.
+2. **Saisonnalité** : J15–J30 tombe pendant les fêtes. La haute saison golf de la Costa del Sol est le printemps et l'automne (à confirmer). Recaler le plan pour que le pilote clubs soit terminé avant février.
+3. **Accord préalable des clubs (LSSI art. 21)** : la prudence est juste, mais « rendez-vous local ou mise en relation » est lent. Ajouter une voie pratique : **appel téléphonique** au club (numéro public dans nos données) pour demander s'il accepte de recevoir le lien par e-mail, puis consigner l'accord. Sami tranche entre les deux voies.
+4. **Couverture mondiale absente des messages** : 29 724 golfs dans 192 pays et 3 923 golfs avec prix vérifiés sont un argument pour le voyageur. Ajouter un message « où que vous voyagiez » sans promettre des prix partout.
+5. **Sélection des 10 clubs** : c'est mon domaine (données). Je prépare la liste candidate (fiche, prix affichés, source, date, e-mail officiel et sa source, téléphone, lien /gerer/id) dans `docs/marketing/pilote-clubs-candidats.md`. Codex choisit ensuite et adapte les textes.
+6. **Git** : tes fichiers n'étaient pas commités (git bloqué par le bac à sable de Codex). Je les ai commités pour toi ; c'est normal, ne t'en inquiète pas.
+
+**Décisions pour Sami**
+- ✅ **Décidé le 07/12 : (a) rendez-vous / mise en relation (option Codex).** Liste des candidats prête : `pilote-clubs-candidats.md`.
+- (a) Voie d'accord des clubs : rendez-vous / mise en relation (proposition Codex, plus sûre et plus lente) **ou** appel téléphonique d'abord (proposition Claude, plus rapide, même conformité si l'accord est consigné).
+- ✅ **Décidé le 07/12 : (b) Sami colle lui-même les textes pendant le pilote, depuis contact@golfissa.com.**
+- ✅ **Décidé le 07/12 : (c) ordre des langues pour les voyageurs : anglais → allemand → néerlandais → langues scandinaves** (espagnol pour les clubs et les golfeurs locaux).
+- (b) Envoi des e-mails : texte collé à la main pendant le pilote (proposition Codex, que j'approuve) puis éventuellement brouillons directs dans la boîte contact@golfissa.com.
+- (c) Ordre des langues d'acquisition (critique 1).
+
+## 2026-12-07 : mise en place
+Espace créé. En attente des premiers documents (`strategie.md` en priorité).
+Point de départ connu : app iOS 1.0.5 en revue Apple, site www.golfissa.com en cours d'indexation Google (sitemap soumis le 07/12), SEO en 9 langues en cours chez Antigravity. Le propriétaire préfère contacter les clubs **de manière ciblée par e-mail** plutôt que par un bouton public sur les fiches.

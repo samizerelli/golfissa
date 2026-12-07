@@ -14,6 +14,6 @@
     "types": ["node"]
   },
   "include": ["server", "shared", "scripts", "vite.config.ts"],
-  // Test des calculs de prix du client (exécuté par tsx, typé par le projet client)
-  "exclude": ["server/tests/prices.test.ts", "scripts/check-i18n.mts"]
+  // Tests exécutés par tsx hors projet serveur (client / edge Netlify)
+  "exclude": ["server/tests/prices.test.ts", "server/tests/ogMeta.test.ts", "scripts/check-i18n.mts"]
 }

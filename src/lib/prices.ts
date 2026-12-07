@@ -1,4 +1,4 @@
-import type { Currency, DayType, GolfSummary, PriceCategory, PriceRow, Season } from '../../shared/types';
+import type { Currency, DayType, GolfSummary, PriceCategory, PriceRow, Season, VisitorClosure } from '../../shared/types';
 
 export function seasonFor(highSeasonMonths: number[], date: Date): Exclude<Season, 'all'> | null {
   if (!highSeasonMonths.length) return null;
@@ -25,6 +25,78 @@ export function inDateRange(p: Pick<PriceRow, 'fromDate' | 'toDate'>, date: Date
   const a = p.fromDate ?? '01-01';
   const b = p.toDate ?? '12-31';
   return a <= b ? d >= a && d <= b : d >= a || d <= b;
+}
+
+/**
+ * Vrai lorsque toutes les lignes de prix publiées portent une période datée (fromDate / toDate)
+ * et qu'aucune ne couvre la date cherchée (ex. Portmarnock fermé aux visiteurs d'octobre à mars,
+ * Dooks réservé aux membres de mi-octobre à fin mars).
+ */
+export function isOutsideDatedPrices(prices: PriceRow[], date: Date): boolean {
+  const positive = prices.filter((p) => p.amount > 0);
+  if (!positive.length) return false;
+  if (!positive.every((p) => Boolean(p.fromDate || p.toDate))) return false;
+  return !positive.some((p) => inDateRange(p, date));
+}
+
+/** Fermeture saisonnière aux visiteurs qui couvre la date (site officiel du club), sinon null. */
+export function visitorClosureOn(closures: VisitorClosure[] | undefined, date: Date): VisitorClosure | null {
+  return closures?.find((c) => inDateRange(c, date)) ?? null;
+}
+
+/**
+ * Quand aucun tarif ne couvre la date (voir isOutsideDatedPrices) : la période tarifée la plus proche de cette date,
+ * avec la fourchette de ses green fees (9 ou 18 trous selon le filtre). Sert à afficher « tarif connu le plus proche »
+ * clairement présenté comme valable pour une autre période : rien n'est extrapolé ni inventé.
+ */
+export function nearestDatedPrice(
+  prices: PriceRow[],
+  date: Date,
+  holes: 'any' | '9' | '18',
+  timeFrom?: string,
+  timeTo?: string,
+): { min: number; max: number; currency: Currency; fromDate: string; toDate: string; category: 'green_fee_18' | 'green_fee_9' } | null {
+  const positive = prices.filter((p) => p.amount > 0 && p.fromDate && p.toDate);
+  const wanted: PriceCategory = holes === '9' ? 'green_fee_9' : 'green_fee_18';
+  let rows = positive.filter((p) => p.category === wanted);
+  if (!rows.length) rows = positive.filter((p) => p.category === 'green_fee_18' || p.category === 'green_fee_9');
+  if (!rows.length) return null;
+  // Année bissextile (2024) pour que le 29 février (02-29) ne bascule pas au 1er mars
+  const dayOfYear = (md: string) => {
+    const [m, d] = md.split('-').map(Number);
+    return Math.round((Date.UTC(2024, m - 1, d) - Date.UTC(2024, 0, 1)) / 86_400_000);
+  };
+  const target = Math.round((Date.UTC(2024, date.getMonth(), date.getDate()) - Date.UTC(2024, 0, 1)) / 86_400_000);
+  const gap = (a: number, b: number) => Math.min(Math.abs(a - b), 366 - Math.abs(a - b));
+  const distance = (p: PriceRow) => Math.min(gap(target, dayOfYear(p.fromDate!)), gap(target, dayOfYear(p.toDate!)));
+  const best = rows.reduce((a, b) => (distance(b) < distance(a) ? b : a));
+  const same = rows.filter((p) => p.fromDate === best.fromDate && p.toDate === best.toDate && p.currency === best.currency && p.category === best.category);
+  // Si la période la plus proche a des tranches horaires, ne garder que celles qui recoupent la plage choisie (repli sur toutes si aucune ne recoupe)
+  let pool = same;
+  if (timeFrom && /^\d{1,2}:\d{2}$/.test(timeFrom)) {
+    const toMin = (hhmm: string) => {
+      const [h, m] = hhmm.split(':').map(Number);
+      return h * 60 + m;
+    };
+    const s = toMin(timeFrom);
+    const e = timeTo && /^\d{1,2}:\d{2}$/.test(timeTo) ? toMin(timeTo) : s;
+    const timed = same.filter((p) => {
+      if (!p.fromTime && !p.toTime) return true;
+      const a = p.fromTime ? toMin(p.fromTime) : 0;
+      const b = p.toTime ? toMin(p.toTime) : 24 * 60;
+      return e > s ? a < e && b > s : a <= s && b > s;
+    });
+    if (timed.length) pool = timed;
+  }
+  const amounts = pool.map((p) => p.amount);
+  return {
+    min: Math.min(...amounts),
+    max: Math.max(...amounts),
+    currency: best.currency,
+    fromDate: best.fromDate!,
+    toDate: best.toDate!,
+    category: best.category === 'green_fee_9' ? 'green_fee_9' : 'green_fee_18',
+  };
 }
 
 /**
@@ -80,4 +152,31 @@ export function cheapestGreenFee(g: GolfSummary, convert: (a: number, from: Curr
   if (!cat) return null;
   const eur = (p: PriceRow) => convert(p.amount, p.currency, 'EUR') ?? p.amount;
   return g.prices.filter((p) => p.category === cat).sort((a, b) => eur(a) - eur(b))[0] ?? null;
+}
+
+/** Formate une date `MM-JJ` en date lisible courte (ex. `04-01` → `1 avr.`, `02-29` → `29 févr.`). */
+export function formatMonthDay(mmdd: string, locale: string): string {
+  const m = mmdd.match(/^(\d{2})-(\d{2})$/);
+  if (!m) return mmdd;
+  const d = new Date(`2024-${m[1]}-${m[2]}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return mmdd;
+  return d.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
+}
+
+/** Formate une date ISO `AAAA-MM-JJ` (ex. `priceUpdatedAt`) selon la locale (ex. `05/12/2026`). */
+export function formatObservedDate(isoDate: string, locale: string): string {
+  const d = new Date(`${isoDate.slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return isoDate.slice(0, 10);
+  return d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+/** Vrai si une ligne de prix correspond à la date cherchée (période datée, type de jour, saison). */
+export function priceRowMatchesDate(p: PriceRow, highSeasonMonths: number[], date: Date): boolean {
+  if (!inDateRange(p, date)) return false;
+  if (p.dayType !== 'all' && p.dayType !== dayTypeFor(date)) return false;
+  if (!p.fromDate && !p.toDate && p.season !== 'all') {
+    const s = seasonFor(highSeasonMonths, date);
+    if (s !== null && p.season !== s) return false;
+  }
+  return true;
 }

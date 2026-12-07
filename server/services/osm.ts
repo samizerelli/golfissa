@@ -1,3 +1,4 @@
+import type { PriceRow } from '../../shared/types.ts';
 import { config } from '../config.ts';
 import { cached, cacheGet, cacheSet } from '../lib/cache.ts';
 import { fetchJson, UpstreamError } from '../lib/http.ts';
@@ -14,6 +15,10 @@ export interface OsmGolf {
   phone: string | null;
   email: string | null;
   website: string | null;
+  bookingUrl?: string | null;
+  pricingUrl?: string | null;
+  priceUpdatedAt?: string | null;
+  prices?: PriceRow[];
   address: string | null;
   openingHours: string | null;
   photo: string | null;
@@ -72,7 +77,7 @@ function photoFromTags(t: Record<string, string>) {
 
 const NON_GOLF_SPORT = /\b(footgolf|foot_golf|disc_golf|discgolf|swingolf|miniature_golf|minigolf)\b/i;
 const NON_GOLF_NAME =
-  /\b(foot[- ]?golf|mini[- ]?golf|disc[- ]?golf|swin[- ]?golf|indoor\s+golf|golf\s+simulator|simulateur|driving\s+range|range\s+golf|golf\s+lessons|golf\s+academy|pitch\s*&\s*putt|pitch\s+and\s+putt|practice)\b/i;
+  /\b(foot[- ]?golf|mini[- ]?golf|disc[- ]?golf|swin[- ]?golf|indoor\s+golf|screen\s+golf|golf\s+simulator|simulateur|driving\s+range|range\s+golf|golf\s+lessons|golf\s+academy|pitch\s*&\s*putt|pitch\s+and\s+putt|practice|golfers24|topgolf|x-golf|five\s+iron\s+golf|trackman|yeonseubjang|seukeuringolpeu)\b|^\s*driving\b|インドアゴルフ|パークゴルフ|グラウンドゴルフ|ターゲットバードゴルフ|マレットゴルフ|練習場|打ちっぱなし|スクリーンゴルフ|스크린골프|연습장/i;
 
 /** Nom écrit en caractères latins (lisible partout dans le monde) : lettres latines et aucune lettre d'un autre alphabet. */
 export const isLatin = (s: string | null | undefined): s is string =>
@@ -85,9 +90,26 @@ export const isLatin = (s: string | null | undefined): s is string =>
 export function latinName(t: Record<string, string>): string | null {
   const local = t.name?.trim() || null;
   if (isLatin(local)) return local;
-  const preferred = ['name:en', 'int_name', 'official_name:en', 'short_name:en', 'name:fr', 'name:es', 'name:de', 'name:it', 'name:pt', 'name:nl', 'alt_name:en'];
+  const preferred = [
+    'name:en',
+    'int_name',
+    'official_name:en',
+    'short_name:en',
+    'name:ja-Latn',
+    'name:ja_rm',
+    'name:ko-Latn',
+    'name:zh-Latn',
+    'name:th-Latn',
+    'name:fr',
+    'name:es',
+    'name:de',
+    'name:it',
+    'name:pt',
+    'name:nl',
+    'alt_name:en',
+  ];
   for (const k of preferred) if (isLatin(t[k]?.trim())) return t[k].trim();
-  for (const [k, v] of Object.entries(t)) if (/^name:[a-z]{2,3}$/.test(k) && isLatin(v?.trim())) return v.trim();
+  for (const [k, v] of Object.entries(t)) if (/^name:[a-z]{2,3}(?:[-_](?:Latn|rm))?$/i.test(k) && isLatin(v?.trim())) return v.trim();
   return local;
 }
 
@@ -234,7 +256,10 @@ async function nominatimLookup(type: 'node' | 'way' | 'relation', num: number): 
   const res = await nominatimQueue(() =>
     fetchJson<NominatimPlace[]>(`https://nominatim.openstreetmap.org/lookup?${params}`, { timeoutMs: 15000 }),
   );
-  return res[0] ? fromNominatim(res[0]) : null;
+  const hit = res[0];
+  return hit && hit.category === 'leisure' && hit.type === 'golf_course' && !isNonGolfVenue(hit.extratags ?? {}, hit.name)
+    ? fromNominatim(hit)
+    : null;
 }
 
 /**
@@ -317,9 +342,9 @@ export async function golfsAround(lat: number, lon: number, radiusKm: number): P
 export async function golfById(id: string): Promise<OsmGolf | null> {
   const p = parseOsmId(id);
   if (!p) return null;
-  const { value } = await cached(`osm:id:v2:${id}`, async () => {
+  const { value } = await cached(`osm:id:v3:${id}`, async () => {
     try {
-      const els = await runOverpass(`[out:json][timeout:25];${p.type}(${p.num});out center tags;`);
+      const els = await runOverpass(`[out:json][timeout:25];${p.type}(${p.num})["leisure"="golf_course"];out center tags;`);
       return els.map(normalize).find((g) => g !== null) ?? null;
     } catch {
       return nominatimLookup(p.type, p.num);

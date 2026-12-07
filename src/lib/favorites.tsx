@@ -27,8 +27,7 @@ const FavoritesContext = createContext<Ctx | null>(null);
 const KEY = 'gf.favorites';
 /** Retraits pas encore transmis au compte (pour qu'un autre appareil ne les fasse pas réapparaître) */
 const REMOVED_KEY = 'gf.favorites.removed';
-const FOCUS_THROTTLE_MS = 15_000;
-const POLL_MS = 20_000;
+const FOCUS_THROTTLE_MS = 30_000;
 
 /**
  * Favoris : enregistrés sur l'appareil (fonctionne sans compte et hors ligne) et, une fois connecté,
@@ -96,8 +95,7 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     prevUser.current = userId;
   }, [userId, sync, save]);
 
-  // Retour sur l'app ou l'onglet, et toutes les 20 s tant qu'il est affiché (un onglet déjà au premier plan ne reçoit
-  // aucun événement quand on regarde à nouveau l'écran) : récupère les changements faits sur l'autre appareil
+  // Retour sur l'app ou l'onglet (et reconnexion réseau) : synchronise les favoris avec le compte sans polling permanent
   useEffect(() => {
     if (!userId) return;
     const onVisible = () => {
@@ -106,7 +104,6 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
     window.addEventListener('online', onVisible);
-    const poll = setInterval(onVisible, POLL_MS);
     // App iOS : retour au premier plan
     let resume: { remove: () => Promise<void> } | null = null;
     let cancelled = false;
@@ -120,7 +117,6 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     }
     return () => {
       cancelled = true;
-      clearInterval(poll);
       void resume?.remove();
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);

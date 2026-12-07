@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ExternalLink, Globe, Mail, MessageCircle, Minus, Phone, Plus, Search, Ticket } from 'lucide-react';
 import { useState, type MouseEvent, type ReactNode } from 'react';
+import { realBookingUrl } from '../../shared/engines';
 import type { Availability, Currency, GolfSummary } from '../../shared/types';
 import { useI18n } from '../i18n';
 import { api, type BookingChannel } from '../lib/api';
@@ -19,7 +20,7 @@ const toTime = (d: Date) => `${pad(d.getHours())}:${pad(Math.floor(d.getMinutes(
 export function choiceChannel(c: BookingChoice): BookingChannel {
   if (c.kind === 'platform') {
     const p = c.key.split('-')[0];
-    if (p === 'greenfee365' || p === 'leadingcourses' || p === 'golfscape' || p === 'golfnow') return p;
+    if (p === 'gora' || p === 'greenfee365' || p === 'leadingcourses' || p === 'golfscape' || p === 'golfnow') return p;
   }
   if (c.kind === 'club_online') return 'club_online';
   return 'website';
@@ -103,7 +104,8 @@ export function BookingButton({
   const golfLabel = holesLabel ? `${golf.name} (${holesLabel})` : golf.name;
   const subject = t('book.subject', { date: niceDate, time });
   const body = t('book.body', { players, date: niceDate, time, golf: golfLabel });
-  const nothing = !golf.bookingUrl && !golf.website && !email && !phone;
+  const bookingHref = realBookingUrl(golf.bookingUrl, golf.website);
+  const nothing = !bookingHref && !golf.website && !email && !phone;
 
   const track = (
     channel: BookingChannel,
@@ -161,8 +163,8 @@ export function BookingButton({
     );
   }
 
-  if (golf.bookingUrl) {
-    const link = prefilledBookingUrl(golf.bookingUrl, { date: criteria.date, timeFrom: criteria.timeFrom, timeTo: criteria.timeTo, players: criteria.players });
+  if (bookingHref) {
+    const link = prefilledBookingUrl(bookingHref, { date: criteria.date, timeFrom: criteria.timeFrom, timeTo: criteria.timeTo, players: criteria.players });
     const when = new Date(`${criteria.date}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
     const primaryChoice = choices[0];
     return (
@@ -180,6 +182,29 @@ export function BookingButton({
       >
         <Ticket className={compact ? 'size-3.5' : 'size-4'} aria-hidden />
         {t('action.book')}
+        <ExternalLink className={compact ? 'size-3 opacity-70' : 'size-3.5 opacity-60'} aria-hidden />
+      </a>
+    );
+  }
+
+  if (!bookingHref && !phone && !email && golf.website) {
+    const siteCls = compact
+      ? 'inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full bg-card-2 px-2.5 text-xs font-semibold text-link whitespace-nowrap transition-transform active:scale-95 hover:underline'
+      : cx(buttonClass('secondary', size), fullWidth && 'h-13 w-full text-base');
+    return (
+      <a
+        href={golf.pricingUrl ?? golf.website}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={(e: MouseEvent) => {
+          e.stopPropagation();
+          haptic();
+          track('website', { estimatedPrice: choices[0]?.amount ?? null, currency: choices[0]?.currency ?? null });
+        }}
+        className={siteCls}
+      >
+        <Globe className={compact ? 'size-3.5' : 'size-4'} aria-hidden />
+        {t('action.clubSite')}
         <ExternalLink className={compact ? 'size-3 opacity-70' : 'size-3.5 opacity-60'} aria-hidden />
       </a>
     );
@@ -340,7 +365,7 @@ function CompareList({
         </p>
         {avail?.status === 'available' ? (
           <p className="text-xs font-semibold text-fairway-700 dark:text-fairway-300">
-            {tp('s2.teeTimesFree', avail.count, { t: avail.first })}
+            {tp('s2.teeTimesFree', avail.count, { t: avail.firstApprox ? `~${avail.first}` : avail.first })}
           </p>
         ) : (
           <p className="text-xs text-muted">{t('book.liveSlotsHint')}</p>
@@ -355,7 +380,7 @@ function CompareList({
             <>
               {main.map((c) => {
                 const v = c.amount != null ? money(c.amount, c.currency) : null;
-                const sub = choiceNote(c.note, lang, t);
+                const sub = choiceNote(c, lang, locale, t);
                 return (
                   <li key={c.key}>
                     <a
@@ -420,6 +445,15 @@ function CompareList({
           );
         })()}
       </ul>
+      {choices.some((c) => c.key === 'gora') && (
+        // Crédit exigé par Rakuten Web Service (source des prix et disponibilités GORA)
+        <p className="text-[11px] text-muted">
+          Rakuten GORA ·{' '}
+          <a href="https://webservice.rakuten.co.jp/" target="_blank" rel="noopener noreferrer" className="underline">
+            Supported by Rakuten Developers
+          </a>
+        </p>
+      )}
       {phone && (
         <a href={telHref(phone)} onClick={() => onCall()} className="flex h-11 items-center justify-center gap-1.5 text-sm font-medium text-link">
           <Phone className="size-4" aria-hidden /> {t('action.call')} · {phone}

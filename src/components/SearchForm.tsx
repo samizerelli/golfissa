@@ -1,9 +1,10 @@
-import { Heart, Minus, Plus } from 'lucide-react';
+import { Minus, Plus } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { RADII_KM, type RadiusKm } from '../../shared/types';
 import { useI18n } from '../i18n';
 import { minSlotForDate, todayStr, useSearch, type HolesFilter, type RatingFilter } from '../state/search';
 import { LocateError, LocateInline, LocationSearch, useLocate } from './SearchControls';
+import { ClearFilters } from './ClearFilters';
 import { cx, haptic, Segmented } from './ui';
 
 const toMin = (t: string) => {
@@ -217,23 +218,29 @@ export function SearchForm({ loc: externalLoc }: { loc?: ReturnType<typeof useLo
         <Field label={t('s1.players')}>
           <Stepper label={t('s1.players')} value={c.players} onChange={(players) => setCriteria({ players })} />
         </Field>
-        <button
-          type="button"
-          onClick={() => {
+      </div>
+
+      <div className="flex items-center gap-2">
+      <label
+        className={cx(
+          'flex h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[16px] border px-3.5 text-sm font-semibold transition-all select-none',
+          c.onlineBookingOnly
+            ? 'border-fairway-600/40 bg-fairway-50 text-fairway-800 shadow-xs dark:bg-fairway-500/15 dark:text-fairway-200'
+            : 'frost text-ink hover:bg-card-2',
+        )}
+      >
+        <input
+          type="checkbox"
+          checked={!!c.onlineBookingOnly}
+          onChange={(e) => {
             haptic();
-            setCriteria({ onlyFavorites: !c.onlyFavorites });
+            setCriteria({ onlineBookingOnly: e.target.checked });
           }}
-          aria-pressed={!!c.onlyFavorites}
-          className={cx(
-            'inline-flex h-12 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-all active:scale-95',
-            c.onlyFavorites
-              ? 'border-rose-500/40 bg-rose-50 text-rose-600 shadow-xs dark:bg-rose-500/15 dark:text-rose-300'
-              : 'frost text-ink hover:bg-card-2',
-          )}
-        >
-          <Heart className={cx('size-4', c.onlyFavorites && 'fill-rose-500 text-rose-500')} aria-hidden />
-          {t('s1.favoritesOnly')}
-        </button>
+          className="size-4 cursor-pointer rounded accent-fairway-700 dark:accent-fairway-300"
+        />
+        <span>{t('s1.onlineBookingOnly')}</span>
+      </label>
+      <ClearFilters />
       </div>
 
     </form>

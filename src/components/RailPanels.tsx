@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, BookUser, CalendarPlus, Check, ChevronRight, Copy, FileText, Flag, LifeBuoy, Lock, Mail, MessageCircle, MoreHorizontal, Search, Share2, ShieldCheck, Smartphone, UserPlus, Wrench, X } from 'lucide-react';
+import { Bell, BookUser, CalendarPlus, Check, ChevronRight, Copy, FileText, Flag, LifeBuoy, Lock, Mail, MessageCircle, MoreHorizontal, QrCode as QrCodeIcon, Search, Share2, ShieldCheck, Smartphone, UserPlus, Wrench, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { downloadIcs } from '../lib/calendar';
 import { canPickContact, loadDeviceContacts, mailLink, pickContact, searchDeviceContacts, smsLink, whatsappLink, type ExternalGuest } from '../lib/contacts';
-import { isNative, PUBLIC_ORIGIN } from '../lib/platform';
+import { isAndroid, isNative, PUBLIC_ORIGIN, registerBackHandler } from '../lib/platform';
 import { shareLink } from '../lib/share';
 import { useAuth } from '../lib/auth';
 import { enablePush, lastPushError, pushState, retryPush, type PushState } from '../lib/push';
@@ -15,6 +15,7 @@ import { FavSyncNote } from './FavSyncNote';
 import { useFavorites } from '../lib/favorites';
 import { useSettings, type Theme } from '../lib/settings';
 import { AccountPanel, Avatar } from './AccountPanel';
+import { QrCode } from './QrCode';
 import { Badge, Button, buttonClass, cx, haptic, Notice, Segmented } from './ui';
 import { useRail } from './ActionRail';
 import { todayStr } from '../state/search';
@@ -247,7 +248,8 @@ export function OutingsBody() {
 export function FriendsBody() {
   const { t } = useI18n();
   const qc = useQueryClient();
-  const friends = useQuery({ queryKey: ['friends'], queryFn: api.friends });
+  // Liste toujours à jour quand le panneau est ouvert : une demande acceptée apparaît sans relancer l'app
+  const friends = useQuery({ queryKey: ['friends'], queryFn: api.friends, staleTime: 0, refetchInterval: 15_000, refetchOnWindowFocus: true });
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
   useEffect(() => {
@@ -313,8 +315,13 @@ export function FriendsBody() {
     return matched;
   }, [deviceContacts, q, pickedContact]);
 
-  const appInviteText = t('fr.inviteText', { url: PUBLIC_ORIGIN });
+  // Lien d'invitation personnel : la page propose l'app iPhone ou la création de compte, et vous prévient à l'inscription
+  const inviteCode = useQuery({ queryKey: ['invite-code'], queryFn: api.myInviteCode, staleTime: Infinity });
+  const inviteUrl = inviteCode.data?.code ? `${PUBLIC_ORIGIN}/rejoindre/${inviteCode.data.code}` : PUBLIC_ORIGIN;
+  const appInviteText = t('fr.inviteText', { url: inviteUrl });
   const appInviteSubject = t('fr.inviteSubject');
+  const [qrOpen, setQrOpen] = useState(false);
+  const [codeCopied, setCodeCopied] = useState(false);
 
   const handleAddContact = async (c: ExternalGuest) => {
     haptic();
@@ -328,6 +335,8 @@ export function FriendsBody() {
           setContactAction({ key: c.key, state: 'sent' });
           return;
         }
+        // Pas encore membre : le serveur garde l'empreinte de l'e-mail pour vous prévenir à son inscription
+        void api.recordFriendInvite(c.email).catch(() => undefined);
       } catch {
         /* fallback to external invite */
       }
@@ -346,6 +355,8 @@ export function FriendsBody() {
 
   return (
     <>
+      {/* App iOS : sans notifications activées, on ne voit une demande ou une acceptation qu'en ouvrant l'app */}
+      {inApp() && <PushCard hint={t('fr.pushHint')} />}
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">{t('fr.add')}</h3>
@@ -359,6 +370,62 @@ export function FriendsBody() {
             </button>
           )}
         </div>
+        {inviteCode.data?.code && (
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  haptic();
+                  trackEvent({ type: 'contact_invite', meta: { channel: 'link' } });
+                  void shareLink({ title: 'GolFissa', text: appInviteText, url: inviteUrl }).then(async (r) => {
+                    if (r === 'unsupported') await navigator.clipboard.writeText(`${appInviteText}`).catch(() => undefined);
+                  });
+                }}
+                className={buttonClass('secondary', 'sm')}
+              >
+                <Share2 className="size-3.5" aria-hidden /> {t('fr.shareLink')}
+              </button>
+              <button
+                type="button"
+                aria-expanded={qrOpen}
+                onClick={() => {
+                  haptic();
+                  if (!qrOpen) trackEvent({ type: 'contact_invite', meta: { channel: 'qr' } });
+                  setQrOpen((o) => !o);
+                }}
+                className={cx(
+                  buttonClass(qrOpen ? 'primary' : 'secondary', 'sm'),
+                )}
+              >
+                <QrCodeIcon className="size-3.5" aria-hidden /> {t('fr.qrButton')}
+              </button>
+            </div>
+            {qrOpen && (
+              <div className="frost animate-rise flex flex-col items-center gap-2.5 rounded-[22px] p-4 text-center">
+                <p className="text-sm font-semibold">{t('fr.qrTitle')}</p>
+                <QrCode value={inviteUrl} size={176} label={t('fr.qrTitle')} />
+                <p className="max-w-[260px] text-xs text-muted">{t('fr.qrHint')}</p>
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="rounded-full bg-card-2 px-3 py-1 font-mono font-semibold select-all">{inviteCode.data.code}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptic();
+                      void navigator.clipboard?.writeText(inviteCode.data!.code!).catch(() => undefined);
+                      setCodeCopied(true);
+                      setTimeout(() => setCodeCopied(false), 2000);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full bg-card-2 px-2.5 py-1 font-semibold hover:opacity-80"
+                  >
+                    {codeCopied ? <Check className="size-3.5 text-fairway-700" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+                    {codeCopied ? t('join.codeCopied') : t('join.copyCode')}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         <label className="frost flex h-12 items-center gap-2 rounded-full px-4">
           <Search className="size-4 text-muted" aria-hidden />
           <span className="sr-only">{t('fr.add')}</span>
@@ -424,6 +491,7 @@ export function FriendsBody() {
                     </Button>
                   )}
                 </div>
+                {act === 'invite' && c.email && <p className="pl-1 text-xs text-muted">{t('fr.inviteTracked', { name: c.name || c.email })}</p>}
                 {act === 'invite' && (
                   <div className="flex flex-wrap gap-1.5 pl-1">
                     {c.phone && (
@@ -460,7 +528,7 @@ export function FriendsBody() {
                         type="button"
                         onClick={() => {
                           trackEvent({ type: 'contact_invite', meta: { channel: 'share' } });
-                          void shareLink({ title: 'GolFissa', text: appInviteText, url: PUBLIC_ORIGIN });
+                          void shareLink({ title: 'GolFissa', text: appInviteText, url: inviteUrl });
                         }}
                         className={buttonClass('primary', 'sm')}
                       >
@@ -562,7 +630,7 @@ export function FriendsBody() {
   );
 }
 
-function notifText(n: Notification, t: ReturnType<typeof useI18n>['t'], locale: string) {
+export function notifText(n: Notification, t: ReturnType<typeof useI18n>['t'], locale: string) {
   const p = n.payload;
   const date = typeof p.date === 'string' ? new Date(`${p.date}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) : '';
   const response = typeof p.response === 'string' ? t(`out.${p.response}` as 'out.yes') : '';
@@ -581,7 +649,14 @@ function FriendMoreMenu({ id, name, onDone }: { id: string; name: string | null;
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    const unregBack = registerBackHandler(() => {
+      setOpen(false);
+      return true;
+    });
+    return () => {
+      unregBack();
+      document.removeEventListener('keydown', onKey);
+    };
   }, [open]);
   return (
     <div className="relative">
@@ -713,13 +788,13 @@ export function NotificationsBody() {
 }
 
 /** App iOS : proposition d'activer les notifications (l'autorisation n'est demandée qu'au clic) */
-export function PushCard({ showOn = false }: { showOn?: boolean }) {
+export function PushCard({ showOn = false, hint }: { showOn?: boolean; hint?: string }) {
   const { t, lang } = useI18n();
   const [state, setState] = useState<PushState | 'busy' | 'error' | 'retrying' | 'retryError' | null>(null);
   useEffect(() => {
     void pushState().then(setState);
   }, []);
-  if (state === 'denied') return <Notice>{t('push.denied')}</Notice>;
+  if (state === 'denied') return <Notice>{t(isAndroid() ? 'push.deniedAndroid' : 'push.denied')}</Notice>;
   // Autorisation donnée : on affiche l'état (et l'erreur éventuelle de l'enregistrement, avec « Réessayer »)
   if (state === 'granted' || state === 'retrying' || state === 'retryError') {
     const failed = state === 'retryError' || (state === 'granted' && !!lastPushError);
@@ -745,7 +820,7 @@ export function PushCard({ showOn = false }: { showOn?: boolean }) {
   }
   return (
     <div className="frost mb-3 space-y-2 rounded-[20px] p-3">
-      <p className="text-sm">{t('push.pitch')}</p>
+      <p className="text-sm">{hint ?? t('push.pitch')}</p>
       {state === 'error' && (
         <p className="text-xs text-red-700 dark:text-red-300">
           {t('push.error')} {lastPushError && <span className="opacity-70">({lastPushError})</span>}
@@ -776,9 +851,11 @@ export function ShareAppCard() {
   const [copied, setCopied] = useState(false);
   const share = async () => {
     haptic();
-    const text = t('shareApp.message', { web: PUBLIC_ORIGIN });
-    if ((await shareLink({ title: 'GolFissa', text, url: APP_STORE_URL })) !== 'unsupported') return;
-    await navigator.clipboard.writeText(`${text}\n${APP_STORE_URL}`).catch(() => undefined);
+    const android = isAndroid();
+    const targetUrl = android ? PUBLIC_ORIGIN : APP_STORE_URL;
+    const text = android ? t('shareApp.messageAndroid', { web: PUBLIC_ORIGIN }) : t('shareApp.message', { web: PUBLIC_ORIGIN });
+    if ((await shareLink({ title: 'GolFissa', text, url: targetUrl })) !== 'unsupported') return;
+    await navigator.clipboard.writeText(`${text}\n${targetUrl}`).catch(() => undefined);
     setCopied(true);
     setTimeout(() => setCopied(false), 2500);
   };
@@ -804,7 +881,19 @@ export function SettingsBody({ onNavigate }: { onNavigate: () => void }) {
         {[
           {
             label: t('settings.language'),
-            el: <Segmented label={t('settings.language')} value={lang} onChange={setLang} options={LANGS.map((l) => ({ value: l, label: { fr: 'Français', en: 'English', es: 'Español' }[l] }))} size="sm" />,
+            el: (
+              <Segmented
+                label={t('settings.language')}
+                value={lang}
+                onChange={setLang}
+                options={LANGS.map((l) => ({
+                  value: l,
+                  label: { fr: 'Français', en: 'English', es: 'Español', de: 'Deutsch', nl: 'Nederlands' }[l],
+                }))}
+                size="sm"
+                wrap
+              />
+            ),
           },
           {
             label: t('settings.theme'),

@@ -1,25 +1,38 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
-import { CURRENCIES, RADII_KM } from '../../shared/types.ts';
+import { SEO_DESTINATIONS_BY_SLUG } from '../../shared/destinations.ts';
+import { realBookingUrl } from '../../shared/engines.ts';
+import { CURRENCIES, RADII_KM, type GolfSummary, type PriceRow, type Rating } from '../../shared/types.ts';
 import { requireUser } from '../auth/session.ts';
+import type { CuratedGolf } from '../db/curated.ts';
+import { CURATED_GOLFS } from '../db/curatedData.ts';
+import { CURATED_EU_NORTH } from '../db/curatedEuNorth.ts';
+import { CURATED_IE } from '../db/curatedIE.ts';
+import { CURATED_IT } from '../db/curatedIT.ts';
+import { CURATED_NORDIC } from '../db/curatedNordic.ts';
+import { CURATED_ZA } from '../db/curatedZA.ts';
 import { db } from '../db/index.ts';
+import { destinationOrder } from '../lib/destinationOrder.ts';
 import { isLat, isLon } from '../lib/geo.ts';
 import { parse } from '../lib/http-helpers.ts';
-import { rateLimit } from '../lib/rateLimit.ts';
+import { dbRateLimit, rateLimit } from '../lib/rateLimit.ts';
 import { autocomplete, reverse } from '../services/geocode.ts';
 import { geoip } from '../services/geoip.ts';
 import { addReview, getGolf, getReviews, searchGolfs } from '../services/golfs.ts';
+import { latestCommunityPrices, recordPaidPrice } from '../services/paidPrices.ts';
 import { getRates } from '../services/rates.ts';
 import { travelTimes } from '../services/travel.ts';
 import { availability } from '../services/availability.ts';
 import { recordOneTapRating, renderRatingConfirmationHtml } from '../services/postRoundRating.ts';
 import { hasLink, isObjectionable } from '../lib/moderation.ts';
-import { analyticsBatchSchema, extractRequestGeo, ingestAnalyticsBatch } from '../lib/analytics.ts';
+import { analyticsBatchSchema, extractRequestGeo, ingestAnalyticsBatch, isBotAnalyticsRequest } from '../lib/analytics.ts';
+import { runInBackground } from '../lib/background.ts';
+import { notifyNewAppInstall } from '../services/installAlert.ts';
 
 export const publicRouter = Router();
 
-const LANGS = new Set(['fr', 'en', 'es']);
+const LANGS = new Set(['fr', 'en', 'es', 'de', 'nl']);
 const lang = (v: unknown) => (typeof v === 'string' && LANGS.has(v) ? v : 'fr');
 
 publicRouter.get('/health', (_req, res) => res.json({ ok: true }));
@@ -33,6 +46,131 @@ publicRouter.get('/golfs', async (req, res) => {
   const data = await searchGolfs(lat, lon, radius);
   if (data.osmUnavailable && data.golfs.length === 0) return res.status(503).json({ error: 'osm_unavailable' });
   res.set('Cache-Control', 'no-store').json(data);
+});
+
+function curatedSetFor(code: NonNullable<import('../../shared/destinations.ts').SeoDestination['curatedSet']>): readonly CuratedGolf[] {
+  switch (code) {
+    case 'IE':
+      return CURATED_IE;
+    case 'ZA':
+      return CURATED_ZA;
+    case 'IT': {
+      const seen = new Set(CURATED_IT.map((g) => g.id));
+      const extra = CURATED_GOLFS.filter(
+        (g) =>
+          !seen.has(g.id) &&
+          g.lat >= 36.5 &&
+          g.lat <= 47.1 &&
+          g.lon >= 6.6 &&
+          g.lon <= 18.6 &&
+          Boolean(g.website?.includes('.it/') || g.website?.endsWith('.it') || g.phone?.startsWith('+39')),
+      );
+      return [...CURATED_IT, ...extra];
+    }
+    case 'DK':
+      return CURATED_NORDIC.filter((g) => g.prices?.some((p) => p.currency === 'DKK') || g.website?.includes('.dk'));
+    case 'SE':
+      return CURATED_NORDIC.filter((g) => g.prices?.some((p) => p.currency === 'SEK') || g.website?.includes('.se'));
+    case 'NO':
+      return CURATED_EU_NORTH.filter((g) => g.prices?.some((p) => p.currency === 'NOK') || g.website?.includes('.no'));
+    case 'FI':
+      return CURATED_EU_NORTH.filter((g) => !g.prices?.some((p) => p.currency === 'NOK') && (g.lat >= 59.5 || g.website?.includes('.fi')));
+    case 'AT':
+      return CURATED_EU_NORTH.filter((g) => !g.prices?.some((p) => p.currency === 'NOK') && g.lat <= 49.1);
+    case 'NL':
+      return CURATED_EU_NORTH.filter((g) => !g.prices?.some((p) => p.currency === 'NOK') && g.lat > 49.1 && g.lat < 59.5);
+  }
+}
+
+/** Parcours d'une destination SEO (`/golfs/:slug`) : fiches vérifiées nationales en lecture seule ou rayon géo. */
+/** Ordre de la page /golfs : destinations les plus cherchées d'abord (seul l'ordre est public, pas les chiffres) */
+publicRouter.get('/destination-order', rateLimit(60, 60_000), async (_req, res) => {
+  try {
+    res.set('Cache-Control', 'public, max-age=600');
+    res.json({ order: await destinationOrder() });
+  } catch {
+    res.json({ order: [] });
+  }
+});
+
+publicRouter.get('/destinations/:slug', async (req, res) => {
+  const slug = String(req.params.slug ?? '').trim().toLowerCase();
+  const dest = SEO_DESTINATIONS_BY_SLUG.get(slug);
+  if (!dest) return res.status(404).json({ error: 'not_found' });
+
+  if (!dest.curatedSet) {
+    const data = await searchGolfs(dest.lat, dest.lon, dest.radiusKm);
+    if (data.osmUnavailable && data.golfs.length === 0) return res.status(503).json({ error: 'osm_unavailable' });
+    return res.set('Cache-Control', 'public, max-age=600').json(data);
+  }
+
+  const source = curatedSetFor(dest.curatedSet);
+  const ids = source.map((g) => g.id);
+  const [reviewRows, communityMap] = await Promise.all([
+    ids.length
+      ? db.all<{ golf_id: string; avg: number; cnt: number }>(
+          `SELECT golf_id, AVG(rating)::float AS avg, COUNT(*)::int AS cnt FROM reviews WHERE hidden_at IS NULL AND golf_id IN (${ids.map(() => '?').join(',')}) GROUP BY golf_id`,
+          ...ids,
+        )
+      : Promise.resolve([]),
+    latestCommunityPrices(ids),
+  ]);
+  const ratingMap = new Map<string, Rating>(
+    reviewRows.map((r) => [r.golf_id, { average: Math.round(r.avg * 10) / 10, count: r.cnt }]),
+  );
+
+  const golfs: GolfSummary[] = source.map((g) => {
+    const prices: PriceRow[] = (g.prices ?? []).map((p) => ({
+      category: p.category,
+      season: p.season ?? 'all',
+      dayType: p.dayType ?? 'all',
+      amount: p.amount,
+      currency: p.currency ?? 'EUR',
+      note: p.note ?? null,
+      fromTime: p.fromTime ?? null,
+      toTime: p.toTime ?? null,
+      fromDate: p.fromDate ?? null,
+      toDate: p.toDate ?? null,
+    }));
+    const rating: Rating | null =
+      ratingMap.get(g.id) ??
+      (g.webRating != null ? { average: g.webRating, count: 0, source: g.webRatingSource ?? 'Web' } : null);
+    return {
+      id: g.id,
+      name: g.name,
+      lat: g.lat,
+      lon: g.lon,
+      holes: g.holes ?? null,
+      par: g.par ?? null,
+      photo: g.photos?.[0] ?? null,
+      phone: g.phone ?? null,
+      email: g.email ?? null,
+      website: g.website ?? null,
+      bookingUrl: realBookingUrl(g.bookingUrl ?? null, g.website ?? null),
+      pricingUrl: g.pricingUrl ?? null,
+      address: g.address ?? null,
+      openingHours: g.openingHours ?? null,
+      rating,
+      prices,
+      priceReliability: g.priceReliability ?? (prices.length ? 'indicative' : 'unknown'),
+      priceUpdatedAt: g.priceUpdatedAt ?? null,
+      highSeasonMonths: g.highSeasonMonths ?? [],
+      offers: (g.offers ?? []).map((o) => ({
+        ...o,
+        currency: o.currency ?? 'EUR',
+        amount: o.amount ?? null,
+        observedFor: o.observedFor ?? null,
+      })),
+      services: g.services ?? {},
+      isDemo: false,
+      curated: true,
+      access: g.access ?? null,
+      accessSource: g.accessSource ?? null,
+      communityPrice: communityMap.get(g.id) ?? null,
+    };
+  });
+
+  res.set('Cache-Control', 'public, max-age=600').json({ golfs, osmUnavailable: false });
 });
 
 publicRouter.get('/golfs/:id', async (req, res) => {
@@ -112,7 +250,7 @@ publicRouter.get('/rates', async (_req, res) => {
 
 publicRouter.get('/golfs/:id/reviews', async (req, res) => res.json(await getReviews(req.params.id)));
 
-publicRouter.post('/golfs/:id/reviews', rateLimit(5, 3600_000), async (req, res) => {
+publicRouter.post('/golfs/:id/reviews', dbRateLimit('reviews', 5, 3600_000), async (req, res) => {
   const author = String(req.body?.author ?? '').trim().slice(0, 60);
   const comment = String(req.body?.comment ?? '').trim().slice(0, 2000);
   const rating = Number(req.body?.rating);
@@ -130,13 +268,13 @@ publicRouter.post('/golfs/:id/reviews', rateLimit(5, 3600_000), async (req, res)
 const bookingAttemptInput = z.object({
   golfId: z.string().regex(/^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+|curated-[\w-]+)$/),
   golfName: z.string().trim().min(1).max(200),
-  channel: z.enum(['club_online', 'greenfee365', 'leadingcourses', 'golfscape', 'golfnow', 'website', 'search', 'email', 'whatsapp', 'phone']),
-  platform: z.enum(['web', 'ios']).default('web'),
+  channel: z.enum(['club_online', 'gora', 'greenfee365', 'leadingcourses', 'golfscape', 'golfnow', 'website', 'search', 'email', 'whatsapp', 'phone']),
+  platform: z.enum(['web', 'ios', 'android']).default('web'),
   sessionId: z.string().trim().min(8).max(80),
   playDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   timeFrom: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable().optional(),
   players: z.number().int().min(1).max(16).nullable().optional(),
-  estimatedPrice: z.number().min(0).max(5000).nullable().optional(),
+  estimatedPrice: z.number().min(0).max(2_000_000).nullable().optional(),
   currency: z.enum(CURRENCIES).nullable().optional(),
 });
 
@@ -219,6 +357,35 @@ publicRouter.get('/me/bookings', requireUser, async (req, res) => {
   res.set('Cache-Control', 'no-store').json(rows);
 });
 
+const paidPriceInput = z.object({
+  amount: z.number().positive(),
+  currency: z.enum(CURRENCIES),
+  holes: z.union([z.literal(9), z.literal(18)]).default(18),
+  playedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+});
+
+// Prix payé partagé par un golfeur (anonyme, borné par devise, médiane dès 3 retours)
+publicRouter.post('/golfs/:id/paid-price', dbRateLimit('paid_price', 10, 3600_000), async (req, res) => {
+  const golfId = String(req.params.id);
+  if (!/^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+|curated-[\w-]+)$/.test(golfId)) {
+    return res.status(400).json({ error: 'invalid_id' });
+  }
+  const b = parse(paidPriceInput, req.body, res);
+  if (!b) return;
+  const rawReporter = req.user?.id ? `u:${req.user.id}` : `a:${req.ip ?? 'x'}|${req.get('user-agent') ?? ''}`;
+  const reporterHash = crypto.createHash('sha256').update(rawReporter).digest('hex').slice(0, 32);
+  const result = await recordPaidPrice({
+    golfId,
+    amount: b.amount,
+    currency: b.currency,
+    holes: b.holes,
+    playedOn: b.playedOn,
+    reporterHash,
+  });
+  if (!result.ok) return res.status(400).json({ error: result.error });
+  res.status(201).json({ ok: true, communityPrice: result.communityPrice });
+});
+
 // Notation en 1 clic depuis l'e-mail post-partie (+5 h après le tee time) : aucune connexion requise
 publicRouter.get('/rate', rateLimit(30, 3600_000), async (req, res) => {
   const token = String(req.query.t ?? '');
@@ -234,9 +401,21 @@ publicRouter.get('/rate', rateLimit(30, 3600_000), async (req, res) => {
 // ───────── Analytique propriétaire (Web & iOS, 1er parti, zéro traceur tiers) ─────────
 
 publicRouter.post('/t', rateLimit(120, 60_000), async (req, res) => {
+  if (isBotAnalyticsRequest(req)) return res.status(204).end();
   const b = parse(analyticsBatchSchema, req.body, res);
   if (!b) return;
   const geo = extractRequestGeo(req);
-  await ingestAnalyticsBatch(b, geo);
+  const { isNew } = await ingestAnalyticsBatch(b, geo);
+  if (isNew && (b.platform === 'ios' || b.platform === 'android')) {
+    const platform = b.platform;
+    runInBackground(() =>
+      notifyNewAppInstall({
+        installId: b.installId,
+        platform,
+        geo,
+        appVersion: b.appVersion ?? null,
+      }),
+    );
+  }
   res.status(204).end();
 });

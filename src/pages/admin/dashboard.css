@@ -1,0 +1,144 @@
+/*
+ * Rapports admin en « tableau de bord » compact (.gf-dash) : tout le rapport visible dès l'ouverture.
+ * Règles hors @layer : elles l'emportent sur les utilitaires Tailwind, uniquement à l'intérieur des rapports.
+ */
+
+.gf-dash {
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+/* Cartes et blocs : marges intérieures et arrondis réduits */
+.gf-dash .glass-rounded {
+  padding: 10px 12px;
+  border-radius: 14px;
+}
+.gf-dash .space-y-4 > :not(:last-child) {
+  margin-block-end: 8px;
+}
+.gf-dash .space-y-3 > :not(:last-child) {
+  margin-block-end: 6px;
+}
+.gf-dash .gap-4 {
+  gap: 8px;
+}
+.gf-dash .gap-3 {
+  gap: 8px;
+}
+
+/* Titres et textes */
+.gf-dash h2 {
+  font-size: 13px;
+  line-height: 1.3;
+  font-weight: 600;
+}
+.gf-dash h2 svg {
+  width: 14px;
+  height: 14px;
+}
+.gf-dash .text-sm {
+  font-size: 12px;
+  line-height: 1.35;
+}
+.gf-dash .text-xs {
+  font-size: 11px;
+  line-height: 1.3;
+}
+.gf-dash .text-2xl {
+  font-size: 18px;
+  line-height: 1.2;
+}
+.gf-dash .text-lg {
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+/* Boutons « sm » du kit (h-11) ramenés à une hauteur de barre d'outils */
+.gf-dash .h-11 {
+  height: 28px;
+  padding-inline: 10px;
+  font-size: 12px;
+  border-radius: 999px;
+}
+.gf-dash .h-11 svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Tableaux denses : lignes basses, petite police, en-tête collant ; les longues listes défilent dans leur bloc */
+.gf-dash table {
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+.gf-dash th,
+.gf-dash td {
+  padding: 3px 6px;
+}
+.gf-dash th:first-child,
+.gf-dash td:first-child {
+  padding-left: 0;
+}
+.gf-dash th:last-child,
+.gf-dash td:last-child {
+  padding-right: 0;
+}
+.gf-dash thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.gf-dash thead th {
+  background: var(--card-solid);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: normal;
+  line-height: 1.2;
+}
+.gf-dash td .text-xs {
+  font-size: 10.5px;
+}
+.gf-dash .overflow-x-auto {
+  max-height: var(--gf-dash-table-h, 46vh);
+  overflow-y: auto;
+}
+.gf-dash .gf-tall .overflow-x-auto {
+  --gf-dash-table-h: 62vh;
+}
+.gf-dash [data-slot='badge'],
+.gf-dash td > span[class*='rounded-full'] {
+  font-size: 10px;
+}
+
+/* Listes à barres (pays, actions, canaux) */
+.gf-dash .space-y-2\.5 > :not(:last-child),
+.gf-dash .space-y-2 > :not(:last-child) {
+  margin-block-end: 5px;
+}
+.gf-dash .h-2 {
+  height: 5px;
+}
+
+/* Grandes cases (entonnoir des golfs) */
+.gf-dash .p-4 {
+  padding: 8px 10px;
+}
+.gf-dash .min-w-36 {
+  min-width: 7.5rem;
+}
+.gf-dash .min-w-44 {
+  min-width: 9rem;
+}
+.gf-dash .text-3xl {
+  font-size: 22px;
+  line-height: 1.15;
+}
+
+/* Une ligne par enregistrement : pas de retour à la ligne dans les cellules (les en-têtes peuvent passer sur 2 lignes pour éviter un défilement horizontal inutile) */
+.gf-dash td {
+  white-space: nowrap;
+}
+.gf-dash td .rounded-full.px-2\.5 {
+  padding: 0 6px;
+  font-size: 9.5px;
+  line-height: 15px;
+}

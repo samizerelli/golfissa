@@ -1,0 +1,5 @@
+/* Systemtexte der App (Standort- und Kontaktberechtigungen) */
+"NSLocationWhenInUseUsageDescription" = "GolFissa nutzt Ihren Standort, um Golfplätze in Ihrer Nähe und die Fahrzeit dorthin anzuzeigen. Er wird weder gespeichert noch weitergegeben.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "GolFissa nutzt Ihren Standort, um Golfplätze in Ihrer Nähe und die Fahrzeit dorthin anzuzeigen. Er wird weder gespeichert noch weitergegeben.";
+"CFBundleDisplayName" = "GolFissa";
+"NSContactsUsageDescription" = "GolFissa durchsucht die Kontakte auf Ihrem iPhone, damit Sie auswählen können, wen Sie zu einer Runde einladen möchten. Ihr Adressbuch wird niemals zu GolFissa kopiert: Nur die E-Mail-Adresse der eingeladenen Person wird gesendet, um sie in der App zu benachrichtigen, falls sie ein Konto hat.";

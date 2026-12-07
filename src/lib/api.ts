@@ -1,17 +1,19 @@
 import type {
   Availability,
+  CommunityPrice,
   Currency,
   GolfDetail,
   GolfEditable,
   GolfsResponse,
   PlaceSuggestion,
+  PriceRow,
   RadiusKm,
   RatesResponse,
   Review,
   TravelInfo,
 } from '../../shared/types';
 
-import { isNative, pushDeviceStore, tokenStore } from './platform';
+import { isAndroid, isIOS, isNative, onMobileAuthReturn, pushDeviceStore, tokenStore } from './platform';
 import { trackEvent } from './analytics';
 
 /** Adresse du serveur : vide sur le web (même origine), https://www.golfissa.com dans l'app iOS (VITE_API_BASE) */
@@ -160,26 +162,139 @@ async function nativeAppleSignIn(lang: string) {
   }
 }
 
+/** Connexion Google dans l'app mobile : ouvre le navigateur système (Chrome Custom Tabs) car Google bloque les WebViews. */
+async function nativeGoogleSignIn(lang: string): Promise<{ ok: boolean; error: string | null; url?: string }> {
+  try {
+    const startRes = await fetch(`${BASE}/mobile/oauth/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-GF-CSRF': '1' },
+      body: JSON.stringify({ provider: 'google', lang }),
+    });
+    if (!startRes.ok) {
+      return { ok: false, error: startRes.status === 429 ? 'rate_limited' : 'google' };
+    }
+    const { ticketId, pollSecret, startUrl } = (await startRes.json()) as {
+      ticketId: string;
+      pollSecret: string;
+      startUrl: string;
+    };
+
+    const [{ Browser }, { App }] = await Promise.all([import('@capacitor/browser'), import('@capacitor/app')]);
+
+    return await new Promise<{ ok: boolean; error: string | null }>((resolve) => {
+      let settled = false;
+      let inflight: Promise<void> | null = null;
+      const cleanups: (() => void)[] = [];
+
+      const finish = (result: { ok: boolean; error: string | null }) => {
+        if (settled) return;
+        settled = true;
+        for (const fn of cleanups) fn();
+        resolve(result);
+      };
+
+      const tryExchange = async (finalAttempt = false): Promise<void> => {
+        if (settled) return;
+        if (inflight) {
+          if (!finalAttempt) return;
+          await inflight;
+          if (settled) return;
+        }
+        const run = (async () => {
+          try {
+            const ex = await fetch(`${BASE}/mobile/oauth/exchange`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-GF-CSRF': '1' },
+              body: JSON.stringify({ ticketId, pollSecret }),
+            });
+            if (ex.ok) {
+              const { token } = (await ex.json()) as { token: string };
+              await tokenStore.set(token);
+              void Browser.close().catch(() => undefined);
+              finish({ ok: true, error: null });
+              return;
+            }
+            if (ex.status === 202) {
+              if (finalAttempt) finish({ ok: false, error: 'cancelled' });
+              return;
+            }
+            finish({ ok: false, error: ex.status === 429 ? 'rate_limited' : 'google' });
+          } catch {
+            if (finalAttempt) finish({ ok: false, error: 'network' });
+          } finally {
+            inflight = null;
+          }
+        })();
+        inflight = run;
+        await run;
+      };
+
+      cleanups.push(
+        onMobileAuthReturn((returnedTicket) => {
+          if (!returnedTicket || returnedTicket === 'error') {
+            finish({ ok: false, error: 'google' });
+            return;
+          }
+          if (returnedTicket === ticketId) void tryExchange(true);
+        }),
+      );
+
+      const pollId = setInterval(() => void tryExchange(false), 2000);
+      cleanups.push(() => clearInterval(pollId));
+
+      const timeoutId = setTimeout(() => finish({ ok: false, error: 'cancelled' }), 3 * 60_000);
+      cleanups.push(() => clearTimeout(timeoutId));
+
+      void Browser.addListener('browserFinished', () => {
+        setTimeout(() => void tryExchange(true), 350);
+      })
+        .then((h) => cleanups.push(() => void h.remove()))
+        .catch(() => undefined);
+
+      void App.addListener('resume', () => {
+        void tryExchange(false);
+      })
+        .then((h) => cleanups.push(() => void h.remove()))
+        .catch(() => undefined);
+
+      void Browser.open({ url: startUrl }).catch(() => finish({ ok: false, error: 'google' }));
+    });
+  } catch {
+    return { ok: false, error: 'network' };
+  }
+}
+
 export const auth = {
   signInAppleNative: nativeAppleSignIn,
+  signInGoogleNative: nativeGoogleSignIn,
   signInPassword: (email: string, password: string) =>
     isNative() ? nativeSignIn(email, password) : authPost('callback/credentials', { email, password, callbackUrl: location.origin + '/profil' }),
   sendMagicLink: (email: string, callbackUrl: string) => authPost('signin/email', { email, callbackUrl }),
   signOut: async () => {
     if (isNative()) {
-      // Cet iPhone ne doit plus recevoir les notifications du compte qui se déconnecte
+      // Cet appareil ne doit plus recevoir les notifications du compte qui se déconnecte
       const device = pushDeviceStore.get();
-      if (device) await request(`/push/devices/${device}`, { method: 'DELETE' }).catch(() => undefined);
+      if (device) await request(`/push/devices/${encodeURIComponent(device)}`, { method: 'DELETE' }).catch(() => undefined);
       await tokenStore.clear();
       return { ok: true, error: null, url: undefined };
     }
     return authPost('signout', { callbackUrl: location.origin + '/' });
   },
+  /** Prépare le cookie anti-CSRF dans le navigateur système avant la redirection Google mobile */
+  async prepareMobileOAuth(ticketId: string) {
+    const res = await fetch(`${BASE}/mobile/oauth/prepare`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', 'X-GF-CSRF': '1' },
+      body: JSON.stringify({ ticketId }),
+    });
+    return res.ok;
+  },
   /** Google / Apple : redirection complète du navigateur (formulaire POST avec jeton CSRF) */
-  async oauth(provider: 'google' | 'apple') {
+  async oauth(provider: 'google' | 'apple', callbackUrl = location.origin + '/profil') {
     const { csrfToken } = (await fetch(`${BASE}/auth/csrf`, { credentials: 'include' }).then((r) => r.json())) as { csrfToken: string };
     const form = Object.assign(document.createElement('form'), { method: 'POST', action: `${BASE}/auth/signin/${provider}` });
-    for (const [name, value] of Object.entries({ csrfToken, callbackUrl: location.origin + '/profil' }))
+    for (const [name, value] of Object.entries({ csrfToken, callbackUrl }))
       form.appendChild(Object.assign(document.createElement('input'), { type: 'hidden', name, value }));
     document.body.appendChild(form);
     form.submit();
@@ -232,6 +347,7 @@ const q = (o: Record<string, string | number>) => new URLSearchParams(Object.ent
 
 export type BookingChannel =
   | 'club_online'
+  | 'gora'
   | 'greenfee365'
   | 'leadingcourses'
   | 'golfscape'
@@ -247,7 +363,7 @@ export interface BookingEvent {
   golfId: string;
   golfName: string;
   channel: BookingChannel;
-  platform: 'web' | 'ios';
+  platform: 'web' | 'ios' | 'android';
   playDate: string | null;
   timeFrom: string | null;
   players: number | null;
@@ -277,17 +393,46 @@ export interface AdminCoverageRegion {
   oldestUpdate: string | null;
   newestUpdate: string | null;
   osmGolfs: number | null;
+  /** Golfs joignables : téléphone, e-mail ou site connu, ou fiche avec infos de réservation */
+  contactable: number;
   stale: number;
+}
+
+export interface AdminCoverageCountry {
+  country: string;
+  worldGolfs: number;
+  withWebsite: number;
+  contactable: number;
+  golfs: number;
+  withPrice: number;
+  live: number;
 }
 
 export interface AdminCoverage {
   generatedAt: string;
   totals: { golfs: number; withPrice: number; bookingLink: number; live: number; regions: number; stale: number };
   regions: AdminCoverageRegion[];
+  world: { golfs: number; countries: number; withWebsite: number; updatedAt: string | null };
+  contactable: number;
+  countries: AdminCoverageCountry[];
   osmSurveyDate: string;
   engineDefs: { id: string; label: string; live: boolean }[];
   platformDefs: { id: string; label: string }[];
   autoScans: { scanned: number; withPrice: number };
+  priceGaps?: { id: string; name: string; url: string | null; priceUpdatedAt: string | null; firstGap: string; gapDays: number }[];
+}
+
+/** Appareil anonyme (identifiant d'installation) pour exclure ceux du propriétaire des statistiques */
+export interface AdminDevice {
+  installId: string;
+  platform: string;
+  country: string | null;
+  city: string | null;
+  lastSeenAt: string;
+  firstSeenAt: string;
+  sessions: number;
+  excluded: boolean;
+  label: string | null;
 }
 
 export interface AdminBookingStats {
@@ -300,6 +445,7 @@ export interface AdminBookingStats {
     withInvites: number;
     webCount: number;
     iosCount: number;
+    androidCount?: number;
   };
   byChannel: { channel: string; attempts: number; confirmed: number }[];
   byDay: { day: string; attempts: number; confirmed: number }[];
@@ -308,15 +454,49 @@ export interface AdminBookingStats {
 }
 
 export type StatsPeriod = '1' | '7' | '30' | '90' | 'all';
-export type StatsPlatform = 'all' | 'web' | 'ios';
+export type StatsPlatform = 'all' | 'web' | 'ios' | 'android';
+export type SeriesMetric =
+  | 'iosInstalls'
+  | 'androidInstalls'
+  | 'webVisitors'
+  | 'accounts'
+  | 'sessions'
+  | 'events'
+  | 'searches'
+  | 'golfClicks'
+  | 'bookings'
+  | 'newVisitors'
+  | 'returningVisitors';
+/** Nouveaux et fidèles sur la période (appareils anonymes, propriétaire exclu) */
+export interface AdminLoyalty {
+  active: number;
+  newCount: number;
+  returningCount: number;
+  newReturned: number;
+  allTime: boolean;
+  visits: { label: string; count: number }[];
+}
+/** Nombre de jours affichés (null = depuis le début) */
+export type SeriesRange = '7' | '30' | '90' | '180' | '365' | 'all';
+export interface AdminSeries {
+  metric: SeriesMetric;
+  /** cumulative : total atteint chaque jour ; daily : valeur de chaque jour */
+  kind: 'cumulative' | 'daily';
+  /** Cumulés : total juste avant le premier jour affiché (0 pour « Tout ») */
+  base: number;
+  /** value2 : réservations commencées (métrique bookings ; value = confirmées) */
+  points: { day: string; value: number; value2?: number }[];
+}
 
 export interface AdminAnalyticsOverview {
   kpis: {
     totalInstalls: number;
     iosInstalls: number;
+    androidInstalls?: number;
     webVisitors: number;
     newInstalls: number;
     newIosInstalls: number;
+    newAndroidInstalls?: number;
     newWebVisitors: number;
     activeInstalls: number;
     sessions: number;
@@ -369,7 +549,7 @@ export interface AdminAnalyticsOverview {
     id: number;
     createdAt: string;
     eventType: string;
-    platform: 'web' | 'ios';
+    platform: 'web' | 'ios' | 'android';
     path: string | null;
     golfId: string | null;
     golfName: string | null;
@@ -399,6 +579,10 @@ export interface AdminReport {
 export const api = {
   golfs: (lat: number, lon: number, radius: RadiusKm, signal?: AbortSignal) =>
     request<GolfsResponse>(`/golfs?${q({ lat, lon, radius })}`, { signal }),
+  /** Ordre de la page /golfs selon les recherches réelles (slugs) */
+  destinationOrder: () => request<{ order: string[] }>('/destination-order'),
+  destinationGolfs: (slug: string, signal?: AbortSignal) =>
+    request<GolfsResponse>(`/destinations/${encodeURIComponent(slug)}`, { signal }),
   golf: (id: string) => request<GolfDetail>(`/golfs/${encodeURIComponent(id)}`),
   /** Départs libres selon les critères, pour les golfs dont le moteur de réservation le publie */
   availability: (ids: string[], date: string, from: string, to: string, players: number, signal?: AbortSignal, holes: 'any' | '9' | '18' = 'any') =>
@@ -413,11 +597,54 @@ export const api = {
   geoip: () => request<{ lat: number; lon: number; city: string | null; country: string | null }>('/geoip'),
   addReview: (id: string, body: { author: string; rating: number; comment: string }) =>
     request<{ id: number }>(`/golfs/${encodeURIComponent(id)}/reviews`, { method: 'POST', body: JSON.stringify(body) }),
+  reportPaidPrice: (id: string, body: { amount: number; currency: Currency; holes: 9 | 18; playedOn?: string }) =>
+    request<{ ok: true; communityPrice: CommunityPrice | null }>(`/golfs/${encodeURIComponent(id)}/paid-price`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  clubPortalInfo: (id: string) =>
+    request<{ id: string; name: string; website: string | null; expectedDomains: string[]; hasOfficialDomain: boolean; mailConfigured: boolean }>(
+      `/club-portal/info/${encodeURIComponent(id)}`,
+    ),
+  clubPortalRequest: (body: { golfId: string; email: string; lang: string }) =>
+    request<{ ok: true; domain: string }>('/club-portal/request', { method: 'POST', body: JSON.stringify(body) }),
+  clubPortalSession: (token: string) =>
+    request<{
+      golf: {
+        id: string;
+        name: string;
+        website: string | null;
+        bookingUrl: string | null;
+        pricingUrl: string | null;
+        phone: string | null;
+        email: string | null;
+        openingHours: string | null;
+        holes: number | null;
+        access: 'members' | null;
+        prices: PriceRow[];
+        priceUpdatedAt: string | null;
+      };
+      email: string;
+      domain: string;
+      viaAdminInvite?: boolean;
+      expiresAt: string;
+    }>(`/club-portal/session?${new URLSearchParams({ token })}`),
+  clubPortalSave: (body: {
+    token: string;
+    bookingUrl?: string | null;
+    pricingUrl?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    openingHours?: string | null;
+    holes?: number | null;
+    access?: 'members' | null;
+    prices: PriceRow[];
+  }) => request<{ ok: true; golfId: string }>('/club-portal/save', { method: 'POST', body: JSON.stringify(body) }),
   bookingAttempt: (body: {
     golfId: string;
     golfName: string;
     channel: BookingChannel;
-    platform: 'web' | 'ios';
+    platform: 'web' | 'ios' | 'android';
     sessionId: string;
     playDate?: string | null;
     timeFrom?: string | null;
@@ -439,11 +666,12 @@ export const api = {
   myBookings: () => request<BookingEvent[]>('/me/bookings'),
 
   me: () => request<{ user: Me | null }>('/me'),
-  // App iOS : e-mail + mot de passe seulement pour l'instant (lien magique et Google/Apple reposent sur des cookies
-  // du site ; « Se connecter avec Apple » natif arrive à l'étape 4)
+  // App iOS : e-mail + mot de passe + Apple natif. App Android : e-mail + mot de passe + Google via navigateur système (Apple masqué).
   authProviders: async () => {
     const p = await request<{ credentials: boolean; email: boolean; google: boolean; apple: boolean }>('/auth-providers');
-    return isNative() ? { ...p, email: false, google: false, apple: false } : p;
+    if (isAndroid()) return { ...p, email: false, apple: false };
+    if (isIOS()) return { ...p, email: false, google: false, apple: false };
+    return p;
   },
   register: async (body: { email: string; password: string; name: string; lang: string; terms: true }) => {
     const res = await request<{ ok: true }>('/account/register', { method: 'POST', body: JSON.stringify(body) });
@@ -475,13 +703,18 @@ export const api = {
   blocks: () => request<Friend[]>('/blocks'),
   block: (userId: string) => request<{ ok: true }>('/blocks', { method: 'POST', body: JSON.stringify({ userId }) }),
   unblock: (userId: string) => request<{ ok: true }>(`/blocks/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
-  /** App iOS : jeton APNs de l'appareil, pour recevoir les notifications des parties */
+  /** Apps mobiles : jeton APNs (iOS) ou FCM (Android) de l'appareil, pour recevoir les notifications des parties */
   pushDiag: (stage: string, detail = '') => request<{ ok: true }>('/push/diag', { method: 'POST', body: JSON.stringify({ stage, detail: detail.slice(0, 300) }) }),
-  registerPushDevice: (token: string, lang: string) => request<{ ok: true }>('/push/devices', { method: 'POST', body: JSON.stringify({ token, lang }) }),
+  registerPushDevice: (token: string, lang: string, platform: 'ios' | 'android' = isAndroid() ? 'android' : 'ios') =>
+    request<{ ok: true }>('/push/devices', { method: 'POST', body: JSON.stringify({ token, lang, platform }) }),
 
   // ───── Amis, parties, notifications ─────
   friends: () => request<{ friends: Friend[]; incoming: Friend[]; outgoing: Friend[] }>('/friends'),
   searchUsers: (q: string) => request<Friend[]>(`/users/search?${new URLSearchParams({ q })}`),
+  myInviteCode: () => request<{ code: string | null }>('/me/invite-code'),
+  inviteInfo: (code: string) => request<{ name: string | null }>(`/invites/${encodeURIComponent(code)}`),
+  joinByCode: (code: string) => request<{ status: 'joined' | 'already' | 'self' | 'ok'; name?: string | null }>('/friends/join', { method: 'POST', body: JSON.stringify({ code }) }),
+  recordFriendInvite: (email: string) => request<{ member: boolean }>('/friends/invite-email', { method: 'POST', body: JSON.stringify({ email }) }),
   requestFriend: (userId: string) => request<{ status: string }>('/friends/request', { method: 'POST', body: JSON.stringify({ userId }) }),
   acceptFriend: (id: string) => request<{ ok: true }>(`/friends/${id}/accept`, { method: 'POST' }),
   remindFriend: (id: string) => request<{ ok: true }>(`/friends/${encodeURIComponent(id)}/remind`, { method: 'POST' }),
@@ -517,6 +750,44 @@ export const api = {
       request<{ ok: true }>(`/admin/golfs/${encodeURIComponent(golf.id)}`, { method: 'PUT', body: JSON.stringify(golf) }),
     create: (golf: Partial<GolfEditable>) => request<{ id: string }>('/admin/golfs', { method: 'POST', body: JSON.stringify(golf) }),
     remove: (id: string) => request<{ ok: true }>(`/admin/golfs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    createClubPortalLink: (id: string, body?: { email?: string; ttlDays?: number }) =>
+      request<{ url: string; expiresAt: string; ttlDays: number; golfId: string; golfName: string | null }>(
+        `/admin/golfs/${encodeURIComponent(id)}/club-portal-link`,
+        { method: 'POST', body: JSON.stringify(body ?? {}) },
+      ),
+    searchGolfs: (qStr: string) =>
+      request<
+        {
+          id: string;
+          name: string;
+          country: string | null;
+          address: string | null;
+          website: string | null;
+          email: string | null;
+          priceReliability: string;
+          priceCount: number;
+          inCurated: boolean;
+        }[]
+      >(`/admin/golfs-search?${new URLSearchParams({ q: qStr })}`),
+    clubPortalOverview: () =>
+      request<{
+        summary: { activeLinks: number; usedLinks: number; expiredLinks: number; verifiedClubs: number };
+        links: {
+          tokenHash: string;
+          golfId: string;
+          golfName: string | null;
+          email: string;
+          domain: string;
+          createdAt: string;
+          expiresAt: string;
+          usedAt: string | null;
+          status: 'active' | 'used' | 'expired';
+          isAdminInvite: boolean;
+        }[];
+        updates: { id: number; email: string; message: string; createdAt: string; handledAt: string | null }[];
+      }>('/admin/club-portal/overview'),
+    revokeClubPortalLink: (tokenHash: string) =>
+      request<{ ok: true }>(`/admin/club-portal/links/${encodeURIComponent(tokenHash)}`, { method: 'DELETE' }),
     deleteReview: (id: number) => request<{ ok: true }>(`/admin/reviews/${id}`, { method: 'DELETE' }),
     users: (q = '') =>
       request<{ id: string; email: string; name: string | null; role: 'user' | 'admin'; createdAt: string; lastLoginAt: string | null; hasPassword: boolean; pushDevices?: number }[]>(
@@ -537,13 +808,32 @@ export const api = {
     extract: (golfId: string, url?: string) => request<SiteExtraction>('/admin/extract', { method: 'POST', body: JSON.stringify({ golfId, url }) }),
     latestExtraction: (golfId: string) => request<SiteExtraction | null>(`/admin/extractions/latest/${encodeURIComponent(golfId)}`),
     extractions: (status: 'pending' | 'applied' | 'dismissed' = 'pending') =>
-      request<{ id: number; golfId: string; golfName: string | null; site: string; priceCount: number; suggestedCount: number; status: string; createdAt: string }[]>(
-        `/admin/extractions?status=${status}`,
-      ),
+      request<
+        {
+          id: number;
+          golfId: string;
+          golfName: string | null;
+          site: string;
+          priceCount: number;
+          suggestedCount: number;
+          status: string;
+          createdAt: string;
+          bookingUrl: string | null;
+          pricingUrl: string | null;
+          suggestedPrices: PriceRow[];
+          usedPdf: boolean;
+        }[]
+      >(`/admin/extractions?status=${status}`),
+    applyExtraction: (id: number) =>
+      request<{ ok: true; appliedPrices: number; bookingUrl: string | null }>(`/admin/extractions/${id}/apply`, { method: 'POST' }),
     setExtractionStatus: (id: number, status: 'applied' | 'dismissed') =>
       request<{ ok: true }>(`/admin/extractions/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) }),
     validateHours: (value: string) =>
       request<{ valid: boolean }>('/admin/validate-hours', { method: 'POST', body: JSON.stringify({ value }) }),
+    series: (metric: SeriesMetric, range: SeriesRange, platform: StatsPlatform = 'all') =>
+      request<AdminSeries>(`/admin/stats/series?${q({ metric, ...(range !== 'all' ? { days: range } : {}), ...(platform !== 'all' ? { platform } : {}) })}`),
+    loyalty: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
+      request<AdminLoyalty>(`/admin/stats/loyalty?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`),
     analyticsOverview: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
       request<AdminAnalyticsOverview>(`/admin/stats/overview?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`),
     activityCsvUrl: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
@@ -551,6 +841,23 @@ export const api = {
     bookingStats: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
       request<AdminBookingStats>(`/admin/stats/bookings?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`),
     coverage: () => request<AdminCoverage>('/admin/stats/coverage'),
+    syncWorldChunk: (offset: number, limit = 4000) =>
+      request<{
+        total: number;
+        imported: number;
+        removed?: number;
+        prune?: { removed: number; gone: number; inDb: number; skipped: string | null } | null;
+        nextOffset: number;
+        done: boolean;
+        summary: { golfs: number; countries: number; withWebsite: number; updatedAt: string | null } | null;
+      }>(
+        '/admin/world/sync',
+        { method: 'POST', body: JSON.stringify({ offset, limit }) },
+      ),
+    devices: () => request<AdminDevice[]>('/admin/stats/devices'),
+    excludeDevice: (installId: string, bookingSessionId?: string | null, label?: string | null) =>
+      request<{ ok: boolean }>('/admin/stats/exclude', { method: 'POST', body: JSON.stringify({ installId, bookingSessionId: bookingSessionId ?? null, label: label ?? null }) }),
+    includeDevice: (installId: string) => request<{ ok: boolean }>(`/admin/stats/exclude/${encodeURIComponent(installId)}`, { method: 'DELETE' }),
     bookingStatsCsvUrl: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
       `${BASE}/admin/stats/bookings.csv?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`,
   },

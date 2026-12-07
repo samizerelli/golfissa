@@ -1,0 +1,27 @@
+/* Titres de colonnes triables (SortTable) : curseur main, flèche du sens de tri, focus clavier visible */
+.gf-sort thead th[aria-sort] {
+  cursor: pointer;
+  user-select: none;
+}
+.gf-sort thead th[aria-sort]:hover {
+  color: var(--ink, inherit);
+}
+.gf-sort thead th[aria-sort='ascending']::after,
+.gf-sort thead th[aria-sort='descending']::after {
+  margin-left: 2px;
+  font-weight: 700;
+}
+.gf-sort thead th[aria-sort='ascending']::after {
+  content: '↑';
+}
+.gf-sort thead th[aria-sort='descending']::after {
+  content: '↓';
+}
+.gf-sort thead th[aria-sort='ascending'],
+.gf-sort thead th[aria-sort='descending'] {
+  color: var(--ink, inherit);
+}
+.gf-sort thead th[aria-sort]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}

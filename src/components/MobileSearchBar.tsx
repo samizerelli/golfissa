@@ -1,10 +1,11 @@
-import { ChevronDown, ChevronUp, Heart, Loader2, Minus, Plus, SlidersHorizontal, Users } from 'lucide-react';
+import { ChevronDown, ChevronUp, Loader2, Minus, Plus, SlidersHorizontal, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { RADII_KM, type RadiusKm } from '../../shared/types';
 import { useI18n } from '../i18n';
 import { minSlotForDate, todayStr, useSearch, type HolesFilter, type RatingFilter } from '../state/search';
 import { LocateError, LocateInline, LocationSearch, useLocate } from './SearchControls';
 import { TimeRange, useAutoLocate } from './SearchForm';
+import { ClearFilters } from './ClearFilters';
 import { cx, haptic } from './ui';
 
 /**
@@ -37,6 +38,7 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
     c.holes === '9' ? t('filters.holes9') : c.holes === '18' ? t('filters.holes18') : null,
     c.minRating > 0 ? `★ ${c.minRating}+` : null,
     c.onlyFavorites ? `♥ ${t('s1.favoritesOnly')}` : null,
+    c.onlineBookingOnly ? t('s1.onlineBookingOnly') : null,
     tp('bar.players', c.players),
   ].filter(Boolean);
 
@@ -100,23 +102,6 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => {
-              haptic();
-              setCriteria({ onlyFavorites: !c.onlyFavorites });
-            }}
-            aria-pressed={!!c.onlyFavorites}
-            className={cx(
-              'inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold transition-all active:scale-95',
-              c.onlyFavorites
-                ? 'border-rose-500/40 bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
-                : 'border-line bg-white/70 text-muted hover:text-ink dark:bg-white/10',
-            )}
-          >
-            <Heart className={cx('size-3', c.onlyFavorites && 'fill-rose-500 text-rose-500')} aria-hidden />
-            {t('s1.favoritesOnly')}
-          </button>
-          <button
-            type="button"
             onClick={() => toggleExpanded(false)}
             aria-expanded={true}
             aria-label={t('common.close')}
@@ -133,21 +118,24 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
         <label className="sr-only" htmlFor="mobile-radius">
           {t('s1.radius')}
         </label>
-        <select
-          id="mobile-radius"
-          value={radius}
-          onChange={(e) => {
-            haptic();
-            setRadius(Number(e.target.value) as RadiusKm);
-          }}
-          className="h-10 shrink-0 rounded-full border border-line bg-white/80 px-2.5 text-xs font-semibold text-ink dark:bg-white/10"
-        >
-          {RADII_KM.map((r) => (
-            <option key={r} value={r}>
-              {r} km
-            </option>
-          ))}
-        </select>
+        <div className="relative shrink-0">
+          <select
+            id="mobile-radius"
+            value={radius}
+            onChange={(e) => {
+              haptic();
+              setRadius(Number(e.target.value) as RadiusKm);
+            }}
+            className="h-10 appearance-none rounded-full border border-line bg-white/80 pr-7 pl-3 text-xs leading-none font-semibold text-ink dark:bg-white/10"
+          >
+            {RADII_KM.map((r) => (
+              <option key={r} value={r}>
+                {r} km
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute top-1/2 right-2 size-3.5 -translate-y-1/2 text-muted" aria-hidden />
+        </div>
       </div>
 
       {/* Ligne 2 : Date + Joueurs côte à côte */}
@@ -274,6 +262,33 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
             </button>
           );
         })}
+      </div>
+
+      {/* Ligne 6 : Réservation en ligne uniquement + Parcours favoris */}
+      <div className="flex items-center gap-1.5">
+        <label
+          className={cx(
+            'flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-full border px-3 text-xs font-semibold transition-all select-none',
+            c.onlineBookingOnly
+              ? 'border-fairway-600/40 bg-fairway-50 text-fairway-800 dark:bg-fairway-500/15 dark:text-fairway-200'
+              : 'border-line bg-white/70 text-ink hover:bg-white/90 dark:bg-white/10',
+          )}
+        >
+          <input
+            type="checkbox"
+            checked={!!c.onlineBookingOnly}
+            onChange={(e) => {
+              haptic();
+              setCriteria({ onlineBookingOnly: e.target.checked });
+            }}
+            className="size-3.5 cursor-pointer rounded accent-fairway-700 dark:accent-fairway-300"
+          />
+          <span className="truncate">{t('s1.onlineBookingOnly')}</span>
+        </label>
+      </div>
+
+      <div className="flex justify-end">
+        <ClearFilters size="sm" />
       </div>
 
       <LocateError loc={loc} />

@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { Check, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { BackLink } from '../components/BackLink';
 import { GlassButton, GlassCard } from '../components/glass';
 import { Logo } from '../components/Logo';
 import { Button, Notice, Segmented } from '../components/ui';
@@ -9,7 +10,8 @@ import { useI18n } from '../i18n';
 import type { DictKey } from '../i18n/fr';
 import { api, ApiError, auth } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { isNative } from '../lib/platform';
+import { clearJoinCode, pendingJoinCode, rememberJoinCode } from '../lib/joinCode';
+import { isAndroid, isIOS, isNative } from '../lib/platform';
 
 type Mode = 'login' | 'register' | 'forgot';
 const input = 'frost mt-1.5 h-12 w-full rounded-[16px] px-4 text-base text-ink placeholder:text-muted';
@@ -35,18 +37,44 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
+  const [inviteCode, setInviteCode] = useState(() => pendingJoinCode() ?? '');
   const [terms, setTerms] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(params.get('error'));
   const [sent, setSent] = useState(params.get('envoye') === '1');
+
+  // Flux OAuth Google mobile exécuté dans le navigateur système (Chrome Custom Tabs)
+  const mobileGoogle = !isNative() ? params.get('mobile_google') : null;
+  const mobileDone = !isNative() ? params.get('mobile_done') : null;
+  const mobileStarted = useRef(false);
 
   // Après connexion : retour à la page d'origine (ex. lien d'invitation), sinon à l'accueil
   const retour = params.get('retour');
   // Chemin interne uniquement : « /… » sans « // », sans antislash ni caractère de contrôle (redirection ouverte)
   const after = retour && /^\/(?![/\\])[^\\\s]*$/.test(retour) ? retour : '/';
   useEffect(() => {
-    if (user) navigate(after, { replace: true });
-  }, [user, navigate, after]);
+    if (user && !mobileGoogle && !mobileDone) navigate(after, { replace: true });
+  }, [user, navigate, after, mobileGoogle, mobileDone]);
+
+  // Navigateur système ouvert depuis l'app Android : préparer le cookie anti-CSRF puis lancer Google OAuth
+  useEffect(() => {
+    if (!mobileGoogle || mobileStarted.current) return;
+    if (!/^[A-Za-z0-9_-]{12,80}$/.test(mobileGoogle)) {
+      setError('generic');
+      return;
+    }
+    mobileStarted.current = true;
+    void auth
+      .prepareMobileOAuth(mobileGoogle)
+      .then((ok) => {
+        if (!ok) {
+          setError('generic');
+          return;
+        }
+        return auth.oauth('google', `${location.origin}/api/mobile/oauth/complete?ticket=${encodeURIComponent(mobileGoogle)}`);
+      })
+      .catch(() => setError('generic'));
+  }, [mobileGoogle]);
 
   const errText = (code: string) => t(ERRORS[code] ?? 'auth.err.generic');
 
@@ -61,10 +89,19 @@ export function LoginPage() {
         else setSent(true);
         return;
       }
-      if (mode === 'register') await api.register({ email, password, name, lang, terms: true });
+      if (mode === 'register') {
+        const cleanCode = inviteCode.trim();
+        if (cleanCode) rememberJoinCode(cleanCode);
+        await api.register({ email, password, name, lang, terms: true });
+      }
       const r = await auth.signInPassword(email, password);
       if (!r.ok) return setError(r.error ?? 'generic');
       await refresh();
+      const pending = pendingJoinCode();
+      if (pending) {
+        clearJoinCode();
+        await api.joinByCode(pending).catch(() => undefined);
+      }
       // Nouveau compte : direction le profil, où s'affiche le rappel « Confirmez votre adresse e-mail »
       navigate(mode === 'register' && after === '/' ? '/profil' : after, { replace: true });
     } catch (err) {
@@ -84,12 +121,47 @@ export function LoginPage() {
   };
 
   const p = providers.data;
+
+  // Écran intermédiaire dans Chrome Custom Tabs pendant la connexion Google de l'app mobile
+  if (mobileGoogle || mobileDone) {
+    const failed = mobileDone === 'error' || !!error;
+    return (
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-md space-y-4 px-4 pt-[max(2rem,var(--gf-safe-top))] pb-24">
+          <header className="flex items-center gap-3">
+            <Logo className="size-11" />
+            <h1 className="text-[26px] leading-tight">{t('auth.title')}</h1>
+          </header>
+          <GlassCard className="space-y-4 p-6 text-center">
+            {failed ? (
+              <>
+                <Notice tone="error">{t('auth.err.generic')}</Notice>
+                <p className="text-sm text-muted">{t('auth.mobileCloseTab')}</p>
+              </>
+            ) : mobileDone ? (
+              <>
+                <span className="mx-auto grid size-12 place-items-center rounded-full bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950">
+                  <Check className="size-6" aria-hidden />
+                </span>
+                <p className="text-lg font-semibold">{t('auth.mobileDoneTitle')}</p>
+                <p className="text-sm text-muted">{t('auth.mobileDoneBody')}</p>
+              </>
+            ) : (
+              <div className="flex flex-col items-center gap-3 py-4">
+                <Loader2 className="size-7 animate-spin text-fairway-700 dark:text-fairway-300" aria-hidden />
+                <p className="text-sm font-medium">{t('auth.mobileRedirect')}</p>
+              </div>
+            )}
+          </GlassCard>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto w-full max-w-md space-y-4 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-32">
-        <Link to="/profil" className="inline-flex h-11 items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
-          <ArrowLeft className="size-4" aria-hidden /> {t('nav.profile')}
-        </Link>
+      <div className="mx-auto w-full max-w-md space-y-4 px-4 pt-[max(1.25rem,var(--gf-safe-top))] pb-32">
+        <BackLink />
         <header className="flex items-center gap-3">
           <Logo className="size-11" />
           <h1 className="text-[28px] leading-tight">{mode === 'register' ? t('auth.tabRegister') : mode === 'forgot' ? t('auth.forgot') : t('auth.title')}</h1>
@@ -160,6 +232,21 @@ export function LoginPage() {
                 </label>
               )}
               {mode === 'register' && (
+                <label className="block text-sm font-medium">
+                  {t('join.codeOptional')}
+                  <input
+                    className={input}
+                    maxLength={32}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    placeholder={t('join.codePlaceholder')}
+                    value={inviteCode}
+                    onChange={(e) => setInviteCode(e.target.value)}
+                  />
+                </label>
+              )}
+              {mode === 'register' && (
                 <label className="flex items-start gap-3 text-sm">
                   <input type="checkbox" required checked={terms} onChange={(e) => setTerms(e.target.checked)} className="mt-0.5 size-5 shrink-0 accent-fairway-700" />
                   <span>
@@ -198,8 +285,8 @@ export function LoginPage() {
             </button>
           )}
 
-          {/* App iOS : « Se connecter avec Apple », feuille native (bouton noir/blanc conforme aux règles d'Apple) */}
-          {mode !== 'forgot' && isNative() && (
+          {/* App iOS uniquement : « Se connecter avec Apple », feuille native (masquée sur Android) */}
+          {mode !== 'forgot' && isIOS() && (
             <div className="space-y-2">
               <p className="flex items-center gap-3 text-xs text-muted before:h-px before:flex-1 before:bg-[var(--line)] after:h-px after:flex-1 after:bg-[var(--line)]">{t('auth.or')}</p>
               <button
@@ -212,6 +299,11 @@ export function LoginPage() {
                   setBusy(false);
                   if (!r.ok) return r.error === 'cancelled' ? undefined : setError(r.error ?? 'generic');
                   await refresh();
+                  const pending = pendingJoinCode();
+                  if (pending) {
+                    clearJoinCode();
+                    await api.joinByCode(pending).catch(() => undefined);
+                  }
                   navigate(after, { replace: true });
                 }}
                 className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-black text-[17px] font-medium text-white dark:bg-white dark:text-black"
@@ -224,7 +316,7 @@ export function LoginPage() {
               <p className="text-xs text-muted">{t('auth.appleTerms')}</p>
             </div>
           )}
-          {mode !== 'forgot' && !sent && (p?.email || p?.google || p?.apple) && (
+          {mode !== 'forgot' && !sent && (p?.email || p?.google || (p?.apple && !isAndroid())) && (
             <div className="space-y-2">
               <p className="flex items-center gap-3 text-xs text-muted before:h-px before:flex-1 before:bg-[var(--line)] after:h-px after:flex-1 after:bg-[var(--line)]">{t('auth.or')}</p>
               {p.email && (
@@ -233,7 +325,25 @@ export function LoginPage() {
                 </GlassButton>
               )}
               {p.google && (
-                <GlassButton className="w-full" onClick={() => auth.oauth('google')}>
+                <GlassButton
+                  className="w-full"
+                  disabled={busy}
+                  onClick={async () => {
+                    if (!isNative()) return void auth.oauth('google');
+                    setError(null);
+                    setBusy(true);
+                    const r = await auth.signInGoogleNative(lang);
+                    setBusy(false);
+                    if (!r.ok) return r.error === 'cancelled' ? undefined : setError(r.error ?? 'generic');
+                    await refresh();
+                    const pending = pendingJoinCode();
+                    if (pending) {
+                      clearJoinCode();
+                      await api.joinByCode(pending).catch(() => undefined);
+                    }
+                    navigate(after, { replace: true });
+                  }}
+                >
                   <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
                     <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.7z" />
                     <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z" />
@@ -243,7 +353,7 @@ export function LoginPage() {
                   {t('auth.google')}
                 </GlassButton>
               )}
-              {p.apple && (
+              {p.apple && !isAndroid() && (
                 <GlassButton className="w-full" onClick={() => auth.oauth('apple')}>
                    {t('auth.apple')}
                 </GlassButton>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useI18n } from '../i18n';
+import { registerBackHandler } from '../lib/platform';
 import { haptic } from './ui';
 
 const SEEN_KEY = 'gf.introSeen';
@@ -89,11 +90,19 @@ export function Intro({ onClose }: { onClose: () => void }) {
   const returning = hadAccount();
   const action = returning ? t('auth.tabLogin') : t('auth.tabRegister');
 
-  // Fond sombre : l'app iOS passe la barre d'état en texte clair tant que l'intro est affichée
+  // Fond sombre : la barre d'état passe en texte clair tant que l'intro est affichée ; retour Android ferme l'intro
   useEffect(() => {
     document.documentElement.classList.add('intro-open');
-    return () => document.documentElement.classList.remove('intro-open');
-  }, []);
+    const unregBack = registerBackHandler(() => {
+      markSeen();
+      onClose();
+      return true;
+    });
+    return () => {
+      unregBack();
+      document.documentElement.classList.remove('intro-open');
+    };
+  }, [onClose]);
 
   const go = () => {
     haptic(18);
@@ -107,7 +116,7 @@ export function Intro({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="intro fixed inset-0 z-[2500] flex flex-col items-center justify-between overflow-hidden px-6 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-white"
+      className="intro fixed inset-0 z-[2500] flex flex-col items-center justify-between overflow-hidden px-6 pt-[max(2.5rem,var(--gf-safe-top))] pb-[max(1.5rem,var(--gf-safe-bottom))] text-white"
       role="dialog"
       aria-modal="true"
       aria-labelledby="intro-title"
@@ -171,7 +180,7 @@ export function Intro({ onClose }: { onClose: () => void }) {
 }
 
 const SPLASH_KEY = 'gf.splashSeen';
-const SPLASH_MS = 3800;
+const SPLASH_MS = 1400;
 
 /** Écran de démarrage du site : affiché une fois par session (l'app iOS a son écran natif). */
 export function splashSeen() {

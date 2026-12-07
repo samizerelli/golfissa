@@ -6,8 +6,9 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { mailEnabled, sendMail } from '../auth/mailer.ts';
 import { config } from '../config.ts';
 import { db } from '../db/index.ts';
+import { timeZoneForCoords } from '../lib/timezone.ts';
 
-type Lang = 'fr' | 'en' | 'es';
+type Lang = 'fr' | 'en' | 'es' | 'de' | 'nl';
 
 export interface RatingTokenPayload {
   /** outing_id */
@@ -108,6 +109,8 @@ const COPY: Record<
     thanksBody: string;
     changeHint: string;
     openGolf: string;
+    sharePriceHint: string;
+    sharePriceBtn: string;
     invalidTitle: string;
     invalidBody: string;
   }
@@ -122,6 +125,8 @@ const COPY: Record<
     thanksBody: 'Votre évaluation de {stars}/5 pour {golf} est enregistrée.',
     changeHint: 'Erreur de touche ? Modifiez en 1 clic :',
     openGolf: 'Voir le parcours sur GolFissa',
+    sharePriceHint: 'Aidez les autres golfeurs : combien avez-vous payé votre green fee ?',
+    sharePriceBtn: 'Partager le prix payé (10 s)',
     invalidTitle: 'Lien expiré ou invalide',
     invalidBody: 'Ce lien de notation n’est plus valable.',
   },
@@ -135,6 +140,8 @@ const COPY: Record<
     thanksBody: 'Your {stars}/5 rating for {golf} has been saved.',
     changeHint: 'Tapped the wrong star? Change it in 1 tap:',
     openGolf: 'View course on GolFissa',
+    sharePriceHint: 'Help fellow golfers: how much did you pay for your green fee?',
+    sharePriceBtn: 'Share the price paid (10 s)',
     invalidTitle: 'Invalid or expired link',
     invalidBody: 'This rating link is no longer valid.',
   },
@@ -148,20 +155,54 @@ const COPY: Record<
     thanksBody: 'Tu nota de {stars}/5 para {golf} ha quedado guardada.',
     changeHint: '¿Te equivocaste de estrella? Cámbiala en 1 toque:',
     openGolf: 'Ver el campo en GolFissa',
+    sharePriceHint: 'Ayuda a otros golfistas: ¿cuánto pagaste por tu green fee?',
+    sharePriceBtn: 'Compartir el precio pagado (10 s)',
     invalidTitle: 'Enlace no válido o caducado',
     invalidBody: 'Este enlace de valoración ya no es válido.',
   },
+  de: {
+    subject: 'Wie war {golf}? In 1 Tipp bewerten ★',
+    hello: 'Hallo {name},',
+    intro: 'Sie haben gerade im {golf} gespielt. Welche Bewertung von 1 bis 5 Sternen geben Sie dem Platz?',
+    tapHint: 'Tippen Sie unten auf eine Bewertung — sonst ist nichts auszufüllen:',
+    footer: 'Automatisch von GolFissa nach Ihrer Runde gesendet.',
+    thanksTitle: 'Vielen Dank für Ihre Bewertung!',
+    thanksBody: 'Ihre Bewertung von {stars}/5 für {golf} wurde gespeichert.',
+    changeHint: 'Falscher Stern? In 1 Tipp ändern:',
+    openGolf: 'Platz auf GolFissa ansehen',
+    sharePriceHint: 'Helfen Sie anderen Golfern: Wie viel haben Sie für Ihr Greenfee bezahlt?',
+    sharePriceBtn: 'Bezahlten Preis teilen (10 Sek.)',
+    invalidTitle: 'Ungültiger oder abgelaufener Link',
+    invalidBody: 'Dieser Bewertungslink ist nicht mehr gültig.',
+  },
+  nl: {
+    subject: 'Hoe was {golf}? Beoordeel met 1 tik ★',
+    hello: 'Hallo {name},',
+    intro: 'Je hebt net gespeeld op {golf}. Welk cijfer op 5 geef je deze baan met één tik?',
+    tapHint: 'Tik hieronder op een score — verder hoef je niets in te vullen:',
+    footer: 'Automatisch verzonden door GolFissa na je ronde.',
+    thanksTitle: 'Bedankt voor je beoordeling!',
+    thanksBody: 'Je score van {stars}/5 voor {golf} is opgeslagen.',
+    changeHint: 'Verkeerde ster aangetikt? Pas aan met 1 tik:',
+    openGolf: 'Baan bekijken op GolFissa',
+    sharePriceHint: 'Help andere golfers: hoeveel betaalde je voor je greenfee?',
+    sharePriceBtn: 'Deel de betaalde prijs (10 sec.)',
+    invalidTitle: 'Ongeldige of verlopen link',
+    invalidBody: 'Deze beoordelingslink is niet meer geldig.',
+  },
 };
 
-const normLang = (l: string | null | undefined): Lang => (l === 'en' || l === 'es' ? l : 'fr');
+const normLang = (l: string | null | undefined): Lang =>
+  l === 'en' || l === 'es' || l === 'de' || l === 'nl' ? l : 'fr';
 
-export function postRoundRatingEmail(lang: string, params: { golfName: string; playerName: string; token: string }) {
+export function postRoundRatingEmail(lang: string, params: { golfName: string; playerName: string; token: string; golfId?: string }) {
   const l = normLang(lang);
   const t = COPY[l];
   const subject = t.subject.replace('{golf}', params.golfName);
   const hello = t.hello.replace('{name}', params.playerName);
   const intro = t.intro.replace('{golf}', params.golfName);
   const base = `${config.appUrl}/api/rate?t=${encodeURIComponent(params.token)}&s=`;
+  const priceUrl = params.golfId ? `${config.appUrl}/golf/${encodeURIComponent(params.golfId)}?reportPrice=1` : null;
 
   const buttons = [1, 2, 3, 4, 5]
     .map(
@@ -176,16 +217,21 @@ export function postRoundRatingEmail(lang: string, params: { golfName: string; p
     intro,
     t.tapHint,
     ...[5, 4, 3, 2, 1].map((s) => `${'★'.repeat(s)} (${s}/5) : ${base}${s}`),
+    ...(priceUrl ? ['', `${t.sharePriceHint} ${priceUrl}`] : []),
     '',
     t.footer,
   ].join('\n');
+
+  const priceBlock = priceUrl
+    ? `<p style="margin:18px 0 0;padding-top:14px;border-top:1px solid #e2e8f0;font-size:13px;color:#334155">${esc(t.sharePriceHint)} <a href="${esc(priceUrl)}" style="color:#1f5d4a;font-weight:600">${esc(t.sharePriceBtn)}</a></p>`
+    : '';
 
   const html = `<div style="font-family:-apple-system,Segoe UI,sans-serif;max-width:520px;margin:auto;padding:24px;color:#0f1a24;background:#ffffff">
 <h1 style="font-size:20px;margin:0 0 12px">⛳ Gol<span style="color:#b9974c">Fissa</span></h1>
 <p style="margin:0 0 8px">${esc(hello)}</p>
 <p style="font-size:16px;font-weight:600;margin:0 0 12px">${esc(intro)}</p>
 <p style="margin:0 0 14px;color:#475569;font-size:14px">${esc(t.tapHint)}</p>
-<div style="text-align:center;margin:16px 0">${buttons}</div>
+<div style="text-align:center;margin:16px 0">${buttons}</div>${priceBlock}
 <p style="color:#64748b;font-size:12px;margin-top:20px">${esc(t.footer)}</p>
 </div>`;
 
@@ -238,6 +284,7 @@ export function renderRatingConfirmationHtml(
     )
     .join('');
   const golfUrl = `${config.appUrl}/golf/${encodeURIComponent(result.golfId)}`;
+  const priceUrl = `${golfUrl}?reportPrice=1`;
   return `<!doctype html><html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GolFissa — ${esc(result.golfName)}</title></head>
 <body style="font-family:-apple-system,Segoe UI,sans-serif;background:#eef6f2;color:#0f1a24;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px">
 <div style="max-width:440px;width:100%;background:#fff;border-radius:26px;padding:30px 24px;text-align:center;box-shadow:0 14px 36px rgba(15,26,36,.12)">
@@ -247,28 +294,52 @@ export function renderRatingConfirmationHtml(
 <p style="color:#334155;font-size:15px;line-height:1.5;margin:0 0 20px">${esc(body)}</p>
 <p style="color:#64748b;font-size:12px;margin:0 0 8px">${esc(t.changeHint)}</p>
 <div style="margin:0 0 22px">${quickChange}</div>
-<a href="${esc(golfUrl)}" style="display:inline-block;background:#1f5d4a;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600;font-size:14px">${esc(t.openGolf)}</a>
+<div style="display:flex;flex-direction:column;gap:10px;align-items:center">
+<a href="${esc(priceUrl)}" style="display:inline-block;background:#1f5d4a;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600;font-size:14px">${esc(t.sharePriceBtn)}</a>
+<a href="${esc(golfUrl)}" style="display:inline-block;color:#1f5d4a;padding:8px 16px;border-radius:999px;text-decoration:none;font-weight:600;font-size:13px">${esc(t.openGolf)}</a>
+</div>
 </div></body></html>`;
 }
 
 /**
- * Envoie les e-mails de notation 1 clic aux joueurs dont la partie a commencé il y a >= 5 heures.
+ * Envoie les e-mails de notation 1 clic aux joueurs dont la partie a commencé il y a >= 5 heures
+ * (calculé dans le fuseau horaire réel du parcours via ses coordonnées).
  * Chaque partie n'est traitée qu'une seule fois (verrou atomique sur rated_email_at).
  */
-export async function sendPostRoundRatingEmails(now = new Date(), timeZone = 'Europe/Madrid') {
+export async function sendPostRoundRatingEmails(now = new Date(), defaultTimeZone = 'Europe/Madrid') {
   const canSend = mailEnabled() || !config.isProd;
   if (!canSend) return { outings: 0, sent: 0, skippedNoMailer: true };
 
-  const today = localParts(now, timeZone).date;
-  const yesterday = localParts(new Date(now.getTime() - 24 * 3600_000), timeZone).date;
+  // Fenêtre large (J-1, J, J+1 en UTC) pour couvrir tous les fuseaux horaires du globe (de Hawaï à la Nouvelle-Zélande)
+  const day = (deltaDays: number) => new Date(now.getTime() + deltaDays * 86_400_000).toISOString().slice(0, 10);
+  const dates = [day(-1), day(0), day(1)];
 
-  const candidates = await db.all<{ id: string; organizer_id: string; golf_id: string; golf_name: string; date: string; time_from: string }>(
-    "SELECT id, organizer_id, golf_id, golf_name, date, time_from FROM outings WHERE status = 'active' AND rated_email_at IS NULL AND date IN (?, ?)",
-    today,
-    yesterday,
+  const candidates = await db.all<{
+    id: string;
+    organizer_id: string;
+    golf_id: string;
+    golf_name: string;
+    date: string;
+    time_from: string;
+    lat: number | null;
+    lon: number | null;
+  }>(
+    `SELECT o.id, o.organizer_id, o.golf_id, o.golf_name, o.date, o.time_from,
+            COALESCE(o.golf_lat, g.lat, w.lat) AS lat,
+            COALESCE(o.golf_lon, g.lon, w.lon) AS lon
+     FROM outings o
+     LEFT JOIN golfs g ON g.id = o.golf_id
+     LEFT JOIN world_golfs w ON w.id = o.golf_id
+     WHERE o.status = 'active' AND o.rated_email_at IS NULL AND o.date IN (?, ?, ?)`,
+    dates[0],
+    dates[1],
+    dates[2],
   );
 
-  const due = candidates.filter((o) => isRoundFinished(o.date, o.time_from, now, DEFAULT_HOURS_AFTER, timeZone));
+  const due = candidates.filter((o) => {
+    const tz = timeZoneForCoords(o.lat, o.lon, defaultTimeZone);
+    return isRoundFinished(o.date, o.time_from, now, DEFAULT_HOURS_AFTER, tz);
+  });
   let sent = 0;
 
   for (const o of due) {
@@ -302,7 +373,7 @@ export async function sendPostRoundRatingEmails(now = new Date(), timeZone = 'Eu
         gn: o.golf_name,
         l: lang,
       });
-      const mail = postRoundRatingEmail(lang, { golfName: o.golf_name, playerName, token });
+      const mail = postRoundRatingEmail(lang, { golfName: o.golf_name, playerName, token, golfId: o.golf_id });
       try {
         await sendMail(u.email, mail.subject, mail.text, mail.html, mail.url);
         sent++;

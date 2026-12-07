@@ -12,3 +12,8 @@ data/*.db-*
 data/pglite/
 dist-ios
 ios/build
+
+# Jeton & snapshot marketing quotidien (hors git pour ne pas déclencher de build Netlify)
+.marketing-token
+.env.marketing
+docs/marketing/donnees/snapshot.json

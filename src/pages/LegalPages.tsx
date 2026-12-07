@@ -2,20 +2,37 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { BackLink } from '../components/BackLink';
 import { useI18n } from '../i18n';
+import { useSeo } from '../lib/seo';
 
-function Page({ title, children }: { title: string; children: ReactNode }) {
+function Page({
+  title,
+  description,
+  canonicalPath,
+  children,
+}: {
+  title: string;
+  description: string;
+  canonicalPath: string;
+  children: ReactNode;
+}) {
   const { t, lang } = useI18n();
+  useSeo({ title: `${title} | GolFissa`, description, canonicalPath });
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto pt-[env(safe-area-inset-top)]">
+    <div className="min-h-0 flex-1 overflow-y-auto pt-[var(--gf-safe-top)]">
       <div className="mx-auto w-[calc(100%-1.5rem)] max-w-2xl pt-2">
         <BackLink />
       </div>
       <article className="glass glass-rounded mx-auto mb-4 w-[calc(100%-1.5rem)] max-w-2xl space-y-4 p-5 pb-8 leading-relaxed sm:p-8 [&_h2]:mt-6 [&_h2]:text-xl [&_h2]:font-semibold [&_a]:underline [&_li]:ml-5 [&_li]:list-disc">
         <h1 className="text-[28px] leading-tight">{title}</h1>
         {lang !== 'fr' && (
-          <p lang="en" className="frost rounded-[20px] p-3 text-sm">
-            This page is provided in French, which is the authoritative version. In short: your location is used only to
-            find nearby golf courses; it is never stored or linked to you. Favourites stay on your device.
+          <p lang={lang === 'de' || lang === 'nl' || lang === 'es' ? lang : 'en'} className="frost rounded-[20px] p-3 text-sm">
+            {lang === 'de'
+              ? 'Diese Seite wird auf Französisch bereitgestellt, was die maßgebliche Fassung ist. Kurz gesagt: Ihr Standort wird nur verwendet, um Golfplätze in Ihrer Nähe zu finden; er wird weder gespeichert noch mit Ihnen verknüpft. Favoriten bleiben auf Ihrem Gerät.'
+              : lang === 'nl'
+                ? 'Deze pagina is in het Frans opgesteld, de gezaghebbende versie. Kort gezegd: je locatie wordt alleen gebruikt om golfbanen in de buurt te vinden; deze wordt nooit opgeslagen of aan jou gekoppeld. Favorieten blijven op je apparaat.'
+                : lang === 'es'
+                  ? 'Esta página se presenta en francés, que es la versión oficial. En resumen: tu ubicación solo se usa para encontrar campos cercanos; nunca se guarda ni se vincula contigo. Tus favoritos permanecen en tu dispositivo.'
+                  : 'This page is provided in French, which is the authoritative version. In short: your location is used only to find nearby golf courses; it is never stored or linked to you. Favourites stay on your device.'}
           </p>
         )}
         {children}
@@ -29,7 +46,11 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
 
 export function LegalPage() {
   return (
-    <Page title="Mentions légales">
+    <Page
+      title="Mentions légales"
+      description="Éditeur, hébergement et sources de données ouvertes de GolFissa."
+      canonicalPath="/mentions-legales"
+    >
       <h2>Éditeur du site</h2>
       <p>
         Sami Zerelli
@@ -83,8 +104,12 @@ export function LegalPage() {
 
 export function TermsPage() {
   return (
-    <Page title="Conditions d’utilisation">
-      <p className="text-sm text-muted">En vigueur au 21 octobre 2026. Elles s’appliquent au site www.golfissa.com et à l’app GolFissa pour iPhone.</p>
+    <Page
+      title="Conditions d’utilisation"
+      description="Conditions générales d’utilisation du site et des applications GolFissa."
+      canonicalPath="/conditions"
+    >
+      <p className="text-sm text-muted">En vigueur au 21 octobre 2026. Elles s’appliquent au site www.golfissa.com et aux apps GolFissa (iPhone et Android).</p>
       <h2>Le service</h2>
       <p>
         GolFissa aide à trouver des golfs, à comparer leurs tarifs publics et à organiser des parties entre amis. La réservation se
@@ -118,7 +143,7 @@ export function TermsPage() {
       </p>
       <h2>Contact</h2>
       <p>
-        Pour toute question ou réclamation : <a href="mailto:sami.zerelli@gmail.com">sami.zerelli@gmail.com</a> ou la page{' '}
+        Pour toute question ou réclamation : <a href="mailto:contact@golfissa.com">contact@golfissa.com</a> ou la page{' '}
         <Link to="/aide">Aide et contact</Link>. Données personnelles :
         voir la <Link to="/confidentialite">politique de confidentialité</Link>.
       </p>
@@ -128,8 +153,12 @@ export function TermsPage() {
 
 export function PrivacyPage() {
   return (
-    <Page title="Politique de confidentialité">
-      <p className="text-sm text-muted">Mise à jour le 30 novembre 2026. S’applique au site www.golfissa.com et à l’app GolFissa pour iPhone.</p>
+    <Page
+      title="Politique de confidentialité"
+      description="Comment GolFissa protège vos données personnelles, votre géolocalisation et vos préférences."
+      canonicalPath="/confidentialite"
+    >
+      <p className="text-sm text-muted">Mise à jour le 6 décembre 2026. S’applique au site www.golfissa.com et aux apps GolFissa (iPhone et Android).</p>
       <h2>En résumé</h2>
       <ul>
         <li>
@@ -211,7 +240,7 @@ export function PrivacyPage() {
         <li>vos amis et demandes d’ami, les parties que vous organisez ou auxquelles vous répondez, vos notifications ;</li>
         <li>la date de votre dernière connexion, pour la sécurité du compte ;</li>
         <li>l’e-mail des personnes de vos contacts que vous choisissez d’inviter : il sert seulement à les prévenir dans l’app si
-          elles ont déjà un compte GolFissa. Votre carnet d’adresses, lui, est lu uniquement sur votre iPhone et n’est jamais copié.</li>
+          elles ont déjà un compte GolFissa. Votre carnet d’adresses, lui, est lu uniquement sur votre appareil et n’est jamais copié.</li>
       </ul>
       <p>
         Ces données servent uniquement au fonctionnement du service (amis, invitations, rappels, et un e-mail quelques heures après
@@ -219,18 +248,19 @@ export function PrivacyPage() {
         visibles par vos amis et par les joueurs qui vous recherchent ; votre e-mail n’est jamais montré. Elles sont conservées
         jusqu’à la suppression du compte, qui efface tout immédiatement.
       </p>
-      <h2>Se connecter avec Apple</h2>
+      <h2>Connexion via Apple ou Google</h2>
       <p>
-        Avec « Se connecter avec Apple », Apple nous transmet un identifiant propre à GolFissa, votre e-mail (éventuellement une
-        adresse relais Apple que vous pouvez désactiver) et, la première fois, votre prénom. Lorsque ce service est configuré, la
-        suppression du compte révoque aussi l’accès auprès d’Apple.
+        Avec « Se connecter avec Apple » (sur iPhone), Apple nous transmet un identifiant propre à GolFissa, votre e-mail
+        (éventuellement une adresse relais Apple que vous pouvez désactiver) et, la première fois, votre prénom. Lorsque ce service
+        est configuré, la suppression du compte révoque aussi l’accès auprès d’Apple. Avec « Continuer avec Google » (sur le site ou
+        Android via le navigateur système), Google nous transmet votre identifiant Google, votre e-mail vérifié et votre prénom.
       </p>
-      <h2>Notifications sur iPhone</h2>
+      <h2>Notifications sur mobile (iPhone et Android)</h2>
       <p>
-        Si vous les activez, l’app enregistre l’identifiant de notification de votre iPhone fourni par Apple. Il sert uniquement à
-        vous prévenir des invitations, des réponses, des annulations et de la veille d’une partie. Il est supprimé à la
-        déconnexion, à la suppression du compte, ou quand Apple le déclare invalide. Le contenu des notifications transite par le
-        service de notifications d’Apple.
+        Si vous les activez, l’app enregistre l’identifiant de notification de votre appareil fourni par Apple (APNs sur iPhone) ou
+        Google (Firebase Cloud Messaging sur Android). Il sert uniquement à vous prévenir des invitations, des réponses, des
+        annulations et de la veille d’une partie. Il est supprimé à la déconnexion, à la suppression du compte, ou quand Apple ou
+        Firebase le déclare invalide. Le contenu des notifications transite par le service de notifications d’Apple ou de Google.
       </p>
       <h2>Avis, signalements et blocages</h2>
       <p>
@@ -242,14 +272,15 @@ export function PrivacyPage() {
       <p>
         Le site enregistre dans votre navigateur (<em>localStorage</em>) vos favoris, la langue, la devise, le thème et
         l’identifiant aléatoire de la mesure d’audience décrit plus haut. Sur le
-        site, la connexion utilise un cookie de session strictement nécessaire. Dans l’app iPhone, la connexion est gardée dans le
-        trousseau sécurisé d’iOS.
+        site, la connexion utilise un cookie de session strictement nécessaire. Dans les apps mobiles, la connexion est gardée dans
+        le stockage chiffré du système (trousseau sécurisé d’iOS ou Keystore Android).
       </p>
 
       <h2>Hébergement et sous-traitants</h2>
       <ul>
         <li>Netlify, Inc. (hébergement du site, du serveur et de la base de données).</li>
         <li>Apple (notifications sur iPhone, « Se connecter avec Apple »), seulement si vous utilisez ces fonctions.</li>
+        <li>Google / Firebase (notifications sur Android, « Continuer avec Google »), seulement si vous utilisez ces fonctions.</li>
         <li>Infomaniak (Suisse), pour l’envoi des e-mails (connexion, invitations, notation après une partie).</li>
         <li>Google (Places), interrogé par notre serveur pour compléter la fiche des golfs (note, horaires, site, téléphone), sans aucune
           donnée vous concernant.</li>
@@ -261,7 +292,7 @@ export function PrivacyPage() {
       <p>
         Conformément au RGPD et à la loi suisse sur la protection des données, vous disposez d’un droit d’accès, de rectification,
         d’effacement et de portabilité. Depuis Profil › Mes données, vous pouvez télécharger toutes vos données ou supprimer votre
-        compte, sans nous écrire. Pour toute autre demande : écrivez à <a href="mailto:sami.zerelli@gmail.com">sami.zerelli@gmail.com</a> (responsable du
+        compte, sans nous écrire. Pour toute autre demande : écrivez à <a href="mailto:contact@golfissa.com">contact@golfissa.com</a> (responsable du
         traitement : Sami Zerelli, 3b avenue de Chamonix, 1207 Genève, Suisse) ou utilisez le formulaire de la page{' '}
         <Link to="/aide">Aide et contact</Link>.
         Vous pouvez aussi saisir l’autorité de protection des données de votre pays (CNIL en France, PFPDT en Suisse).

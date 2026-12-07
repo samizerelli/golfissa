@@ -1,4 +1,4 @@
-import { isNative } from './platform';
+import { isAndroid, isIOS, nativePlatform } from './platform';
 
 const BASE = (import.meta.env.VITE_API_BASE ?? '').replace(/\/$/, '') + '/api';
 const INSTALL_KEY = 'gf.iid';
@@ -72,6 +72,45 @@ export function getAnalyticsSessionId(): string {
   }
 }
 
+const NO_TRACK_KEY = 'gf.notrack';
+
+/** Appareil du propriétaire : plus aucune mesure d'audience envoyée (posé à l'ouverture de l'admin sur cet appareil) */
+function isOwnerDevice() {
+  try {
+    return localStorage.getItem(NO_TRACK_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Marque cet appareil comme celui du propriétaire et renvoie son identifiant anonyme d'installation */
+export function markOwnerDevice(): string {
+  try {
+    localStorage.setItem(NO_TRACK_KEY, '1');
+  } catch {
+    /* stockage indisponible : l'exclusion côté serveur suffit */
+  }
+  queue.length = 0;
+  return getInstallId();
+}
+
+/** Navigateur automatisé (capture Netlify, Lighthouse, Playwright, robot…) : jamais mesuré */
+function isAutomatedBrowser(): boolean {
+  if (typeof navigator === 'undefined') return true;
+  if (navigator.webdriver === true) return true;
+  const ua = navigator.userAgent || '';
+  return /HeadlessChrome|Chrome-Lighthouse|Lighthouse|PageSpeed|Playwright|Puppeteer|PhantomJS|Selenium|WebDriver|bot\b|crawler|spider/i.test(ua);
+}
+
+/** Build iOS TestFlight / Xcode (drapeau posé au démarrage par MainViewController.swift) : exclu d'office des stats */
+function isTestFlightBuild(): boolean {
+  return typeof window !== 'undefined' && (window as { __GF_TESTFLIGHT__?: boolean }).__GF_TESTFLIGHT__ === true;
+}
+
+function trackingDisabled(): boolean {
+  return isOwnerDevice() || isAutomatedBrowser() || isTestFlightBuild();
+}
+
 function isAdminRoute(path?: string | null) {
   const p = path ?? (typeof location !== 'undefined' ? location.pathname : '');
   return p.startsWith('/admin');
@@ -84,7 +123,10 @@ let lastPagePath = '';
 let lastSearchSig = '';
 
 export function flushAnalytics(keepalive = false) {
-  if (!queue.length) return;
+  if (!queue.length || trackingDisabled()) {
+    queue.length = 0;
+    return;
+  }
   if (flushTimer) {
     clearTimeout(flushTimer);
     flushTimer = null;
@@ -93,9 +135,9 @@ export function flushAnalytics(keepalive = false) {
   const payload = {
     installId: getInstallId(),
     sessionId: getAnalyticsSessionId(),
-    platform: isNative() ? ('ios' as const) : ('web' as const),
+    platform: nativePlatform(),
     lang: typeof navigator !== 'undefined' ? (navigator.language || '').slice(0, 16) : null,
-    appVersion: isNative() ? '1.0.4' : 'web',
+    appVersion: isAndroid() ? '1.0.0' : isIOS() ? '1.0.5' : 'web',
     events: batch,
   };
   try {
@@ -118,7 +160,7 @@ export function flushAnalytics(keepalive = false) {
 export function trackEvent(ev: TrackEventInput) {
   if (typeof window === 'undefined') return;
   const path = ev.path ?? location.pathname;
-  if (isAdminRoute(path)) return;
+  if (isAdminRoute(path) || trackingDisabled()) return;
   queue.push({ ...ev, path: path.slice(0, 200) });
   if (queue.length >= MAX_QUEUE) {
     flushAnalytics(false);
@@ -132,6 +174,7 @@ export function trackEvent(ev: TrackEventInput) {
 export function initAnalytics() {
   if (initialized || typeof window === 'undefined') return;
   initialized = true;
+  if (trackingDisabled()) return;
   if (!isAdminRoute(location.pathname)) {
     try {
       if (!sessionStorage.getItem(SESSION_STARTED_KEY)) {

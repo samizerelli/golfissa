@@ -12,13 +12,18 @@ import { PageSkeleton } from './components/PageSkeleton';
 import { isNative, onOpenInApp } from './lib/platform';
 import { refreshPush } from './lib/push';
 import { initAnalytics, trackPageView } from './lib/analytics';
+import { SEO_PREFIX_LOCALES } from '../shared/seoLocales';
 
 // Pages secondaires chargées à la demande : l'accueil (carte + recherche) s'affiche plus vite
 const named = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) => lazy(() => load().then((m) => ({ default: m[name] })));
 const MapLayout = named(() => import('./pages/MapLayout'), 'MapLayout');
 const HomeScreen = named(() => import('./pages/MapLayout'), 'HomeScreen');
 const InviteRoute = named(() => import('./pages/MapLayout'), 'InviteRoute');
+const JoinPage = named(() => import('./pages/JoinPage'), 'JoinPage');
 const GolfPage = named(() => import('./pages/GolfPage'), 'GolfPage');
+const DestinationsIndexPage = named(() => import('./pages/DestinationPage'), 'DestinationsIndexPage');
+const DestinationPage = named(() => import('./pages/DestinationPage'), 'DestinationPage');
+const ClubPortalPage = named(() => import('./pages/ClubPortalPage'), 'ClubPortalPage');
 const InvitationPage = named(() => import('./pages/InvitationPage'), 'InvitationPage');
 const FavoritesPage = named(() => import('./pages/FavoritesPage'), 'FavoritesPage');
 const ProfilePage = named(() => import('./pages/ProfilePage'), 'ProfilePage');
@@ -66,8 +71,8 @@ export default function App() {
   }, [user, lang]);
   // Intro « I wanna play » : visiteur non connecté, à l'arrivée sur l'accueil, une fois par session
   const [introOpen, setIntroOpen] = useState(() => !introSeen());
-  // Site web : écran de démarrage identique à l'app (une fois par session), la géolocalisation se fait derrière
-  const [splashOpen, setSplashOpen] = useState(() => !isNative() && !splashSeen());
+  // Site web : écran de démarrage uniquement sur l'accueil « / » (jamais sur un lien partagé, une fiche golf ou /admin)
+  const [splashOpen, setSplashOpen] = useState(() => !isNative() && pathname === '/' && !splashSeen());
   const closeSplash = useCallback(() => setSplashOpen(false), []);
   // Intro « I wanna play » : affichée dans l'app iOS native ; sur le web, accès immédiat à la carte et aux parcours
   const showIntro = isNative() && introOpen && !user && pathname === '/' && !(loading && hadAccount());
@@ -87,7 +92,7 @@ export default function App() {
       <GlassFx />
       <OfflineBanner />
       {showIntro && <Intro onClose={() => setIntroOpen(false)} />}
-      {splashOpen && <WebSplash onDone={closeSplash} />}
+      {splashOpen && pathname === '/' && <WebSplash onDone={closeSplash} />}
       <a
         href="#main"
         className="sr-only z-[2000] rounded-full bg-fairway-700 px-4 py-2 text-white focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -103,7 +108,21 @@ export default function App() {
               <Route path="/inviter/:id" element={<InviteRoute />} />
             </Route>
             <Route path="/invitation/:token" element={<InvitationPage />} />
+            <Route path="/rejoindre/:code" element={<JoinPage />} />
             <Route path="/golf/:id" element={<GolfPage />} />
+            <Route path="/golfs" element={<DestinationsIndexPage />} />
+            <Route path="/golfs/:slug" element={<DestinationPage />} />
+            {SEO_PREFIX_LOCALES.map((loc) => (
+              <Route key={loc} path={`/${loc}`}>
+                <Route element={<MapLayout />}>
+                  <Route index element={<HomeScreen />} />
+                </Route>
+                <Route path="golfs" element={<DestinationsIndexPage />} />
+                <Route path="golfs/:slug" element={<DestinationPage />} />
+                <Route path="golf/:id" element={<GolfPage />} />
+              </Route>
+            ))}
+            <Route path="/gerer/:id" element={<ClubPortalPage />} />
             <Route path="/favoris" element={<FavoritesPage />} />
             <Route path="/profil" element={<ProfilePage />} />
             <Route path="/connexion" element={<LoginPage />} />

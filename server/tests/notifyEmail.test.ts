@@ -16,6 +16,13 @@ test('e-mail d’invitation : golf et date, texte échappé dans le HTML', () =>
   assert.match(m.text, /La Cala/);
   assert.match(m.text, /14 de noviembre/);
   assert.ok(!m.html.includes('<b>'));
-  // Langue inconnue : français
-  assert.match(notificationEmail('outing_invite', 'de', { from: 'A', golf: 'G', date: '2026-11-14' }).subject, /vous invite/);
+  // Allemand et néerlandais pris en charge nativement
+  const de = notificationEmail('outing_invite', 'de', { from: 'Hans', golf: 'La Cala', date: '2026-11-14' });
+  assert.match(de.subject, /Golfrunde/);
+  assert.match(de.text, /14\. November/);
+  const nl = notificationEmail('outing_invite', 'nl', { from: 'Jan', golf: 'La Cala', date: '2026-11-14' });
+  assert.match(nl.subject, /nodigt je uit/);
+  assert.match(nl.text, /14 november/);
+  // Langue inconnue : repli sur le français
+  assert.match(notificationEmail('outing_invite', 'it', { from: 'A', golf: 'G', date: '2026-11-14' }).subject, /vous invite/);
 });

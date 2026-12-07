@@ -1,4 +1,7 @@
+import { isLiveBookingUrl, realBookingUrl } from '../../shared/engines.ts';
+import { VISITOR_CLOSURES } from '../db/visitorClosures.ts';
 import type {
+  CommunityPrice,
   GolfDetail,
   GolfEditable,
   GolfSummary,
@@ -9,11 +12,15 @@ import type {
 } from '../../shared/types.ts';
 import { config } from '../config.ts';
 import { db } from '../db/index.ts';
+import { hasWorldGolfs, worldGolfById, worldGolfsInBox } from '../db/worldGolfs.ts';
 import { cacheSet } from '../lib/cache.ts';
 import { haversineKm, round } from '../lib/geo.ts';
 import { toLatinName } from '../lib/latin.ts';
+import { isDoubtfulGreenFeeLabel, isSpamText } from '../lib/greenFeeLabel.ts';
+import { isPlausiblePrice } from '../lib/priceBounds.ts';
 import { googleGolfsAround, hasLatin, matchGooglePlace, type GoogleGolfPlace } from './googlePlaces.ts';
 import { golfById, golfsAround, isNonGolfVenue, parseOsmId, type OsmGolf } from './osm.ts';
+import { latestCommunityPrices } from './paidPrices.ts';
 import { extractFromSite, type PriceFinding } from './siteExtract.ts';
 
 interface AutoSiteCache {
@@ -45,24 +52,30 @@ const EXCLUDED_OSM_IDS = new Set([
   'osm-w482619986', // Polygone OSM générique nommé "Golf" (78 km de Genève)
   'osm-w275854809', // Parcours Brunehaut (sous-parcours de Golf Club Enghien)
   'osm-w32237231', // Parcours Arenberg (sous-parcours de Golf Club Enghien)
+  'osm-w1190592411', // Bagatelle Golf Park (Île Maurice — fermé définitivement)
+  'osm-n2999833115', // Golf World (Île Maurice — non parcours)
+  'osm-w81088632', // United Golf Resort (Murcie — parcours fermé)
+  'osm-n469206933', // La Tercia Golf Resort (Murcie — parcours fermé)
+  'osm-w95233235', // Jardin Agdal (Fès — jardin public, pas un golf)
+  'osm-n11197636959', // Royal Golf de Meknès (doublon OSM de osm-w592218297)
 ]);
 
 const AUTO_EXTRACT_TTL_MS = 14 * 24 * 3600_000;
 const AUTO_EXTRACT_ERROR_TTL_MS = 3 * 24 * 3600_000;
-// v2 : tarifs junior / étudiants / seniors exclus (les anciens relevés en cache sont ignorés)
-export const AUTO_KEY_PREFIX = 'site_auto:v2:';
+// v2 : tarifs junior / étudiants / seniors exclus ; v3 : location de matériel, disc golf, 2e tour, pages piratées exclus
+// (les anciens relevés en cache sont ignorés et refaits)
+export const AUTO_KEY_PREFIX = 'site_auto:v3:';
 const autoKey = (id: string) => `${AUTO_KEY_PREFIX}${id}`;
 
-function selectAutoPrices(findings: PriceFinding[]): PriceRow[] {
+export function selectAutoPrices(findings: PriceFinding[]): PriceRow[] {
+  // Page piratée (casino…) : aucun prix de ce site
+  if (findings.some((f) => isSpamText(`${f.label} ${f.context}`))) return [];
   const buckets = new Map<string, PriceRow>();
   for (const f of findings) {
     if (!f.suggested) continue;
+    if (isDoubtfulGreenFeeLabel(f.label)) continue;
     if (f.category !== 'green_fee_18' && f.category !== 'green_fee_9' && f.category !== 'twilight') continue;
-    // Bornes en euros, mises à l'échelle pour les dirhams (AED ≈ 4 pour 1 €, MAD ≈ 11 pour 1 €)
-    const scale = f.currency === 'MAD' ? 11 : f.currency === 'AED' ? 4 : 1;
-    const min = (f.category === 'green_fee_9' ? 10 : 15) * scale;
-    const max = (f.category === 'green_fee_9' ? 300 : 600) * scale;
-    if (f.amount < min || f.amount > max) continue;
+    if (!isPlausiblePrice(f.amount, f.currency, f.category)) continue;
     const key = `${f.category}|${f.dayType}|${f.season}`;
     const existing = buckets.get(key);
     if (!existing || f.amount < existing.amount) {
@@ -108,8 +121,21 @@ async function autoExtractOne(id: string, website: string, budgetMs: number): Pr
   const existing = autoInflight.get(id);
   if (existing) return existing;
   const p = (async (): Promise<AutoSiteCache> => {
+    const empty = (): AutoSiteCache => ({
+      prices: [],
+      holes: null,
+      openingHours: null,
+      phone: null,
+      email: null,
+      pricingUrl: null,
+      bookingUrl: null,
+      scannedAt: new Date().toISOString(),
+    });
     try {
-      const ex = await extractFromSite(website, budgetMs);
+      const ex = await Promise.race([
+        extractFromSite(website, Math.max(1200, budgetMs - 300)),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), budgetMs)),
+      ]);
       const entry: AutoSiteCache = {
         prices: selectAutoPrices(ex.prices),
         holes: ex.holes,
@@ -123,9 +149,9 @@ async function autoExtractOne(id: string, website: string, budgetMs: number): Pr
       await cacheSet(autoKey(id), entry, AUTO_EXTRACT_TTL_MS);
       return entry;
     } catch {
-      const empty: AutoSiteCache = { prices: [], holes: null, openingHours: null, phone: null, email: null, pricingUrl: null, bookingUrl: null, scannedAt: new Date().toISOString() };
-      await cacheSet(autoKey(id), empty, AUTO_EXTRACT_ERROR_TTL_MS).catch(() => {});
-      return empty;
+      const e = empty();
+      await cacheSet(autoKey(id), e, AUTO_EXTRACT_ERROR_TTL_MS).catch(() => {});
+      return e;
     }
   })().finally(() => autoInflight.delete(id));
   autoInflight.set(id, p);
@@ -258,9 +284,18 @@ async function ratingsByIds(ids: string[]): Promise<Map<string, Rating>> {
 }
 
 /** Les champs saisis dans la base locale l'emportent sur ceux d'OpenStreetMap. */
-function merge(osm: OsmGolf | null, row: GolfRow | undefined, prices: PriceRow[], rating: Rating | null): GolfSummary {
+function merge(
+  osm: OsmGolf | null,
+  row: GolfRow | undefined,
+  prices: PriceRow[],
+  rating: Rating | null,
+  communityPrice: CommunityPrice | null = null,
+): GolfSummary {
   const pick = <T>(a: T | null | undefined, b: T | null | undefined) => (a ?? b ?? null) as T | null;
   const photos = json<string[]>(row?.photos, []);
+  const mergedPrices = prices.length ? prices : (osm?.prices ?? []);
+  const website = pick(row?.website, osm?.website);
+  const bookingUrl = realBookingUrl(row?.booking_url, website) ?? realBookingUrl(osm?.bookingUrl, website) ?? null;
   return {
     id: row?.id ?? osm!.id,
     name: pick(row?.name, osm?.name) ?? '',
@@ -271,15 +306,15 @@ function merge(osm: OsmGolf | null, row: GolfRow | undefined, prices: PriceRow[]
     photo: photos[0] ?? osm?.photo ?? null,
     phone: pick(row?.phone, osm?.phone),
     email: pick(row?.email, osm?.email),
-    website: pick(row?.website, osm?.website),
-    bookingUrl: row?.booking_url ?? null,
-    pricingUrl: row?.pricing_url ?? null,
+    website,
+    bookingUrl,
+    pricingUrl: row?.pricing_url ?? osm?.pricingUrl ?? null,
     address: pick(row?.address, osm?.address),
     openingHours: pick(row?.opening_hours, osm?.openingHours),
     rating: rating ?? (row?.web_rating != null ? { average: round(row.web_rating, 1), count: 0, source: row.web_rating_source ?? 'Web' } : null),
-    prices,
-    priceReliability: prices.length ? ((row?.price_reliability as GolfSummary['priceReliability']) ?? 'indicative') : 'unknown',
-    priceUpdatedAt: row?.price_updated_at ?? null,
+    prices: mergedPrices,
+    priceReliability: mergedPrices.length ? ((row?.price_reliability as GolfSummary['priceReliability']) ?? 'indicative') : 'unknown',
+    priceUpdatedAt: row?.price_updated_at ?? osm?.priceUpdatedAt ?? null,
     highSeasonMonths: json<number[]>(row?.high_season_months, []),
     offers: json(row?.offers, []),
     services: json(row?.services, {}),
@@ -287,19 +322,29 @@ function merge(osm: OsmGolf | null, row: GolfRow | undefined, prices: PriceRow[]
     curated: !!row,
     access: row?.access === 'members' ? 'members' : null,
     accessSource: row?.access === 'members' ? (row.access_source ?? null) : null,
+    communityPrice,
+    ...(VISITOR_CLOSURES.has(row?.id ?? osm!.id) ? { visitorClosed: VISITOR_CLOSURES.get(row?.id ?? osm!.id) } : {}),
   };
 }
 
 export async function searchGolfs(lat: number, lon: number, radiusKm: number): Promise<GolfsResponse> {
+  const dLat = radiusKm / 111;
+  const dLon = radiusKm / (111 * Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
+
   let osm: OsmGolf[] = [];
   let stale = false;
   let osmUnavailable = false;
-  try {
-    const res = await golfsAround(lat, lon, radiusKm);
-    osm = res.value;
-    stale = res.stale;
-  } catch {
-    osmUnavailable = true;
+  if (await hasWorldGolfs()) {
+    // Répertoire mondial déjà en base Postgres (~38 000 parcours · 198 pays) : lecture instantanée sans appel Overpass
+    osm = await worldGolfsInBox(lat - dLat, lat + dLat, lon - dLon, lon + dLon);
+  } else {
+    try {
+      const res = await golfsAround(lat, lon, radiusKm);
+      osm = res.value;
+      stale = res.stale;
+    } catch {
+      osmUnavailable = true;
+    }
   }
 
   osm = osm.filter((g) => haversineKm(lat, lon, g.lat, g.lon) <= radiusKm);
@@ -329,9 +374,7 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
     (g) => !(g.name && !g.website && !g.phone && generic(g.name) && kept.some((k) => k !== g && k.website && haversineKm(k.lat, k.lon, g.lat, g.lon) < 3)),
   );
 
-  // Golfs saisis manuellement (démo ou ajouts) dans la zone : recherche par boîte englobante
-  const dLat = radiusKm / 111;
-  const dLon = radiusKm / (111 * Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
+  // Golfs saisis manuellement (démo ou fiches vérifiées) dans la zone : recherche par boîte englobante
   const manual = (
     await db.all<GolfRow>(
       `SELECT * FROM golfs WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? ${config.showDemo ? '' : 'AND is_demo = 0'}`,
@@ -346,18 +389,19 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
     .filter((r) => haversineKm(lat, lon, r.lat!, r.lon!) <= radiusKm);
 
   const ids = [...osm.map((g) => g.id), ...manual.map((r) => r.id)];
-  const [rows, prices, ratings, autoMap, gPlaces] = await Promise.all([
+  const [rows, prices, ratings, autoMap, communityMap, gPlaces] = await Promise.all([
     rowsByIds(osm.map((g) => g.id)),
     pricesByIds(ids),
     ratingsByIds(ids),
     cachedAutoByIds(ids),
+    latestCommunityPrices(ids),
     googleGolfsAround(lat, lon, radiusKm),
   ]);
   for (const m of manual) rows.set(m.id, m);
 
   let golfs = [
-    ...osm.map((g) => merge(g, rows.get(g.id), prices.get(g.id) ?? [], ratings.get(g.id) ?? null)),
-    ...manual.map((r) => merge(null, r, prices.get(r.id) ?? [], ratings.get(r.id) ?? null)),
+    ...osm.map((g) => merge(g, rows.get(g.id), prices.get(g.id) ?? [], ratings.get(g.id) ?? null, communityMap.get(g.id) ?? null)),
+    ...manual.map((r) => merge(null, r, prices.get(r.id) ?? [], ratings.get(r.id) ?? null, communityMap.get(r.id) ?? null)),
   ]
     .map((g) => applyGooglePlace(g, matchGooglePlace(g, gPlaces)))
     // Dernier recours : nom toujours en caractères latins (après le nom anglais d'OSM et celui de Google)
@@ -372,7 +416,26 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
     const offerKey = (o: GolfSummary['offers'][number]) => `${o.platform}|${o.ref ?? ''}`;
     const deduped: typeof golfs = [];
     for (const g of golfs) {
-      const i = g.name ? deduped.findIndex((k) => k.name && sameGolf(norm(k.name), norm(g.name)) && haversineKm(k.lat, k.lon, g.lat, g.lon) < 1.5) : -1;
+      // Même nom à moins de 1,5 km, ou jusqu'à 5 km quand le site officiel ou le téléphone est identique
+      // (ex. fiche vérifiée placée au club-house et contour OSM centré sur le parcours)
+      const host = (u: string | null | undefined) => {
+        try {
+          return u ? new URL(u).hostname.replace(/^www\./, '') : null;
+        } catch {
+          return null;
+        }
+      };
+      const digits = (p: string | null | undefined) => (p ? p.replace(/\D/g, '').slice(-9) : null);
+      const sameContact = (a: GolfSummary, b: GolfSummary) =>
+        (host(a.website) != null && host(a.website) === host(b.website)) || (digits(a.phone) != null && digits(a.phone)!.length >= 8 && digits(a.phone) === digits(b.phone));
+      const i = g.name
+        ? deduped.findIndex((k) => {
+            if (!k.name || !sameGolf(norm(k.name), norm(g.name))) return false;
+            const d = haversineKm(k.lat, k.lon, g.lat, g.lon);
+            const exactName = norm(k.name) === norm(g.name) && norm(g.name).length >= 8;
+            return d < 1.5 || (d < 5 && (exactName || sameContact(k, g)));
+          })
+        : -1;
       if (i < 0) {
         deduped.push(g);
         continue;
@@ -387,7 +450,10 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
         pricingUrl: keep.pricingUrl ?? other.pricingUrl,
         website: keep.website ?? other.website,
         phone: keep.phone ?? other.phone,
+        email: keep.email ?? other.email,
+        address: keep.address ?? other.address,
         holes: keep.holes ?? other.holes,
+        communityPrice: keep.communityPrice ?? other.communityPrice ?? null,
         distanceKm: Math.min(keep.distanceKm, other.distanceKm),
         offers: [...keep.offers, ...other.offers.filter((o) => !seen.has(offerKey(o)))],
       };
@@ -395,23 +461,9 @@ export async function searchGolfs(lat: number, lon: number, radiusKm: number): P
     golfs = deduped;
   }
 
-  // Enrichissement automatique en cache (14 j) sur les sites officiels des parcours sans tarif ni moteur (budget strict 3,5 s)
-  if (config.databasePath !== ':memory:') {
-    const candidates = golfs
-      .filter((g) => g.website && (g.prices.length === 0 || !g.bookingUrl) && !autoMap.has(g.id))
-      .slice(0, 8);
-    if (candidates.length) {
-      await Promise.race([
-        Promise.all(
-          candidates.map(async (g) => {
-            const entry = await autoExtractOne(g.id, g.website!, 3800);
-            autoMap.set(g.id, entry);
-          }),
-        ),
-        new Promise((r) => setTimeout(r, 3500)),
-      ]);
-    }
-  }
+  // Enrichissement en cache uniquement sur la recherche de liste : le répertoire mondial (`world_golfs`)
+  // embarque déjà les 15 349 sites scannés hors-ligne. Ne jamais bloquer `/api/golfs` 2,8 s sur du scraping
+  // synchrone ; l'extraction à la volée reste active sur la fiche détail `getGolf(id)` (et en arrière-plan).
   golfs = golfs.map((g) => applyAutoExtract(g, autoMap.get(g.id)));
 
   return { golfs, stale, osmUnavailable };
@@ -431,20 +483,29 @@ export async function getGolf(id: string): Promise<GolfDetail | null> {
   if (row?.is_demo && !config.showDemo) return null;
   let osm: OsmGolf | null = null;
   if (parseOsmId(id)) {
-    try {
-      osm = await golfById(id);
-    } catch (err) {
-      if (!row) throw err;
+    osm = await worldGolfById(id);
+    if (!osm) {
+      try {
+        osm = await golfById(id);
+      } catch (err) {
+        if (!row) throw err;
+      }
     }
   }
   if (!osm && (!row || row.lat == null)) return null;
-  const [prices, ratings, reviews, autoMap] = await Promise.all([pricesByIds([id]), ratingsByIds([id]), getReviews(id), cachedAutoByIds([id])]);
-  let base = merge(osm, row, prices.get(id) ?? [], ratings.get(id) ?? null);
+  const [prices, ratings, reviews, autoMap, communityMap] = await Promise.all([
+    pricesByIds([id]),
+    ratingsByIds([id]),
+    getReviews(id),
+    cachedAutoByIds([id]),
+    latestCommunityPrices([id]),
+  ]);
+  let base = merge(osm, row, prices.get(id) ?? [], ratings.get(id) ?? null, communityMap.get(id) ?? null);
   const gPlaces = await googleGolfsAround(base.lat, base.lon, 25);
   base = applyGooglePlace(base, matchGooglePlace(base, gPlaces));
   if (base.name) base = { ...base, name: toLatinName(base.name) };
   let auto = autoMap.get(id);
-  if (!auto && config.databasePath !== ':memory:' && base.website && base.prices.length === 0) {
+  if (!auto && config.databasePath !== ':memory:' && base.website && base.prices.length === 0 && !isLiveBookingUrl(base.bookingUrl)) {
     auto = await Promise.race([
       autoExtractOne(id, base.website, 3200),
       new Promise<undefined>((r) => setTimeout(() => r(undefined), 3500)),
@@ -541,11 +602,14 @@ export async function getStoredEditable(id: string): Promise<GolfEditable | null
   };
 }
 
-/** Données éditables : la ligne locale si elle existe, sinon un brouillon pré-rempli depuis OSM. */
+/** Données éditables : la ligne locale si elle existe, sinon un brouillon pré-rempli depuis le répertoire mondial ou OSM. */
 export async function getEditable(id: string): Promise<{ golf: GolfEditable; osm: OsmGolf | null } | null> {
   const row = (await rowsByIds([id])).get(id);
   let osm: OsmGolf | null = null;
-  if (parseOsmId(id)) osm = await golfById(id).catch(() => null);
+  if (parseOsmId(id)) {
+    osm = await worldGolfById(id);
+    if (!osm) osm = await golfById(id).catch(() => null);
+  }
   if (!row && !osm) return null;
   const prices = (await pricesByIds([id])).get(id) ?? [];
   const golf: GolfEditable = row

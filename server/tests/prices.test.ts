@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GolfSummary, PriceRow } from '../../shared/types.ts';
-import { applicablePrices, inDateRange, priceFor } from '../../src/lib/prices.ts';
+import { applicablePrices, formatMonthDay, formatObservedDate, inDateRange, isOutsideDatedPrices, nearestDatedPrice, priceFor, priceRowMatchesDate } from '../../src/lib/prices.ts';
 
 const row = (p: Partial<PriceRow> & Pick<PriceRow, 'amount'>): PriceRow => ({ category: 'green_fee_18', season: 'all', dayType: 'all', currency: 'EUR', ...p });
 const d = (s: string) => new Date(`${s}T10:00:00`);
@@ -150,13 +150,13 @@ async function curatedSummaries() {
 
 test('club avec moteur de réservation en ligne : jamais « Voir le prix » quand le moteur affiche ses tarifs', async () => {
   const { bookingChoices } = await import('../../src/lib/booking.ts');
-  // Seuls les moteurs interrogés en temps réel (Golfmanager) peuvent se passer d'un relevé
-  const { isLiveGolfmanagerHost } = await import('../services/availability.ts');
-  const live = (u: string) => isLiveGolfmanagerHost(new URL(u).hostname);
+  // Seuls les moteurs interrogés en temps réel (Golfmanager, TeeItUp, ClubV1) peuvent se passer d'un relevé
+  const { isLiveBookingUrl } = await import('../services/availability.ts');
   const missing: string[] = [];
   for (const g of await curatedSummaries()) {
-    if (!g.bookingUrl || live(g.bookingUrl)) continue;
+    if (!g.bookingUrl || isLiveBookingUrl(g.bookingUrl)) continue;
     for (const date of ['2026-02-10', '2026-07-15', '2026-12-02']) {
+      if (isOutsideDatedPrices(g.prices, new Date(`${date}T12:00:00`))) continue;
       const c = { date, timeFrom: '08:30', timeTo: '13:30', holes: 'any' as const, minRating: 0 as const, players: 2, hideUnknown: false };
       const club = bookingChoices(g, c).find((x) => x.kind === 'club' || x.kind === 'club_online');
       if (!club || club.amount == null) missing.push(`${g.name} (${date})`);
@@ -258,7 +258,10 @@ test('prix en temps réel (Golfmanager) : jamais un tarif junior ni un pack, 18 
     ],
   });
   const realFetch = globalThis.fetch;
-  globalThis.fetch = (async () => new Response(JSON.stringify({ availability: [slot('09:00'), slot('10:00')] }))) as typeof fetch;
+  globalThis.fetch = (async (u: string | URL) => {
+    if (String(u).endsWith('/robots.txt')) return new Response('', { status: 404 });
+    return new Response(JSON.stringify({ availability: [slot('09:00'), slot('10:00')] }));
+  }) as typeof fetch;
   try {
     const r = await availability({ ids: ['osm-w999000111'], date: '2099-01-10', from: '08:00', to: '12:00', players: 2 });
     assert.equal(r['osm-w999000111'].status, 'available');
@@ -274,7 +277,7 @@ test('temps réel Golfmanager : un départ ne compte que si un tarif correspond 
   const { availability } = await import('../services/availability.ts');
   const { db } = await import('../db/index.ts');
   await db.run(
-    `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999000444', 'Test 9H', 36.6, -4.7, 'https://test9h.golfmanager.com/consumer/ebookings') ON CONFLICT (id) DO NOTHING`,
+    `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999009001', 'Test 9H', 36.6, -4.7, 'https://test9h.golfmanager.com/consumer/ebookings') ON CONFLICT (id) DO NOTHING`,
   );
   const slot = (time: string, types: { name: string; price: number }[]) => ({
     date: `2099-01-10T${time}:00+01:00`,
@@ -293,18 +296,18 @@ test('temps réel Golfmanager : un départ ne compte que si un tarif correspond 
       }),
     )) as typeof fetch;
   try {
-    const at = (holes: 9 | 18 | null) => availability({ ids: ['osm-w999000444'], date: '2099-01-10', from: '08:00', to: '12:00', players: 2, holes });
+    const at = (holes: 9 | 18 | null) => availability({ ids: ['osm-w999009001'], date: '2099-01-10', from: '08:00', to: '12:00', players: 2, holes });
     // 18 trous : seul le départ de 11:00 a un tarif sans nombre de trous (Twilight) → 1 départ, jamais un tarif 9 trous
-    assert.deepEqual((await at(18))['osm-w999000444'], { status: 'available', source: 'golfmanager', count: 1, first: '11:00', minPrice: 50 });
-    assert.equal(((await at(9))['osm-w999000444'] as { count: number }).count, 3);
-    assert.equal(((await at(null))['osm-w999000444'] as { count: number }).count, 3);
+    assert.deepEqual((await at(18))['osm-w999009001'], { status: 'available', source: 'golfmanager', count: 1, first: '11:00', minPrice: 50 });
+    assert.equal(((await at(9))['osm-w999009001'] as { count: number }).count, 3);
+    assert.equal(((await at(null))['osm-w999009001'] as { count: number }).count, 3);
   } finally {
     globalThis.fetch = realFetch;
   }
   globalThis.fetch = (async () => new Response(JSON.stringify({ availability: [slot('09:00', [{ name: 'GF 9H ONLINE', price: 35 }])] }))) as typeof fetch;
   try {
-    const r = await availability({ ids: ['osm-w999000444'], date: '2099-01-11', from: '08:00', to: '12:00', players: 2, holes: 18 });
-    assert.equal(r['osm-w999000444'].status, 'full');
+    const r = await availability({ ids: ['osm-w999009001'], date: '2099-01-11', from: '08:00', to: '12:00', players: 2, holes: 18 });
+    assert.equal(r['osm-w999009001'].status, 'full');
   } finally {
     globalThis.fetch = realFetch;
   }
@@ -315,6 +318,7 @@ test('temps réel Golfmanager : « GF 09 Internet » est un 9 trous, heures UTC 
   const { db } = await import('../db/index.ts');
   assert.equal(isLiveGolfmanagerHost('benamor.golfmanager.com'), true);
   assert.equal(isLiveGolfmanagerHost('eu.golfmanager.com'), false, 'robots.txt : Disallow /');
+  assert.equal(isLiveGolfmanagerHost('uk.golfmanager.com'), false, 'robots.txt : Disallow /');
   assert.equal(timeZoneAt(37.05, -8.0), 'Europe/Lisbon');
   assert.equal(timeZoneAt(36.5, -4.9), 'Europe/Madrid');
   assert.equal(localTime('2027-07-10T08:00:00Z', 'Europe/Lisbon'), '09:00');
@@ -329,7 +333,9 @@ test('temps réel Golfmanager : « GF 09 Internet » est un 9 trous, heures UTC 
   const calls: string[] = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (u: string | URL) => {
-    calls.push(String(u));
+    const s = String(u);
+    calls.push(s);
+    if (s.endsWith('/robots.txt')) return new Response('', { status: 404 });
     // Été : 08:00 UTC = 09:00 à Lisbonne (dans le créneau 09:00–12:00) ; 07:00 UTC = 08:00 (hors créneau)
     const slot = (time: string) => ({ date: `2099-07-10T${time}:00Z`, slots: 4, types: [{ name: 'GF 09 Internet', price: 41, min: 1, max: 4 }, { name: 'GF 18 Internet', price: 73, min: 1, max: 4 }] });
     return new Response(JSON.stringify({ availability: [slot('07:00'), slot('08:00')] }));
@@ -344,10 +350,11 @@ test('temps réel Golfmanager : « GF 09 Internet » est un 9 trous, heures UTC 
   }
 });
 
-test('Golfmanager à plusieurs parcours : « #rt=N » choisit le parcours, et le lien pré-rempli garde ce choix', async () => {
+test('Golfmanager à plusieurs parcours : « #rt=N » ou « ?resourcetype=N » choisit le parcours, et le lien pré-rempli garde ce choix', async () => {
   const { golfmanagerResourceType } = await import('../services/availability.ts');
   const { prefilledBookingUrl } = await import('../../src/lib/booking.ts');
   assert.equal(golfmanagerResourceType('https://arabella.golfmanager.com/consumer/ebookings#rt=2'), 2);
+  assert.equal(golfmanagerResourceType('https://northdownsgolfclub.golfmanager.com/consumer/ebookings?i=1&resourcetype=100038'), 100038);
   assert.equal(golfmanagerResourceType('https://benamor.golfmanager.com/consumer/ebookings'), 1);
   const p = { date: '2027-01-10', timeFrom: '09:00', timeTo: '12:00', players: 2 };
   assert.equal(prefilledBookingUrl('https://arabella.golfmanager.com/consumer/ebookings#rt=3', p).url, 'https://arabella.golfmanager.com/consumer/ebookings?date=2027-01-10#rt=3');
@@ -361,4 +368,396 @@ test('dirham marocain : « DH » sur un site .ma = MAD (jamais converti), « Dhs
   assert.deepEqual(ae.map((x) => [x.amount, x.currency]), [[650, 'AED']]);
   const { CURRENCIES } = await import('../../shared/types.ts');
   assert.ok((CURRENCIES as readonly string[]).includes('MAD'));
+});
+
+test('baht thaïlandais : « 2,500 THB » et « ฿1,800 » lus en THB, jamais convertis', async () => {
+  const { findPrices } = await import('../services/siteExtract.ts');
+  const f = findPrices('Green fee 18 holes: 2,500 THB | Twilight 9 holes: ฿1,200', 'https://www.golf-example.co.th/rates');
+  assert.deepEqual(f.map((x) => [x.amount, x.currency]), [[2500, 'THB'], [1200, 'THB']]);
+  const eur = findPrices('Green fee 18 trous : 45,50 €', 'https://example.test');
+  assert.deepEqual(eur.map((x) => x.amount), [45.5]);
+});
+
+test('temps réel TeeItUp : devise native (CHF/USD), promotion prioritaire sur rack, 9/18 trous et pré-remplissage date', async () => {
+  const { availability, teeitupAlias, teeitupRatePrice } = await import('../services/availability.ts');
+  const { prefilledBookingUrl } = await import('../../src/lib/booking.ts');
+  const { db } = await import('../db/index.ts');
+  assert.equal(teeitupAlias('https://lavaux.book.teeitup.com/'), 'lavaux');
+  assert.equal(teeitupAlias('https://coronado-golf-course.book-v2.teeitup.golf/'), 'coronado-golf-course');
+  assert.equal(teeitupAlias('https://www.teeitup.com/'), null);
+  assert.equal(teeitupRatePrice({ greenFeeWalking: 50000, promotion: { greenFeeWalking: 1500 } }), 15);
+  assert.equal(teeitupRatePrice({ greenFeeCart: 9500 }), 95);
+  assert.equal(
+    prefilledBookingUrl('https://lavaux.book.teeitup.com/', { date: '2099-07-10', timeFrom: '09:00', timeTo: '12:00', players: 2 }).url,
+    'https://lavaux.book.teeitup.com/?date=2099-07-10',
+  );
+  await db.run(
+    `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999000444', 'Test TeeItUp', 46.51, 6.78, 'https://testtiu.book.teeitup.com/') ON CONFLICT (id) DO NOTHING`,
+  );
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (u: string | URL) => {
+    const s = String(u);
+    if (s.endsWith('/robots.txt')) {
+      return new Response('User-agent: *\nAllow: /\n', { status: 200, headers: { 'content-type': 'text/plain' } });
+    }
+    if (s.endsWith('/facilities')) {
+      return new Response(JSON.stringify([{ id: 18914, name: 'Test CH', timeZone: 'Europe/Zurich', currency: 'CHF', isSimulator: false }]));
+    }
+    return new Response(
+      JSON.stringify([
+        {
+          teetimes: [
+            {
+              // 08:00 UTC = 10:00 Europe/Zurich en juillet (dans 09:00–12:00)
+              teetime: '2099-07-10T08:00:00.000Z',
+              minPlayers: 1,
+              maxPlayers: 4,
+              rates: [
+                { name: '18 Holes', holes: 18, allowedPlayers: [1, 2, 3, 4], greenFeeWalking: 5000 },
+                { name: '9 Holes', holes: 9, allowedPlayers: [1, 2, 3, 4], greenFeeWalking: 3000 },
+                { name: 'Junior 18', holes: 18, allowedPlayers: [1, 2, 3, 4], greenFeeWalking: 1500 },
+              ],
+            },
+          ],
+        },
+      ]),
+    );
+  }) as typeof fetch;
+  try {
+    const r18 = await availability({ ids: ['osm-w999000444'], date: '2099-07-10', from: '09:00', to: '12:00', players: 2, holes: 18 });
+    assert.deepEqual(r18['osm-w999000444'], { status: 'available', source: 'teeitup', count: 1, first: '10:00', minPrice: 50, currency: 'CHF' });
+    const r9 = await availability({ ids: ['osm-w999000444'], date: '2099-07-10', from: '09:00', to: '12:00', players: 2, holes: 9 });
+    assert.deepEqual(r9['osm-w999000444'], { status: 'available', source: 'teeitup', count: 1, first: '10:00', minPrice: 30, currency: 'CHF' });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('BRS Golf : lecture temps réel coupée (robots.txt Disallow: /api/*), zéro appel réseau', async () => {
+  const { availability, brsFeePerPlayer, brsTarget, isLiveBookingUrl, teeitupAlias } = await import('../services/availability.ts');
+  const { db } = await import('../db/index.ts');
+  assert.equal(teeitupAlias('https://lakeview-golf-club.play.teeitup.com/'), 'lakeview-golf-club');
+  assert.equal(teeitupAlias('https://delray-beach-golf-club.book-v2.teeitup.golf/'), 'delray-beach-golf-club');
+  assert.deepEqual(brsTarget('https://visitors.brsgolf.com/musselburgh#/course/2'), { slug: 'musselburgh', courseId: 2 });
+  assert.deepEqual(brsTarget('https://visitors.brsgolf.com/portmarnock'), { slug: 'portmarnock', courseId: 1 });
+  assert.equal(brsTarget('https://members.brsgolf.com/portmarnock'), null);
+  assert.equal(isLiveBookingUrl('https://visitors.brsgolf.com/portmarnock'), false);
+  assert.equal(brsFeePerPlayer({ green_fee4_ball: '140.00' }, 4), 35);
+  assert.equal(brsFeePerPlayer({ green_fee2_ball: '80.00' }, 2), 40);
+  await db.run(
+    `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999000555', 'Test BRS', 55.94, -3.04, 'https://visitors.brsgolf.com/testbrs#/course/1') ON CONFLICT (id) DO NOTHING`,
+  );
+  let called = 0;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    called++;
+    return new Response('should not be called', { status: 500 });
+  }) as typeof fetch;
+  try {
+    const r2 = await availability({ ids: ['osm-w999000555'], date: '2099-07-10', from: '09:00', to: '12:00', players: 2, holes: 18 });
+    assert.deepEqual(r2['osm-w999000555'], { status: 'unknown', source: null });
+    assert.equal(called, 0, 'BRS Golf ne doit déclencher aucun appel HTTP');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('IntelligentGolf : lecture temps réel coupée (robots.txt Disallow: /visitorbooking/), zéro appel réseau', async () => {
+  const { availability, intelligentGolfTarget, isLiveBookingUrl, parseIntelligentGolfHtml, igPricePerPlayer } = await import('../services/availability.ts');
+  const { prefilledBookingUrl } = await import('../../src/lib/booking.ts');
+  const { db } = await import('../db/index.ts');
+
+  assert.deepEqual(intelligentGolfTarget('https://moorpark.intelligentgolf.co.uk/visitorbooking/'), { slug: 'moorpark', courseId: null });
+  assert.deepEqual(intelligentGolfTarget('https://moorpark.intelligentgolf.co.uk/visitorbooking/?course=2'), { slug: 'moorpark', courseId: 2 });
+  assert.equal(intelligentGolfTarget('https://romford.designmode.intelligentgolf.co.uk/visitorbooking/'), null);
+  assert.equal(intelligentGolfTarget('https://www.intelligentgolf.co.uk/visitorbooking/'), null);
+  assert.equal(isLiveBookingUrl('https://moorpark.intelligentgolf.co.uk/visitorbooking/'), false);
+
+  const pre = prefilledBookingUrl('https://moorpark.intelligentgolf.co.uk/visitorbooking/', {
+    date: '2026-12-09',
+    timeFrom: '09:00',
+    timeTo: '12:00',
+    players: 2,
+  });
+  assert.equal(pre.url, 'https://moorpark.intelligentgolf.co.uk/visitorbooking/?date=09-12-2026');
+  assert.equal(pre.filled.date, true);
+
+  const sampleHtml = `
+    <div class="teetimes-slot bookable:2 "><a href="?date=10-07-2099&book=09:30:00"><span class='slot-time'>09:30</span><span class='slot-price'>£90.00</span></a>
+      <div class="tipForm"><input type="radio" name="numslots" value="1" /><span class="price">£90.00</span>
+      <input type="radio" name="numslots" value="2" /><span class="price">£170.00</span></div>
+    </div>
+    <div class="teetimes-slot bookable:4 "><a href="?date=10-07-2099&book=10:10:00"><span class='slot-time'>10:10</span><span class='slot-price'>£90.00</span></a>
+      <div class="tipForm"><input type="radio" name="numslots" value="1" /><span class="price">£90.00</span>
+      <input type="radio" name="numslots" value="2" /><span class="price">£180.00</span>
+      <input type="radio" name="numslots" value="4" /><span class="price">£320.00</span></div>
+    </div>`;
+  const parsed = parseIntelligentGolfHtml(sampleHtml);
+  assert.equal(parsed.currency, 'GBP');
+  assert.equal(parsed.teeTimes.length, 2);
+  assert.equal(igPricePerPlayer(parsed.teeTimes[0], 2), 85);
+  assert.equal(igPricePerPlayer(parsed.teeTimes[1], 4), 80);
+
+  await db.run(
+    `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999000666', 'Test IG Club', 51.62, -0.43, 'https://testig.intelligentgolf.co.uk/visitorbooking/') ON CONFLICT (id) DO NOTHING`,
+  );
+  let called = 0;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    called++;
+    return new Response('should not be called', { status: 500 });
+  }) as typeof fetch;
+  try {
+    const r2 = await availability({ ids: ['osm-w999000666'], date: '2099-07-10', from: '09:00', to: '12:00', players: 2, holes: 18 });
+    assert.deepEqual(r2['osm-w999000666'], { status: 'unknown', source: null });
+    assert.equal(called, 0, 'IntelligentGolf ne doit déclencher aucun appel HTTP');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('temps réel ClubV1 (5e moteur) : parsing créneaux, prix ball-1..4, exclusion crossover, pré-remplissage date', async () => {
+  const { availability, parseClubV1Html, clubV1PricePerPlayer } = await import('../services/availability.ts');
+  const { clubV1Target } = await import('../../shared/engines.ts');
+  const { prefilledBookingUrl } = await import('../../src/lib/booking.ts');
+  const { db } = await import('../db/index.ts');
+
+  assert.deepEqual(clubV1Target('https://warkworth.hub.clubv1.com/visitors/booking'), { slug: 'warkworth', courseId: null });
+  assert.deepEqual(clubV1Target('https://spanishpoint.hub.clubv1.com/visitors/TeeSheet?courseId=11945'), { slug: 'spanishpoint', courseId: 11945 });
+  assert.equal(clubV1Target('https://www.hub.clubv1.com/visitors/booking'), null);
+
+  const pre = prefilledBookingUrl('https://warkworth.hub.clubv1.com/visitors/booking', {
+    date: '2026-12-10',
+    timeFrom: '09:00',
+    timeTo: '12:00',
+    players: 2,
+  });
+  assert.equal(pre.url, 'https://warkworth.hub.clubv1.com/visitors/TeeSheet?date=2026-12-10');
+  assert.equal(pre.filled.date, true);
+
+  const sampleHtml = `
+    <div class="tee available" data-teetime="2099-07-10 09:00"><div class="time">09:00</div>
+      <div class="prices"><div class="price ball-1"><div class="value">40.00</div></div></div>
+      <div class="controls"><p>Crossover time booked</p></div></div>
+    <div class="tee available" data-teetime="2099-07-10 09:20"><div class="time">09:20</div>
+      <div class="prices">
+        <div class="price ball-1"><div class="value">35.00</div></div>
+        <div class="price ball-2"><div class="value">66.00</div></div>
+      </div>
+      <div class="controls"><a data-book="1" href="/Visitors/BookingAdd?selectedHole=EighteenHoles">Book</a></div></div>
+    <div class="tee available" data-teetime="2099-07-10 10:00"><div class="time">10:00</div>
+      <div class="prices">
+        <div class="price ball-1"><div class="value">35.00</div></div>
+        <div class="price ball-2"><div class="value">70.00</div></div>
+        <div class="price ball-3"><div class="value">105.00</div></div>
+        <div class="price ball-4"><div class="value">120.00</div></div>
+      </div>
+      <div class="controls"><a data-book="1" href="/Visitors/BookingAdd?selectedHole=EighteenHoles">Book</a></div></div>`;
+  const parsed = parseClubV1Html(sampleHtml);
+  assert.equal(parsed.teeTimes.length, 2, 'crossover slot without Book link excluded');
+  assert.equal(clubV1PricePerPlayer(parsed.teeTimes[0], 2), 33);
+  assert.equal(clubV1PricePerPlayer(parsed.teeTimes[1], 4), 30);
+
+  await db.run(
+    `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999000777', 'Test ClubV1 UK', 55.34, -1.61, 'https://testcv1.hub.clubv1.com/visitors/booking') ON CONFLICT (id) DO NOTHING`,
+  );
+  await db.run(
+    `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999000778', 'Test ClubV1 IE', 52.84, -9.44, 'https://testcv1ie.hub.clubv1.com/visitors/booking') ON CONFLICT (id) DO NOTHING`,
+  );
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (u: string | URL) => {
+    const s = String(u);
+    if (s.endsWith('/robots.txt')) return new Response('Not found', { status: 404 });
+    assert.ok(s.includes('/visitors/TeeSheet?date=2099-07-10'));
+    return new Response(sampleHtml, { status: 200, headers: { 'content-type': 'text/html' } });
+  }) as typeof fetch;
+  try {
+    const r2 = await availability({ ids: ['osm-w999000777', 'osm-w999000778'], date: '2099-07-10', from: '09:00', to: '12:00', players: 2, holes: 18 });
+    assert.deepEqual(r2['osm-w999000777'], { status: 'available', source: 'clubv1', count: 2, first: '09:20', minPrice: 33, currency: 'GBP' });
+    assert.deepEqual(r2['osm-w999000778'], { status: 'available', source: 'clubv1', count: 2, first: '09:20', minPrice: 33, currency: 'EUR' });
+    const r4 = await availability({ ids: ['osm-w999000777'], date: '2099-07-10', from: '09:00', to: '12:00', players: 4, holes: 18 });
+    assert.deepEqual(r4['osm-w999000777'], { status: 'available', source: 'clubv1', count: 1, first: '10:00', minPrice: 30, currency: 'GBP' });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('garde-fou robots.txt temps réel : un moteur qui ajoute Disallow: / est bloqué avant tout appel tee-sheet', async () => {
+  const { availability } = await import('../services/availability.ts');
+  const { db } = await import('../db/index.ts');
+  await db.run(
+    `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999000888', 'Blocked CV1', 55.34, -1.61, 'https://blockedcv1.hub.clubv1.com/visitors/booking') ON CONFLICT (id) DO NOTHING`,
+  );
+  let teesheetCalled = 0;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (u: string | URL) => {
+    const s = String(u);
+    if (s.endsWith('/robots.txt')) {
+      return new Response('User-agent: *\nDisallow: /visitors/\n', { status: 200, headers: { 'content-type': 'text/plain' } });
+    }
+    teesheetCalled++;
+    return new Response('should not reach teesheet', { status: 500 });
+  }) as typeof fetch;
+  try {
+    const res = await availability({ ids: ['osm-w999000888'], date: '2099-07-10', from: '09:00', to: '12:00', players: 2, holes: 18 });
+    assert.deepEqual(res['osm-w999000888'], { status: 'unknown', source: null });
+    assert.equal(teesheetCalled, 0, 'Le tee-sheet ne doit pas être appelé quand robots.txt l’interdit');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('GORA : ligne « Rakuten GORA » séparée, jamais présentée comme le prix du club', async () => {
+  const { bookingChoices } = await import('../../src/lib/booking.ts');
+  const golf = {
+    id: 'g', name: 'Ome Golf Club', lat: 35.8, lon: 139.2, holes: 18, par: 72, photo: null, phone: null, website: 'https://ome-golf.example/',
+    bookingUrl: null, pricingUrl: null, address: null, openingHours: null, rating: null,
+    prices: [], priceReliability: 'unknown' as const, priceUpdatedAt: null, highSeasonMonths: [], services: {}, isDemo: false, curated: false, offers: [],
+  };
+  const c = { date: '2027-01-10', timeFrom: '06:00', timeTo: '17:00', holes: 'any' as const, minRating: 0 as const, players: 2, hideUnknown: false };
+  const list = bookingChoices(golf as never, c, { status: 'available', source: 'gora', count: 3, first: '07:00', firstApprox: true, minPrice: 9800, currency: 'JPY', bookUrl: 'https://gora.golf.rakuten.co.jp/rsv/777' });
+  const g = list.find((x) => x.key === 'gora');
+  assert.equal(g?.name, 'Rakuten GORA');
+  assert.equal(g?.url, 'https://gora.golf.rakuten.co.jp/rsv/777');
+  assert.equal(g?.amount, 9800);
+  assert.equal(list.find((x) => x.kind === 'club')?.amount ?? null, null);
+});
+
+test('dates hors grille : aucune fuite de tarif hors période (Portmarnock, Dooks) vs grille couverte (Connemara)', async () => {
+  const { bookingChoices } = await import('../../src/lib/booking.ts');
+  const portmarnockPrices = [
+    row({ amount: 530, fromDate: '04-01', toDate: '09-30', note: 'Championship (fermé aux visiteurs d’octobre à mars)' }),
+    row({ amount: 480, fromDate: '04-01', toDate: '09-30', note: '18 trous hors Championship' }),
+  ];
+  const dooksPrices = [
+    row({ amount: 200, fromDate: '04-01', toDate: '04-19' }),
+    row({ amount: 260, fromDate: '04-20', toDate: '10-19', dayType: 'weekday' }),
+    row({ amount: 280, fromDate: '04-20', toDate: '10-19', dayType: 'weekend' }),
+  ];
+  const connemaraPrices = [
+    row({ amount: 220, fromDate: '04-01', toDate: '10-31' }),
+    row({ amount: 160, fromDate: '11-01', toDate: '03-31' }),
+  ];
+  assert.equal(isOutsideDatedPrices(portmarnockPrices, d('2026-12-05')), true);
+  assert.equal(isOutsideDatedPrices(portmarnockPrices, d('2026-06-15')), false);
+  assert.equal(isOutsideDatedPrices(dooksPrices, d('2026-12-05')), true);
+  assert.equal(isOutsideDatedPrices(dooksPrices, d('2026-04-15')), false);
+  assert.equal(isOutsideDatedPrices(connemaraPrices, d('2026-12-05')), false);
+  assert.equal(isOutsideDatedPrices([row({ amount: 500, season: 'high' })], d('2026-12-05')), false);
+
+  const portmarnock = {
+    id: 'osm-w28277942', name: 'Portmarnock Golf Club', lat: 53.4, lon: -6.12, holes: 27, par: 72, photo: null, phone: null,
+    website: 'https://www.portmarnockgolfclub.ie/', bookingUrl: null, pricingUrl: null, address: null, openingHours: null, rating: null,
+    prices: portmarnockPrices, priceReliability: 'indicative' as const, priceUpdatedAt: '2026-12-05', highSeasonMonths: [],
+    services: {}, isDemo: false, curated: true, offers: [],
+  };
+  const winter = { date: '2026-12-05', timeFrom: '09:00', timeTo: '12:00', holes: 'any' as const, minRating: 0 as const, players: 2, hideUnknown: false };
+  const summer = { ...winter, date: '2026-06-15' };
+  assert.deepEqual(bookingChoices(portmarnock as never, winter), []);
+  assert.equal(bookingChoices(portmarnock as never, summer).find((x) => x.kind === 'club')?.amount, 480);
+});
+
+test('notes de prix lisibles : choiceNote conserve la note complète + priceUpdatedAt et aides de formatage', async () => {
+  const { bookingChoices, choiceNote } = await import('../../src/lib/booking.ts');
+  const t = (
+    k: 'price.observed' | 'price.indicative' | 'price.liveShort' | 'price.verified' | 'price.verifiedOn',
+    v?: { d?: string; date?: string },
+  ) =>
+    k === 'price.observed'
+      ? `Tarif indicatif · relevé le ${v?.d ?? ''}`
+      : k === 'price.verifiedOn'
+        ? `Tarif vérifié le ${v?.date ?? ''}`
+        : k === 'price.verified'
+          ? 'Tarif vérifié'
+          : k === 'price.liveShort'
+            ? 'En direct'
+            : 'Tarif indicatif';
+  const note = 'Visiteur international, été (membre Golf Ireland : €60)';
+  const out = choiceNote({ amount: 180, live: false, note, observedFor: '2026-12-05' }, 'fr', 'fr-FR', t);
+  assert.ok(out.includes(note), `note attendue dans "${out}"`);
+  assert.ok(out.includes('05/12/2026'), `date de relevé attendue dans "${out}"`);
+  const verifiedOut = choiceNote({ amount: 140, live: false, verified: true, note: 'Tarif 2027', observedFor: '2026-12-05' }, 'fr', 'fr-FR', t);
+  assert.equal(verifiedOut, 'Tarif 2027 · Tarif vérifié le 05/12/2026');
+  const verifiedGolf = {
+    id: 'osm-w1', name: 'Terme di Saturnia', lat: 42.65, lon: 11.51, holes: 18, par: 72, photo: null, phone: null,
+    website: 'https://www.termedisaturnia.it/', bookingUrl: null, pricingUrl: null, address: null, openingHours: null, rating: null,
+    prices: [row({ amount: 120, note: 'Confirmé par le club' })], priceReliability: 'verified' as const, priceUpdatedAt: '2026-12-05',
+    highSeasonMonths: [], services: {}, isDemo: false, curated: true, offers: [],
+  };
+  const ch = bookingChoices(verifiedGolf as never, { date: '2026-12-10', timeFrom: '09:00', timeTo: '12:00', holes: 'any', minRating: 0, players: 2, hideUnknown: false });
+  assert.equal(ch[0]?.verified, true);
+  assert.equal(formatObservedDate('2026-12-05', 'fr-FR'), '05/12/2026');
+  assert.match(formatMonthDay('04-01', 'fr-FR'), /1.*avr/i);
+  assert.match(formatMonthDay('02-29', 'fr-FR'), /29.*f[eé]vr/i);
+  assert.equal(priceRowMatchesDate(row({ amount: 260, fromDate: '04-20', toDate: '10-19', dayType: 'weekday' }), [], d('2026-07-15')), true);
+  assert.equal(priceRowMatchesDate(row({ amount: 260, fromDate: '04-20', toDate: '10-19', dayType: 'weekday' }), [], d('2026-12-05')), false);
+
+  // nearestDatedPrice : gère 02-29 sans dériver au 1er mars et précise la catégorie lors d'un repli 9 → 18 trous
+  const only18 = [
+    row({ amount: 95, fromDate: '11-01', toDate: '02-29' }),
+    row({ amount: 135, fromDate: '05-01', toDate: '09-30' }),
+  ];
+  const near = nearestDatedPrice(only18, d('2026-03-10'), '9');
+  assert.deepEqual(near, { min: 95, max: 95, currency: 'EUR', fromDate: '11-01', toDate: '02-29', category: 'green_fee_18' });
+
+  // nearestDatedPrice avec tranches horaires : filtre sur la plage [timeFrom, timeTo) et replie sur toute la période sinon
+  const timedOct = [
+    row({ amount: 165, fromDate: '10-01', toDate: '10-31', fromTime: '08:00', toTime: '09:00' }),
+    row({ amount: 172, fromDate: '10-01', toDate: '10-31', fromTime: '09:00', toTime: '11:00' }),
+    row({ amount: 159, fromDate: '10-01', toDate: '10-31', fromTime: '11:00', toTime: '14:00' }),
+    row({ amount: 153, fromDate: '10-01', toDate: '10-31', fromTime: '14:00', toTime: '16:00' }),
+  ];
+  assert.deepEqual(nearestDatedPrice(timedOct, d('2026-11-15'), '18', '08:00', '09:00'), {
+    min: 165,
+    max: 165,
+    currency: 'EUR',
+    fromDate: '10-01',
+    toDate: '10-31',
+    category: 'green_fee_18',
+  });
+  assert.deepEqual(nearestDatedPrice(timedOct, d('2026-11-15'), '18', '08:00', '11:00'), {
+    min: 165,
+    max: 172,
+    currency: 'EUR',
+    fromDate: '10-01',
+    toDate: '10-31',
+    category: 'green_fee_18',
+  });
+  // Hors tranches publiées (17:00–19:00) : repli sur toutes les tranches de la période la plus proche
+  assert.deepEqual(nearestDatedPrice(timedOct, d('2026-11-15'), '18', '17:00', '19:00'), {
+    min: 153,
+    max: 172,
+    currency: 'EUR',
+    fromDate: '10-01',
+    toDate: '10-31',
+    category: 'green_fee_18',
+  });
+});
+
+test('temps réel : quand le créneau demandé est complet, nextSlot renvoie le prochain départ libre du jour (zéro appel supplémentaire)', async () => {
+  const { availability } = await import('../services/availability.ts');
+  const { db } = await import('../db/index.ts');
+  await db.run(
+    `INSERT INTO golfs (id, name, lat, lon, booking_url) VALUES ('osm-w999000901', 'Test Cabopino Full', 36.49, -4.74, 'https://testfullgm.golfmanager.com/consumer/ebookings') ON CONFLICT (id) DO NOTHING`,
+  );
+  const slot = (time: string) => ({
+    date: `2099-12-07T${time}:00+01:00`,
+    slots: 4,
+    types: [{ name: 'Green Fee 18H', tags: ['18holes'], price: 68, min: 1, max: 4 }],
+  });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (u: string | URL) => {
+    if (String(u).endsWith('/robots.txt')) return new Response('', { status: 404 });
+    return new Response(JSON.stringify({ availability: [slot('12:20'), slot('13:00')] }));
+  }) as typeof fetch;
+  try {
+    // 08:30–11:30 complet → prochain départ libre après la plage = 12:20
+    const morning = await availability({ ids: ['osm-w999000901'], date: '2099-12-07', from: '08:30', to: '11:30', players: 2 });
+    assert.deepEqual(morning['osm-w999000901'], { status: 'full', source: 'golfmanager', count: 0, nextSlot: '12:20' });
+    // 14:00–17:00 complet → aucun départ après, mais 12:20 plus tôt dans la journée
+    const afternoon = await availability({ ids: ['osm-w999000901'], date: '2099-12-07', from: '14:00', to: '17:00', players: 2 });
+    assert.deepEqual(afternoon['osm-w999000901'], { status: 'full', source: 'golfmanager', count: 0, nextSlot: '12:20' });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

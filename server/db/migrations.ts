@@ -403,6 +403,180 @@ CREATE TABLE IF NOT EXISTS user_favorites (
 );
 `,
   },
+  {
+    id: 18,
+    name: 'invitations d’amis par e-mail à des non-membres (empreinte de l’e-mail seulement) : prévenir l’invitant à l’inscription',
+    sql: `
+CREATE TABLE IF NOT EXISTS friend_invites (
+  email_hash TEXT NOT NULL,
+  inviter_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (email_hash, inviter_id)
+);
+`,
+  },
+  {
+    id: 19,
+    name: 'lien d’invitation personnel (golfissa.com/rejoindre/<code>) : le nouveau membre devient ami de l’invitant',
+    sql: `
+ALTER TABLE users ADD COLUMN IF NOT EXISTS invite_code TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS users_invite_code ON users(invite_code) WHERE invite_code IS NOT NULL;
+`,
+  },
+  {
+    id: 20,
+    name: 'prix payés partagés par les golfeurs (datés, anonymes et modérés par bornes + médiane)',
+    sql: `
+CREATE TABLE IF NOT EXISTS golf_paid_prices (
+  id SERIAL PRIMARY KEY,
+  golf_id TEXT NOT NULL,
+  amount DOUBLE PRECISION NOT NULL,
+  currency TEXT NOT NULL,
+  holes INTEGER NOT NULL CHECK (holes IN (9, 18)),
+  played_on TEXT NOT NULL,
+  reporter_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS golf_paid_prices_golf ON golf_paid_prices(golf_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS golf_paid_prices_dedupe ON golf_paid_prices(golf_id, played_on, reporter_hash);
+`,
+  },
+  {
+    id: 21,
+    name: 'espace gratuit Clubs : jetons magiques à usage unique vérifiés sur le domaine officiel du club',
+    sql: `
+CREATE TABLE IF NOT EXISTS club_claim_tokens (
+  token_hash TEXT PRIMARY KEY,
+  golf_id TEXT NOT NULL,
+  email TEXT NOT NULL,
+  domain TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS club_claim_tokens_golf ON club_claim_tokens(golf_id, created_at DESC);
+`,
+  },
+  {
+    id: 22,
+    name: 'répertoire mondial des parcours de golf (198 pays, index géo et recherche par nom)',
+    sql: `
+CREATE TABLE IF NOT EXISTS world_golfs (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  lat DOUBLE PRECISION NOT NULL,
+  lon DOUBLE PRECISION NOT NULL,
+  country TEXT,
+  holes INTEGER,
+  par INTEGER,
+  phone TEXT,
+  email TEXT,
+  website TEXT,
+  address TEXT,
+  opening_hours TEXT,
+  photo TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS world_golfs_geo ON world_golfs (lat, lon);
+CREATE INDEX IF NOT EXISTS world_golfs_country ON world_golfs (country) WHERE country IS NOT NULL;
+CREATE INDEX IF NOT EXISTS world_golfs_name_lower ON world_golfs (LOWER(name));
+CREATE INDEX IF NOT EXISTS golfs_geo_all ON golfs (lat, lon) WHERE lat IS NOT NULL AND lon IS NOT NULL;
+`,
+  },
+  {
+    id: 23,
+    name: 'répertoire mondial enrichi : moteurs de réservation temps réel et grilles tarifaires officielles',
+    sql: `
+ALTER TABLE world_golfs ADD COLUMN IF NOT EXISTS booking_url TEXT;
+ALTER TABLE world_golfs ADD COLUMN IF NOT EXISTS pricing_url TEXT;
+ALTER TABLE world_golfs ADD COLUMN IF NOT EXISTS price_updated_at TEXT;
+ALTER TABLE world_golfs ADD COLUMN IF NOT EXISTS prices TEXT NOT NULL DEFAULT '[]';
+CREATE INDEX IF NOT EXISTS world_golfs_booking ON world_golfs (booking_url) WHERE booking_url IS NOT NULL;
+`,
+  },
+  {
+    id: 24,
+    name: 'limitation de débit persistante en base (empreinte SHA-256 uniquement, aucune IP ni e-mail en clair)',
+    sql: `
+CREATE TABLE IF NOT EXISTS rate_limits (
+  k TEXT PRIMARY KEY,
+  hits INTEGER NOT NULL,
+  reset_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS rate_limits_reset ON rate_limits (reset_at);
+`,
+  },
+  {
+    id: 25,
+    name: 'support Android : plateforme bookings/analytics étendue à android + tickets OAuth Google mobile',
+    sql: `
+ALTER TABLE booking_events DROP CONSTRAINT IF EXISTS booking_events_platform_check;
+ALTER TABLE booking_events ADD CONSTRAINT booking_events_platform_check CHECK (platform IN ('web','ios','android'));
+ALTER TABLE analytics_installs DROP CONSTRAINT IF EXISTS analytics_installs_platform_check;
+ALTER TABLE analytics_installs ADD CONSTRAINT analytics_installs_platform_check CHECK (platform IN ('web','ios','android'));
+ALTER TABLE analytics_events DROP CONSTRAINT IF EXISTS analytics_events_platform_check;
+ALTER TABLE analytics_events ADD CONSTRAINT analytics_events_platform_check CHECK (platform IN ('web','ios','android'));
+CREATE TABLE IF NOT EXISTS mobile_oauth_tickets (
+  ticket_id TEXT PRIMARY KEY,
+  secret_hash TEXT NOT NULL,
+  provider TEXT NOT NULL DEFAULT 'google',
+  lang TEXT NOT NULL DEFAULT 'fr',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','completed','consumed')),
+  user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS mobile_oauth_tickets_expires ON mobile_oauth_tickets (expires_at);
+`,
+  },
+  {
+    id: 26,
+    name: 'appareils du propriétaire exclus des statistiques (identifiant anonyme d’installation, rétroactif)',
+    sql: `
+CREATE TABLE IF NOT EXISTS analytics_excluded_devices (
+  install_id TEXT PRIMARY KEY,
+  booking_session_id TEXT,
+  label TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+`,
+  },
+  {
+    id: 27,
+    name: 'nom local (japonais, coréen, chinois…) conservé pour la recherche dans le répertoire mondial',
+    sql: `
+ALTER TABLE world_golfs ADD COLUMN IF NOT EXISTS local_name TEXT;
+CREATE INDEX IF NOT EXISTS world_golfs_local_name_lower ON world_golfs (LOWER(local_name)) WHERE local_name IS NOT NULL;
+`,
+  },
+  {
+    id: 28,
+    name: 'nettoyage rétroactif des visites robotiques post-déploiement (Ashburn US, / seul, ≤ 30 s)',
+    sql: `
+WITH bot_installs AS (
+  SELECT i.install_id
+  FROM analytics_installs i
+  WHERE i.platform = 'web'
+    AND i.country = 'US'
+    AND LOWER(COALESCE(i.city, '')) = 'ashburn'
+    AND i.session_count <= 1
+    AND NOT EXISTS (
+      SELECT 1 FROM analytics_events e
+      WHERE e.install_id = i.install_id
+        AND (e.event_type NOT IN ('session_start', 'page_view') OR (e.path IS NOT NULL AND e.path <> '/'))
+    )
+    AND COALESCE(
+      (SELECT EXTRACT(EPOCH FROM (MAX(e.created_at) - MIN(e.created_at))) FROM analytics_events e WHERE e.install_id = i.install_id),
+      0
+    ) <= 30
+    AND (SELECT COUNT(*) FROM analytics_events e WHERE e.install_id = i.install_id) <= 4
+),
+del_ev AS (
+  DELETE FROM analytics_events WHERE install_id IN (SELECT install_id FROM bot_installs)
+)
+DELETE FROM analytics_installs WHERE install_id IN (SELECT install_id FROM bot_installs);
+`,
+  },
 ];
 
 interface MigDriver {

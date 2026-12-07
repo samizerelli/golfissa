@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import { Outlet, useMatch, useOutletContext, useSearchParams } from 'react-router-dom';
+import { Link, Outlet, useMatch, useOutletContext, useSearchParams } from 'react-router-dom';
 import type { Currency, GolfSummary } from '../../shared/types';
 import { ActionRail } from '../components/ActionRail';
 import { SectionBoundary } from '../components/ErrorBoundary';
@@ -15,7 +15,11 @@ import { haptic } from '../components/ui';
 import { useI18n } from '../i18n';
 import { api } from '../lib/api';
 import { trackEvent } from '../lib/analytics';
-import { cheapestGreenFee } from '../lib/prices';
+import { pricePerPerson } from '../lib/criteria';
+import { isNative, PUBLIC_ORIGIN, registerBackHandler } from '../lib/platform';
+import { cheapestGreenFee, isOutsideDatedPrices } from '../lib/prices';
+import { useSeo, useSeoLocale } from '../lib/seo';
+import { HOME_SEO_COPY, localizedPath } from '../../shared/seoLocales';
 import { useSettings } from '../lib/settings';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { useResults } from '../lib/useResults';
@@ -46,13 +50,35 @@ function useFiltersInUrl() {
     const next: Record<string, string> = { holes: c.holes, players: String(c.players), radius: String(radius) };
     if (c.minRating > 0) next.minRating = String(c.minRating);
     if (c.onlyFavorites) next.favorites = '1';
+    if (c.onlineBookingOnly) next.online = '1';
     setParams(next, { replace: true });
-  }, [c.holes, c.minRating, c.onlyFavorites, c.players, radius, setParams]);
+  }, [c.holes, c.minRating, c.onlyFavorites, c.onlineBookingOnly, c.players, radius, setParams]);
 }
 
-/** Écran d'arrivée (route « / ») : filtres et golfs disponibles. Sur ordinateur, la liste est dans un panneau à droite. */
+/** Écran d'arrivée (route « / » ou « /:lang ») : filtres et golfs disponibles. Sur ordinateur, la liste est dans un panneau à droite. */
 export function HomeScreen() {
   const { cardRefs, desktop } = useLayout();
+  const seoLocale = useSeoLocale();
+  const seo = HOME_SEO_COPY[seoLocale];
+  const canonicalPath = localizedPath(seoLocale, '/');
+  const jsonLd = useMemo(
+    () => ({
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: 'GolFissa',
+      inLanguage: seoLocale,
+      url: `${PUBLIC_ORIGIN}${canonicalPath}`,
+    }),
+    [seoLocale, canonicalPath],
+  );
+  useSeo({
+    lang: seoLocale,
+    title: seo.title,
+    description: seo.description,
+    canonicalPath,
+    hreflangBasePath: '/',
+    jsonLd,
+  });
   useFiltersInUrl();
   return (
     <div className="animate-rise flex min-h-full flex-col">
@@ -83,7 +109,7 @@ export function MapLayout() {
   const mid = useMediaQuery('(min-width: 1280px)');
   const invite = useMatch('/inviter/:id');
   const inviteId = invite?.params.id ? decodeURIComponent(invite.params.id) : null;
-  const { origin, radius, fitTrigger, viewport, setViewport, selectedId, setSelectedId, hoverId, mapHint } = useSearch();
+  const { origin, radius, criteria, fitTrigger, viewport, setViewport, selectedId, setSelectedId, hoverId, mapHint } = useSearch();
   const { visible, all, avail } = useResults();
   const { money, convert } = useSettings();
   const cardRefs = useRef(new Map<string, HTMLElement>());
@@ -115,6 +141,15 @@ export function MapLayout() {
     if (!desktop) setSnap(inviteId ? 'full' : 'half');
   }, [inviteId, desktop]);
 
+  // Bouton retour Android : si le tiroir liste est en plein écran sur l'accueil, le ramener à mi-hauteur avant de quitter
+  useEffect(() => {
+    if (desktop || inviteId || snap !== 'full') return;
+    return registerBackHandler(() => {
+      setSnap('half');
+      return true;
+    });
+  }, [desktop, inviteId, snap]);
+
   const golfsOnMap = useMemo(() => (inviteId ? (inviteGolf ? [inviteGolf] : []) : visible), [inviteId, inviteGolf, visible]);
   const insets = useMemo(
     () =>
@@ -135,13 +170,17 @@ export function MapLayout() {
     (g: GolfSummary) => {
       const list: { amount: number; currency: Currency }[] = [];
       const a = avail?.[g.id];
-      if (a?.status === 'available' && a.minPrice != null) list.push({ amount: a.minPrice, currency: 'EUR' });
-      const p = cheapestGreenFee(g, convert);
+      if (a?.status === 'available' && a.minPrice != null) list.push({ amount: a.minPrice, currency: a.currency ?? 'EUR' });
+      const outsideDated = isOutsideDatedPrices(g.prices, new Date(`${criteria.date}T12:00:00`));
+      const p = pricePerPerson(g, criteria) ?? (!outsideDated ? cheapestGreenFee(g, convert) : null);
       if (p) list.push({ amount: p.amount, currency: p.currency });
       for (const o of g.offers ?? []) {
         if (o.amount != null) list.push({ amount: o.amount, currency: o.currency });
       }
-      if (!list.length) return null;
+      if (!list.length) {
+        if (g.communityPrice) return money(g.communityPrice.amount, g.communityPrice.currency).text;
+        return null;
+      }
       let best = list[0];
       let bestVal = convert(best.amount, best.currency) ?? best.amount;
       for (let i = 1; i < list.length; i++) {
@@ -153,7 +192,7 @@ export function MapLayout() {
       }
       return money(best.amount, best.currency).text;
     },
-    [money, convert, avail],
+    [money, convert, avail, criteria],
   );
 
   // Clic sur un marqueur : la carte correspondante de la liste est mise en surbrillance et amenée à l'écran
@@ -210,8 +249,16 @@ export function MapLayout() {
           <div data-scroll className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-4">
             {content}
           </div>
-          <footer className="border-t border-fairway-700/15 px-5 py-2.5 text-center text-[11px] font-medium text-muted dark:border-fairway-300/15">
-            {t('footer.copyright')}
+          <footer className="flex items-center justify-center gap-2 border-t border-fairway-700/15 px-5 py-2.5 text-center text-[11px] font-medium text-muted dark:border-fairway-300/15">
+            <span>{t('footer.copyright')}</span>
+            {!isNative() && (
+              <>
+                <span aria-hidden>·</span>
+                <Link to="/golfs" className="underline-offset-2 hover:text-ink hover:underline">
+                  {t('s2.quickCities')}
+                </Link>
+              </>
+            )}
           </footer>
         </aside>
       ) : (
@@ -219,7 +266,7 @@ export function MapLayout() {
           {filtersOnTop && (
             <div
               ref={topBarRef}
-              className="absolute inset-x-0 top-0 z-[1001] mx-auto max-w-[640px] px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2"
+              className="absolute inset-x-0 top-0 z-[1001] mx-auto max-w-[640px] px-3 pt-[max(0.5rem,var(--gf-safe-top))] pb-2"
             >
               <MobileSearchBar scrollTop={sheetScroll} />
             </div>

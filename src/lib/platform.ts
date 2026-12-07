@@ -1,14 +1,25 @@
 /**
- * Web ou app iOS (Capacitor) : le même code sert les deux.
- * - isNative() : vrai dans l'app installée (WKWebView Capacitor), faux dans un navigateur.
+ * Web, app iOS ou app Android (Capacitor) : le même code sert les trois.
+ * - isNative() : vrai dans l'app installée (iOS WKWebView ou Android WebView), faux dans un navigateur.
+ * - nativePlatform() : 'ios' | 'android' | 'web'.
  * - PUBLIC_ORIGIN : adresse publique du site, pour les liens partagés (invitations, fiches). Dans l'app,
- *   location.origin vaut « capacitor://localhost » : il ne faut jamais l'utiliser dans un lien envoyé à quelqu'un.
+ *   location.origin vaut « capacitor://localhost » (iOS) ou « https://localhost » (Android) : ne jamais l'utiliser
+ *   dans un lien envoyé à quelqu'un.
  */
 type CapacitorGlobal = { isNativePlatform?: () => boolean; getPlatform?: () => string };
 
 export function isNative() {
   return !!(globalThis as { Capacitor?: CapacitorGlobal }).Capacitor?.isNativePlatform?.();
 }
+
+export function nativePlatform(): 'ios' | 'android' | 'web' {
+  const cap = (globalThis as { Capacitor?: CapacitorGlobal }).Capacitor;
+  if (!cap?.isNativePlatform?.()) return 'web';
+  return cap.getPlatform?.() === 'android' ? 'android' : 'ios';
+}
+
+export const isIOS = () => nativePlatform() === 'ios';
+export const isAndroid = () => nativePlatform() === 'android';
 
 export const PUBLIC_ORIGIN = (import.meta.env.VITE_PUBLIC_URL as string | undefined)?.replace(/\/$/, '') || (isNative() ? 'https://www.golfissa.com' : location.origin);
 
@@ -83,5 +94,41 @@ export function onOpenInApp(cb: (r: OpenRequest) => void) {
   }
   return () => {
     if (openListener === cb) openListener = null;
+  };
+}
+
+/**
+ * Pile de gestionnaires pour le bouton « retour » matériel Android (dernier ouvert = premier fermé) :
+ * boîtes de dialogue, panneaux du menu, intro, tiroir plein écran.
+ */
+type BackHandler = () => boolean | void;
+const backHandlers: BackHandler[] = [];
+
+export function registerBackHandler(fn: BackHandler) {
+  backHandlers.push(fn);
+  return () => {
+    const idx = backHandlers.lastIndexOf(fn);
+    if (idx !== -1) backHandlers.splice(idx, 1);
+  };
+}
+
+/** Exécute le dernier gestionnaire actif ; renvoie vrai si le retour a été consommé. */
+export function runBackHandler(): boolean {
+  for (let i = backHandlers.length - 1; i >= 0; i--) {
+    const res = backHandlers[i]();
+    if (res !== false) return true;
+  }
+  return false;
+}
+
+/** Retour d'authentification OAuth mobile (App Link /connexion?mobile_done=<ticket>). */
+const mobileAuthListeners = new Set<(ticket: string) => void>();
+export function emitMobileAuthReturn(ticket: string) {
+  for (const fn of mobileAuthListeners) fn(ticket);
+}
+export function onMobileAuthReturn(fn: (ticket: string) => void) {
+  mobileAuthListeners.add(fn);
+  return () => {
+    mobileAuthListeners.delete(fn);
   };
 }

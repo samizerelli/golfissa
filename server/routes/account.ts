@@ -8,6 +8,7 @@ import { config } from '../config.ts';
 import { db } from '../db/index.ts';
 import { decodeImageDataUrl } from '../lib/files.ts';
 import { parse, userRateLimit } from '../lib/http-helpers.ts';
+import { dbRateLimit } from '../lib/rateLimit.ts';
 import { clean } from '../lib/moderation.ts';
 import { revokeAppleFor } from '../auth/apple.ts';
 import { signExportToken, verifyExportToken } from '../auth/mobile.ts';
@@ -32,13 +33,13 @@ async function sendVerification(userId: string) {
   await sendMail(u.email, m.subject, m.text, m.html, url);
 }
 
-const LANGS = ['fr', 'en', 'es'] as const;
+const LANGS = ['fr', 'en', 'es', 'de', 'nl'] as const;
 export const accountRouter = Router();
 
 accountRouter.get('/auth-providers', (_req, res) => res.json(authProviders()));
 
 /** Inscription e-mail + mot de passe (la connexion elle-même passe par Auth.js). */
-accountRouter.post('/account/register', userRateLimit('register', 10, 3600_000), async (req, res) => {
+accountRouter.post('/account/register', dbRateLimit('register', 10, 3600_000), async (req, res) => {
   const b = parse(
     z.object({
       email: z.string().trim().toLowerCase().email().max(200),
@@ -64,6 +65,8 @@ accountRouter.post('/account/register', userRateLimit('register', 10, 3600_000),
     await hashPassword(b.password),
     b.lang,
   );
+  // Invité par un membre ? Il est prévenu, et la demande d'ami attend le nouveau membre
+  await (await import('./social.ts')).linkInvitesForNewMember(id, b.email, b.name);
   // E-mail de confirmation : un échec d'envoi n'empêche pas l'inscription (renvoi possible depuis le profil)
   await sendVerification(id).catch((e) => console.error('[verify-email]', (e as Error).message));
   res.status(201).json({ ok: true });

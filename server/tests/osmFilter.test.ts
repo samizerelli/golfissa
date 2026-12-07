@@ -70,6 +70,14 @@ test('noms en caractères latins : name:en préféré au nom local non latin, pr
   assert.equal(isLatin('Flora Ville Golf Course'), true);
   assert.equal(isLatin('สนามกอล์ฟ 42'), false);
   assert.equal(isNonGolfVenue({ leisure: 'golf_course', name: 'สนามไดร์ฟกอล์ฟ 42 ทีออฟ', 'name:en': '42 Tee-Off Driving Range' }), true);
+  // Romaji OSM (name:ja-Latn / name:ja_rm) et exclusion du park golf japonais sans toucher aux « Park Golf Club » anglophones
+  assert.equal(latinName({ name: '神戸ゴルフ倶楽部', 'name:ja-Latn': 'Kobe Golf Club' }), 'Kobe Golf Club');
+  assert.equal(latinName({ name: '西那須野カントリー倶楽部', 'name:ja_rm': 'Nishinasuno Country Club' }), 'Nishinasuno Country Club');
+  assert.equal(isNonGolfVenue({ leisure: 'golf_course', name: '札幌パークゴルフ場' }), true);
+  assert.equal(isNonGolfVenue({ leisure: 'golf_course', name: '浜坂多目的公園グラウンドゴルフ場' }), true);
+  assert.equal(isNonGolfVenue({ leisure: 'golf_course', name: '長野マレットゴルフ場' }), true);
+  assert.equal(isNonGolfVenue({ leisure: 'golf_course', name: 'ターゲットバードゴルフ場' }), true);
+  assert.equal(isNonGolfVenue({ leisure: 'golf_course', name: 'Deer Park Golf Club' }), false);
 });
 
 test('translittération lisible en dernier recours : termes de golf en anglais, nom latin inchangé', async () => {

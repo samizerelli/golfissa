@@ -121,16 +121,34 @@ function FitToRadius({
       }
       // Boîte englobant le cercle : diamètre = 2 × rayon
       const bounds = L.latLng(origin.lat, origin.lon).toBounds(radiusKm * 2000);
-      map.flyToBounds(bounds, {
-        paddingTopLeft: [insets.left + 16, insets.top + 16],
-        paddingBottomRight: [(insets.right ?? 0) + 16, insets.bottom + 16],
-        duration: 0.9,
-      });
+      const pad = {
+        paddingTopLeft: [insets.left + 16, insets.top + 16] as [number, number],
+        paddingBottomRight: [(insets.right ?? 0) + 16, insets.bottom + 16] as [number, number],
+      };
+      // Saut lointain (> 500 km, ex. Europe → Bangkok / Maurice) : cadrage immédiat sans animation (évite les vols interrompus sur iOS)
+      const farJump = map.getCenter().distanceTo(L.latLng(origin.lat, origin.lon)) > 500_000;
+      if (farJump) {
+        map.fitBounds(bounds, { ...pad, animate: false });
+        clear();
+        return;
+      }
+      map.flyToBounds(bounds, { ...pad, duration: 0.9 });
     };
     run();
     // Carte masquée au moment du changement : cadrage dès qu'elle retrouve une taille
     map.on('resize', run);
+    // Sécurité (app iOS) : un vol interrompu (redimensionnement, geste, retour d'arrière-plan) peut laisser la carte
+    // ailleurs, par exemple sur l'Europe après le choix de Bangkok. Si le lieu choisi n'est toujours pas visible et que
+    // l'utilisateur n'explore pas la carte, on recadre.
+    const verify = setTimeout(() => {
+      if (!origin || hasViewport || !hasSize(map)) return;
+      if (!map.getBounds().contains([origin.lat, origin.lon])) {
+        last.current = '';
+        run();
+      }
+    }, 2600);
     return () => {
+      clearTimeout(verify);
       map.off('resize', run);
       if (fallback) clearTimeout(fallback);
       map.off('moveend', onEnd);

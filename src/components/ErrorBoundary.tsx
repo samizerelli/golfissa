@@ -46,14 +46,23 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
 
   render() {
     if (!this.state.failed) return this.props.children;
-    const fr = navigator.language.startsWith('fr');
-    const es = navigator.language.startsWith('es');
+    const l = (navigator.language || '').slice(0, 2).toLowerCase();
+    const copy =
+      l === 'fr'
+        ? { title: 'Oups, un souci d’affichage.', body: 'Rechargez la page pour reprendre.', cta: 'Recharger' }
+        : l === 'es'
+          ? { title: 'Vaya, algo ha fallado.', body: 'Recarga la página para continuar.', cta: 'Recargar' }
+          : l === 'de'
+            ? { title: 'Hoppla, ein Anzeigefehler.', body: 'Laden Sie die Seite neu, um fortzufahren.', cta: 'Neu laden' }
+            : l === 'nl'
+              ? { title: 'Oeps, er ging iets mis.', body: 'Laad de pagina opnieuw om verder te gaan.', cta: 'Opnieuw laden' }
+              : { title: 'Oops, something went wrong.', body: 'Reload the page to continue.', cta: 'Reload' };
     return (
       <div className="intro flex h-dvh flex-col items-center justify-center gap-4 p-6 text-center text-white">
-        <p className="text-2xl font-semibold">{fr ? 'Oups, un souci d’affichage.' : es ? 'Vaya, algo ha fallado.' : 'Oops, something went wrong.'}</p>
-        <p className="max-w-sm text-white/80">{fr ? 'Rechargez la page pour reprendre.' : es ? 'Recarga la página para continuar.' : 'Reload the page to continue.'}</p>
+        <p className="text-2xl font-semibold">{copy.title}</p>
+        <p className="max-w-sm text-white/80">{copy.body}</p>
         <button type="button" onClick={() => window.location.assign('/')} className="h-12 rounded-full bg-white px-6 font-semibold text-fairway-900">
-          {fr ? 'Recharger' : es ? 'Recargar' : 'Reload'}
+          {copy.cta}
         </button>
       </div>
     );

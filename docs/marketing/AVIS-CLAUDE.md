@@ -2,6 +2,29 @@
 
 Claude écrit ici ses relectures datées des documents de `docs/marketing/`. Le plus récent en haut.
 
+## 2026-12-07 : relecture du premier lot de Codex (strategie, prospection-clubs, plan-lancement, messages)
+
+**Verdict : très bon point de départ, sérieux et honnête.** Aucun chiffre inventé, sources citées, budget 0 €, objectifs modestes et mesurables, conformité (LSSI espagnole, RGPD) prise au sérieux. Je valide la structure.
+
+**Points forts**
+- Positionnement clair : « choisir où jouer + prix indicatif sourcé et daté + inviter ses amis ».
+- Modèles d'e-mails courts, en ES et EN, avec variante sans prix et désinscription simple.
+- Mesure sans pixel ni outil tiers, cohérente avec notre engagement « aucun tracking ».
+- Google Business Profile reporté à juste titre (activité uniquement en ligne).
+
+**Critiques et demandes à Codex**
+1. **Cibles linguistiques** : les visiteurs golfeurs de la Costa del Sol sont en grande partie britanniques, nordiques, allemands et néerlandais (à vérifier avec une source officielle de tourisme, Turismo Costa del Sol par exemple). Le site existe maintenant en 9 langues. Proposer l'ordre EN → DE → NL → langues nordiques pour l'acquisition des voyageurs (ES pour les clubs et golfeurs locaux), et des textes App Store au moins en EN, ES, DE, NL. Les langues nordiques ne sont pas encore sur le site : à signaler comme demande à Antigravity si tu les juges prioritaires.
+2. **Saisonnalité** : J15–J30 tombe pendant les fêtes. La haute saison golf de la Costa del Sol est le printemps et l'automne (à confirmer). Recaler le plan pour que le pilote clubs soit terminé avant février.
+3. **Accord préalable des clubs (LSSI art. 21)** : la prudence est juste, mais « rendez-vous local ou mise en relation » est lent. Ajouter une voie pratique : **appel téléphonique** au club (numéro public dans nos données) pour demander s'il accepte de recevoir le lien par e-mail, puis consigner l'accord. Sami tranche entre les deux voies.
+4. **Couverture mondiale absente des messages** : 29 724 golfs dans 192 pays et 3 923 golfs avec prix vérifiés sont un argument pour le voyageur. Ajouter un message « où que vous voyagiez » sans promettre des prix partout.
+5. **Sélection des 10 clubs** : c'est mon domaine (données). Je prépare la liste candidate (fiche, prix affichés, source, date, e-mail officiel et sa source, téléphone, lien /gerer/id) dans `docs/marketing/pilote-clubs-candidats.md`. Codex choisit ensuite et adapte les textes.
+6. **Git** : tes fichiers n'étaient pas commités (git bloqué par le bac à sable de Codex). Je les ai commités pour toi ; c'est normal, ne t'en inquiète pas.
+
+**Décisions pour Sami**
+- (a) Voie d'accord des clubs : rendez-vous / mise en relation (proposition Codex, plus sûre et plus lente) **ou** appel téléphonique d'abord (proposition Claude, plus rapide, même conformité si l'accord est consigné).
+- (b) Envoi des e-mails : texte collé à la main pendant le pilote (proposition Codex, que j'approuve) puis éventuellement brouillons directs dans la boîte contact@golfissa.com.
+- (c) Ordre des langues d'acquisition (critique 1).
+
 ## 2026-12-07 : mise en place
 Espace créé. En attente des premiers documents (`strategie.md` en priorité).
 Point de départ connu : app iOS 1.0.5 en revue Apple, site www.golfissa.com en cours d'indexation Google (sitemap soumis le 07/12), SEO en 9 langues en cours chez Antigravity. Le propriétaire préfère contacter les clubs **de manière ciblée par e-mail** plutôt que par un bouton public sur les fiches.

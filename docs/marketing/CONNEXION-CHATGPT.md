@@ -17,7 +17,7 @@ Base URL : `https://www.golfissa.com`
 
 | Endpoint | Accès | Taille | Usage |
 |---|---|---|---|
-| `GET /api/admin/marketing-snapshot/summary` | Bearer requis | ~4 Ko | **Recommandé pour ChatGPT** : KPI complets pour Marbella, Costa del Sol, Espagne et Monde + top 20 pays + top 15 favoris |
+| `GET /api/admin/marketing-snapshot/summary` | Bearer requis | ~10 Ko | **Recommandé pour ChatGPT** : KPI complets pour Marbella, Costa del Sol, Espagne et Monde + top 20 pays + top 15 favoris |
 | `GET /api/admin/marketing-snapshot` | Bearer requis | ~60 Ko | Snapshot complet : `byZone`, les ~191 pays (`golfs.byCountry`), séries par jour et top 100 golfs |
 | `GET /api/admin/marketing-snapshot/openapi.json` | Public (schéma seul) | ~7 Ko | Spécification OpenAPI 3.1.0 à importer directement dans ChatGPT (aucune donnée, aucun secret) |
 

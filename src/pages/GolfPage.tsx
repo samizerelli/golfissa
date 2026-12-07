@@ -19,7 +19,8 @@ import { haversineKm } from '../lib/geo';
 import { golfName, vtName } from '../lib/golf';
 import { directionsUrl, internationalDigits as whatsappNumber, telHref } from '../lib/links';
 import { formatMonthDay, formatObservedDate, isOutsideDatedPrices, nearestDatedPrice, visitorClosureOn, priceRowMatchesDate } from '../lib/prices';
-import { useSeo } from '../lib/seo';
+import { golfSeoCopy, localizedPath } from '../../shared/seoLocales';
+import { useSeo, useSeoLocale } from '../lib/seo';
 import { useSettings } from '../lib/settings';
 import { SlotFiltersBar } from '../components/SlotFiltersBar';
 import { useSearch } from '../state/search';
@@ -578,30 +579,36 @@ export function GolfPage() {
     trackEvent({ type: 'golf_view', golfId: q.data.id, golfName: q.data.name || null });
   }, [q.data?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const seoLocale = useSeoLocale();
   const seoGolf = q.data;
   const seoMinPrice = seoGolf?.prices?.filter((p) => p.amount > 0).sort((a, b) => a.amount - b.amount)[0] ?? null;
   const seoName = seoGolf ? golfName(seoGolf, t('card.unnamed')) : null;
+  const seoCopy =
+    seoGolf && seoName
+      ? golfSeoCopy(seoLocale, {
+          name: seoName,
+          holes: seoGolf.holes,
+          minPrice: seoMinPrice,
+          rating: seoGolf.rating,
+          address: seoGolf.address,
+        })
+      : null;
+  const seoBasePath = seoGolf ? `/golf/${encodeURIComponent(seoGolf.id)}` : null;
+  const seoCanonicalPath = seoBasePath ? localizedPath(seoLocale, seoBasePath) : null;
   useSeo({
-    title: seoName ? `${seoName} — Green fees & tee times | GolFissa` : null,
-    description: seoGolf && seoName
-      ? [
-          seoName,
-          seoGolf.holes ? `${seoGolf.holes} holes` : null,
-          seoMinPrice ? `${t('s2.from')} ${Math.round(seoMinPrice.amount)} ${seoMinPrice.currency}` : null,
-          seoGolf.rating ? `${seoGolf.rating.average}/5` : null,
-          seoGolf.address || null,
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      : null,
-    canonicalPath: seoGolf ? `/golf/${encodeURIComponent(seoGolf.id)}` : null,
+    lang: seoLocale,
+    title: seoCopy?.title ?? null,
+    description: seoCopy?.description ?? null,
+    canonicalPath: seoCanonicalPath,
+    hreflangBasePath: seoBasePath,
     jsonLd:
-      seoGolf && seoName
+      seoGolf && seoName && seoCanonicalPath
         ? {
             '@context': 'https://schema.org',
             '@type': 'GolfCourse',
             name: seoName,
-            url: `https://www.golfissa.com/golf/${encodeURIComponent(seoGolf.id)}`,
+            inLanguage: seoLocale,
+            url: `https://www.golfissa.com${seoCanonicalPath}`,
             geo: { '@type': 'GeoCoordinates', latitude: seoGolf.lat, longitude: seoGolf.lon },
             ...(seoGolf.address ? { address: seoGolf.address } : {}),
             ...(seoGolf.phone ? { telephone: seoGolf.phone } : {}),
@@ -616,7 +623,7 @@ export function GolfPage() {
 
   const fromApp = hasAppHistory();
   const backLabel = fromApp ? t('nav.back') : t('detail.back');
-  const goBack = () => (fromApp ? navigate(-1) : navigate('/'));
+  const goBack = () => (fromApp ? navigate(-1) : navigate(localizedPath(seoLocale, '/')));
   const back = (
     <button type="button" onClick={goBack} className="glass glass-interactive inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold">
       <ArrowLeft className="size-4" aria-hidden /> {backLabel}

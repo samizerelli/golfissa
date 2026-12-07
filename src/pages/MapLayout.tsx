@@ -18,7 +18,8 @@ import { trackEvent } from '../lib/analytics';
 import { pricePerPerson } from '../lib/criteria';
 import { isNative, PUBLIC_ORIGIN, registerBackHandler } from '../lib/platform';
 import { cheapestGreenFee, isOutsideDatedPrices } from '../lib/prices';
-import { useSeo } from '../lib/seo';
+import { useSeo, useSeoLocale } from '../lib/seo';
+import { HOME_SEO_COPY, localizedPath } from '../../shared/seoLocales';
 import { useSettings } from '../lib/settings';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { useResults } from '../lib/useResults';
@@ -54,37 +55,30 @@ function useFiltersInUrl() {
   }, [c.holes, c.minRating, c.onlyFavorites, c.onlineBookingOnly, c.players, radius, setParams]);
 }
 
-const HOME_SEO = {
-  fr: {
-    title: 'GolFissa — Trouvez un golf, comparez les green fees et réservez',
-    description:
-      'Trouvez un golf près de chez vous ou de votre lieu de vacances, comparez les green fees en direct sans commission et invitez vos amis à jouer.',
-  },
-  en: {
-    title: 'GolFissa — Find golf courses, compare green fees & book direct',
-    description:
-      'Find golf courses near you or your holiday destination, compare direct green fees with 0% commission, and invite friends to play.',
-  },
-  es: {
-    title: 'GolFissa — Encuentra campos de golf, compara green fees y reserva',
-    description:
-      'Encuentra campos de golf cerca de ti o de tu destino, compara tarifas directas sin comisiones e invita a tus amigos a jugar.',
-  },
-} as const;
-
-const HOME_JSON_LD = {
-  '@context': 'https://schema.org',
-  '@type': 'WebSite',
-  name: 'GolFissa',
-  url: `${PUBLIC_ORIGIN}/`,
-};
-
-/** Écran d'arrivée (route « / ») : filtres et golfs disponibles. Sur ordinateur, la liste est dans un panneau à droite. */
+/** Écran d'arrivée (route « / » ou « /:lang ») : filtres et golfs disponibles. Sur ordinateur, la liste est dans un panneau à droite. */
 export function HomeScreen() {
   const { cardRefs, desktop } = useLayout();
-  const { lang } = useI18n();
-  const seo = HOME_SEO[lang] ?? HOME_SEO.fr;
-  useSeo({ title: seo.title, description: seo.description, canonicalPath: '/', jsonLd: HOME_JSON_LD });
+  const seoLocale = useSeoLocale();
+  const seo = HOME_SEO_COPY[seoLocale];
+  const canonicalPath = localizedPath(seoLocale, '/');
+  const jsonLd = useMemo(
+    () => ({
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: 'GolFissa',
+      inLanguage: seoLocale,
+      url: `${PUBLIC_ORIGIN}${canonicalPath}`,
+    }),
+    [seoLocale, canonicalPath],
+  );
+  useSeo({
+    lang: seoLocale,
+    title: seo.title,
+    description: seo.description,
+    canonicalPath,
+    hreflangBasePath: '/',
+    jsonLd,
+  });
   useFiltersInUrl();
   return (
     <div className="animate-rise flex min-h-full flex-col">

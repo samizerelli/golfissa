@@ -4,13 +4,14 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { SEO_DESTINATIONS, SEO_DESTINATIONS_BY_SLUG } from '../../shared/destinations';
 import { isLiveBookingUrl, realBookingUrl } from '../../shared/engines';
+import { destinationsIndexCopy, destinationTitleCopy, getDestinationCopy, localizedPath } from '../../shared/seoLocales';
 import { GlassCard } from '../components/glass';
 import { Logo } from '../components/Logo';
 import { Badge, buttonClass } from '../components/ui';
 import { useI18n } from '../i18n';
 import { api } from '../lib/api';
 import { cheapestGreenFee, formatMonthDay, formatObservedDate } from '../lib/prices';
-import { useSeo } from '../lib/seo';
+import { useSeo, useSeoLocale } from '../lib/seo';
 import { useSettings } from '../lib/settings';
 import { useSearch } from '../state/search';
 
@@ -103,18 +104,27 @@ function useOrderedDestinations() {
 
 export function DestinationsIndexPage() {
   const { lang } = useI18n();
+  const seoLocale = useSeoLocale();
   const c = COPY[lang] ?? COPY.fr;
-  useSeo({ title: c.dirTitle, description: c.dirDesc, canonicalPath: '/golfs' });
+  const idxSeo = destinationsIndexCopy(seoLocale, SEO_DESTINATIONS.length);
+  const homePath = localizedPath(seoLocale, '/');
+  useSeo({
+    lang: seoLocale,
+    title: idxSeo.title,
+    description: idxSeo.description,
+    canonicalPath: localizedPath(seoLocale, '/golfs'),
+    hreflangBasePath: '/golfs',
+  });
   const destinations = useOrderedDestinations();
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 pb-20">
       <div className="mx-auto max-w-4xl space-y-5">
         <header className="flex items-center justify-between gap-3">
-          <Link to="/" className="inline-flex items-center gap-2 text-sm font-semibold text-link hover:underline">
+          <Link to={homePath} className="inline-flex items-center gap-2 text-sm font-semibold text-link hover:underline">
             <ArrowLeft className="size-4" aria-hidden /> {c.backHome}
           </Link>
-          <Link to="/" className="inline-flex items-center gap-2">
+          <Link to={homePath} className="inline-flex items-center gap-2">
             <Logo className="size-8" />
             <span className="font-semibold tracking-tight">
               Gol<span className="text-gold-ink">Fissa</span>
@@ -128,22 +138,25 @@ export function DestinationsIndexPage() {
         </GlassCard>
 
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {destinations.map((d) => (
-            <li key={d.slug}>
-              <Link
-                to={`/golfs/${d.slug}`}
-                className="frost glass-interactive flex h-full flex-col justify-between gap-2 rounded-[22px] p-4"
-              >
-                <div className="space-y-1">
-                  <h2 className="font-semibold text-ink">{d.name[lang] ?? d.name.fr}</h2>
-                  <p className="text-xs leading-relaxed text-muted">{d.summary[lang] ?? d.summary.fr}</p>
-                </div>
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-fairway-700 dark:text-fairway-300">
-                  <MapPin className="size-3.5" aria-hidden /> {d.curatedSet ? c.countryGuide : `${d.radiusKm} km →`}
-                </span>
-              </Link>
-            </li>
-          ))}
+          {destinations.map((d) => {
+            const dCopy = getDestinationCopy(d, seoLocale);
+            return (
+              <li key={d.slug}>
+                <Link
+                  to={localizedPath(seoLocale, `/golfs/${d.slug}`)}
+                  className="frost glass-interactive flex h-full flex-col justify-between gap-2 rounded-[22px] p-4"
+                >
+                  <div className="space-y-1">
+                    <h2 className="font-semibold text-ink">{dCopy.name}</h2>
+                    <p className="text-xs leading-relaxed text-muted">{dCopy.summary}</p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-fairway-700 dark:text-fairway-300">
+                    <MapPin className="size-3.5" aria-hidden /> {d.curatedSet ? c.countryGuide : `${d.radiusKm} km →`}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </div>
     </div>
@@ -153,6 +166,7 @@ export function DestinationsIndexPage() {
 export function DestinationPage() {
   const { slug } = useParams();
   const { lang, locale } = useI18n();
+  const seoLocale = useSeoLocale();
   const { money, convert } = useSettings();
   const { setOrigin, setRadius } = useSearch();
   const navigate = useNavigate();
@@ -170,29 +184,38 @@ export function DestinationPage() {
     staleTime: 10 * 60_000,
   });
 
-  const destName = dest ? (dest.name[lang] ?? dest.name.fr) : c.notFound;
-  const destDesc = dest ? (dest.summary[lang] ?? dest.summary.fr) : c.dirDesc;
+  const destCopy = dest ? getDestinationCopy(dest, seoLocale) : null;
+  const destName = destCopy?.name ?? c.notFound;
+  const destDesc = destCopy?.summary ?? c.dirDesc;
+  const destTitle = dest ? destinationTitleCopy(seoLocale, destName) : null;
+  const destCanonicalPath = dest ? localizedPath(seoLocale, `/golfs/${dest.slug}`) : null;
+  const homePath = localizedPath(seoLocale, '/');
+  const dirPath = localizedPath(seoLocale, '/golfs');
 
   useSeo({
-    title: dest ? `Golf ${destName} — Green fees & tee times | GolFissa` : `${c.notFound} | GolFissa`,
+    lang: seoLocale,
+    title: destTitle ? destTitle.title : `${c.notFound} | GolFissa`,
     description: destDesc,
-    canonicalPath: dest ? `/golfs/${dest.slug}` : '/golfs',
-    jsonLd: dest
-      ? {
-          '@context': 'https://schema.org',
-          '@type': 'CollectionPage',
-          name: `Golf ${destName}`,
-          description: destDesc,
-          url: `https://www.golfissa.com/golfs/${dest.slug}`,
-        }
-      : null,
+    canonicalPath: destCanonicalPath,
+    hreflangBasePath: dest ? `/golfs/${dest.slug}` : null,
+    jsonLd:
+      dest && destTitle && destCanonicalPath
+        ? {
+            '@context': 'https://schema.org',
+            '@type': 'CollectionPage',
+            name: destTitle.collectionName,
+            description: destDesc,
+            inLanguage: seoLocale,
+            url: `https://www.golfissa.com${destCanonicalPath}`,
+          }
+        : null,
   });
 
   if (!dest) {
     return (
       <div className="mx-auto max-w-2xl space-y-4 p-6 text-center">
         <h1 className="text-2xl font-bold">{c.notFound}</h1>
-        <Link to="/golfs" className={buttonClass('primary')}>
+        <Link to={dirPath} className={buttonClass('primary')}>
           {c.allDestinations}
         </Link>
       </div>
@@ -202,7 +225,7 @@ export function DestinationPage() {
   const openOnMap = () => {
     setOrigin({ lat: dest.lat, lon: dest.lon, label: destName, source: 'search' });
     setRadius(dest.radiusKm);
-    navigate('/');
+    navigate(homePath);
   };
 
   const golfs = (q.data?.golfs ?? []).slice().sort((a, b) => {
@@ -234,10 +257,10 @@ export function DestinationPage() {
     <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 pb-20">
       <div className="mx-auto max-w-4xl space-y-5">
         <header className="flex flex-wrap items-center justify-between gap-3">
-          <Link to="/golfs" className="inline-flex items-center gap-1.5 text-sm font-semibold text-link hover:underline">
+          <Link to={dirPath} className="inline-flex items-center gap-1.5 text-sm font-semibold text-link hover:underline">
             <ArrowLeft className="size-4" aria-hidden /> {c.allDestinations}
           </Link>
-          <Link to="/" className="inline-flex items-center gap-2">
+          <Link to={homePath} className="inline-flex items-center gap-2">
             <Logo className="size-8" />
             <span className="font-semibold tracking-tight">
               Gol<span className="text-gold-ink">Fissa</span>
@@ -352,7 +375,7 @@ export function DestinationPage() {
               return (
                 <li key={g.id}>
                   <Link
-                    to={`/golf/${encodeURIComponent(g.id)}`}
+                    to={localizedPath(seoLocale, `/golf/${encodeURIComponent(g.id)}`)}
                     className="frost glass-interactive flex items-center justify-between gap-3 rounded-[20px] px-4 py-3"
                   >
                     <div className="min-w-0 flex-1 space-y-1">
@@ -405,10 +428,10 @@ export function DestinationPage() {
             {others.map((d) => (
               <Link
                 key={d.slug}
-                to={`/golfs/${d.slug}`}
+                to={localizedPath(seoLocale, `/golfs/${d.slug}`)}
                 className="rounded-full border border-line bg-white/75 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-white dark:bg-white/10"
               >
-                {d.name[lang] ?? d.name.fr}
+                {getDestinationCopy(d, seoLocale).name}
               </Link>
             ))}
           </div>

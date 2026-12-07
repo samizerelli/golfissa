@@ -32,7 +32,12 @@ test('Lot B — sitemap.xml dynamique inclut les 30 destinations /golfs/:slug et
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-type') ?? '', /application\/xml/);
   assert.match(res.headers.get('cache-control') ?? '', /s-maxage=86400/);
-  const xml = await res.text();
+  const idxXml = await res.text();
+  assert.ok(idxXml.includes('<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'));
+  assert.ok(idxXml.includes('/sitemaps/fr.xml</loc>'));
+  const frRes = await fetch(`${root}/sitemaps/fr.xml`);
+  assert.equal(frRes.status, 200);
+  const xml = await frRes.text();
   assert.ok(xml.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'));
   assert.ok(xml.includes('/golfs</loc>'));
   assert.ok(xml.includes(`/golfs/${SEO_DESTINATIONS[0].slug}</loc>`));
@@ -81,9 +86,9 @@ test('Destinations nationales Europe : /api/destinations/{italie,danemark,suede,
     assert.ok(body.golfs.length >= minCount, `${slug}: attendu >= ${minCount}, reçu ${body.golfs.length}`);
     assert.ok(body.golfs.some((g) => g.prices.some((p) => p.currency === currency)), `${slug}: devise ${currency} attendue`);
   }
-  const sm = await (await fetch(`${root}/sitemap.xml`)).text();
+  const sm = await (await fetch(`${root}/sitemaps/fr.xml`)).text();
   for (const [slug] of expected) {
-    assert.ok(sm.includes(`/golfs/${slug}</loc>`), `${slug} manquant dans sitemap.xml`);
+    assert.ok(sm.includes(`/golfs/${slug}</loc>`), `${slug} manquant dans /sitemaps/fr.xml`);
   }
 });
 

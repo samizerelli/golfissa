@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { parseLocalizedPath } from '../../shared/seoLocales';
 import { readStore, writeStore } from '../lib/storage';
 import { en } from './en';
 import { es } from './es';
@@ -26,6 +27,13 @@ interface Ctx {
 const I18nContext = createContext<Ctx | null>(null);
 
 function initialLang(): Lang {
+  // Si l'URL porte un préfixe SEO (/en/…, /es/…, /de/…), la langue de l'interface suit (anglais pour les 6 langues SEO hors FR/EN/ES)
+  if (typeof window !== 'undefined') {
+    const parsed = parseLocalizedPath(window.location.pathname);
+    if (parsed.hasPrefix) {
+      return parsed.locale === 'es' ? 'es' : 'en';
+    }
+  }
   const saved = readStore<Lang | null>('gf.lang', null);
   if (saved && LANGS.includes(saved)) return saved;
   // Premier lancement : langue du téléphone / navigateur si elle est traduite, sinon l'anglais
@@ -46,7 +54,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const locale = LOCALES[lang];
 
   useEffect(() => {
-    document.documentElement.lang = lang;
+    const parsed = typeof window !== 'undefined' ? parseLocalizedPath(window.location.pathname) : null;
+    document.documentElement.lang = parsed?.hasPrefix ? parsed.locale : lang;
   }, [lang]);
 
   const setLang = useCallback((l: Lang) => {

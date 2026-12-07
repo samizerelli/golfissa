@@ -256,7 +256,10 @@ async function nominatimLookup(type: 'node' | 'way' | 'relation', num: number): 
   const res = await nominatimQueue(() =>
     fetchJson<NominatimPlace[]>(`https://nominatim.openstreetmap.org/lookup?${params}`, { timeoutMs: 15000 }),
   );
-  return res[0] ? fromNominatim(res[0]) : null;
+  const hit = res[0];
+  return hit && hit.category === 'leisure' && hit.type === 'golf_course' && !isNonGolfVenue(hit.extratags ?? {}, hit.name)
+    ? fromNominatim(hit)
+    : null;
 }
 
 /**
@@ -339,9 +342,9 @@ export async function golfsAround(lat: number, lon: number, radiusKm: number): P
 export async function golfById(id: string): Promise<OsmGolf | null> {
   const p = parseOsmId(id);
   if (!p) return null;
-  const { value } = await cached(`osm:id:v2:${id}`, async () => {
+  const { value } = await cached(`osm:id:v3:${id}`, async () => {
     try {
-      const els = await runOverpass(`[out:json][timeout:25];${p.type}(${p.num});out center tags;`);
+      const els = await runOverpass(`[out:json][timeout:25];${p.type}(${p.num})["leisure"="golf_course"];out center tags;`);
       return els.map(normalize).find((g) => g !== null) ?? null;
     } catch {
       return nominatimLookup(p.type, p.num);

@@ -29,6 +29,19 @@
   status = 301
   force = true
 
+# Le français reste sans préfixe (/fr/... redirige en 301 vers l'adresse canonique sans préfixe)
+[[redirects]]
+  from = "/fr"
+  to = "/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/fr/*"
+  to = "/:splat"
+  status = 301
+  force = true
+
 # Fichier d'une ancienne version absent : vraie erreur 404 (et non la page d'accueil), l'app se recharge alors
 [[redirects]]
   from = "/assets/*"
@@ -98,6 +111,143 @@
 
 [[redirects]]
   from = "/golfs/*"
+  to = "/index.html"
+  status = 200
+
+# Versions SEO multilingues (en, es, pt, de, nl, zh, ja, ko) : accueil, /golfs, destinations et fiches golf
+[[redirects]]
+  from = "/en"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/en/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/en/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/en/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/es"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/es/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/es/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/es/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/pt"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/pt/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/pt/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/pt/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/de"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/de/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/de/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/de/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/nl"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/nl/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/nl/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/nl/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/zh"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/zh/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/zh/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/zh/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/ja"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/ja/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/ja/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/ja/golf/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/ko"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/ko/golfs"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/ko/golfs/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/ko/golf/*"
   to = "/index.html"
   status = 200
 

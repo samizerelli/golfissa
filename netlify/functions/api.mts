@@ -82,5 +82,5 @@ export default async (req: Request, context: { ip?: string; waitUntil?: (p: Prom
   return new Response(res.body, { status: res.status, headers: res.headers });
 };
 
-// Universal Links (app iOS) & sitemap SEO dynamique servis par l'API
-export const config = { path: ['/api/*', '/.well-known/apple-app-site-association', '/sitemap.xml'] };
+// Universal Links (app iOS) & sitemaps SEO multilingues servis par l'API
+export const config = { path: ['/api/*', '/.well-known/apple-app-site-association', '/sitemap.xml', '/sitemaps/*'] };

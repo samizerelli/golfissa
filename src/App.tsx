@@ -12,6 +12,7 @@ import { PageSkeleton } from './components/PageSkeleton';
 import { isNative, onOpenInApp } from './lib/platform';
 import { refreshPush } from './lib/push';
 import { initAnalytics, trackPageView } from './lib/analytics';
+import { SEO_PREFIX_LOCALES } from '../shared/seoLocales';
 
 // Pages secondaires chargées à la demande : l'accueil (carte + recherche) s'affiche plus vite
 const named = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) => lazy(() => load().then((m) => ({ default: m[name] })));
@@ -111,6 +112,16 @@ export default function App() {
             <Route path="/golf/:id" element={<GolfPage />} />
             <Route path="/golfs" element={<DestinationsIndexPage />} />
             <Route path="/golfs/:slug" element={<DestinationPage />} />
+            {SEO_PREFIX_LOCALES.map((loc) => (
+              <Route key={loc} path={`/${loc}`}>
+                <Route element={<MapLayout />}>
+                  <Route index element={<HomeScreen />} />
+                </Route>
+                <Route path="golfs" element={<DestinationsIndexPage />} />
+                <Route path="golfs/:slug" element={<DestinationPage />} />
+                <Route path="golf/:id" element={<GolfPage />} />
+              </Route>
+            ))}
             <Route path="/gerer/:id" element={<ClubPortalPage />} />
             <Route path="/favoris" element={<FavoritesPage />} />
             <Route path="/profil" element={<ProfilePage />} />

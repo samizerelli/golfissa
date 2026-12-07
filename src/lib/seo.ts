@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
+import { buildHreflangs, OG_LOCALE_MAP, parseLocalizedPath, type SeoLocale } from '../../shared/seoLocales';
 import { PUBLIC_ORIGIN } from './platform';
 
 const DEFAULT_TITLE = 'GolFissa — Trouvez un golf, comparez les green fees et réservez';
@@ -24,21 +26,44 @@ function upsertCanonical(href: string) {
   el.href = href;
 }
 
+function setHreflangs(links: { hreflang: string; href: string }[]) {
+  document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach((el) => el.remove());
+  for (const h of links) {
+    const el = document.createElement('link');
+    el.rel = 'alternate';
+    el.hreflang = h.hreflang;
+    el.href = h.href;
+    document.head.appendChild(el);
+  }
+}
+
+/** Retourne la langue SEO active d'après le préfixe d'URL (`/en/…`, `/de/…`, ou `fr` sans préfixe). */
+export function useSeoLocale(): SeoLocale {
+  const { pathname } = useLocation();
+  return parseLocalizedPath(pathname).locale;
+}
+
 /**
- * Met à jour dynamiquement `<title>`, `<meta name="description">`, OpenGraph,
- * `<link rel="canonical">` et les données structurées JSON-LD (`GolfCourse` / `CollectionPage`).
+ * Met à jour dynamiquement `<html lang>`, `<title>`, `<meta name="description">`, OpenGraph,
+ * `<link rel="canonical">`, les balises `hreflang` et les données structurées JSON-LD.
  */
 export function useSeo(opts: {
+  lang?: SeoLocale | null;
   title?: string | null;
   description?: string | null;
   canonicalPath?: string | null;
+  hreflangBasePath?: string | null;
   jsonLd?: Record<string, unknown> | null;
 }) {
-  const { title, description, canonicalPath, jsonLd } = opts;
+  const { lang, title, description, canonicalPath, hreflangBasePath, jsonLd } = opts;
   const ldText = jsonLd ? JSON.stringify(jsonLd) : null;
 
   useEffect(() => {
     const prevTitle = document.title;
+    if (lang) {
+      document.documentElement.lang = lang;
+      upsertMeta('property', 'og:locale', OG_LOCALE_MAP[lang]);
+    }
     if (title) {
       document.title = title;
       upsertMeta('property', 'og:title', title);
@@ -51,6 +76,9 @@ export function useSeo(opts: {
       const url = `${PUBLIC_ORIGIN}${canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`}`;
       upsertCanonical(url);
       upsertMeta('property', 'og:url', url);
+    }
+    if (hreflangBasePath) {
+      setHreflangs(buildHreflangs(PUBLIC_ORIGIN, hreflangBasePath));
     }
 
     let script: HTMLScriptElement | null = null;
@@ -71,7 +99,10 @@ export function useSeo(opts: {
       if (canonicalPath) {
         document.head.querySelector('link[rel="canonical"]')?.remove();
       }
+      if (hreflangBasePath) {
+        document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach((el) => el.remove());
+      }
       if (script && ldText) script.remove();
     };
-  }, [title, description, canonicalPath, ldText]);
+  }, [lang, title, description, canonicalPath, hreflangBasePath, ldText]);
 }

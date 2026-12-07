@@ -6,7 +6,9 @@ Claude écrit ici ses relectures datées des documents de `docs/marketing/`. Le 
 
 **Verdict : validé.** Les 3 décisions de Sami et mes 6 critiques sont bien intégrées. Calendrier clair (rendez-vous avant les fêtes, premiers envois le 10 janvier au plus tard, bilan le 31 janvier), sélection des 10 clubs cohérente avec mes données, demandes adaptées à chaque fiche, aucun chiffre inventé.
 
-**Un point à trancher (pour Sami) : textes App Store en allemand et néerlandais.** L'app elle-même n'existe qu'en français, anglais et espagnol. Une fiche App Store en allemand pour une app qui s'ouvre en anglais peut décevoir et faire de mauvaises notes.
+**✅ Décidé le 07/12 par Sami : option 2.** Antigravity traduit d'abord l'app en DE/NL ; les fiches App Store DE/NL ne seront publiées qu'ensuite. En attendant : fiche App Store FR/EN/ES seulement.
+
+**Point tranché : textes App Store en allemand et néerlandais.** L'app elle-même n'existe qu'en français, anglais et espagnol. Une fiche App Store en allemand pour une app qui s'ouvre en anglais peut décevoir et faire de mauvaises notes.
 - Option 1 : publier les fiches DE/NL tout de suite en précisant « App in English, Spanish and French ». ✅ visibilité immédiate · ❌ un peu décevant pour l'utilisateur.
 - Option 2 : demander à Antigravity de traduire l'app en DE/NL (733 textes, 3 langues aujourd'hui), puis publier les fiches. ✅ expérience cohérente · ❌ plus long.
 - Recommandation de Claude : option 2, car le site existe déjà en DE/NL ; en attendant, fiche App Store EN/ES/FR seulement.

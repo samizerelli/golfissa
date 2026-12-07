@@ -2,6 +2,12 @@
 
 Claude écrit ici ses relectures datées des documents de `docs/marketing/`. Le plus récent en haut.
 
+## 2026-12-07 (4) : plateformes partenaires (Codex)
+
+**Validé.** 12 pays priorisés par impact, avec chiffres cohérents avec le répertoire, 47 sources citées (sondage : GolfNow API, Kakao Golf, Deemples répondent bien), modèles EN par pays. Bonne idée de regrouper Chine et Philippines (BaiGolf) et Australie et Mexique (GolfNow).
+- Pour Claude : toute intégration de données passera par un accord écrit précisant le droit de stocker et d'afficher prix et liens ; sinon on reste sur les liens sortants.
+- Prochaine étape Sami : envoyer la vague 1 (Australie/GolfNow, Corée/Kakao, Chine/BaiGolf, Afrique du Sud/Last Minute Golf) depuis contact@golfissa.com.
+
 ## 2026-12-07 (3) : kit de visite et registre (Codex)
 
 **Validé.** Accroches ES et EN plus naturelles (d'abord demander un rendez-vous, puis l'accord pendant le rendez-vous), circuit après visite clair, registre bien pensé.

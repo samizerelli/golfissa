@@ -1,0 +1,192 @@
+# Partenariats de données avec les plateformes de réservation de golf
+
+Dossier de prospection du 7 décembre 2026. GolFissa propose d’afficher des tarifs visiteurs autorisés et datés sur ses fiches, puis d’orienter les joueurs vers la plateforme partenaire pour réserver. Sami valide et envoie les messages. Claude prend en charge l’intégration après accord.
+
+## Ordre d’approche
+
+Le journal du 7 décembre signale 28 sites officiels ajoutés sur les 12 marchés et une difficulté particulière à identifier les clubs à partir des noms en écriture locale en Chine, au Japon et en Corée du Sud. Les chiffres ci-dessous viennent du fichier mondial v22 du dépôt. Un enregistrement est compté comme « sans site » si `website` est vide et « sans prix » si `prices` est absent ou vide. Ces chiffres décrivent le fichier mondial, avant enrichissements éventuels de l’admin ou des fiches éditoriales. Ils ne mesurent ni la taille des marchés ni le nombre de fiches qu’un partenaire pourrait compléter. [Journal](../coordination/JOURNAL.md) · [Données mondiales](../../server/data/world-golfs.ndjson.gz)
+
+| Vague | Pays | Fiches | Sans site | Sans prix | Premier interlocuteur et motif |
+| --- | --- | ---: | ---: | ---: | --- |
+| Suivi Claude | Japon | 2 049 | 1 785 | 1 992 | Rakuten GORA, déjà en attente. GDO en réserve. |
+| 1 | Australie | 1 426 | 761 | 1 270 | GolfNow, programme et API documentés. Demander aussi le périmètre mexicain. |
+| 1 | Corée du Sud | 703 | 457 | 696 | Kakao Golf Reservation, canal partenariats et intérêt du catalogue en coréen. |
+| 1 | Chine | 352 | 341 | 352 | BaiGolf, contact commercial et intérêt des noms locaux. |
+| 1 | Afrique du Sud | 300 | 228 | 294 | Last Minute Golf, inventaire de départs consultable. |
+| 2 | Argentine | 348 | 303 | 348 | Play Golf in Argentina, couverture touristique et tarifs actuellement sur devis. |
+| 2 | Mexique | 163 | 127 | 161 | Tester le périmètre GolfNow avec l’Australie, puis Golf Mexico Tee Times pour compléter. |
+| 2 | Malaisie | 148 | 115 | 148 | Deemples, catalogue local réservable. |
+| 2 | Indonésie | 133 | 108 | 133 | GoGolf, catalogue local et canal partenariats. |
+| 2 | Philippines | 112 | 102 | 112 | BaiGolf dans le même échange que la Chine, puis GolfPH pour compléter. |
+| 2 | Inde | 102 | 79 | 102 | Golftripz, références B2B. Demander un périmètre ouvert au grand public. |
+| 2 | Chili | 83 | 72 | 83 | Tiger Booking, catalogue chilien de départs. Play Golf Chile pour compléter. |
+
+## Cibles et contacts publics
+
+« À vérifier » signifie qu’aucune preuve publique suffisante n’a été trouvée pour le point indiqué. Une intégration annoncée, un programme d’affiliation ou un partenariat avec des clubs donne un interlocuteur à solliciter. L’autorisation d’afficher les prix et les conditions du flux restent à négocier.
+
+### Japon · JP
+
+- **Rakuten GORA** — Réservation de parcours et d’offres de golf au Japon. APIs publiques documentées de recherche de parcours et de plans de jeu. Conditions de réutilisation des tarifs et périmètre du compte GolFissa à vérifier par Claude. Contact public via l’aide Rakuten GORA. **Dossier déjà en attente chez Claude.** [Service](https://gora.golf.rakuten.co.jp/) · [Documentation API](https://webservice.rakuten.co.jp/documentation) · [Conditions Rakuten Web Service](https://webservice.rakuten.co.jp/guide/rule) · [Aide et contact](https://golf.faq.rakuten.net/)
+- **GDO (Golf Digest Online)** — Réservations en ligne de parcours japonais. Intégrations publiquement annoncées avec Reserve with Google et Value Golf pour certaines réservations. API publique ou programme ouvert de diffusion de prix à vérifier. Contact via la page corporate, en demandant l’équipe réservation. Cible de réserve à coordonner avec Claude. [Service de réservation](https://company.golfdigest.co.jp/service/booking/) · [Intégration Google](https://company.golfdigest.co.jp/brand/news/gdo_reserve_with_google.html) · [Accord Value Golf](https://company.golfdigest.co.jp/corp/pr/23031401.html) · [Contact corporate](https://company.golfdigest.co.jp/contact/)
+
+### Corée du Sud · KR
+
+- **Kakao Golf Reservation** — Plateforme coréenne de réservation de départs. Canal officiel pour les propositions d’alliance commerciale. API publique de prix et possibilité de diffuser les tarifs hors de l’app à vérifier. Contact via le formulaire d’alliance (`제휴`). [Plateforme](https://www.kakao.golf/) · [Contact partenariats](https://biz.kakao.golf/alliance)
+- **XGOLF (SHOWGOLF)** — Réservation en temps réel avec notamment Séoul et sa région, Jeju, Gangwon et Busan. Un service de réservation co-marqué Woori Card est visible. API publique ou programme de syndication à vérifier. Utiliser le canal public « Assistance de l’application » sur Google Play pour demander l’équipe partenariats. [Application et contact](https://play.google.com/store/apps/details?id=com.xgolf.booking) · [Service Woori Card](https://vgolf.xgolf.com/reser_intro.asp)
+
+### Chine · CN
+
+- **BaiGolf (百高)** — Plateforme de réservation de golf en Chine et en Asie. Demander un premier catalogue Chine continentale, avec noms chinois et identifiants de parcours. API publique ou programme d’affiliation pour éditeurs à vérifier. Contact commercial publié `business@baigolf.com`. [Catalogue](https://www.baigolf.com/) · [Contact commercial](https://w.baigolf.com/index.php?act=contract_we)
+- **Golf007** — Réservation sur demande avec des fiches et tarifs pour plusieurs zones en Chine continentale, dont Shenzhen et Shanghai. API ou programme de diffusion à vérifier. Contact public `booking@golf007.com`, à orienter vers le responsable commercial. [Catalogue de réservation](https://golf007.com/reservation/) · [Contact](https://golf007.com/about_us/index.htm)
+
+### Malaisie · MY
+
+- **Deemples** — Réservation en ligne sur des parcours malaisiens, avec catalogue par parcours. Des partenariats commerciaux sont annoncés. Le programme public d’hôtes concerne l’organisation de parties. API ou programme de diffusion de prix à vérifier. Contact public `hello@deemples.com`, publié par Tourism Malaysia. [Parcours](https://deemples.com/my/courses/golf-course-in-malaysia) · [Partenariats annoncés](https://deemples.com/blog/deemples-partners-with-global-brands-to-promote-golf-in-malaysia) · [Programme d’hôtes](https://deemples.com/blog/golf-game-host-partner-program-on-deemples) · [Contact Tourism Malaysia, p. 16](https://www.tourism.gov.my/files/uploads/Golf_Packages_20252026.pdf#page=16)
+
+### Indonésie · ID
+
+- **GoGolf** — Réservation via l’application, avec catalogue indonésien et pages de parcours, notamment à Jakarta. Canal de partenariat publié, avec une offre dédiée aux partenaires financiers. API publique, droit de réutilisation et liens profonds web ou app à vérifier. Demande via la page partenariats ou le formulaire de contact. [Catalogue Indonésie](https://gogolf.co.id/en/golf-booking/indonesia) · [Partenariats](https://gogolf.co.id/en/partners) · [Contact](https://web.gogolf.co.id/contact)
+
+### Philippines · PH
+
+- **GolfPH** — Réservation assistée auprès de parcours affiliés, par demande puis confirmation auprès du club. L’ouverture aux visiteurs est présentée comme temporaire sur une page ancienne. Offre encore active et liste des parcours accessibles au public à vérifier au premier contact. API ou programme pour éditeurs à vérifier. Formulaire public et téléphone du service de réservation publié `+63 927 718 7159`, à reconfirmer. [Service de réservation](https://golfph.com/about/booking-service/) · [Catalogue](https://golfph.com/golf-courses/) · [Contact](https://golfph.com/contact/)
+
+- **BaiGolf** — Catalogue philippin avec réservation de départs, dont Mount Malarayat à Batangas. Ajouter les Philippines à la prise de contact Chine et demander le catalogue visiteurs du pays. API ou programme pour éditeurs à vérifier. Contact commercial public `business@baigolf.com`. [Exemple de parcours réservable](https://w.baigolf.com/course.php?act=detail&golf_course_id=6909&lan=en_us) · [Contact](https://w.baigolf.com/index.php?act=contract_we)
+
+### Inde · IN
+
+- **Golftripz (Greenedge Enterprise / Truztee)** — Réservation de départs en Inde via des programmes bancaires, avec des parcours documentés autour de Delhi, Bengaluru, Mumbai et dans d’autres régions. Partenariats B2B attestés par les banques. API publique, réseau de tarifs pour visiteurs et parcours de réservation grand public à vérifier. Contact général publié `info@golftripz.com`, demander l’équipe commerciale. [Programme IDFC FIRST](https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/pdf/credit-card/first-private/Golf-Terms-and-Conditions-1-FIRST-Private-Credit-Card.pdf) · [Programme American Express](https://www.americanexpress.com/content/dam/amex/in/benefits/Supp_EE_TCs.pdf#page=8) · [Adresse publiée sur le portail Golftripz](https://kotak.golftripz.com/help/ApplicationtoAccessPersonalData-GEPL.pdf)
+
+### Australie · AU
+
+- **GolfNow Australia** — Réservation en ligne de départs, avec inventaire consultable notamment à Sydney et Melbourne. Programme local de partenariats et API GolfNow documentée, accès sur demande. Vérifier le périmètre d’inventaire par pays et le droit d’affichage des tarifs. Contact via le formulaire partenaire australien. [Sydney](https://www.golfnow.com.au/tee-times/public-golf-courses-in-sydney-new-south-wales/search) · [Melbourne](https://www.golfnow.com.au/course-directory/au/vc/23161-melbourne) · [Programme](https://www.golfnow.com.au/business-partnership) · [API](https://api.prd.golfnow.io/) · [Formulaire](https://www.golfnow.com.au/business-partnership/form)
+
+### Mexique · MX
+
+- **GolfNow** — Pages de réservation pour Playa del Carmen et Cabo San Lucas. Programme d’affiliation et API documentés. Accès à l’inventaire mexicain et devises servies à vérifier. Contact via le portail d’affiliation. Regrouper la demande AU/MX dans une seule prise de contact. [Playa del Carmen](https://www.golfnow.com/tee-times/city/playa-del-carmen/state/quintana-roo_mx/search) · [Cabo San Lucas](https://www.golfnow.com/tee-times/city/cabo-san-lucas/state/baja-california-sur_mx/search) · [Affiliation et demande d’accès](https://affiliate.gnsvc.com/getting-started)
+- **Golf Mexico Tee Times** — Spécialiste de la réservation de golf au Mexique, avec offres à Cancún et à Los Cabos. API ou programme pour éditeurs à vérifier. E-mail public `info@golfmexicoteetimes.com` et formulaire. [Réservation](https://golfmexicoteetimes.com/) · [Contact](https://golfmexicoteetimes.com/pages/contact-us)
+
+### Argentine · AR
+
+- **Play Golf in Argentina** — Service de réservation assistée pour des clubs sélectionnés à Buenos Aires, Córdoba, Mendoza, Bariloche et Chapelco. Les green fees sont sur devis, distincts des frais de gestion. API ou programme pour éditeurs à vérifier. Le formulaire officiel est le canal le plus clair, la page affichant deux variantes de l’adresse e-mail. [Réservations](https://playgolfinargentina.com.ar/argentina-golf-reservations/) · [Formulaire](https://playgolfinargentina.com.ar/contactanos/)
+
+### Chili · CL
+
+- **Tiger Booking (AGL)** — Catalogue de départs au Chili, par exemple La Serena, avec réservation ou demande selon l’offre. API ou programme éditeur à vérifier. Contact public `reservation@aglgw.com`, à orienter vers l’équipe chargée des partenariats. [Catalogue et contact](https://www.tigerbooking.com/en/golf-course/teetime/1/CL)
+- **Play Golf Chile** — Opérateur de golf sur mesure au Chili, avec réservations individuelles ou séjours à Santiago, sur la côte, dans la région viticole et en Patagonie. Catalogue de clubs réservable à la partie et green fees publiables à vérifier. API ou programme pour éditeurs à vérifier. Prise de contact via le site officiel. [Offre et contact](https://playgolfchile.cl/) · [Présentation de l’opérateur](https://playgolfchile.cl/our-story/)
+
+### Afrique du Sud · ZA
+
+- **Last Minute Golf** — Réservation en ligne de départs sur des parcours sud-africains tels qu’Atlantic Beach et CMR. API publique, offre d’affiliation ou export pour éditeurs à vérifier. Contact via le formulaire officiel, en demandant l’équipe commerciale. [Inventaire](https://lastminutegolf.co.za/) · [Formulaire](https://lastminutegolf.co.za/contact-us)
+
+## Premier message
+
+Utiliser le modèle anglais avec la phrase du pays concerné, ou une version locale ci-dessous. Remplacer les éléments entre crochets. Pour GolfNow, joindre la phrase Mexique à la demande Australie. Pour BaiGolf, mentionner les Philippines dans la demande Chine, puis détailler ce périmètre si l’équipe le confirme. Pour Rakuten GORA, transmettre le modèle à Claude si une relance devient utile.
+
+### Anglais · modèle commun
+
+**Subject** — Golf booking referrals and data partnership in [market]
+
+> Hi [platform] team,
+>
+> I’m Sami from GolFissa (www.golfissa.com). We help golfers find courses and decide where to play. Would you be open to a small data pilot in [market]? GolFissa would display approved visitor green fees in the currency charged by the club, credit [platform], and send golfers to your booking page to complete their reservation.
+>
+> [Insert the market-specific sentence below.]
+>
+> Could your partnerships team share what’s possible via API or a small CSV, including official course websites where available, booking links and the terms for displaying rates? If rates are quoted on request, we can start with links to your enquiry page and add rates once you can provide them.
+>
+> Best,  
+> Sami · GolFissa · contact@golfissa.com
+
+| Pays | Phrase à insérer |
+| --- | --- |
+| JP | Could we start with a small sample of courses, including Japanese names, course IDs and a booking link for each course? |
+| KR | Could the sample include Korean course names, course IDs and links that open the correct course in your web or app booking flow? |
+| CN | Could we start with mainland China, including Chinese course names and whether caddie and cart fees are included? |
+| MY | Could we start with a few visitor-bookable courses in Malaysia and include what each rate covers? |
+| ID | Could we start with courses in Jakarta and confirm which links open a specific course on the web or in your app? |
+| PH | Could you confirm which courses can currently be booked by non-members, and share the booking or enquiry URL for each course where available? |
+| IN | Could we start with courses that accept public visitor bookings, with rates available to golfers outside cardholder programmes? |
+| AU | Could we start with a small Australian sample and confirm which GolfNow partnership option covers rate display and booking referrals? |
+| MX | Could you confirm availability for Playa del Carmen and Los Cabos, including the currency charged by each club? |
+| AR | Could we start with visitor-accessible courses near Buenos Aires and distinguish the club’s green fee from any booking service charge? |
+| CL | Could we start with a small Chilean sample and identify which courses offer single-round reservations or booking requests? |
+| ZA | Could we start with a sample of available visitor tee times and agree how long GolFissa can display each rate? |
+
+### Japonais · Rakuten GORA ou GDO
+
+**件名**　ゴルフ場の料金・予約リンクに関する連携のご相談
+
+> [サービス名] ご担当者様
+>
+> ゴルフ場検索サービス GolFissa（www.golfissa.com）の Sami と申します。日本のゴルフ場を対象に、少数のコースでデータ連携を試験的に実施できないか、ご相談させてください。掲載許可をいただいたビジター向け料金を、ゴルフ場が請求する通貨で出典とともに表示し、予約をご希望の方は貴社の予約ページへご案内します。
+>
+> コースの日本語名、識別 ID、公式サイト（情報がある場合）、料金、コースごとの予約リンクを API または CSV でご共有いただけるか、掲載条件とあわせてご教示いただけますでしょうか。
+>
+> Sami · GolFissa · contact@golfissa.com
+
+### Coréen · Kakao Golf Reservation ou XGOLF
+
+**제목**　골프장 그린피 및 예약 링크 데이터 제휴 제안
+
+> [플랫폼명] 제휴 담당자님, 안녕하세요. 골프장 검색 서비스 GolFissa(www.golfissa.com)의 Sami입니다.
+>
+> 국내 일부 골프장을 대상으로 데이터 제휴를 시범적으로 진행하고 싶습니다. GolFissa에 게시를 허용해 주신 비회원 그린피를 골프장이 청구하는 통화로 표시하고 출처를 명시하겠습니다. 예약을 원하는 골퍼는 귀사의 해당 골프장 예약 페이지로 연결하겠습니다.
+>
+> 골프장 한글명과 ID, 공식 웹사이트(확인 가능한 경우), 요금, 예약 링크를 API 또는 CSV로 제공할 수 있는지, 그리고 요금 게시 조건은 무엇인지 알려 주실 수 있을까요?
+>
+> Sami · GolFissa · contact@golfissa.com
+
+### Chinois simplifié · BaiGolf ou Golf007
+
+**主题**　高尔夫球场果岭费与预订链接合作
+
+> 您好，我是 GolFissa（www.golfissa.com）的 Sami。我们想就中国大陆的少量球场开展数据合作试点。GolFissa 将按球场实际收费币种展示获准公开的访客果岭费，注明数据来源，并把有预订需求的球友引导至贵平台完成预订。
+>
+> 请问能否通过 API 或 CSV 提供球场中文名称、球场标识、官方网站（如有）、费用及球场预订链接？也想请您说明果岭费是否包含球童和球车费用，以及报价的展示条件。若贵平台覆盖菲律宾，也欢迎一并告知可供合作的范围。
+>
+> Sami · GolFissa · contact@golfissa.com
+
+Pour Golf007, retirer la dernière phrase si la demande porte uniquement sur la Chine continentale.
+
+### Indonésien · GoGolf
+
+**Subjek** — Kerja sama data green fee dan tautan pemesanan golf
+
+> Halo tim GoGolf, saya Sami dari GolFissa (www.golfissa.com). Kami ingin mengusulkan kerja sama uji coba untuk beberapa lapangan di Jakarta. GolFissa akan menampilkan green fee untuk pengunjung yang telah disetujui, dalam mata uang yang ditagihkan oleh klub, mencantumkan GoGolf sebagai sumber, dan mengarahkan pemain untuk memesan melalui GoGolf.
+>
+> Apakah tim kemitraan dapat berbagi tautan pemesanan per lapangan, situs resmi klub jika tersedia, tarif, dan ketentuan penayangannya melalui API atau CSV?
+>
+> Sami · GolFissa · contact@golfissa.com
+
+### Malais · Deemples
+
+**Subjek** — Kerjasama data yuran golf dan pautan tempahan di Malaysia
+
+> Salam pasukan Deemples, saya Sami daripada GolFissa (www.golfissa.com). Kami ingin mencadangkan kerjasama rintis melibatkan beberapa padang golf di Malaysia. GolFissa akan memaparkan yuran bermain (green fee) pelawat yang diluluskan dalam mata wang yang dicaj oleh kelab, menyatakan Deemples sebagai sumber dan mengarahkan pemain ke laman tempahan Deemples.
+>
+> Bolehkah pasukan perkongsian berkongsi pautan tempahan setiap padang, laman rasmi kelab jika ada, kadar dan syarat paparan melalui API atau CSV?
+>
+> Sami · GolFissa · contact@golfissa.com
+
+### Espagnol · Mexique, Argentine et Chili
+
+**Asunto** — Colaboración de datos y reservas de golf en [país]
+
+> Hola, equipo de [plataforma]:
+>
+> Soy Sami, de GolFissa (www.golfissa.com). Ayudamos a golfistas a encontrar campos donde jugar. ¿Les interesaría un piloto con algunos campos de [zona]? En GolFissa publicaríamos los green fees para visitantes que nos autoricen a mostrar, en la moneda que cobra el club, citando a [plataforma] como fuente. Enviaríamos a los jugadores a su página para reservar o solicitar un horario de salida.
+>
+> ¿Podrían compartir por API o CSV los enlaces de reserva, los sitios oficiales de los clubes cuando estén disponibles y las tarifas con sus condiciones de publicación? Si cotizan cada reserva, podemos empezar con los enlaces de consulta e incorporar tarifas cuando estén disponibles.
+>
+> Un saludo,  
+> Sami · GolFissa · contact@golfissa.com
+
+Pour le Mexique, proposer Playa del Carmen et Los Cabos. Pour l’Argentine, proposer Buenos Aires et demander le green fee du club séparément des frais de gestion. Pour le Chili, proposer Santiago ou La Serena selon la cible et demander les options de réservation pour une seule partie. Pour les Philippines, l’Inde, l’Australie et l’Afrique du Sud, utiliser le modèle anglais.
+
+## Informations à remettre à Claude après accord
+
+- **Parcours** — Identifiant partenaire, nom local et nom latin si disponible, localisation, site officiel et lien de réservation ou de demande. Le site du club et le lien du partenaire occupent des champs distincts. Un nom seul peut désigner plusieurs parcours.
+- **Tarif** — Montant dans la devise du club, unité, conditions visiteurs, date applicable, inclusions, frais obligatoires et horodatage. Si l’offre ne fournit qu’un devis, afficher le lien convenu. Si elle affiche une autre devise, demander le tarif dans la devise du club.
+- **Accord** — Périmètre et droit de publication web/app, attribution, fréquence de mise à jour, durée d’affichage, retrait des offres expirées et conditions des liens. Le partenaire reçoit les visiteurs sur son propre parcours de réservation.

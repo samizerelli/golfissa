@@ -377,7 +377,7 @@ export interface AvailabilityQuery {
   from: string;
   to: string;
   players: number;
-  /** 9 ou 18 trous (facultatif) : seul le tarif correspondant sert de prix affiché */
+  /** 9 ou 18 trous (facultatif) : un départ ne compte que si un tarif correspond, et seul ce tarif sert de prix affiché */
   holes?: 9 | 18 | null;
 }
 
@@ -435,14 +435,21 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
     if (before.length >= teesNeeded) return before[0].time;
     return sorted.find((x) => x.min >= b)?.time ?? sorted.find((x) => x.min < a)?.time;
   };
-  const gmHolesOf = (x: GmType): 9 | 18 | null => {
+  // Nombre de trous écrit dans le nom du tarif ou ses étiquettes : « GF 18 Holes », « 18H », « GF 09 Internet », « 9 hoyos »…
+  const gmHolesNamed = (x: GmType): 9 | 18 | null => {
     const n = (x.name ?? '').toLowerCase();
     if (/(^|[^\d])18(?![\d:])/.test(n)) return 18;
-    if (/(^|[^\d])0?9(?![\d:])/.test(n) || /twilight|crepuscul/.test(n)) return 9;
+    if (/(^|[^\d])0?9(?![\d:])/.test(n)) return 9;
     if (x.tags?.includes('9holes')) return 9;
     if (x.tags?.includes('18holes')) return 18;
     return null;
   };
+  // Pour le prix, un tarif « twilight » sans nombre de trous compte comme un 9 trous (jamais le prix « dès » d'un 18 trous)
+  const gmHolesOf = (x: GmType): 9 | 18 | null => gmHolesNamed(x) ?? (/twilight|crepuscul/.test((x.name ?? '').toLowerCase()) ? 9 : null);
+  // Un départ ne compte que si un tarif correspond au parcours demandé : un golf qui ne vend que du 9 trous à cette heure
+  // (ex. El Higueral) n'est pas disponible pour une partie de 18 trous, et inversement. Tarif sans nombre de trous = accepté.
+  const gmHolesOk = (x: GmType) => !q.holes || (gmHolesNamed(x) ?? q.holes) === q.holes;
+  const fitsGmRate = (x: GmType) => fitsGmGroup(x) && gmHolesOk(x);
   const gmPriceFor = (types: GmType[]) => {
     const same = types.filter((x) => gmHolesOf(x) === wantedHoles || gmHolesOf(x) === null);
     return (same.length ? same : types).map((x) => x.price!);
@@ -474,12 +481,12 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
               if (Number.isFinite(ts) && ts < nowMs) return null;
               const time = localTime(s.date, tz);
               const min = /^\d\d:\d\d$/.test(time) ? minutes(time) : -1;
-              if (min < 0 || s.slots < perTee || !(s.types ?? []).some(fitsGmGroup)) return null;
+              if (min < 0 || s.slots < perTee || !(s.types ?? []).some(fitsGmRate)) return null;
               return { s, time, min };
             })
             .filter((x): x is { s: GmSlot; time: string; min: number } => x != null);
           const fits = dayValid.filter((x) => x.min >= a && x.min < b);
-          const prices = gmPriceFor(fits.flatMap((x) => (x.s.types ?? []).filter((t) => fitsGmGroup(t) && typeof t.price === 'number')));
+          const prices = gmPriceFor(fits.flatMap((x) => (x.s.types ?? []).filter((t) => fitsGmRate(t) && typeof t.price === 'number')));
           const nextSlot = fits.length < teesNeeded ? pickNextSlot(dayValid) : undefined;
           out[id] =
             fits.length >= teesNeeded

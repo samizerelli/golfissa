@@ -27,6 +27,8 @@ import { availability } from '../services/availability.ts';
 import { recordOneTapRating, renderRatingConfirmationHtml } from '../services/postRoundRating.ts';
 import { hasLink, isObjectionable } from '../lib/moderation.ts';
 import { analyticsBatchSchema, extractRequestGeo, ingestAnalyticsBatch, isBotAnalyticsRequest } from '../lib/analytics.ts';
+import { runInBackground } from '../lib/background.ts';
+import { notifyNewAppInstall } from '../services/installAlert.ts';
 
 export const publicRouter = Router();
 
@@ -403,6 +405,17 @@ publicRouter.post('/t', rateLimit(120, 60_000), async (req, res) => {
   const b = parse(analyticsBatchSchema, req.body, res);
   if (!b) return;
   const geo = extractRequestGeo(req);
-  await ingestAnalyticsBatch(b, geo);
+  const { isNew } = await ingestAnalyticsBatch(b, geo);
+  if (isNew && (b.platform === 'ios' || b.platform === 'android')) {
+    const platform = b.platform;
+    runInBackground(() =>
+      notifyNewAppInstall({
+        installId: b.installId,
+        platform,
+        geo,
+        appVersion: b.appVersion ?? null,
+      }),
+    );
+  }
   res.status(204).end();
 });

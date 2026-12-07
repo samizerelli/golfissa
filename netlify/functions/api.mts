@@ -75,6 +75,10 @@ export default async (req: Request, context: { ip?: string; waitUntil?: (p: Prom
     body: ['GET', 'HEAD'].includes(req.method) ? undefined : await req.arrayBuffer(),
     redirect: 'manual',
   });
+  if (context.waitUntil) {
+    const { drainBackgroundTasks } = await import('../../server/lib/background.ts');
+    context.waitUntil(drainBackgroundTasks());
+  }
   return new Response(res.body, { status: res.status, headers: res.headers });
 };
 

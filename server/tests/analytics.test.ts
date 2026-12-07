@@ -7,6 +7,7 @@ process.env.ADMIN_PASSWORD ??= 'AdminPass2026!';
 process.env.ADMIN_SESSION_SECRET ??= 'admin-session-secret-0123456789';
 
 const { createApp } = await import('../app.ts');
+const { drainBackgroundTasks } = await import('../lib/background.ts');
 
 let base = '';
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
@@ -15,7 +16,10 @@ before(async () => {
   await new Promise((r) => server.once('listening', r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
 });
-after(() => server.close());
+after(async () => {
+  await drainBackgroundTasks();
+  server.close();
+});
 
 const json = { 'Content-Type': 'application/json', 'X-GF-CSRF': '1' };
 const nfGeo = (obj: Record<string, unknown>) => Buffer.from(JSON.stringify(obj)).toString('base64');
@@ -294,4 +298,129 @@ test('analytique : robots / HeadlessChrome ignorés à l’entrée et purge rét
   assert.equal(botLeft?.n, 0);
   assert.equal(botEvLeft?.n, 0);
   assert.equal(humanLeft?.n, 1);
+});
+
+test('alerte nouvelle installation : 1 seule alerte par install_id (iOS/Android), aucune pour web/robot/exclu, admin uniquement', async () => {
+  const { db } = await import('../db/index.ts');
+  const { adminPushText, listAdminUserIds, PUSH_TYPES } = await import('../services/push.ts');
+  const { formatInstallLocation, formatMadridTime, notifyNewAppInstall } = await import('../services/installAlert.ts');
+
+  await drainBackgroundTasks();
+  await db.run('DELETE FROM dev_outbox');
+
+  // 1. Première ouverture iOS (Marbella, ES) → 1 e-mail à contact@golfissa.com, aucune donnée personnelle
+  const marbellaGeo = nfGeo({ country: { code: 'ES', name: 'Spain' }, subdivision: { name: 'Andalusia' }, city: 'Marbella' });
+  const firstIos = await fetch(`${base}/t`, {
+    method: 'POST',
+    headers: { ...json, 'x-nf-geo': marbellaGeo },
+    body: JSON.stringify({
+      installId: 'alert_ios_0001',
+      sessionId: 'alert_ios_s1',
+      platform: 'ios',
+      appVersion: '1.0.5',
+      events: [{ type: 'session_start', path: '/' }],
+    }),
+  });
+  assert.equal(firstIos.status, 204);
+  await drainBackgroundTasks();
+
+  const outbox1 = await db.all<{ to_email: string; subject: string; text: string }>('SELECT to_email, subject, text FROM dev_outbox ORDER BY id');
+  assert.equal(outbox1.length, 1);
+  assert.equal(outbox1[0].to_email, 'contact@golfissa.com');
+  assert.match(outbox1[0].subject, /^📲 Nouvelle installation · iPhone · Marbella, Espagne · \d{2}:\d{2}$/);
+  assert.match(outbox1[0].text, /Version de l’app : 1\.0\.5/);
+  assert.doesNotMatch(outbox1[0].text, /alert_ios_0001/);
+
+  // 2. Seconde ouverture du même install_id → aucune alerte supplémentaire
+  const secondIos = await fetch(`${base}/t`, {
+    method: 'POST',
+    headers: { ...json, 'x-nf-geo': marbellaGeo },
+    body: JSON.stringify({
+      installId: 'alert_ios_0001',
+      sessionId: 'alert_ios_s2',
+      platform: 'ios',
+      appVersion: '1.0.5',
+      events: [{ type: 'session_start', path: '/' }],
+    }),
+  });
+  assert.equal(secondIos.status, 204);
+  await drainBackgroundTasks();
+  assert.equal((await db.get<{ n: number }>('SELECT COUNT(*)::int AS n FROM dev_outbox'))?.n, 1);
+
+  // 3. Deux requêtes simultanées pour une nouvelle installation Android → strictement 1 seule alerte (atomique)
+  const genevaGeo = nfGeo({ country: { code: 'CH', name: 'Switzerland' }, subdivision: { name: 'Geneva' }, city: 'Geneva' });
+  const androidPayload = JSON.stringify({
+    installId: 'alert_android_race_01',
+    sessionId: 'alert_android_s1',
+    platform: 'android',
+    appVersion: '1.0.0',
+    events: [{ type: 'session_start', path: '/' }],
+  });
+  const [a1, a2] = await Promise.all([
+    fetch(`${base}/t`, { method: 'POST', headers: { ...json, 'x-nf-geo': genevaGeo }, body: androidPayload }),
+    fetch(`${base}/t`, { method: 'POST', headers: { ...json, 'x-nf-geo': genevaGeo }, body: androidPayload }),
+  ]);
+  assert.equal(a1.status, 204);
+  assert.equal(a2.status, 204);
+  await drainBackgroundTasks();
+  const outbox2 = await db.all<{ subject: string; text: string }>('SELECT subject, text FROM dev_outbox ORDER BY id');
+  assert.equal(outbox2.length, 2);
+  assert.match(outbox2[1].subject, /^📲 Nouvelle installation · Android · Geneva, Suisse · \d{2}:\d{2}$/);
+  assert.match(outbox2[1].text, /Version de l’app : 1\.0\.0/);
+
+  // 4. Web, robot, et appareil pré-exclu → 0 alerte supplémentaire
+  await db.run("INSERT INTO analytics_excluded_devices (install_id, label) VALUES ('alert_excluded_ios_01', 'iPhone de test') ON CONFLICT DO NOTHING");
+  for (const [hdrs, body] of [
+    [json, { installId: 'alert_web_only_01', sessionId: 'alert_web_s1', platform: 'web', events: [{ type: 'session_start', path: '/' }] }],
+    [
+      { ...json, 'User-Agent': 'Mozilla/5.0 HeadlessChrome/125.0.0.0' },
+      { installId: 'alert_bot_ios_01', sessionId: 'alert_bot_s1', platform: 'ios', events: [{ type: 'session_start', path: '/' }] },
+    ],
+    [
+      { ...json, 'x-nf-geo': marbellaGeo },
+      { installId: 'alert_excluded_ios_01', sessionId: 'alert_ex_s1', platform: 'ios', appVersion: '1.0.5', events: [{ type: 'session_start', path: '/' }] },
+    ],
+  ] as const) {
+    const r = await fetch(`${base}/t`, { method: 'POST', headers: hdrs, body: JSON.stringify(body) });
+    assert.equal(r.status, 204);
+  }
+  await drainBackgroundTasks();
+  assert.equal((await db.get<{ n: number }>('SELECT COUNT(*)::int AS n FROM dev_outbox'))?.n, 2);
+
+  // 5. Type push réservé admin + ciblage exclusif role = 'admin' + formatage heure Europe/Madrid + résilience aux erreurs
+  assert.equal((PUSH_TYPES as readonly string[]).includes('admin_new_install'), false);
+  await db.run("INSERT INTO users (id, email, name, role) VALUES ('u-adm-1', 'adm@example.com', 'Admin', 'admin') ON CONFLICT DO NOTHING");
+  await db.run("INSERT INTO users (id, email, name, role) VALUES ('u-usr-1', 'usr@example.com', 'User', 'user') ON CONFLICT DO NOTHING");
+  const admins = await listAdminUserIds();
+  assert.ok(admins.includes('u-adm-1'));
+  assert.ok(!admins.includes('u-usr-1'));
+
+  assert.equal(formatMadridTime(new Date('2026-12-07T13:32:00Z')), '14:32');
+  assert.equal(formatMadridTime(new Date('2026-07-07T12:32:00Z')), '14:32');
+  assert.equal(formatMadridTime(new Date('2026-12-06T23:00:00Z')), '00:00');
+  assert.equal(formatInstallLocation({ country: 'ES', region: 'Andalusia', city: 'Marbella' }, 'fr'), 'Marbella, Espagne');
+  assert.equal(formatInstallLocation({ country: null, region: null, city: null }, 'fr'), 'Lieu inconnu');
+  assert.equal(
+    adminPushText('admin_new_install', 'fr', { device: 'iPhone', location_fr: 'Marbella, Espagne', time: '14:32' }),
+    '📲 Nouvelle installation · iPhone · Marbella, Espagne · 14:32',
+  );
+
+  let pushCalled = 0;
+  let mailCalled = 0;
+  const res = await notifyNewAppInstall(
+    { installId: 'alert_resilient_01', platform: 'ios', geo: { country: 'ES', region: null, city: 'Marbella' }, appVersion: '1.0.5' },
+    {
+      now: () => new Date('2026-12-07T13:32:00Z'),
+      push: async () => {
+        pushCalled++;
+        throw new Error('APNs down');
+      },
+      mail: async () => {
+        mailCalled++;
+      },
+    },
+  );
+  assert.equal(res.notified, true);
+  assert.equal(pushCalled, 1);
+  assert.equal(mailCalled, 1);
 });

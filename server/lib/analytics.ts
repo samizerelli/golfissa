@@ -140,11 +140,11 @@ export type AnalyticsBatch = z.infer<typeof analyticsBatchSchema>;
  * Mesure d'audience anonyme : jamais de lien avec le compte (user_id toujours NULL), jamais d'adresse IP,
  * jamais de coordonnées de recherche ; seule la zone déduite de la connexion (pays, région, ville) est gardée.
  */
-export async function ingestAnalyticsBatch(batch: AnalyticsBatch, geo: RequestGeo) {
+export async function ingestAnalyticsBatch(batch: AnalyticsBatch, geo: RequestGeo): Promise<{ isNew: boolean }> {
   const userId = null;
   const isNewSession = batch.events.some((e) => e.type === 'session_start');
 
-  await db.run(
+  const row = await db.get<{ is_new: boolean }>(
     `INSERT INTO analytics_installs (install_id, platform, user_id, lang, country, region, city, app_version, first_seen_at, last_seen_at, session_count)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, now(), now(), 1)
      ON CONFLICT (install_id) DO UPDATE SET
@@ -155,7 +155,8 @@ export async function ingestAnalyticsBatch(batch: AnalyticsBatch, geo: RequestGe
        region = COALESCE(EXCLUDED.region, analytics_installs.region),
        city = COALESCE(EXCLUDED.city, analytics_installs.city),
        app_version = COALESCE(EXCLUDED.app_version, analytics_installs.app_version),
-       session_count = analytics_installs.session_count + ?`,
+       session_count = analytics_installs.session_count + ?
+     RETURNING (xmax = 0) AS is_new`,
     batch.installId,
     batch.platform,
     userId,
@@ -192,4 +193,6 @@ export async function ingestAnalyticsBatch(batch: AnalyticsBatch, geo: RequestGe
       ev.meta ? JSON.stringify(ev.meta) : null,
     );
   }
+
+  return { isNew: Boolean(row?.is_new) };
 }

@@ -15,6 +15,9 @@ import { db } from '../db/index.ts';
 
 export const PUSH_TYPES = ['outing_invite', 'outing_response', 'outing_cancelled', 'outing_reminder', 'friend_request', 'friend_accepted', 'friend_joined'] as const;
 type PushType = (typeof PUSH_TYPES)[number];
+/** Types réservés aux comptes administrateurs (jamais envoyables via `pushToUser`). */
+export const ADMIN_PUSH_TYPES = ['admin_new_install'] as const;
+export type AdminPushType = (typeof ADMIN_PUSH_TYPES)[number];
 type Lang = 'fr' | 'en' | 'es';
 
 export const ANDROID_PUSH_CHANNEL_ID = 'golfissa_default';
@@ -63,6 +66,29 @@ const TEXTS: Record<Lang, Record<PushType, string> & { yes: string; maybe: strin
     no: 'No viene',
   },
 };
+
+const ADMIN_TEXTS: Record<Lang, Record<AdminPushType, string>> = {
+  fr: {
+    admin_new_install: '📲 Nouvelle installation · {device} · {location} · {time}',
+  },
+  en: {
+    admin_new_install: '📲 New install · {device} · {location} · {time}',
+  },
+  es: {
+    admin_new_install: '📲 Nueva instalación · {device} · {location} · {time}',
+  },
+};
+
+export function adminPushText(type: AdminPushType, lang: string, p: Record<string, unknown>) {
+  const l: Lang = lang === 'en' || lang === 'es' ? lang : 'fr';
+  const locByLang = p[`location_${l}`];
+  const vars: Record<string, string> = {
+    device: String(p.device ?? 'App'),
+    location: String(locByLang ?? p.location ?? ''),
+    time: String(p.time ?? ''),
+  };
+  return ADMIN_TEXTS[l][type].replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '');
+}
 
 const LOCALES: Record<Lang, string> = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES' };
 
@@ -324,6 +350,47 @@ export async function pushToUser(userId: string, type: string, payload: Record<s
   } catch (e) {
     console.warn('[push]', (e as Error).message);
   }
+}
+
+/** Liste les identifiants des comptes ayant le rôle administrateur. */
+export async function listAdminUserIds(): Promise<string[]> {
+  const rows = await db.all<{ id: string }>("SELECT id FROM users WHERE role = 'admin'");
+  return rows.map((r) => r.id);
+}
+
+/**
+ * Envoie une notification push réservée exclusivement aux appareils des comptes administrateurs (`role = 'admin'`).
+ * Ne cible jamais les utilisateurs ordinaires et ne lève jamais d'erreur.
+ */
+export async function pushToAdmins(
+  type: AdminPushType,
+  payload: Record<string, unknown>,
+): Promise<PushReport & { admins: number }> {
+  const total: PushReport & { admins: number } = { admins: 0, devices: 0, sent: 0, errors: [] };
+  if (!(ADMIN_PUSH_TYPES as readonly string[]).includes(type)) return total;
+  try {
+    const adminIds = await listAdminUserIds();
+    total.admins = adminIds.length;
+    if (!adminIds.length || !pushEnabled()) return total;
+    const reports = await Promise.all(
+      adminIds.map((userId) =>
+        sendToUser(userId, (lang) => ({
+          title: 'GolFissa',
+          body: adminPushText(type, lang, payload),
+        })),
+      ),
+    );
+    for (const r of reports) {
+      total.devices += r.devices;
+      total.sent += r.sent;
+      total.errors.push(...r.errors);
+    }
+    for (const e of total.errors) console.warn('[push:admin]', e);
+  } catch (e) {
+    console.warn('[push:admin]', (e as Error).message);
+    total.errors.push((e as Error).message);
+  }
+  return total;
 }
 
 /** Administration : notification de test, avec le compte rendu APNs / FCM (vérifie les clés et les appareils). */

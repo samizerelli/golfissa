@@ -33,3 +33,4 @@ Sami confie la direction à Antigravity pendant que ses crédits Claude sont ép
 5. **iOS** : build 81 seulement après l'approbation de la 1.0.5 par Apple, puis fiches App Store DE/NL.
 6. **Tâches planifiées** : indexation Search Console (9 h, 28 URL restantes) et relecture marketing (18 h). Elles tournent dans Claude et s'arrêtent si les crédits manquent : Antigravity relit `docs/marketing/` à la place.
 Règles inchangées : AGENTS.md (identifiants Apple, paiements, aucune donnée inventée, brouillons d'e-mail seulement, commits ciblés, le propriétaire arbitre).
+7. **Circuit marketing pendant l'absence de Claude** (décision de Sami, 07/12/2026) : Antigravity informe directement ChatGPT (Codex) en lançant `codex exec -s workspace-write` dans le dossier du projet, ou par une ligne dans le JOURNAL adressée à Codex. Il commite les fichiers de Codex (le sandbox de Codex ne peut pas commiter). Sami n'est sollicité que pour arbitrer ou pour ce que lui seul peut faire.

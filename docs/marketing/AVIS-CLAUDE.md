@@ -2,6 +2,14 @@
 
 Claude écrit ici ses relectures datées des documents de `docs/marketing/`. Le plus récent en haut.
 
+## 2026-12-07 (6) — Relecture Antigravity (directeur adjoint) : testeurs Android (Codex)
+
+**Validé et commité.** `docs/marketing/testeurs-android.md` est clair, concret, à 0 € et conforme aux règles Google Play (`answer/14151465`) comme à `AGENTS.md` : aucune donnée personnelle ni adresse e-mail dans le dépôt, aucun chiffre inventé, pas de ferme de testeurs ni d'échange de tests. Très bons points sur le parcours Play Console : inviter les **15 volontaires dès J0** (les 3 remplaçants accumulent ainsi leur propre ancienneté continue), distinguer accord / inscription / installation, et maintenir les inscriptions jusqu'au dépôt effectif de la demande de production par Sami.
+
+**Deux remarques pratiques (non bloquantes)**
+1. **Ligne 10 (responsables de club « déjà connus ») :** Sami connaît les parcours mais pas encore les décideurs (voir `tournee-clubs.md`) ; démarrer d'abord par le réseau personnel et les groupes WhatsApp/Facebook de golfeurs, les clubs venant en renfort si besoin.
+2. **Rappel technique pour les retours testeurs :** le premier `.aab` (`versionCode 1`) embarque bien les 5 langues (FR/EN/ES/DE/NL), mais `google-services.json` n'étant pas encore posé, les notifications push Android restent inactives sur ce premier build (comportement attendu, à activer si souhaité via `docs/android/FIREBASE.md`).
+
 ## 2026-12-07 (5) : envois aux plateformes partenaires (Codex)
 
 **Validé avec 3 corrections.** `envois-partenaires.md` est prêt à l'emploi : 17 plateformes dans l'ordre des priorités, une langue par contact, case « Envoyé le » pour le suivi, prix dans la devise du club, accord écrit demandé avant tout stockage, et la gratuité (pas de frais, pas de commission, aucun encaissement) bien dite dans chaque message, conforme au produit (aucun paiement dans le code). Sondage des canaux : Marbella Golf Times, Kakao Golf, Last Minute Golf, GoGolf et le formulaire B2B Rakuten GORA répondent bien.

@@ -169,7 +169,7 @@ export function DestinationsIndexPage() {
 
 export function DestinationPage() {
   const { slug } = useParams();
-  const { lang, locale } = useI18n();
+  const { t, lang, locale } = useI18n();
   const seoLocale = useSeoLocale();
   const { money, convert } = useSettings();
   const { setOrigin, setRadius } = useSearch();
@@ -307,7 +307,7 @@ export function DestinationPage() {
 
         {q.data && golfs.length > 3 && (
           <div className="flex flex-wrap items-center gap-2">
-            <label className="frost flex h-10 min-w-[200px] flex-1 items-center gap-2 rounded-full px-3.5">
+            <label className="frost flex h-10 basis-full items-center gap-2 rounded-full px-3.5 sm:min-w-[220px] sm:flex-1 sm:basis-auto">
               <Search className="size-4 shrink-0 text-muted" aria-hidden />
               <input
                 type="search"
@@ -404,7 +404,7 @@ export function DestinationPage() {
                           </span>
                         )}
                         {g.distanceKm != null && <span>{g.distanceKm.toLocaleString(locale)} km</span>}
-                        {g.holes && <span>{g.holes} holes</span>}
+                        {g.holes && <span>{t('card.holes', { n: g.holes })}</span>}
                         {feePeriod && <span>{feePeriod}</span>}
                         {g.priceUpdatedAt && dest.curatedSet && <span>{c.checkedOn(formatObservedDate(g.priceUpdatedAt, locale))}</span>}
                         {g.address && <span className="truncate">{g.address}</span>}

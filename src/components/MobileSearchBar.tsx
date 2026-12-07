@@ -118,21 +118,24 @@ export function MobileSearchBar({ scrollTop = 0 }: { scrollTop?: number }) {
         <label className="sr-only" htmlFor="mobile-radius">
           {t('s1.radius')}
         </label>
-        <select
-          id="mobile-radius"
-          value={radius}
-          onChange={(e) => {
-            haptic();
-            setRadius(Number(e.target.value) as RadiusKm);
-          }}
-          className="h-10 shrink-0 rounded-full border border-line bg-white/80 px-2.5 text-xs font-semibold text-ink dark:bg-white/10"
-        >
-          {RADII_KM.map((r) => (
-            <option key={r} value={r}>
-              {r} km
-            </option>
-          ))}
-        </select>
+        <div className="relative shrink-0">
+          <select
+            id="mobile-radius"
+            value={radius}
+            onChange={(e) => {
+              haptic();
+              setRadius(Number(e.target.value) as RadiusKm);
+            }}
+            className="h-10 appearance-none rounded-full border border-line bg-white/80 pr-7 pl-3 text-xs leading-none font-semibold text-ink dark:bg-white/10"
+          >
+            {RADII_KM.map((r) => (
+              <option key={r} value={r}>
+                {r} km
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="pointer-events-none absolute top-1/2 right-2 size-3.5 -translate-y-1/2 text-muted" aria-hidden />
+        </div>
       </div>
 
       {/* Ligne 2 : Date + Joueurs côte à côte */}

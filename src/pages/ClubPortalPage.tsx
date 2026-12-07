@@ -8,6 +8,7 @@ import { GlassCard } from '../components/glass';
 import { Badge, Button, buttonClass, Notice } from '../components/ui';
 import { useI18n } from '../i18n';
 import { api, ApiError } from '../lib/api';
+import { useSeo } from '../lib/seo';
 
 const EMPTY_ROW = (currency: Currency = 'EUR'): PriceRow => ({
   category: 'green_fee_18',
@@ -28,6 +29,7 @@ export function ClubPortalPage() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token')?.trim() ?? '';
   const { t, lang } = useI18n();
+  useSeo({ title: `${t('clubPortal.badge')} | GolFissa` });
 
   // Étape 1 : demande de lien magique vérifié sur le domaine du club
   const infoQ = useQuery({
@@ -159,7 +161,7 @@ export function ClubPortalPage() {
             <button
               type="button"
               onClick={goBack}
-              className="glass glass-interactive inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold"
+              className="glass glass-interactive inline-flex h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap sm:px-4"
             >
               <ArrowLeft className="size-4" aria-hidden /> {t('clubPortal.backToGolf')}
             </button>

@@ -82,5 +82,16 @@ export default async (req: Request, context: { ip?: string; waitUntil?: (p: Prom
   return new Response(res.body, { status: res.status, headers: res.headers });
 };
 
-// Universal Links (app iOS) & sitemaps SEO multilingues servis par l'API
-export const config = { path: ['/api/*', '/.well-known/apple-app-site-association', '/sitemap.xml', '/sitemaps/*'] };
+// Universal Links (app iOS), découverte OAuth 2.1 MCP & sitemaps SEO multilingues servis par l'API
+export const config = {
+  path: [
+    '/api/*',
+    '/.well-known/apple-app-site-association',
+    '/.well-known/oauth-protected-resource',
+    '/.well-known/oauth-protected-resource/*',
+    '/.well-known/oauth-authorization-server',
+    '/.well-known/openid-configuration',
+    '/sitemap.xml',
+    '/sitemaps/*',
+  ],
+};

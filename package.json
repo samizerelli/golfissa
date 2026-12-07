@@ -45,6 +45,7 @@
     "@capacitor/splash-screen": "8.0.2",
     "@capacitor/status-bar": "8.0.4",
     "@electric-sql/pglite": "^0.5.8",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@netlify/database": "^2.0.1",
     "@tanstack/react-query": "^5.104.4",
     "@types/qrcode": "^1.5.6",

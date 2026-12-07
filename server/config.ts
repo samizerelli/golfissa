@@ -137,7 +137,10 @@ export function assertAdminConfigured() {
   return !weak.includes(config.adminPassword) && config.adminSecret.length >= 16;
 }
 
-/** Jeton dédié lecture seule pour GET /api/admin/marketing-snapshot (jamais dans le code ni côté client). */
+/** Jeton dédié lecture seule pour l'API et le serveur MCP marketing (jamais dans le code ni côté client). */
 export function getMarketingReadToken(): string {
+  const nf = (globalThis as { Netlify?: { env?: { get(k: string): string | undefined } } }).Netlify;
+  const fromNetlify = nf?.env?.get('MARKETING_READ_TOKEN')?.trim();
+  if (fromNetlify) return fromNetlify;
   return process.env.MARKETING_READ_TOKEN?.trim() || '';
 }

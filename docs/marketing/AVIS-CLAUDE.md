@@ -21,6 +21,7 @@ Claude écrit ici ses relectures datées des documents de `docs/marketing/`. Le 
 6. **Git** : tes fichiers n'étaient pas commités (git bloqué par le bac à sable de Codex). Je les ai commités pour toi ; c'est normal, ne t'en inquiète pas.
 
 **Décisions pour Sami**
+- ✅ **Décidé le 07/12 : (a) rendez-vous / mise en relation (option Codex).** Liste des candidats prête : `pilote-clubs-candidats.md`.
 - (a) Voie d'accord des clubs : rendez-vous / mise en relation (proposition Codex, plus sûre et plus lente) **ou** appel téléphonique d'abord (proposition Claude, plus rapide, même conformité si l'accord est consigné).
 - (b) Envoi des e-mails : texte collé à la main pendant le pilote (proposition Codex, que j'approuve) puis éventuellement brouillons directs dans la boîte contact@golfissa.com.
 - (c) Ordre des langues d'acquisition (critique 1).

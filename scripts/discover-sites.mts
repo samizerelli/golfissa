@@ -111,6 +111,7 @@ const TLDS: Record<string, string[]> = {
   FR: ['fr', 'com'], DE: ['de', 'com'], ES: ['es', 'com'], IT: ['it', 'com'], PT: ['pt', 'com'], NL: ['nl', 'com'], BE: ['be', 'com'], CH: ['ch', 'com'],
   AT: ['at', 'com'], SE: ['se', 'com'], NO: ['no', 'com'], DK: ['dk', 'com'], FI: ['fi', 'com'], CZ: ['cz', 'com'], PL: ['pl', 'com'], JP: ['jp', 'co.jp', 'com'],
   KR: ['co.kr', 'com'], ZA: ['co.za', 'com'], AR: ['com.ar', 'com'], MX: ['com.mx', 'com'], BR: ['com.br', 'com'],
+  CL: ['cl', 'com'], CN: ['cn', 'com.cn', 'com'], ID: ['co.id', 'id', 'com'], PH: ['com.ph', 'ph', 'com'], IN: ['in', 'co.in', 'com'], MY: ['com.my', 'my', 'com'],
 };
 
 function candidates(w: W): string[] {

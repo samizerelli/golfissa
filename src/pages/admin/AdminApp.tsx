@@ -377,7 +377,9 @@ function AdminEdit({ create = false }: { create?: boolean }) {
         <Card title="Portail Club (lien privé gratuit)">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-muted">
-              Lien privé à coller directement dans un e-mail au club (valable 30 jours, usage unique à l’enregistrement, 0 % de commission).
+              Accès direct sans vérification d’e-mail (valable 30 jours, usage unique à l’enregistrement, 0 % de commission) :{' '}
+              <strong className="text-ink">à remettre en main propre uniquement</strong> au contact rencontré. Par e-mail, utiliser le lien normal{' '}
+              <code className="font-mono">/gerer/{id}</code>.
             </p>
             <Button
               type="button"

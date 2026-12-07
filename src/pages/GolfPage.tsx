@@ -623,6 +623,7 @@ export function GolfPage() {
                 size="sm"
                 variant="secondary"
                 disabled={adminLinkBusy}
+                title="Accès direct 30 j sans e-mail : à remettre en main propre uniquement (par e-mail, utiliser /gerer/…)"
                 onClick={() => void generateAdminClubLink(g.id)}
               >
                 <Link2 className="size-4" aria-hidden />
@@ -633,27 +634,33 @@ export function GolfPage() {
               </Link>
             </div>
             {adminClubLink && (
-              <div className="flex items-center gap-2 rounded-2xl border border-fairway-500/30 bg-fairway-50/70 p-2.5 dark:bg-fairway-900/30">
-                <input
-                  type="text"
-                  readOnly
-                  value={adminClubLink.url}
-                  onFocus={(e) => e.currentTarget.select()}
-                  aria-label="Lien privé Portail Club"
-                  className="h-9 min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-white px-2.5 font-mono text-xs text-ink dark:bg-white/10"
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(adminClubLink.url).then(
-                      () => setAdminClubLink((cur) => (cur ? { ...cur, copied: true } : cur)),
-                      () => {},
-                    );
-                  }}
-                >
-                  {adminClubLink.copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
-                </Button>
+              <div className="space-y-1.5 rounded-2xl border border-fairway-500/30 bg-fairway-50/70 p-2.5 dark:bg-fairway-900/30">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    readOnly
+                    value={adminClubLink.url}
+                    onFocus={(e) => e.currentTarget.select()}
+                    aria-label="Lien privé Portail Club"
+                    className="h-9 min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-white px-2.5 font-mono text-xs text-ink dark:bg-white/10"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(adminClubLink.url).then(
+                        () => setAdminClubLink((cur) => (cur ? { ...cur, copied: true } : cur)),
+                        () => {},
+                      );
+                    }}
+                  >
+                    {adminClubLink.copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+                  </Button>
+                </div>
+                <p className="text-[11px] text-muted">
+                  ⚠️ Accès direct sans e-mail (30 j, usage unique) : à remettre en main propre uniquement ; par e-mail, utiliser{' '}
+                  <code className="font-mono">/gerer/{g.id}</code>.
+                </p>
               </div>
             )}
           </div>

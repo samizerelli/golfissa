@@ -84,7 +84,9 @@ export function AdminClubPortal() {
             <Building2 className="size-7 text-fairway-700 dark:text-fairway-300" aria-hidden /> Portail Clubs
           </h1>
           <p className="text-sm text-muted">
-            Générez en 1 clic un lien privé gratuit (30 jours) pour n’importe quel golf du monde et suivez les tarifs confirmés par les clubs.
+            Générez en 1 clic un lien privé gratuit (30 jours, accès direct sans vérification d’e-mail) :{' '}
+            <strong className="text-ink">à remettre en main propre uniquement</strong> au contact rencontré. Par e-mail, utiliser le lien normal{' '}
+            <code className="font-mono">/gerer/…</code>.
           </p>
         </div>
       </div>
@@ -148,6 +150,10 @@ export function AdminClubPortal() {
               Tester <ExternalLink className="size-3.5" aria-hidden />
             </a>
           </div>
+          <p className="text-xs text-muted">
+            ⚠️ Accès direct sans vérification d’e-mail : à remettre en main propre uniquement ; par e-mail, préférer{' '}
+            <code className="font-mono">/gerer/{generated.golfId}</code>.
+          </p>
         </section>
       )}
 

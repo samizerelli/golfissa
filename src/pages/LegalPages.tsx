@@ -2,9 +2,21 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { BackLink } from '../components/BackLink';
 import { useI18n } from '../i18n';
+import { useSeo } from '../lib/seo';
 
-function Page({ title, children }: { title: string; children: ReactNode }) {
+function Page({
+  title,
+  description,
+  canonicalPath,
+  children,
+}: {
+  title: string;
+  description: string;
+  canonicalPath: string;
+  children: ReactNode;
+}) {
   const { t, lang } = useI18n();
+  useSeo({ title: `${title} | GolFissa`, description, canonicalPath });
   return (
     <div className="min-h-0 flex-1 overflow-y-auto pt-[var(--gf-safe-top)]">
       <div className="mx-auto w-[calc(100%-1.5rem)] max-w-2xl pt-2">
@@ -29,7 +41,11 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
 
 export function LegalPage() {
   return (
-    <Page title="Mentions légales">
+    <Page
+      title="Mentions légales"
+      description="Éditeur, hébergement et sources de données ouvertes de GolFissa."
+      canonicalPath="/mentions-legales"
+    >
       <h2>Éditeur du site</h2>
       <p>
         Sami Zerelli
@@ -83,7 +99,11 @@ export function LegalPage() {
 
 export function TermsPage() {
   return (
-    <Page title="Conditions d’utilisation">
+    <Page
+      title="Conditions d’utilisation"
+      description="Conditions générales d’utilisation du site et des applications GolFissa."
+      canonicalPath="/conditions"
+    >
       <p className="text-sm text-muted">En vigueur au 21 octobre 2026. Elles s’appliquent au site www.golfissa.com et aux apps GolFissa (iPhone et Android).</p>
       <h2>Le service</h2>
       <p>
@@ -128,7 +148,11 @@ export function TermsPage() {
 
 export function PrivacyPage() {
   return (
-    <Page title="Politique de confidentialité">
+    <Page
+      title="Politique de confidentialité"
+      description="Comment GolFissa protège vos données personnelles, votre géolocalisation et vos préférences."
+      canonicalPath="/confidentialite"
+    >
       <p className="text-sm text-muted">Mise à jour le 6 décembre 2026. S’applique au site www.golfissa.com et aux apps GolFissa (iPhone et Android).</p>
       <h2>En résumé</h2>
       <ul>

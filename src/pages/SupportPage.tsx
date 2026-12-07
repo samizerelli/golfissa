@@ -6,6 +6,22 @@ import { Button, Notice } from '../components/ui';
 import { useI18n } from '../i18n';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { useSeo } from '../lib/seo';
+
+const HELP_SEO = {
+  fr: {
+    title: 'Aide et contact | GolFissa',
+    description: 'Questions fréquentes, suppression de compte et formulaire de contact de GolFissa.',
+  },
+  en: {
+    title: 'Help & Contact | GolFissa',
+    description: 'Frequently asked questions, account deletion steps and contact form for GolFissa.',
+  },
+  es: {
+    title: 'Ayuda y contacto | GolFissa',
+    description: 'Preguntas frecuentes, eliminación de cuenta y formulario de contacto de GolFissa.',
+  },
+} as const;
 
 const TOPICS = ['question', 'bug', 'account', 'content', 'privacy', 'other'] as const;
 const FAQ = [1, 2, 3, 4, 5, 6] as const;
@@ -13,7 +29,9 @@ const input = 'mt-1.5 w-full rounded-[16px] border border-line bg-white/70 px-3 
 
 /** Aide et contact : questions fréquentes et formulaire (lu dans /admin › Messages). Adresse « Support » de l'App Store. */
 export function SupportPage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const seo = HELP_SEO[lang] ?? HELP_SEO.fr;
+  useSeo({ title: seo.title, description: seo.description, canonicalPath: '/aide' });
   const { user } = useAuth();
   const [email, setEmail] = useState(user?.email ?? '');
   const [topic, setTopic] = useState<(typeof TOPICS)[number]>('question');

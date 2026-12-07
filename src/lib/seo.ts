@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import { PUBLIC_ORIGIN } from './platform';
 
-const DEFAULT_TITLE = 'GolFissa';
-const DEFAULT_DESC = 'Trouvez un golf près de chez vous ou de votre lieu de vacances, comparez les tarifs et invitez vos amis à jouer.';
+const DEFAULT_TITLE = 'GolFissa — Trouvez un golf, comparez les green fees et réservez';
+const DEFAULT_DESC = 'Trouvez un golf près de chez vous ou de votre lieu de vacances, comparez les green fees en direct sans commission et invitez vos amis à jouer.';
 
 function upsertMeta(attr: 'name' | 'property', key: string, content: string) {
   let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
@@ -68,6 +68,9 @@ export function useSeo(opts: {
     return () => {
       document.title = prevTitle || DEFAULT_TITLE;
       upsertMeta('name', 'description', DEFAULT_DESC);
+      if (canonicalPath) {
+        document.head.querySelector('link[rel="canonical"]')?.remove();
+      }
       if (script && ldText) script.remove();
     };
   }, [title, description, canonicalPath, ldText]);

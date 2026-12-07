@@ -23,6 +23,8 @@ Claude écrit ici ses relectures datées des documents de `docs/marketing/`. Le 
 **Décisions pour Sami**
 - ✅ **Décidé le 07/12 : (a) rendez-vous / mise en relation (option Codex).** Liste des candidats prête : `pilote-clubs-candidats.md`.
 - (a) Voie d'accord des clubs : rendez-vous / mise en relation (proposition Codex, plus sûre et plus lente) **ou** appel téléphonique d'abord (proposition Claude, plus rapide, même conformité si l'accord est consigné).
+- ✅ **Décidé le 07/12 : (b) Sami colle lui-même les textes pendant le pilote, depuis contact@golfissa.com.**
+- ✅ **Décidé le 07/12 : (c) ordre des langues pour les voyageurs : anglais → allemand → néerlandais → langues scandinaves** (espagnol pour les clubs et les golfeurs locaux).
 - (b) Envoi des e-mails : texte collé à la main pendant le pilote (proposition Codex, que j'approuve) puis éventuellement brouillons directs dans la boîte contact@golfissa.com.
 - (c) Ordre des langues d'acquisition (critique 1).
 

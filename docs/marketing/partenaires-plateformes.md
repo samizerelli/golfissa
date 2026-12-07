@@ -46,6 +46,8 @@ Le journal du 7 décembre signale 28 sites officiels ajoutés sur les 12 marché
 >
 > With your permission, we’d display your visitor rates in the currency charged by the club, credit Marbella Golf Times and add a booking link to each participating course page. Golfers would follow those links to book on your site.
 >
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
+>
 > Could you share a small sample of rates and course-specific booking links via CSV or API? We’d also like to agree on how often the rates would be updated, how long they can be shown and the terms for storing and displaying the data.
 >
 > Best,
@@ -61,6 +63,8 @@ Le journal du 7 décembre signale 28 sites officiels ajoutés sur les 12 marché
 > Soy Sami, de GolFissa (www.golfissa.com), el buscador independiente de golf. En algunas fichas de la Costa del Sol nos faltan los green fees para visitantes. ¿Os interesaría probar una colaboración de datos con unos cuantos campos?
 >
 > Con vuestro permiso, mostraríamos las tarifas para visitantes en la moneda que cobra el club, citaríamos a Marbella Golf Times como fuente y añadiríamos un enlace de reserva en la ficha de cada campo del piloto. Los jugadores seguirían ese enlace para reservar en vuestra web.
+>
+> GolFissa no os pide ningún pago ni nada a cambio, no cobra comisiones ni recibe pagos de nadie. La app es gratuita para los golfistas y solo sirve para llevar más visitas a vuestra web.
 >
 > ¿Podríais compartir una pequeña muestra de tarifas y enlaces de reserva por campo, mediante CSV o API? También nos gustaría acordar la frecuencia de actualización, el plazo durante el que se pueden mostrar las tarifas y las condiciones para guardar y publicar los datos.
 >
@@ -135,6 +139,8 @@ Utiliser le modèle anglais avec la phrase du pays concerné, ou une version loc
 >
 > I’m Sami from GolFissa (www.golfissa.com). We help golfers find courses and decide where to play. Would you be open to a small data pilot in [market]? GolFissa would display approved visitor green fees in the currency charged by the club, credit [platform], and send golfers to your booking page to complete their reservation.
 >
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
+>
 > [Insert the market-specific sentence below.]
 >
 > Could your partnerships team share what’s possible via API or a small CSV, including official course websites where available, booking links and the terms for displaying rates? If rates are quoted on request, we can start with links to your enquiry page and add rates once you can provide them.
@@ -163,7 +169,9 @@ Utiliser le modèle anglais avec la phrase du pays concerné, ou une version loc
 
 > [サービス名] ご担当者様
 >
-> ゴルフ場検索サービス GolFissa（www.golfissa.com）の Sami と申します。日本のゴルフ場を対象に、少数のコースでデータ連携を試験的に実施できないか、ご相談させてください。掲載許可をいただいたビジター向け料金を、ゴルフ場が請求する通貨で出典とともに表示し、予約をご希望の方は貴社の予約ページへご案内します。
+> ゴルフ場検索サービス GolFissa（www.golfissa.com）の Sami と申します。日本のゴルフ場を対象に、少数のコースでデータ連携を試験的に実施できないか、ご相談させてください。掲載許可をいただいたビジター向け料金を、ゴルフ場が請求する通貨で表示し、貴社のサービス名を出典として明記し、予約をご希望の方は貴社の予約ページへご案内します。
+>
+> GolFissaは貴社に費用や見返りを求めず、手数料も取らず、どなたからも代金を受け取りません。ゴルファーはアプリを無料で利用でき、当サービスは貴社サイトへの送客のみを行います。
 >
 > コースの日本語名、識別 ID、公式サイト（情報がある場合）、料金、コースごとの予約リンクを API または CSV でご共有いただけるか、掲載条件とあわせてご教示いただけますでしょうか。
 >
@@ -175,7 +183,9 @@ Utiliser le modèle anglais avec la phrase du pays concerné, ou une version loc
 
 > [플랫폼명] 제휴 담당자님, 안녕하세요. 골프장 검색 서비스 GolFissa(www.golfissa.com)의 Sami입니다.
 >
-> 국내 일부 골프장을 대상으로 데이터 제휴를 시범적으로 진행하고 싶습니다. GolFissa에 게시를 허용해 주신 비회원 그린피를 골프장이 청구하는 통화로 표시하고 출처를 명시하겠습니다. 예약을 원하는 골퍼는 귀사의 해당 골프장 예약 페이지로 연결하겠습니다.
+> 국내 일부 골프장을 대상으로 데이터 제휴를 시범적으로 진행하고 싶습니다. GolFissa에 게시를 허용해 주신 비회원 그린피를 골프장이 청구하는 통화로 표시하고 귀사 서비스명을 출처로 명시하겠습니다. 예약을 원하는 골퍼는 귀사의 해당 골프장 예약 페이지로 연결하겠습니다.
+>
+> GolFissa는 귀사에 비용이나 대가를 요구하지 않으며, 수수료를 받거나 누구에게서도 결제 대금을 받지 않습니다. 골퍼는 앱을 무료로 이용하며, 저희는 예약을 원하는 골퍼를 귀사 사이트로 연결해 방문을 늘리는 역할만 합니다.
 >
 > 골프장 한글명과 ID, 공식 웹사이트(확인 가능한 경우), 요금, 예약 링크를 API 또는 CSV로 제공할 수 있는지, 그리고 요금 게시 조건은 무엇인지 알려 주실 수 있을까요?
 >
@@ -185,7 +195,9 @@ Utiliser le modèle anglais avec la phrase du pays concerné, ou une version loc
 
 **主题**　高尔夫球场果岭费与预订链接合作
 
-> 您好，我是 GolFissa（www.golfissa.com）的 Sami。我们想就中国大陆的少量球场开展数据合作试点。GolFissa 将按球场实际收费币种展示获准公开的访客果岭费，注明数据来源，并把有预订需求的球友引导至贵平台完成预订。
+> 您好，我是 GolFissa（www.golfissa.com）的 Sami。我们想就中国大陆的少量球场开展数据合作试点。GolFissa 将按球场实际收费币种展示获准公开的访客果岭费，注明贵平台的名称作为数据来源，并把有预订需求的球友引导至贵平台完成预订。
+>
+> GolFissa 不向贵方收取费用或要求任何回报，不抽佣，也不收取任何人的款项。球友可免费使用这款应用，我们只为贵方网站导流。
 >
 > 请问能否通过 API 或 CSV 提供球场中文名称、球场标识、官方网站（如有）、费用及球场预订链接？也想请您说明果岭费是否包含球童和球车费用，以及报价的展示条件。若贵平台覆盖菲律宾，也欢迎一并告知可供合作的范围。
 >
@@ -199,6 +211,8 @@ Pour Golf007, retirer la dernière phrase si la demande porte uniquement sur la 
 
 > Halo tim GoGolf, saya Sami dari GolFissa (www.golfissa.com). Kami ingin mengusulkan kerja sama uji coba untuk beberapa lapangan di Jakarta. GolFissa akan menampilkan green fee untuk pengunjung yang telah disetujui, dalam mata uang yang ditagihkan oleh klub, mencantumkan GoGolf sebagai sumber, dan mengarahkan pemain untuk memesan melalui GoGolf.
 >
+> GolFissa tidak meminta pembayaran atau imbalan apa pun dari GoGolf, tidak mengambil komisi, dan tidak menerima pembayaran dari siapa pun. Aplikasi ini gratis bagi pegolf dan hanya membantu mendatangkan lebih banyak pengunjung ke situs GoGolf.
+>
 > Apakah tim kemitraan dapat berbagi tautan pemesanan per lapangan, situs resmi klub jika tersedia, tarif, dan ketentuan penayangannya melalui API atau CSV?
 >
 > Sami · GolFissa · contact@golfissa.com
@@ -208,6 +222,8 @@ Pour Golf007, retirer la dernière phrase si la demande porte uniquement sur la 
 **Subjek** — Kerjasama data yuran golf dan pautan tempahan di Malaysia
 
 > Salam pasukan Deemples, saya Sami daripada GolFissa (www.golfissa.com). Kami ingin mencadangkan kerjasama rintis melibatkan beberapa padang golf di Malaysia. GolFissa akan memaparkan yuran bermain (green fee) pelawat yang diluluskan dalam mata wang yang dicaj oleh kelab, menyatakan Deemples sebagai sumber dan mengarahkan pemain ke laman tempahan Deemples.
+>
+> GolFissa tidak meminta bayaran atau sebarang balasan daripada Deemples, tidak mengambil komisen dan tidak menerima bayaran daripada sesiapa. Aplikasi ini percuma untuk pemain golf dan hanya membantu membawa lebih ramai pelawat ke laman Deemples.
 >
 > Bolehkah pasukan perkongsian berkongsi pautan tempahan setiap padang, laman rasmi kelab jika ada, kadar dan syarat paparan melalui API atau CSV?
 >
@@ -220,6 +236,8 @@ Pour Golf007, retirer la dernière phrase si la demande porte uniquement sur la 
 > Hola, equipo de [plataforma]:
 >
 > Soy Sami, de GolFissa (www.golfissa.com). Ayudamos a golfistas a encontrar campos donde jugar. ¿Les interesaría un piloto con algunos campos de [zona]? En GolFissa publicaríamos los green fees para visitantes que nos autoricen a mostrar, en la moneda que cobra el club, citando a [plataforma] como fuente. Enviaríamos a los jugadores a su página para reservar o solicitar un horario de salida.
+>
+> GolFissa no les pide ningún pago ni nada a cambio, no cobra comisiones ni recibe pagos de nadie. La app es gratuita para los golfistas y solo sirve para llevar más visitas a su web.
 >
 > ¿Podrían compartir por API o CSV los enlaces de reserva, los sitios oficiales de los clubes cuando estén disponibles y las tarifas con sus condiciones de publicación? Si cotizan cada reserva, podemos empezar con los enlaces de consulta e incorporar tarifas cuando estén disponibles.
 >

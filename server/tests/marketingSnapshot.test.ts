@@ -334,3 +334,90 @@ test('marketing-snapshot : regroupement emboîté par zone (Marbella ⊂ Costa d
   assert.ok(!rawText.includes('sess-malaga-3'));
   assert.ok(!rawText.includes('sess-madrid-4'));
 });
+
+test('marketing-snapshot : /summary, filtre ?zone=, joignables/temps réel/résa directe/utilisateurs actifs et schéma OpenAPI 3.1', async () => {
+  process.env.MARKETING_READ_TOKEN = VALID_TOKEN;
+
+  // Ajoute un golf Marbella avec moteur temps réel Golfmanager (sans tarif statique) et un golf non joignable en Espagne
+  await db.run(
+    `INSERT INTO world_golfs (id, name, lat, lon, country, phone, email, website, booking_url, prices) VALUES
+     ('osm-w3001', 'Marbella Live GM', 36.50, -4.87, 'ES', NULL, NULL, 'https://marbellalive.es', 'https://marbellalive.golfmanager.com/consumer/ebookings', '[]'),
+     ('osm-w3002', 'Espagne Sans Contact', 41.38, 2.17, 'ES', NULL, NULL, NULL, NULL, '[]')`,
+  );
+
+  // /summary exige Bearer, refuse POST/DELETE, et renvoie un résumé compact filtrable par zone
+  assert.equal((await fetch(`${root}/api/admin/marketing-snapshot/summary`)).status, 401);
+  assert.equal(
+    (await fetch(`${root}/api/admin/marketing-snapshot/summary`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${VALID_TOKEN}`, 'X-GF-CSRF': '1' },
+    })).status,
+    401,
+  );
+
+  const sumRes = await fetch(`${root}/api/admin/marketing-snapshot/summary?days=30&zone=marbella`, {
+    headers: { Authorization: `Bearer ${VALID_TOKEN}` },
+  });
+  assert.equal(sumRes.status, 200);
+  const sumRaw = await sumRes.text();
+  const sum = JSON.parse(sumRaw) as {
+    mode: string;
+    zoneFilter: string;
+    byZone: {
+      id: string;
+      golfs: {
+        totalGolfs: number;
+        contactable: number;
+        withDirectBooking: number;
+        withLiveAvailability: number;
+        withPrice: number;
+        curatedWithPrice: number;
+        verifiedByClub: number;
+      };
+      activeUsers: { last7Days: number; last30Days: number; inWindow: number; sessionsInWindow: number };
+    }[];
+    activeUsers: { last7Days: number; last30Days: number; inWindow: number; sessionsInWindow: number };
+  };
+
+  assertNoPiiInSnapshot(sum);
+  assert.equal(sum.mode, 'summary');
+  assert.equal(sum.zoneFilter, 'marbella');
+  assert.equal(sum.byZone.length, 1);
+  const mb = sum.byZone[0];
+  assert.equal(mb.id, 'marbella');
+  assert.equal(mb.golfs.totalGolfs, 2); // osm-w1001 + osm-w3001
+  assert.equal(mb.golfs.contactable, 2);
+  assert.equal(mb.golfs.withDirectBooking, 2);
+  assert.equal(mb.golfs.withLiveAvailability, 1); // Golfmanager live uniquement
+  assert.equal(mb.golfs.withPrice, 2); // osm-w1001 (tarif stocké) + osm-w3001 (temps réel)
+  assert.equal(mb.golfs.verifiedByClub, 1);
+  assert.ok(mb.activeUsers.last7Days >= 1);
+  assert.ok(sum.activeUsers.last7Days >= 4);
+
+  // Vérifie que le golf sans contact en Espagne n'est pas compté dans contactable
+  const esRes = await fetch(`${root}/api/admin/marketing-snapshot/summary?days=30&zone=espagne`, {
+    headers: { Authorization: `Bearer ${VALID_TOKEN}` },
+  });
+  assert.equal(esRes.status, 200);
+  const esData = (await esRes.json()) as { byZone: { id: string; golfs: { totalGolfs: number; contactable: number } }[] };
+  assert.equal(esData.byZone[0].id, 'espagne');
+  assert.equal(esData.byZone[0].golfs.totalGolfs, 5); // w1001, w2001, w2002, w3001, w3002
+  assert.equal(esData.byZone[0].golfs.contactable, 4); // w3002 exclu
+
+  // Schéma OpenAPI 3.1.0 public (aucun secret, GET uniquement)
+  const oaRes = await fetch(`${root}/api/admin/marketing-snapshot/openapi.json`);
+  assert.equal(oaRes.status, 200);
+  const oaRaw = await oaRes.text();
+  assert.ok(!oaRaw.includes(VALID_TOKEN));
+  const oa = JSON.parse(oaRaw) as {
+    openapi: string;
+    servers: { url: string }[];
+    paths: Record<string, Record<string, unknown>>;
+    components: { securitySchemes: { bearerAuth: { type: string; scheme: string } } };
+  };
+  assert.equal(oa.openapi, '3.1.0');
+  assert.equal(oa.servers[0]?.url, 'https://www.golfissa.com');
+  assert.deepEqual(Object.keys(oa.paths['/api/admin/marketing-snapshot/summary'] ?? {}), ['get']);
+  assert.deepEqual(Object.keys(oa.paths['/api/admin/marketing-snapshot'] ?? {}), ['get']);
+  assert.equal(oa.components.securitySchemes.bearerAuth.scheme, 'bearer');
+});

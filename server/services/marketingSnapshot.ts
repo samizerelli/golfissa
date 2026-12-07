@@ -6,6 +6,7 @@
  * (pas d'e-mail, nom, IP, identifiant d'appareil, identifiant de session, identifiant utilisateur,
  * jeton, téléphone ni contenu libre de message/avis/recherche).
  */
+import { isLiveBookingUrl, realBookingUrl } from '../../shared/engines.ts';
 import { db } from '../db/index.ts';
 import { haversineKm } from '../lib/geo.ts';
 
@@ -322,8 +323,21 @@ export function parseSnapshotWindowDays(raw: unknown): number | null {
   return 90;
 }
 
-export async function buildMarketingSnapshot(windowDays: number | null = 90) {
+export function parseSnapshotZone(raw: unknown): MarketingZoneId | null {
+  if (typeof raw !== 'string') return null;
+  const norm = normalizeGeoText(raw);
+  if (!norm) return null;
+  if (norm === 'marbella') return 'marbella';
+  if (norm === 'costa del sol' || norm === 'costadelsol') return 'costa-del-sol';
+  if (norm === 'espagne' || norm === 'spain' || norm === 'espana' || norm === 'es') return 'espagne';
+  if (norm === 'monde' || norm === 'world' || norm === 'global') return 'monde';
+  return null;
+}
+
+export async function buildMarketingSnapshot(windowDays: number | null = 90, zoneFilter: MarketingZoneId | null = null) {
   const since = windowDays ? new Date(Date.now() - windowDays * 86_400_000).toISOString() : null;
+  const since7d = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const since30d = new Date(Date.now() - 30 * 86_400_000).toISOString();
   const evSinceSql = since ? ' AND e.created_at >= ?' : '';
   const evArgs = since ? [since] : [];
   const instSinceSql = since ? ' AND i.first_seen_at >= ?' : '';
@@ -335,9 +349,14 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90) {
 
   const worldBucket = courseBucketSql('w.country', 'w.lat', 'w.lon');
   const joinedBucket = courseBucketSql('w.country', 'COALESCE(w.lat, g.lat)', 'COALESCE(w.lon, g.lon)');
+  const contactableExpr =
+    "(NULLIF(TRIM(COALESCE(g.phone, w.phone, '')), '') IS NOT NULL OR NULLIF(TRIM(COALESCE(g.email, w.email, '')), '') IS NOT NULL OR NULLIF(TRIM(COALESCE(g.website, w.website, '')), '') IS NOT NULL OR NULLIF(TRIM(COALESCE(g.booking_url, w.booking_url, '')), '') IS NOT NULL)";
+  const storedPriceExpr =
+    "((w.prices IS NOT NULL AND w.prices <> '[]') OR pr.golf_id IS NOT NULL OR (g.offers IS NOT NULL AND g.offers <> '[]'))";
 
   const [
-    golfsByCountry,
+    golfsByCountryRaw,
+    bookingUrlRows,
     curatedSummary,
     installsAll,
     installsInWindow,
@@ -348,21 +367,47 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90) {
     bookingsByDay,
   ] = await Promise.all([
     // 1. Golfs par pays (répertoire mondial fusionné avec les tarifs/sites curatés)
-    db.all<{ country: string; totalGolfs: number; withWebsite: number; withBookingUrl: number; withPrice: number }>(
+    db.all<{
+      country: string;
+      totalGolfs: number;
+      contactable: number;
+      withWebsite: number;
+      withBookingUrl: number;
+      withPrice: number;
+      curatedWithPrice: number;
+      verifiedByClub: number;
+    }>(
       `SELECT COALESCE(NULLIF(TRIM(w.country), ''), 'UNKNOWN') AS country,
               COUNT(*)::int AS "totalGolfs",
+              COUNT(*) FILTER (WHERE ${contactableExpr})::int AS contactable,
               COUNT(*) FILTER (WHERE NULLIF(TRIM(COALESCE(g.website, w.website, '')), '') IS NOT NULL)::int AS "withWebsite",
               COUNT(*) FILTER (WHERE NULLIF(TRIM(COALESCE(g.booking_url, w.booking_url, '')), '') IS NOT NULL)::int AS "withBookingUrl",
-              COUNT(*) FILTER (
-                WHERE (w.prices IS NOT NULL AND w.prices <> '[]')
-                   OR pr.golf_id IS NOT NULL
-                   OR (g.offers IS NOT NULL AND g.offers <> '[]')
-              )::int AS "withPrice"
+              COUNT(*) FILTER (WHERE ${storedPriceExpr})::int AS "withPrice",
+              COUNT(*) FILTER (WHERE g.id IS NOT NULL AND (pr.golf_id IS NOT NULL OR (g.offers IS NOT NULL AND g.offers <> '[]')))::int AS "curatedWithPrice",
+              COUNT(*) FILTER (WHERE g.price_reliability = 'verified')::int AS "verifiedByClub"
        FROM world_golfs w
        LEFT JOIN golfs g ON g.id = w.id AND g.is_demo = 0
        LEFT JOIN (SELECT DISTINCT golf_id FROM prices WHERE amount > 0) pr ON pr.golf_id = w.id
        GROUP BY COALESCE(NULLIF(TRIM(w.country), ''), 'UNKNOWN')
        ORDER BY "totalGolfs" DESC, country ASC`,
+    ),
+    // Sous-ensemble ayant un lien de réservation (pour calculer exactement réservation directe et temps réel via shared/engines.ts)
+    db.all<{
+      country: string;
+      bucket: string;
+      bookingUrl: string;
+      website: string | null;
+      hasStoredPrice: boolean;
+    }>(
+      `SELECT COALESCE(NULLIF(TRIM(w.country), ''), 'UNKNOWN') AS country,
+              ${worldBucket} AS bucket,
+              COALESCE(NULLIF(TRIM(g.booking_url), ''), NULLIF(TRIM(w.booking_url), '')) AS "bookingUrl",
+              COALESCE(NULLIF(TRIM(g.website), ''), NULLIF(TRIM(w.website), '')) AS website,
+              ${storedPriceExpr} AS "hasStoredPrice"
+       FROM world_golfs w
+       LEFT JOIN golfs g ON g.id = w.id AND g.is_demo = 0
+       LEFT JOIN (SELECT DISTINCT golf_id FROM prices WHERE amount > 0) pr ON pr.golf_id = w.id
+       WHERE NULLIF(TRIM(COALESCE(g.booking_url, w.booking_url, '')), '') IS NOT NULL`,
     ),
     db.get<{ total: number; withWebsite: number; withBookingUrl: number; withPrice: number; verifiedByClub: number }>(
       `SELECT COUNT(*)::int AS total,
@@ -623,6 +668,7 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90) {
   const [
     golfsByZoneBuckets,
     installsByCityRows,
+    sessionsByCityRows,
     zoneSearchAndPageRows,
     courseActivityByZoneBuckets,
     bookingsByZoneBuckets,
@@ -632,20 +678,20 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90) {
     db.all<{
       bucket: string;
       totalGolfs: number;
+      contactable: number;
       withWebsite: number;
       withBookingUrl: number;
       withPrice: number;
+      curatedWithPrice: number;
       verifiedByClub: number;
     }>(
       `SELECT ${worldBucket} AS bucket,
               COUNT(*)::int AS "totalGolfs",
+              COUNT(*) FILTER (WHERE ${contactableExpr})::int AS contactable,
               COUNT(*) FILTER (WHERE NULLIF(TRIM(COALESCE(g.website, w.website, '')), '') IS NOT NULL)::int AS "withWebsite",
               COUNT(*) FILTER (WHERE NULLIF(TRIM(COALESCE(g.booking_url, w.booking_url, '')), '') IS NOT NULL)::int AS "withBookingUrl",
-              COUNT(*) FILTER (
-                WHERE (w.prices IS NOT NULL AND w.prices <> '[]')
-                   OR pr.golf_id IS NOT NULL
-                   OR (g.offers IS NOT NULL AND g.offers <> '[]')
-              )::int AS "withPrice",
+              COUNT(*) FILTER (WHERE ${storedPriceExpr})::int AS "withPrice",
+              COUNT(*) FILTER (WHERE g.id IS NOT NULL AND (pr.golf_id IS NOT NULL OR (g.offers IS NOT NULL AND g.offers <> '[]')))::int AS "curatedWithPrice",
               COUNT(*) FILTER (WHERE g.price_reliability = 'verified')::int AS "verifiedByClub"
        FROM world_golfs w
        LEFT JOIN golfs g ON g.id = w.id AND g.is_demo = 0
@@ -660,6 +706,9 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90) {
       android: number;
       web: number;
       inWindow: number;
+      active7d: number;
+      active30d: number;
+      activeInWindow: number;
     }>(
       `SELECT COALESCE(NULLIF(TRIM(i.country), ''), '') AS country,
               COALESCE(NULLIF(TRIM(i.city), ''), '') AS city,
@@ -667,11 +716,23 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90) {
               COALESCE(SUM(CASE WHEN i.platform = 'ios' THEN 1 ELSE 0 END), 0)::int AS ios,
               COALESCE(SUM(CASE WHEN i.platform = 'android' THEN 1 ELSE 0 END), 0)::int AS android,
               COALESCE(SUM(CASE WHEN i.platform = 'web' THEN 1 ELSE 0 END), 0)::int AS web,
-              ${since ? 'COALESCE(SUM(CASE WHEN i.first_seen_at >= ? THEN 1 ELSE 0 END), 0)::int' : 'COUNT(*)::int'} AS "inWindow"
+              ${since ? 'COALESCE(SUM(CASE WHEN i.first_seen_at >= ? THEN 1 ELSE 0 END), 0)::int' : 'COUNT(*)::int'} AS "inWindow",
+              COALESCE(SUM(CASE WHEN i.last_seen_at >= ? THEN 1 ELSE 0 END), 0)::int AS "active7d",
+              COALESCE(SUM(CASE WHEN i.last_seen_at >= ? THEN 1 ELSE 0 END), 0)::int AS "active30d",
+              ${since ? 'COALESCE(SUM(CASE WHEN i.last_seen_at >= ? THEN 1 ELSE 0 END), 0)::int' : 'COUNT(*)::int'} AS "activeInWindow"
        FROM analytics_installs i
        WHERE i.install_id NOT IN (${EXCLUDED_INSTALLS})
        GROUP BY 1, 2`,
-      ...instArgs,
+      ...(since ? [since, since7d, since30d, since] : [since7d, since30d]),
+    ),
+    db.all<{ country: string; city: string; sessions: number }>(
+      `SELECT COALESCE(NULLIF(TRIM(e.country), ''), '') AS country,
+              COALESCE(NULLIF(TRIM(e.city), ''), '') AS city,
+              COUNT(DISTINCT e.session_id)::int AS sessions
+       FROM analytics_events e
+       WHERE e.install_id NOT IN (${EXCLUDED_INSTALLS})${evSinceSql}
+       GROUP BY 1, 2`,
+      ...evArgs,
     ),
     db.all<{
       eventType: string;
@@ -823,16 +884,71 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90) {
     })
     .slice(0, 100);
 
+  // Calcul exact par pays et par zone des moteurs directs & temps réel (aligné sur shared/engines.ts)
+  const countryBookingStats = new Map<string, { direct: number; live: number; liveWithoutStoredPrice: number }>();
+  const bucketBookingStats = new Map<string, { direct: number; live: number; liveWithoutStoredPrice: number }>();
+  for (const r of bookingUrlRows) {
+    const isDirect = realBookingUrl(r.bookingUrl, r.website) !== null;
+    const isLive = isLiveBookingUrl(r.bookingUrl);
+    const liveOnly = isLive && !r.hasStoredPrice;
+
+    let cs = countryBookingStats.get(r.country);
+    if (!cs) {
+      cs = { direct: 0, live: 0, liveWithoutStoredPrice: 0 };
+      countryBookingStats.set(r.country, cs);
+    }
+    if (isDirect) cs.direct += 1;
+    if (isLive) cs.live += 1;
+    if (liveOnly) cs.liveWithoutStoredPrice += 1;
+
+    let bs = bucketBookingStats.get(r.bucket);
+    if (!bs) {
+      bs = { direct: 0, live: 0, liveWithoutStoredPrice: 0 };
+      bucketBookingStats.set(r.bucket, bs);
+    }
+    if (isDirect) bs.direct += 1;
+    if (isLive) bs.live += 1;
+    if (liveOnly) bs.liveWithoutStoredPrice += 1;
+  }
+
+  const golfsByCountry = golfsByCountryRaw.map((r) => {
+    const s = countryBookingStats.get(r.country);
+    return {
+      country: r.country,
+      totalGolfs: r.totalGolfs,
+      contactable: r.contactable,
+      withWebsite: r.withWebsite,
+      withBookingUrl: r.withBookingUrl,
+      withDirectBooking: s?.direct ?? 0,
+      withLiveAvailability: s?.live ?? 0,
+      withPrice: r.withPrice + (s?.liveWithoutStoredPrice ?? 0),
+      curatedWithPrice: r.curatedWithPrice,
+      verifiedByClub: r.verifiedByClub,
+    };
+  });
+
   const worldTotals = golfsByCountry.reduce(
     (acc, r) => {
       acc.worldGolfs += r.totalGolfs;
+      acc.contactable += r.contactable;
       acc.withWebsite += r.withWebsite;
       acc.withBookingUrl += r.withBookingUrl;
+      acc.withDirectBooking += r.withDirectBooking;
+      acc.withLiveAvailability += r.withLiveAvailability;
       acc.withPrice += r.withPrice;
       if (r.country !== 'UNKNOWN') acc.countries += 1;
       return acc;
     },
-    { worldGolfs: 0, countries: 0, withWebsite: 0, withBookingUrl: 0, withPrice: 0 },
+    {
+      worldGolfs: 0,
+      countries: 0,
+      contactable: 0,
+      withWebsite: 0,
+      withBookingUrl: 0,
+      withDirectBooking: 0,
+      withLiveAvailability: 0,
+      withPrice: 0,
+    },
   );
 
   const attempts = bookingsSummary?.attempts ?? 0;
@@ -846,8 +962,19 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90) {
         id: z.id,
         label: z.label,
         scope: z.scope,
-        golfs: { totalGolfs: 0, withWebsite: 0, withBookingUrl: 0, withPrice: 0, verifiedByClub: 0 },
+        golfs: {
+          totalGolfs: 0,
+          contactable: 0,
+          withWebsite: 0,
+          withBookingUrl: 0,
+          withDirectBooking: 0,
+          withLiveAvailability: 0,
+          withPrice: 0,
+          curatedWithPrice: 0,
+          verifiedByClub: 0,
+        },
         installs: { total: 0, ios: 0, android: 0, web: 0, inWindow: 0 },
+        activeUsers: { last7Days: 0, last30Days: 0, inWindow: 0, sessionsInWindow: 0 },
         activity: {
           searches: 0,
           destinationPageViews: 0,
@@ -867,12 +994,17 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90) {
   );
 
   for (const r of golfsByZoneBuckets) {
+    const bs = bucketBookingStats.get(r.bucket);
     for (const zid of zonesFromBucket(r.bucket)) {
       const z = zoneMap.get(zid)!;
       z.golfs.totalGolfs += r.totalGolfs;
+      z.golfs.contactable += r.contactable;
       z.golfs.withWebsite += r.withWebsite;
       z.golfs.withBookingUrl += r.withBookingUrl;
-      z.golfs.withPrice += r.withPrice;
+      z.golfs.withDirectBooking += bs?.direct ?? 0;
+      z.golfs.withLiveAvailability += bs?.live ?? 0;
+      z.golfs.withPrice += r.withPrice + (bs?.liveWithoutStoredPrice ?? 0);
+      z.golfs.curatedWithPrice += r.curatedWithPrice;
       z.golfs.verifiedByClub += r.verifiedByClub;
     }
   }
@@ -884,6 +1016,14 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90) {
       z.installs.android += r.android;
       z.installs.web += r.web;
       z.installs.inWindow += r.inWindow;
+      z.activeUsers.last7Days += r.active7d;
+      z.activeUsers.last30Days += r.active30d;
+      z.activeUsers.inWindow += r.activeInWindow;
+    }
+  }
+  for (const r of sessionsByCityRows) {
+    for (const zid of zonesForVisitorLocation(r.country, r.city)) {
+      zoneMap.get(zid)!.activeUsers.sessionsInWindow += r.sessions;
     }
   }
   for (const r of zoneSearchAndPageRows) {
@@ -924,12 +1064,15 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90) {
       z.favorites.uniqueGolfs += r.uniqueGolfs;
     }
   }
-  const byZone = MARKETING_ZONES.map((z) => zoneMap.get(z.id)!);
+  const allZones = MARKETING_ZONES.map((z) => zoneMap.get(z.id)!);
+  const byZone = zoneFilter ? allZones.filter((z) => z.id === zoneFilter) : allZones;
+  const worldZone = zoneMap.get('monde')!;
 
   const snapshot = {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
     windowDays,
+    ...(zoneFilter ? { zoneFilter } : {}),
     privacy: 'Aggregated anonymous metrics only. Owner/test devices excluded. No emails, names, IPs, device IDs, or message contents.',
     byZone,
     golfs: {
@@ -962,6 +1105,7 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90) {
       byDay: installsByDay,
       byCountry: installsByCountry,
     },
+    activeUsers: { ...worldZone.activeUsers },
     activity: {
       byCountry: activityByCountry,
       byDay: [...activityDayMap.values()].sort((a, b) => a.day.localeCompare(b.day)),
@@ -1001,4 +1145,218 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90) {
 
   assertNoPiiInSnapshot(snapshot);
   return snapshot;
+}
+
+/** Version compacte (~4 Ko) optimisée pour ChatGPT Custom GPT Actions (sous la limite de réponse OpenAI). */
+export async function buildMarketingSnapshotSummary(windowDays: number | null = 90, zoneFilter: MarketingZoneId | null = null) {
+  const full = await buildMarketingSnapshot(windowDays, zoneFilter);
+  const summary = {
+    schemaVersion: full.schemaVersion,
+    mode: 'summary' as const,
+    generatedAt: full.generatedAt,
+    windowDays: full.windowDays,
+    ...(zoneFilter ? { zoneFilter } : {}),
+    privacy: full.privacy,
+    byZone: full.byZone,
+    golfs: {
+      totals: full.golfs.totals,
+      topCountries: full.golfs.byCountry.slice(0, 20),
+    },
+    installs: {
+      totals: full.installs.totals,
+      inWindow: full.installs.inWindow,
+      byPlatform: full.installs.byPlatform,
+      topCountries: full.installs.byCountry.slice(0, 15),
+    },
+    activeUsers: full.activeUsers,
+    bookings: full.bookings,
+    favorites: {
+      totalActive: full.favorites.totalActive,
+      uniqueGolfs: full.favorites.uniqueGolfs,
+      topGolfs: full.favorites.byGolf.slice(0, 15),
+    },
+    accounts: full.accounts,
+    clubPortal: full.clubPortal,
+  };
+  assertNoPiiInSnapshot(summary);
+  return summary;
+}
+
+/** Schéma OpenAPI 3.1.0 public (aucune donnée ni secret) pour l'import direct dans ChatGPT Custom GPT Actions. */
+export function buildMarketingOpenApiSpec(origin = 'https://www.golfissa.com') {
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  const daysParam = {
+    name: 'days',
+    in: 'query',
+    required: false,
+    description: 'Fenêtre temporelle en jours (7, 30, 90, 180, 365 ou all). Défaut : 90.',
+    schema: { type: 'string', enum: ['7', '30', '90', '180', '365', 'all'], default: '90' },
+  };
+  const zoneParam = {
+    name: 'zone',
+    in: 'query',
+    required: false,
+    description: 'Filtrer byZone sur une zone précise : marbella, costa-del-sol, espagne ou monde. Omis = les 4 zones.',
+    schema: { type: 'string', enum: ['marbella', 'costa-del-sol', 'espagne', 'monde'] },
+  };
+  return {
+    openapi: '3.1.0',
+    info: {
+      title: 'GolFissa Marketing Analytics API (Read-Only)',
+      version: '1.1.0',
+      description:
+        'API strictement en lecture seule (GET uniquement) exposant des indicateurs marketing agrégés et anonymes de GolFissa pour Marbella, la Costa del Sol, l’Espagne et le monde. Aucune donnée personnelle (aucun e-mail, nom, IP, identifiant d’appareil ou message).',
+    },
+    servers: [{ url: cleanOrigin, description: 'Production GolFissa' }],
+    security: [{ bearerAuth: [] }],
+    paths: {
+      '/api/admin/marketing-snapshot/summary': {
+        get: {
+          operationId: 'getMarketingSummary',
+          'x-openai-isConsequential': false,
+          summary: 'Résumé marketing compact par zone (recommandé pour ChatGPT)',
+          description:
+            'Renvoie les indicateurs agrégés et anonymes pour Marbella, la Costa del Sol, l’Espagne et le monde (golfs recensés, joignables, sites, réservation directe, disponibilités temps réel, tarifs publiés/vérifiés, installations, utilisateurs actifs, recherches, clics, réservations, favoris, comptes et portail club), plus le top 20 pays.',
+          parameters: [daysParam, zoneParam],
+          responses: {
+            '200': {
+              description: 'Résumé marketing agrégé et anonyme',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/MarketingSummaryResponse' },
+                },
+              },
+            },
+            '401': { description: 'Jeton Bearer absent ou invalide' },
+            '503': { description: 'API marketing non configurée côté serveur' },
+          },
+        },
+      },
+      '/api/admin/marketing-snapshot': {
+        get: {
+          operationId: 'getMarketingSnapshot',
+          'x-openai-isConsequential': false,
+          summary: 'Snapshot marketing complet (tous pays, séries quotidiennes, top 100 golfs)',
+          description:
+            'Renvoie le snapshot complet incluant byZone, tous les pays (golfs.byCountry), les séries par jour (installs.byDay, activity.byDay) et le top 100 parcours (activity.byGolf, favorites.byGolf). Préférer /summary pour les synthèses rapides.',
+          parameters: [daysParam, zoneParam],
+          responses: {
+            '200': {
+              description: 'Snapshot marketing complet agrégé et anonyme',
+              content: {
+                'application/json': {
+                  schema: { $ref: '#/components/schemas/MarketingSnapshotResponse' },
+                },
+              },
+            },
+            '401': { description: 'Jeton Bearer absent ou invalide' },
+            '503': { description: 'API marketing non configurée côté serveur' },
+          },
+        },
+      },
+    },
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: 'http',
+          scheme: 'bearer',
+          description: 'Jeton dédié lecture seule MARKETING_READ_TOKEN (en-tête Authorization: Bearer <token>).',
+        },
+      },
+      schemas: {
+        ZoneMetrics: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', enum: ['marbella', 'costa-del-sol', 'espagne', 'monde'] },
+            label: { type: 'string' },
+            scope: { type: 'string' },
+            golfs: {
+              type: 'object',
+              properties: {
+                totalGolfs: { type: 'integer', description: 'Nombre total de golfs recensés dans la zone' },
+                contactable: { type: 'integer', description: 'Golfs joignables (téléphone, e-mail, site ou lien de réservation)' },
+                withWebsite: { type: 'integer', description: 'Golfs avec site web officiel' },
+                withBookingUrl: { type: 'integer', description: 'Golfs avec URL de réservation renseignée' },
+                withDirectBooking: { type: 'integer', description: 'Golfs accessibles en réservation directe (moteur ou page dédiée, hors simple accueil vitrine)' },
+                withLiveAvailability: { type: 'integer', description: 'Golfs avec disponibilités en temps réel (Golfmanager live, TeeItUp, ClubV1)' },
+                withPrice: { type: 'integer', description: 'Golfs avec au moins un tarif publié/relevé ou lu en temps réel' },
+                curatedWithPrice: { type: 'integer', description: 'Fiches vérifiées/relevées contenant au moins un green fee' },
+                verifiedByClub: { type: 'integer', description: 'Clubs ayant eux-mêmes confirmé leurs tarifs sur le portail club' },
+              },
+            },
+            installs: {
+              type: 'object',
+              properties: {
+                total: { type: 'integer' },
+                ios: { type: 'integer' },
+                android: { type: 'integer' },
+                web: { type: 'integer' },
+                inWindow: { type: 'integer' },
+              },
+            },
+            activeUsers: {
+              type: 'object',
+              properties: {
+                last7Days: { type: 'integer', description: 'Appareils/visiteurs distincts actifs sur les 7 derniers jours (propriétaire exclu)' },
+                last30Days: { type: 'integer', description: 'Appareils/visiteurs distincts actifs sur les 30 derniers jours (propriétaire exclu)' },
+                inWindow: { type: 'integer', description: 'Appareils/visiteurs distincts actifs sur la fenêtre demandée' },
+                sessionsInWindow: { type: 'integer', description: 'Sessions distinctes sur la fenêtre demandée' },
+              },
+            },
+            activity: { type: 'object' },
+            bookings: {
+              type: 'object',
+              properties: {
+                attempts: { type: 'integer' },
+                confirmed: { type: 'integer' },
+              },
+            },
+            favorites: {
+              type: 'object',
+              properties: {
+                totalActive: { type: 'integer' },
+                uniqueGolfs: { type: 'integer' },
+              },
+            },
+          },
+        },
+        MarketingSummaryResponse: {
+          type: 'object',
+          properties: {
+            schemaVersion: { type: 'integer' },
+            mode: { type: 'string', enum: ['summary'] },
+            generatedAt: { type: 'string', format: 'date-time' },
+            windowDays: { type: ['integer', 'null'] },
+            privacy: { type: 'string' },
+            byZone: { type: 'array', items: { $ref: '#/components/schemas/ZoneMetrics' } },
+            golfs: { type: 'object' },
+            installs: { type: 'object' },
+            activeUsers: { type: 'object' },
+            bookings: { type: 'object' },
+            favorites: { type: 'object' },
+            accounts: { type: 'object' },
+            clubPortal: { type: 'object' },
+          },
+        },
+        MarketingSnapshotResponse: {
+          type: 'object',
+          properties: {
+            schemaVersion: { type: 'integer' },
+            generatedAt: { type: 'string', format: 'date-time' },
+            windowDays: { type: ['integer', 'null'] },
+            privacy: { type: 'string' },
+            byZone: { type: 'array', items: { $ref: '#/components/schemas/ZoneMetrics' } },
+            golfs: { type: 'object' },
+            installs: { type: 'object' },
+            activeUsers: { type: 'object' },
+            activity: { type: 'object' },
+            bookings: { type: 'object' },
+            favorites: { type: 'object' },
+            accounts: { type: 'object' },
+            clubPortal: { type: 'object' },
+          },
+        },
+      },
+    },
+  };
 }

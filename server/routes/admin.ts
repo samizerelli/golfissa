@@ -11,7 +11,13 @@ import { AUTO_KEY_PREFIX, deleteGolf, deleteReview, getEditable, getGolf, getRev
 import { extractFromSite, type Extraction } from '../services/siteExtract.ts';
 import { pushTest } from '../services/push.ts';
 import { coverageReport } from '../services/coverage.ts';
-import { buildMarketingSnapshot, parseSnapshotWindowDays } from '../services/marketingSnapshot.ts';
+import {
+  buildMarketingOpenApiSpec,
+  buildMarketingSnapshot,
+  buildMarketingSnapshotSummary,
+  parseSnapshotWindowDays,
+  parseSnapshotZone,
+} from '../services/marketingSnapshot.ts';
 import { importWorldBatch, loadWorldDataset, pruneWorldGolfsDetailed, WORLD_DATA_VERSION, worldSummary, type PruneResult } from '../db/worldGolfs.ts';
 import {
   ADMIN_INVITE_DOMAIN,
@@ -26,24 +32,55 @@ adminRouter.get('/session', (req, res) => res.json({ configured: assertAdminConf
 adminRouter.post('/login', login);
 adminRouter.post('/logout', logout);
 
-/**
- * Snapshot marketing en lecture seule (agrégats anonymes uniquement, aucune donnée personnelle).
- * Protégé exclusivement par le jeton dédié `MARKETING_READ_TOKEN` (Authorization: Bearer …), jamais par cookie ni query string.
- */
-adminRouter.get('/marketing-snapshot', rateLimit(20, 60_000), async (req, res) => {
+function verifyMarketingBearer(req: import('express').Request, res: import('express').Response): boolean {
   const expected = getMarketingReadToken();
   if (expected.length < 24) {
-    return res.status(503).json({ error: 'marketing_snapshot_not_configured' });
+    res.status(503).json({ error: 'marketing_snapshot_not_configured' });
+    return false;
   }
   const authHeader = req.get('authorization') ?? '';
   const match = authHeader.match(/^Bearer\s+(\S+)$/i);
   const provided = match?.[1] ?? '';
   const sha = (s: string) => crypto.createHash('sha256').update(s).digest();
   if (!provided || !crypto.timingSafeEqual(sha(provided), sha(expected))) {
-    return res.status(401).json({ error: 'unauthorized' });
+    res.status(401).json({ error: 'unauthorized' });
+    return false;
   }
+  return true;
+}
+
+/**
+ * Schéma OpenAPI 3.1.0 public (aucune donnée ni secret) pour importer directement l'API
+ * lecture seule dans ChatGPT (Custom GPT Actions).
+ */
+adminRouter.get('/marketing-snapshot/openapi.json', rateLimit(60, 60_000), (_req, res) => {
+  res
+    .set('Cache-Control', 'public, max-age=300')
+    .set('Access-Control-Allow-Origin', '*')
+    .json(buildMarketingOpenApiSpec('https://www.golfissa.com'));
+});
+
+/**
+ * Résumé marketing compact (~4 Ko) en lecture seule (agrégats anonymes uniquement, aucune donnée personnelle).
+ * Optimisé pour ChatGPT Custom GPT Actions (protégé par `Authorization: Bearer <MARKETING_READ_TOKEN>`).
+ */
+adminRouter.get('/marketing-snapshot/summary', rateLimit(20, 60_000), async (req, res) => {
+  if (!verifyMarketingBearer(req, res)) return;
   const days = parseSnapshotWindowDays(req.query.days);
-  const snapshot = await buildMarketingSnapshot(days);
+  const zone = parseSnapshotZone(req.query.zone);
+  const summary = await buildMarketingSnapshotSummary(days, zone);
+  res.set('Cache-Control', 'no-store').json(summary);
+});
+
+/**
+ * Snapshot marketing complet en lecture seule (agrégats anonymes uniquement, aucune donnée personnelle).
+ * Protégé exclusivement par le jeton dédié `MARKETING_READ_TOKEN` (Authorization: Bearer …), jamais par cookie ni query string.
+ */
+adminRouter.get('/marketing-snapshot', rateLimit(20, 60_000), async (req, res) => {
+  if (!verifyMarketingBearer(req, res)) return;
+  const days = parseSnapshotWindowDays(req.query.days);
+  const zone = parseSnapshotZone(req.query.zone);
+  const snapshot = await buildMarketingSnapshot(days, zone);
   res.set('Cache-Control', 'no-store').json(snapshot);
 });
 

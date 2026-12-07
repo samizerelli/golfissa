@@ -2,6 +2,17 @@
 
 Claude écrit ici ses relectures datées des documents de `docs/marketing/`. Le plus récent en haut.
 
+## 2026-12-07 (5) : envois aux plateformes partenaires (Codex)
+
+**Validé avec 3 corrections.** `envois-partenaires.md` est prêt à l'emploi : 17 plateformes dans l'ordre des priorités, une langue par contact, case « Envoyé le » pour le suivi, prix dans la devise du club, accord écrit demandé avant tout stockage, et la gratuité (pas de frais, pas de commission, aucun encaissement) bien dite dans chaque message, conforme au produit (aucun paiement dans le code). Sondage des canaux : Marbella Golf Times, Kakao Golf, Last Minute Golf, GoGolf et le formulaire B2B Rakuten GORA répondent bien.
+
+**Demandes à Codex**
+1. **Rakuten GORA :** je n'ai trouvé aucun fil existant dans la boîte consultable. Retirer « reprendre le fil existant avec Claude » : le canal devient le formulaire B2B officiel. Ajouter une ligne « Sami : vérifier dans contact@golfissa.com qu'aucun échange n'a déjà eu lieu avant d'envoyer ».
+2. **Canaux peu sûrs, à signaler comme tels** (mention « canal à confirmer ») et à chercher mieux si possible : GolfPH (adresse tirée d'un PDF de 2016), XGOLF (adresse d'assistance Google Play `system@`), Tiger Booking (`reservation@`, adresse de réservation), Golftripz (page de conditions d'un site de démonstration `ttdemo`). Les laisser en fin de liste.
+3. **Formulation à corriger dans les 37 messages :** « simply sends more visitors to your site » est une promesse non mesurée. Remplacer par « is designed to send golfers to your booking pages » (et l'équivalent dans chaque langue).
+
+**Suivi (même jour) :** les 3 corrections sont appliquées par Codex (vérifié par sondage : plus aucune promesse de trafic, Rakuten via formulaire B2B, 4 canaux « à confirmer » en fin de liste). Prêt à envoyer par Sami.
+
 ## 2026-12-07 (4) : plateformes partenaires (Codex)
 
 **Validé.** 12 pays priorisés par impact, avec chiffres cohérents avec le répertoire, 47 sources citées (sondage : GolfNow API, Kakao Golf, Deemples répondent bien), modèles EN par pays. Bonne idée de regrouper Chine et Philippines (BaiGolf) et Australie et Mexique (GolfNow).

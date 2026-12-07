@@ -2,7 +2,7 @@
 
 Messages à envoyer par Sami depuis `contact@golfissa.com`. Choisir une seule langue par prise de contact. Si le formulaire n’a pas de champ Objet, coller l’objet en première ligne. Cocher la case et renseigner la date après l’envoi.
 
-L’ordre reprend les priorités du [dossier plateformes](partenaires-plateformes.md), puis les trois autres cibles recensées hors des vagues. GolfNow couvre l’Australie et le Mexique dans un même message. BaiGolf couvre la Chine continentale et les Philippines dans un même message.
+L’ordre reprend les priorités du [dossier plateformes](partenaires-plateformes.md). Les quatre cibles dont le canal reste à confirmer figurent en fin de liste. GolfNow couvre l’Australie et le Mexique dans un même message. BaiGolf couvre la Chine continentale et les Philippines dans un même message.
 
 ## 1. Marbella Golf Times
 
@@ -22,7 +22,7 @@ Espagne · priorité haute
 >
 > With your permission, we’d display approved visitor green fees in the currency charged by the club, credit Marbella Golf Times as the source, and link golfers to your booking or enquiry page.
 >
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
 >
 > Could you share a sample of visitor rates and course-specific booking links, and tell us how often the rates change?
 >
@@ -42,7 +42,7 @@ Espagne · priorité haute
 >
 > Con vuestro permiso, mostraríamos los green fees para visitantes en la moneda en la que cobra el club, citaríamos a Marbella Golf Times como fuente y dirigiríamos a los jugadores a vuestra página de reserva o de consulta.
 >
-> GolFissa no os pide ningún pago ni nada a cambio, no cobra comisiones ni recibe pagos de nadie. La app es gratuita para los golfistas y solo sirve para llevar más visitas a vuestra web.
+> GolFissa no os pide ningún pago ni nada a cambio, no cobra comisiones ni recibe pagos de nadie. La app es gratuita para los golfistas y está pensada para dirigir a los golfistas a vuestras páginas de reserva.
 >
 > ¿Podríais compartir una muestra de tarifas y enlaces de reserva por campo e indicarnos con qué frecuencia cambian las tarifas?
 >
@@ -56,7 +56,9 @@ Espagne · priorité haute
 
 Japon · suivi Claude
 
-**Canal** — Reprendre le fil existant avec Claude si disponible. Sinon, [formulaire B2B officiel Rakuten GORA](https://rakutenkoqml.formstack.com/forms/gora_b2b_ask), publié sur la [page des services aux golfs](https://gora.golf.rakuten.co.jp/bi/service/). Contact direct pour les partenariats éditeurs **à trouver**.
+**Canal** — [Formulaire B2B officiel Rakuten GORA](https://rakutenkoqml.formstack.com/forms/gora_b2b_ask), publié sur la [page des services aux golfs](https://gora.golf.rakuten.co.jp/bi/service/).
+
+Sami : vérifier dans contact@golfissa.com qu'aucun échange n'a déjà eu lieu avant d'envoyer.
 
 - [ ] Envoyé le ____________________
 
@@ -70,7 +72,7 @@ Japon · suivi Claude
 >
 > With your permission, we’d display approved visitor green fees in the currency charged by the club, credit Rakuten GORA as the source, and link golfers to your booking or enquiry page.
 >
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
 >
 > Could you confirm whether your documented APIs can be used for this purpose and share a sample with Japanese course names, course IDs and a booking link for each course?
 >
@@ -90,7 +92,7 @@ Japon · suivi Claude
 >
 > ご許可をいただけましたら、ゴルフ場が実際に請求する通貨でビジター料金を表示し、Rakuten GORAを情報提供元として明記したうえで、貴社の予約ページへ利用者をご案内します。
 >
-> GolFissaは貴社に費用や見返りを求めず、手数料も取らず、どなたからも代金を受け取りません。ゴルファーはアプリを無料で利用でき、当サービスは貴社サイトへの送客のみを行います。
+> GolFissaは貴社に費用や見返りを求めず、手数料も取らず、どなたからも代金を受け取りません。ゴルファーはアプリを無料で利用でき、このアプリはゴルファーを貴社の予約ページに案内するためのものです。
 >
 > 公開されているAPIをこの用途で利用できるかご確認いただき、ゴルフ場の日本語名、施設ID、施設ごとの予約リンクを含むサンプルをご提供いただけますでしょうか。
 >
@@ -118,7 +120,7 @@ Australie et Mexique · vague 1
 >
 > With your permission, we’d display approved visitor green fees in the currency charged by the club, credit GolfNow as the source, and link golfers to your booking or enquiry page.
 >
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
 >
 > Which GolfNow partnership option supports displaying rates and referring bookings? Could you share a sample with course-specific booking links and confirm the currency charged by each club?
 >
@@ -146,7 +148,7 @@ Corée du Sud · vague 1
 >
 > With your permission, we’d display approved visitor green fees in the currency charged by the club, credit Kakao Golf Reservation as the source, and link golfers to your booking or enquiry page.
 >
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
 >
 > Could the sample include Korean course names, course IDs and links that open the correct course in your web or app booking flow?
 >
@@ -166,7 +168,7 @@ Corée du Sud · vague 1
 >
 > 허락해 주시면 골프장이 실제로 청구하는 통화로 비회원 요금을 표시하고, 카카오골프예약을 출처로 명시하겠습니다. 골퍼는 해당 링크를 통해 귀사의 예약 또는 문의 페이지로 이동합니다.
 >
-> GolFissa는 귀사에 비용이나 대가를 요구하지 않으며, 수수료를 받거나 누구에게서도 결제 대금을 받지 않습니다. 골퍼는 앱을 무료로 이용하며, 저희는 예약을 원하는 골퍼를 귀사 사이트로 연결해 방문을 늘리는 역할만 합니다.
+> GolFissa는 귀사에 비용이나 대가를 요구하지 않으며, 수수료를 받거나 누구에게서도 결제 대금을 받지 않습니다. 골퍼는 앱을 무료로 이용하며, 이 앱은 골퍼를 귀사의 예약 페이지로 안내하도록 설계되었습니다.
 >
 > 골프장의 한글 명칭과 코스 ID, 웹이나 앱에서 해당 골프장의 예약 화면으로 바로 연결되는 링크를 샘플로 제공해 주실 수 있을까요?
 >
@@ -194,7 +196,7 @@ Chine continentale et Philippines · vague 1
 >
 > With your permission, we’d display approved visitor green fees in the currency charged by the club, credit BaiGolf as the source, and link golfers to your booking or enquiry page.
 >
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
 >
 > For the Chinese pilot, could you share Chinese course names, course IDs, course-specific booking links and whether caddie and cart fees are included?
 >
@@ -214,7 +216,7 @@ Chine continentale et Philippines · vague 1
 >
 > 经贵方授权，我们会以球场实际收费的币种展示访客果岭费，注明数据来自百高，并引导球友前往贵方的预订页面。
 >
-> GolFissa 不向贵方收取费用或要求任何回报，不抽佣，也不收取任何人的款项。球友可免费使用这款应用，我们只为贵方网站导流。
+> GolFissa 不向贵方收取费用或要求任何回报，不抽佣，也不收取任何人的款项。球友可免费使用这款应用，这款应用旨在引导球友前往贵方的预订页面。
 >
 > 中国大陆的样本能否包含球场中文名称、球场编号、各球场的预订链接，以及价格是否包含球童费和球车费？
 >
@@ -242,7 +244,7 @@ Afrique du Sud · vague 1
 >
 > With your permission, we’d display approved visitor green fees in the currency charged by the club, credit Last Minute Golf as the source, and link golfers to your booking or enquiry page.
 >
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
 >
 > Could you share a sample of visitor tee times with course-specific booking links and tell us how quickly the rates and availability change?
 >
@@ -270,7 +272,7 @@ Argentine · vague 2
 >
 > With your permission, we’d display approved visitor green fees in the currency charged by the club, credit Play Golf in Argentina as the source, and link golfers to your booking or enquiry page.
 >
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
 >
 > If green fees are quoted on request, we can start with enquiry links. If you have rates you can authorise for display, could you share a sample that distinguishes the club’s green fee from your booking service charge?
 >
@@ -290,7 +292,7 @@ Argentine · vague 2
 >
 > Con su autorización, mostraríamos los green fees para visitantes en la moneda en la que cobra el club, citaríamos a Play Golf in Argentina como fuente y dirigiríamos a los jugadores a su página de reserva o de consulta.
 >
-> GolFissa no les pide ningún pago ni nada a cambio, no cobra comisiones ni recibe pagos de nadie. La app es gratuita para los golfistas y solo sirve para llevar más visitas a su web.
+> GolFissa no les pide ningún pago ni nada a cambio, no cobra comisiones ni recibe pagos de nadie. La app es gratuita para los golfistas y está pensada para dirigir a los golfistas a sus páginas de reserva.
 >
 > Si el green fee se cotiza a pedido, podemos empezar con enlaces de consulta. Si tienen tarifas que podamos publicar con su autorización, ¿podrían compartir una muestra que distinga el green fee del club de los gastos de gestión?
 >
@@ -318,7 +320,7 @@ Mexique · vague 2
 >
 > With your permission, we’d display approved visitor green fees in the currency charged by the club, credit Golf Mexico Tee Times as the source, and link golfers to your booking or enquiry page.
 >
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
 >
 > Could you share a sample with a booking link for each course, the currency actually charged by each club and any mandatory fees included or payable separately?
 >
@@ -338,7 +340,7 @@ Mexique · vague 2
 >
 > Con su autorización, mostraríamos los green fees para visitantes en la moneda en la que cobra el club, citaríamos a Golf Mexico Tee Times como fuente y dirigiríamos a los jugadores a su página de reserva o de consulta.
 >
-> GolFissa no les pide ningún pago ni nada a cambio, no cobra comisiones ni recibe pagos de nadie. La app es gratuita para los golfistas y solo sirve para llevar más visitas a su web.
+> GolFissa no les pide ningún pago ni nada a cambio, no cobra comisiones ni recibe pagos de nadie. La app es gratuita para los golfistas y está pensada para dirigir a los golfistas a sus páginas de reserva.
 >
 > ¿Podrían compartir una muestra con el enlace de reserva de cada campo, la moneda en la que cobra el club y los cargos obligatorios incluidos o que se pagan por separado?
 >
@@ -366,7 +368,7 @@ Malaisie · vague 2
 >
 > With your permission, we’d display approved visitor green fees in the currency charged by the club, credit Deemples as the source, and link golfers to your booking or enquiry page.
 >
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
 >
 > Could you share a sample that shows what each rate includes and a link that takes golfers to the relevant course in Deemples?
 >
@@ -394,7 +396,7 @@ Indonésie · vague 2
 >
 > With your permission, we’d display approved visitor green fees in the currency charged by the club, credit GoGolf as the source, and link golfers to your booking or enquiry page.
 >
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
 >
 > Could you confirm which links open a specific course on the web or in your app, and whether the rate can be displayed while the booking request is pending club confirmation?
 >
@@ -404,111 +406,7 @@ Indonésie · vague 2
 >
 > Sami · GolFissa · contact@golfissa.com
 
-## 11. GolfPH
-
-Philippines · vague 2
-
-**Canal** — `admin@golfph.com` · [Adresse publiée par GolfPH](https://www.golfph.com/pdf/2016_GolfPH_Holiday_Gift_Guide.pdf#page=57), également reprise dans une [publication de GolfPH de 2023](https://golfph1.rssing.com/chan-8588366/all_p16.html). Boîte active à confirmer. [Formulaire officiel](https://golfph.com/contact/) en cas de retour.
-
-- [ ] Envoyé le ____________________
-
-### EN
-
-**Subject** — Visitor golf booking enquiries in the Philippines
-
-> Hi GolfPH team,
->
-> I’m Sami from GolFissa (www.golfissa.com), the independent golf search engine. Could you confirm whether GolfPH still arranges tee times for non-members and which courses are currently open to them?
->
-> With your permission, we’d display approved visitor green fees in the currency charged by the club, credit GolfPH as the source, and link golfers to your booking or enquiry page.
->
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
->
-> For a small pilot, could you share the booking or enquiry URL for each course? If you quote rates individually, we can start by linking to the enquiry process.
->
-> If you’re open to exploring this, we’d like to agree in writing on storage and display rights, update frequency and how long each rate may be shown. A CSV or API sample would work for us.
->
-> Best,
->
-> Sami · GolFissa · contact@golfissa.com
-
-## 12. Golftripz (Greenedge Enterprise / Truztee)
-
-Inde · vague 2
-
-**Canal** — `info@golftripz.com` · [Conditions officielles Golftripz](https://ttdemo.golftripz.com/Login/TermsConditions). Demander l’équipe commerciale.
-
-- [ ] Envoyé le ____________________
-
-### EN
-
-**Subject** — Public visitor golf bookings in India
-
-> Hi Golftripz team,
->
-> I’m Sami from GolFissa (www.golfissa.com), the independent golf search engine. Could you put me in touch with your commercial team to discuss a pilot for Indian courses that accept visitor bookings outside cardholder programmes?
->
-> With your permission, we’d display approved visitor green fees in the currency charged by the club, credit Golftripz as the source, and link golfers to your booking or enquiry page.
->
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
->
-> If that option is available, could you share a small list of eligible courses with public visitor rates and course-specific booking or enquiry links?
->
-> If you’re open to exploring this, we’d like to agree in writing on storage and display rights, update frequency and how long each rate may be shown. A CSV or API sample would work for us.
->
-> Best,
->
-> Sami · GolFissa · contact@golfissa.com
-
-## 13. Tiger Booking (AGL)
-
-Chili · vague 2
-
-**Canal** — `reservation@aglgw.com` · [Contact commercial publié sur le catalogue Chili](https://www.tigerbooking.com/en/golf-course/teetime/1/CL)
-
-- [ ] Envoyé le ____________________
-
-### EN
-
-**Subject** — Chilean tee-time data and booking referrals
-
-> Hi Tiger Booking team,
->
-> I’m Sami from GolFissa (www.golfissa.com), the independent golf search engine. Could you put me in touch with the team handling partnerships for your Chilean tee-time listings? We’d like to pilot a few courses.
->
-> With your permission, we’d display approved visitor green fees in the currency charged by the club, credit Tiger Booking as the source, and link golfers to your booking or enquiry page.
->
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
->
-> Could you share course-specific links and indicate which courses offer a direct reservation or an enquiry for a single round? For any rates available for display, could you provide the currency charged by the club?
->
-> If you’re open to exploring this, we’d like to agree in writing on storage and display rights, update frequency and how long each rate may be shown. A CSV or API sample would work for us.
->
-> Best,
->
-> Sami · GolFissa · contact@golfissa.com
-
-### KO
-
-**제목** — 칠레 골프장 예약 연계 및 데이터 제휴 제안
-
-> Tiger Booking 담당자님, 안녕하세요.
->
-> 독립 골프 검색 서비스 GolFissa(www.golfissa.com)의 Sami입니다. 칠레 골프장 예약 제휴를 담당하는 팀에 연결해 주실 수 있을까요? 골프장 몇 곳을 대상으로 시범 제휴를 검토하고 싶습니다.
->
-> 허락해 주시면 골프장이 실제로 청구하는 통화로 비회원 요금을 표시하고, Tiger Booking을 출처로 명시하겠습니다. 골퍼는 해당 링크를 통해 귀사의 예약 또는 문의 페이지로 이동합니다.
->
-> GolFissa는 귀사에 비용이나 대가를 요구하지 않으며, 수수료를 받거나 누구에게서도 결제 대금을 받지 않습니다. 골퍼는 앱을 무료로 이용하며, 저희는 예약을 원하는 골퍼를 귀사 사이트로 연결해 방문을 늘리는 역할만 합니다.
->
-> 골프장별 링크와 함께 1회 라운드를 바로 예약할 수 있는 곳과 예약 문의가 필요한 곳을 구분해 주실 수 있을까요? 게시 가능한 요금은 골프장이 실제로 청구하는 통화도 알려 주시면 감사하겠습니다.
->
-> 진행이 가능하다면 데이터 저장 및 게시 범위, 업데이트 주기와 요금 게시 가능 기간을 서면으로 협의하고 싶습니다. 샘플은 CSV 또는 API로 제공해 주셔도 됩니다.
->
-> 감사합니다.
->
-> Sami · GolFissa · contact@golfissa.com
-
-## 14. Play Golf Chile
+## 11. Play Golf Chile
 
 Chili · vague 2
 
@@ -526,7 +424,7 @@ Chili · vague 2
 >
 > With your permission, we’d display approved visitor green fees in the currency charged by the club, credit Play Golf Chile as the source, and link golfers to your booking or enquiry page.
 >
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
 >
 > Could you tell us which courses you can arrange as individual rounds and share a suitable enquiry link? We can start with enquiries and add visitor rates once agreed.
 >
@@ -546,7 +444,7 @@ Chili · vague 2
 >
 > Con su autorización, mostraríamos los green fees para visitantes en la moneda en la que cobra el club, citaríamos a Play Golf Chile como fuente y dirigiríamos a los jugadores a su página de reserva o de consulta.
 >
-> GolFissa no les pide ningún pago ni nada a cambio, no cobra comisiones ni recibe pagos de nadie. La app es gratuita para los golfistas y solo sirve para llevar más visitas a su web.
+> GolFissa no les pide ningún pago ni nada a cambio, no cobra comisiones ni recibe pagos de nadie. La app es gratuita para los golfistas y está pensada para dirigir a los golfistas a sus páginas de reserva.
 >
 > ¿Podrían indicarnos en qué campos pueden gestionar rondas individuales y compartir un enlace de consulta? Podemos empezar con las consultas e incorporar las tarifas para visitantes cuando las acordemos.
 >
@@ -556,7 +454,7 @@ Chili · vague 2
 >
 > Sami · GolFissa · contact@golfissa.com
 
-## 15. GDO (Golf Digest Online)
+## 12. GDO (Golf Digest Online)
 
 Japon · réserve recensée
 
@@ -574,7 +472,7 @@ Japon · réserve recensée
 >
 > With your permission, we’d display approved visitor green fees in the currency charged by the club, credit GDO as the source, and link golfers to your booking or enquiry page.
 >
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
 >
 > Could you share a small sample with Japanese course names, course IDs, visitor plans and links to the relevant GDO booking pages?
 >
@@ -594,7 +492,7 @@ Japon · réserve recensée
 >
 > ご許可をいただけましたら、ゴルフ場が実際に請求する通貨でビジター料金を表示し、GDOを情報提供元として明記したうえで、貴社の予約ページへ利用者をご案内します。
 >
-> GolFissaは貴社に費用や見返りを求めず、手数料も取らず、どなたからも代金を受け取りません。ゴルファーはアプリを無料で利用でき、当サービスは貴社サイトへの送客のみを行います。
+> GolFissaは貴社に費用や見返りを求めず、手数料も取らず、どなたからも代金を受け取りません。ゴルファーはアプリを無料で利用でき、このアプリはゴルファーを貴社の予約ページに案内するためのものです。
 >
 > ゴルフ場の日本語名、施設ID、ビジター向けプラン、各施設のGDO予約ページへのリンクを含むサンプルをご提供いただけますでしょうか。
 >
@@ -604,55 +502,7 @@ Japon · réserve recensée
 >
 > Sami · GolFissa · contact@golfissa.com
 
-## 16. XGOLF (SHOWGOLF)
-
-Corée du Sud · autre cible recensée
-
-**Canal** — `system@xgolf.com` · [Assistance officielle sur Google Play](https://play.google.com/store/apps/details?id=com.xgolf.booking). Demander le transfert à l’équipe partenariats.
-
-- [ ] Envoyé le ____________________
-
-### EN
-
-**Subject** — XGOLF booking referrals for Korean courses
-
-> Hi XGOLF team,
->
-> I’m Sami from GolFissa (www.golfissa.com), the independent golf search engine. Could you forward this to the partnerships team? We’d like to test a pilot with a few courses in the Seoul area or on Jeju that welcome visitors.
->
-> With your permission, we’d display approved visitor green fees in the currency charged by the club, credit XGOLF as the source, and link golfers to your booking or enquiry page.
->
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
->
-> Could you share Korean course names, course IDs and links that open the relevant XGOLF booking page or app screen?
->
-> If you’re open to exploring this, we’d like to agree in writing on storage and display rights, update frequency and how long each rate may be shown. A CSV or API sample would work for us.
->
-> Best,
->
-> Sami · GolFissa · contact@golfissa.com
-
-### KO
-
-**제목** — XGOLF 국내 골프장 예약 연계 제휴 제안
-
-> XGOLF 담당자님, 안녕하세요.
->
-> 독립 골프 검색 서비스 GolFissa(www.golfissa.com)의 Sami입니다. 제휴 담당 팀에 이 제안을 전달해 주실 수 있을까요? 서울 및 수도권이나 제주에서 비회원이 예약할 수 있는 골프장 몇 곳을 대상으로 시범 제휴를 검토하고 있습니다.
->
-> 허락해 주시면 골프장이 실제로 청구하는 통화로 비회원 요금을 표시하고, XGOLF를 출처로 명시하겠습니다. 골퍼는 해당 링크를 통해 귀사의 예약 또는 문의 페이지로 이동합니다.
->
-> GolFissa는 귀사에 비용이나 대가를 요구하지 않으며, 수수료를 받거나 누구에게서도 결제 대금을 받지 않습니다. 골퍼는 앱을 무료로 이용하며, 저희는 예약을 원하는 골퍼를 귀사 사이트로 연결해 방문을 늘리는 역할만 합니다.
->
-> 골프장의 한글 명칭과 코스 ID, 해당 골프장의 XGOLF 예약 페이지나 앱 화면으로 직접 연결되는 링크를 제공해 주실 수 있을까요?
->
-> 진행이 가능하다면 데이터 저장 및 게시 범위, 업데이트 주기와 요금 게시 가능 기간을 서면으로 협의하고 싶습니다. 샘플은 CSV 또는 API로 제공해 주셔도 됩니다.
->
-> 감사합니다.
->
-> Sami · GolFissa · contact@golfissa.com
-
-## 17. Golf007
+## 13. Golf007
 
 Chine continentale · autre cible recensée
 
@@ -670,7 +520,7 @@ Chine continentale · autre cible recensée
 >
 > With your permission, we’d display approved visitor green fees in the currency charged by the club, credit Golf007 as the source, and link golfers to your booking or enquiry page.
 >
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
 >
 > Could you share course names in Chinese and the enquiry link for each course? Where you can authorise a rate for display, could the sample indicate whether caddie and cart fees are included?
 >
@@ -690,12 +540,164 @@ Chine continentale · autre cible recensée
 >
 > 經貴公司授權後，我們會以球場實際收費的貨幣刊載訪客果嶺費，註明資料來自 Golf007，並引導球友前往貴公司的預訂或查詢頁面。
 >
-> GolFissa 不向貴公司收取費用或要求任何回報，不抽佣，也不收取任何人的款項。球友可免費使用這款應用程式，我們只為貴公司網站帶來更多訪客。
+> GolFissa 不向貴公司收取費用或要求任何回報，不抽佣，也不收取任何人的款項。球友可免費使用這款應用程式，這款應用程式旨在引導球友前往貴公司的預訂頁面。
 >
 > 可否提供球場中文名稱及各球場的預訂查詢連結？如有可授權刊載的價格，請註明是否包括球僮費及球車費。
 >
 > 如有合作意向，希望以書面確認資料儲存及刊載權限、更新頻率及價格可刊載期限。樣本可透過 CSV 或 API 提供。
 >
 > 謝謝！
+>
+> Sami · GolFissa · contact@golfissa.com
+
+## 14. GolfPH
+
+Philippines · vague 2
+
+**Canal à confirmer** — [Formulaire de contact officiel GolfPH](https://golfph.com/contact/) à privilégier pour demander l’équipe partenariats. L’adresse `admin@golfph.com` provient d’un [PDF de 2016](https://www.golfph.com/pdf/2016_GolfPH_Holiday_Gift_Guide.pdf#page=57).
+
+- [ ] Envoyé le ____________________
+
+### EN
+
+**Subject** — Visitor golf booking enquiries in the Philippines
+
+> Hi GolfPH team,
+>
+> I’m Sami from GolFissa (www.golfissa.com), the independent golf search engine. Could you confirm whether GolfPH still arranges tee times for non-members and which courses are currently open to them?
+>
+> With your permission, we’d display approved visitor green fees in the currency charged by the club, credit GolfPH as the source, and link golfers to your booking or enquiry page.
+>
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
+>
+> For a small pilot, could you share the booking or enquiry URL for each course? If you quote rates individually, we can start by linking to the enquiry process.
+>
+> If you’re open to exploring this, we’d like to agree in writing on storage and display rights, update frequency and how long each rate may be shown. A CSV or API sample would work for us.
+>
+> Best,
+>
+> Sami · GolFissa · contact@golfissa.com
+
+## 15. Golftripz (Greenedge Enterprise / Truztee)
+
+Inde · vague 2
+
+**Canal à confirmer** — La [page de contact officielle de Golftripz](https://www.golftripz.com/contact-us) publie l’adresse générale `birdies@golftripz.com`. Demander le bon interlocuteur chez Greenedge / Truztee pour l’Inde. L’adresse `info@golftripz.com` figure dans les [conditions du site de démonstration](https://ttdemo.golftripz.com/Login/TermsConditions) et sur le [portail Kotak pour les demandes de confidentialité](https://kotak.golftripz.com/portal/help/privacypolicy).
+
+- [ ] Envoyé le ____________________
+
+### EN
+
+**Subject** — Public visitor golf bookings in India
+
+> Hi Golftripz team,
+>
+> I’m Sami from GolFissa (www.golfissa.com), the independent golf search engine. Could you put me in touch with your commercial team to discuss a pilot for Indian courses that accept visitor bookings outside cardholder programmes?
+>
+> With your permission, we’d display approved visitor green fees in the currency charged by the club, credit Golftripz as the source, and link golfers to your booking or enquiry page.
+>
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
+>
+> If that option is available, could you share a small list of eligible courses with public visitor rates and course-specific booking or enquiry links?
+>
+> If you’re open to exploring this, we’d like to agree in writing on storage and display rights, update frequency and how long each rate may be shown. A CSV or API sample would work for us.
+>
+> Best,
+>
+> Sami · GolFissa · contact@golfissa.com
+
+## 16. Tiger Booking (AGL)
+
+Chili · vague 2
+
+**Canal à confirmer** — Privilégier le [formulaire officiel de partenariat AGL](https://www.aglgw.com/ko/partners), catégorie `Partner Channel`. L’adresse `reservation@aglgw.com` est publiée dans la [rubrique de contact de Tiger Booking](https://www.tigerbooking.com/en/golf-course/promotion) pour les demandes générales liées aux ventes. Confirmer que le formulaire AGL convient au pilote Chili.
+
+- [ ] Envoyé le ____________________
+
+### EN
+
+**Subject** — Chilean tee-time data and booking referrals
+
+> Hi Tiger Booking team,
+>
+> I’m Sami from GolFissa (www.golfissa.com), the independent golf search engine. Could you put me in touch with the team handling partnerships for your Chilean tee-time listings? We’d like to pilot a few courses.
+>
+> With your permission, we’d display approved visitor green fees in the currency charged by the club, credit Tiger Booking as the source, and link golfers to your booking or enquiry page.
+>
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
+>
+> Could you share course-specific links and indicate which courses offer a direct reservation or an enquiry for a single round? For any rates available for display, could you provide the currency charged by the club?
+>
+> If you’re open to exploring this, we’d like to agree in writing on storage and display rights, update frequency and how long each rate may be shown. A CSV or API sample would work for us.
+>
+> Best,
+>
+> Sami · GolFissa · contact@golfissa.com
+
+### KO
+
+**제목** — 칠레 골프장 예약 연계 및 데이터 제휴 제안
+
+> Tiger Booking 담당자님, 안녕하세요.
+>
+> 독립 골프 검색 서비스 GolFissa(www.golfissa.com)의 Sami입니다. 칠레 골프장 예약 제휴를 담당하는 팀에 연결해 주실 수 있을까요? 골프장 몇 곳을 대상으로 시범 제휴를 검토하고 싶습니다.
+>
+> 허락해 주시면 골프장이 실제로 청구하는 통화로 비회원 요금을 표시하고, Tiger Booking을 출처로 명시하겠습니다. 골퍼는 해당 링크를 통해 귀사의 예약 또는 문의 페이지로 이동합니다.
+>
+> GolFissa는 귀사에 비용이나 대가를 요구하지 않으며, 수수료를 받거나 누구에게서도 결제 대금을 받지 않습니다. 골퍼는 앱을 무료로 이용하며, 이 앱은 골퍼를 귀사의 예약 페이지로 안내하도록 설계되었습니다.
+>
+> 골프장별 링크와 함께 1회 라운드를 바로 예약할 수 있는 곳과 예약 문의가 필요한 곳을 구분해 주실 수 있을까요? 게시 가능한 요금은 골프장이 실제로 청구하는 통화도 알려 주시면 감사하겠습니다.
+>
+> 진행이 가능하다면 데이터 저장 및 게시 범위, 업데이트 주기와 요금 게시 가능 기간을 서면으로 협의하고 싶습니다. 샘플은 CSV 또는 API로 제공해 주셔도 됩니다.
+>
+> 감사합니다.
+>
+> Sami · GolFissa · contact@golfissa.com
+
+## 17. XGOLF (SHOWGOLF)
+
+Corée du Sud · autre cible recensée
+
+**Canal à confirmer** — `system@xgolf.com` est l’adresse d’[assistance de l’application sur Google Play](https://play.google.com/store/apps/details?id=com.xgolf.booking). Demander le transfert à l’équipe partenariats. La [présentation officielle de SHOWGOLF](https://www.xgolf.com/showgolf_2024.pdf#page=6) décrit ses partenariats de réservation.
+
+- [ ] Envoyé le ____________________
+
+### EN
+
+**Subject** — XGOLF booking referrals for Korean courses
+
+> Hi XGOLF team,
+>
+> I’m Sami from GolFissa (www.golfissa.com), the independent golf search engine. Could you forward this to the partnerships team? We’d like to test a pilot with a few courses in the Seoul area or on Jeju that welcome visitors.
+>
+> With your permission, we’d display approved visitor green fees in the currency charged by the club, credit XGOLF as the source, and link golfers to your booking or enquiry page.
+>
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
+>
+> Could you share Korean course names, course IDs and links that open the relevant XGOLF booking page or app screen?
+>
+> If you’re open to exploring this, we’d like to agree in writing on storage and display rights, update frequency and how long each rate may be shown. A CSV or API sample would work for us.
+>
+> Best,
+>
+> Sami · GolFissa · contact@golfissa.com
+
+### KO
+
+**제목** — XGOLF 국내 골프장 예약 연계 제휴 제안
+
+> XGOLF 담당자님, 안녕하세요.
+>
+> 독립 골프 검색 서비스 GolFissa(www.golfissa.com)의 Sami입니다. 제휴 담당 팀에 이 제안을 전달해 주실 수 있을까요? 서울 및 수도권이나 제주에서 비회원이 예약할 수 있는 골프장 몇 곳을 대상으로 시범 제휴를 검토하고 있습니다.
+>
+> 허락해 주시면 골프장이 실제로 청구하는 통화로 비회원 요금을 표시하고, XGOLF를 출처로 명시하겠습니다. 골퍼는 해당 링크를 통해 귀사의 예약 또는 문의 페이지로 이동합니다.
+>
+> GolFissa는 귀사에 비용이나 대가를 요구하지 않으며, 수수료를 받거나 누구에게서도 결제 대금을 받지 않습니다. 골퍼는 앱을 무료로 이용하며, 이 앱은 골퍼를 귀사의 예약 페이지로 안내하도록 설계되었습니다.
+>
+> 골프장의 한글 명칭과 코스 ID, 해당 골프장의 XGOLF 예약 페이지나 앱 화면으로 직접 연결되는 링크를 제공해 주실 수 있을까요?
+>
+> 진행이 가능하다면 데이터 저장 및 게시 범위, 업데이트 주기와 요금 게시 가능 기간을 서면으로 협의하고 싶습니다. 샘플은 CSV 또는 API로 제공해 주셔도 됩니다.
+>
+> 감사합니다.
 >
 > Sami · GolFissa · contact@golfissa.com

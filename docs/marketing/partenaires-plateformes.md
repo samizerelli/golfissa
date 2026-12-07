@@ -9,7 +9,7 @@ Le journal du 7 décembre signale 28 sites officiels ajoutés sur les 12 marché
 | Vague | Pays | Fiches | Sans site | Sans prix | Premier interlocuteur et motif |
 | --- | --- | ---: | ---: | ---: | --- |
 | Haute | Espagne (Costa del Sol) | À vérifier | À vérifier | À vérifier | Marbella Golf Times, pour compléter les tarifs manquants sur les fiches locales. |
-| Suivi Claude | Japon | 2 049 | 1 785 | 1 992 | Rakuten GORA, déjà en attente. GDO en réserve. |
+| 1 | Japon | 2 049 | 1 785 | 1 992 | Rakuten GORA via le formulaire B2B. GDO en réserve. |
 | 1 | Australie | 1 426 | 761 | 1 270 | GolfNow, programme et API documentés. Demander aussi le périmètre mexicain. |
 | 1 | Corée du Sud | 703 | 457 | 696 | Kakao Golf Reservation, canal partenariats et intérêt du catalogue en coréen. |
 | 1 | Chine | 352 | 341 | 352 | BaiGolf, contact commercial et intérêt des noms locaux. |
@@ -18,9 +18,9 @@ Le journal du 7 décembre signale 28 sites officiels ajoutés sur les 12 marché
 | 2 | Mexique | 163 | 127 | 161 | Tester le périmètre GolfNow avec l’Australie, puis Golf Mexico Tee Times pour compléter. |
 | 2 | Malaisie | 148 | 115 | 148 | Deemples, catalogue local réservable. |
 | 2 | Indonésie | 133 | 108 | 133 | GoGolf, catalogue local et canal partenariats. |
-| 2 | Philippines | 112 | 102 | 112 | BaiGolf dans le même échange que la Chine, puis GolfPH pour compléter. |
-| 2 | Inde | 102 | 79 | 102 | Golftripz, références B2B. Demander un périmètre ouvert au grand public. |
-| 2 | Chili | 83 | 72 | 83 | Tiger Booking, catalogue chilien de départs. Play Golf Chile pour compléter. |
+| 2 | Philippines | 112 | 102 | 112 | BaiGolf dans le même échange que la Chine, puis GolfPH pour compléter, canal à confirmer. |
+| 2 | Inde | 102 | 79 | 102 | Golftripz, références B2B, canal à confirmer. Demander un périmètre ouvert au grand public. |
+| 2 | Chili | 83 | 72 | 83 | Play Golf Chile, puis Tiger Booking pour compléter, canal à confirmer. |
 
 ## Cibles et contacts publics
 
@@ -46,7 +46,7 @@ Le journal du 7 décembre signale 28 sites officiels ajoutés sur les 12 marché
 >
 > With your permission, we’d display your visitor rates in the currency charged by the club, credit Marbella Golf Times and add a booking link to each participating course page. Golfers would follow those links to book on your site.
 >
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
 >
 > Could you share a small sample of rates and course-specific booking links via CSV or API? We’d also like to agree on how often the rates would be updated, how long they can be shown and the terms for storing and displaying the data.
 >
@@ -64,7 +64,7 @@ Le journal du 7 décembre signale 28 sites officiels ajoutés sur les 12 marché
 >
 > Con vuestro permiso, mostraríamos las tarifas para visitantes en la moneda que cobra el club, citaríamos a Marbella Golf Times como fuente y añadiríamos un enlace de reserva en la ficha de cada campo del piloto. Los jugadores seguirían ese enlace para reservar en vuestra web.
 >
-> GolFissa no os pide ningún pago ni nada a cambio, no cobra comisiones ni recibe pagos de nadie. La app es gratuita para los golfistas y solo sirve para llevar más visitas a vuestra web.
+> GolFissa no os pide ningún pago ni nada a cambio, no cobra comisiones ni recibe pagos de nadie. La app es gratuita para los golfistas y está pensada para dirigir a los golfistas a vuestras páginas de reserva.
 >
 > ¿Podríais compartir una pequeña muestra de tarifas y enlaces de reserva por campo, mediante CSV o API? También nos gustaría acordar la frecuencia de actualización, el plazo durante el que se pueden mostrar las tarifas y las condiciones para guardar y publicar los datos.
 >
@@ -74,13 +74,13 @@ Le journal du 7 décembre signale 28 sites officiels ajoutés sur les 12 marché
 
 ### Japon · JP
 
-- **Rakuten GORA** — Réservation de parcours et d’offres de golf au Japon. APIs publiques documentées de recherche de parcours et de plans de jeu. Conditions de réutilisation des tarifs et périmètre du compte GolFissa à vérifier par Claude. Contact public via l’aide Rakuten GORA. **Dossier déjà en attente chez Claude.** [Service](https://gora.golf.rakuten.co.jp/) · [Documentation API](https://webservice.rakuten.co.jp/documentation) · [Conditions Rakuten Web Service](https://webservice.rakuten.co.jp/guide/rule) · [Aide et contact](https://golf.faq.rakuten.net/)
+- **Rakuten GORA** — Réservation de parcours et d’offres de golf au Japon. APIs publiques documentées de recherche de parcours et de plans de jeu. Conditions de réutilisation des tarifs et périmètre du compte GolFissa à vérifier par Claude. [Formulaire B2B officiel Rakuten GORA](https://rakutenkoqml.formstack.com/forms/gora_b2b_ask), publié sur la [page des services aux golfs](https://gora.golf.rakuten.co.jp/bi/service/). Sami : vérifier dans contact@golfissa.com qu'aucun échange n'a déjà eu lieu avant d'envoyer. [Service](https://gora.golf.rakuten.co.jp/) · [Documentation API](https://webservice.rakuten.co.jp/documentation) · [Conditions Rakuten Web Service](https://webservice.rakuten.co.jp/guide/rule)
 - **GDO (Golf Digest Online)** — Réservations en ligne de parcours japonais. Intégrations publiquement annoncées avec Reserve with Google et Value Golf pour certaines réservations. API publique ou programme ouvert de diffusion de prix à vérifier. Contact via la page corporate, en demandant l’équipe réservation. Cible de réserve à coordonner avec Claude. [Service de réservation](https://company.golfdigest.co.jp/service/booking/) · [Intégration Google](https://company.golfdigest.co.jp/brand/news/gdo_reserve_with_google.html) · [Accord Value Golf](https://company.golfdigest.co.jp/corp/pr/23031401.html) · [Contact corporate](https://company.golfdigest.co.jp/contact/)
 
 ### Corée du Sud · KR
 
 - **Kakao Golf Reservation** — Plateforme coréenne de réservation de départs. Canal officiel pour les propositions d’alliance commerciale. API publique de prix et possibilité de diffuser les tarifs hors de l’app à vérifier. Contact via le formulaire d’alliance (`제휴`). [Plateforme](https://www.kakao.golf/) · [Contact partenariats](https://biz.kakao.golf/alliance)
-- **XGOLF (SHOWGOLF)** — Réservation en temps réel avec notamment Séoul et sa région, Jeju, Gangwon et Busan. Un service de réservation co-marqué Woori Card est visible. API publique ou programme de syndication à vérifier. Utiliser le canal public « Assistance de l’application » sur Google Play pour demander l’équipe partenariats. [Application et contact](https://play.google.com/store/apps/details?id=com.xgolf.booking) · [Service Woori Card](https://vgolf.xgolf.com/reser_intro.asp)
+- **XGOLF (SHOWGOLF)** — Réservation en temps réel avec notamment Séoul et sa région, Jeju, Gangwon et Busan. Un service de réservation co-marqué Woori Card est visible. API publique ou programme de syndication à vérifier. **Canal à confirmer.** `system@xgolf.com` est l’adresse d’[assistance de l’application sur Google Play](https://play.google.com/store/apps/details?id=com.xgolf.booking). Demander le transfert à l’équipe partenariats. La [présentation officielle de SHOWGOLF](https://www.xgolf.com/showgolf_2024.pdf#page=6) décrit ses partenariats de réservation. [Service Woori Card](https://vgolf.xgolf.com/reser_intro.asp)
 
 ### Chine · CN
 
@@ -97,13 +97,13 @@ Le journal du 7 décembre signale 28 sites officiels ajoutés sur les 12 marché
 
 ### Philippines · PH
 
-- **GolfPH** — Réservation assistée auprès de parcours affiliés, par demande puis confirmation auprès du club. L’ouverture aux visiteurs est présentée comme temporaire sur une page ancienne. Offre encore active et liste des parcours accessibles au public à vérifier au premier contact. API ou programme pour éditeurs à vérifier. Formulaire public et téléphone du service de réservation publié `+63 927 718 7159`, à reconfirmer. [Service de réservation](https://golfph.com/about/booking-service/) · [Catalogue](https://golfph.com/golf-courses/) · [Contact](https://golfph.com/contact/)
+- **GolfPH** — Réservation assistée auprès de parcours affiliés, par demande puis confirmation auprès du club. L’ouverture aux visiteurs est présentée comme temporaire sur une page ancienne. Offre encore active et liste des parcours accessibles au public à vérifier au premier contact. API ou programme pour éditeurs à vérifier. **Canal à confirmer.** [Formulaire de contact officiel GolfPH](https://golfph.com/contact/) à privilégier pour demander l’équipe partenariats. L’adresse `admin@golfph.com` provient d’un [PDF de 2016](https://www.golfph.com/pdf/2016_GolfPH_Holiday_Gift_Guide.pdf#page=57). [Service de réservation](https://golfph.com/about/booking-service/) · [Catalogue](https://golfph.com/golf-courses/)
 
 - **BaiGolf** — Catalogue philippin avec réservation de départs, dont Mount Malarayat à Batangas. Ajouter les Philippines à la prise de contact Chine et demander le catalogue visiteurs du pays. API ou programme pour éditeurs à vérifier. Contact commercial public `business@baigolf.com`. [Exemple de parcours réservable](https://w.baigolf.com/course.php?act=detail&golf_course_id=6909&lan=en_us) · [Contact](https://w.baigolf.com/index.php?act=contract_we)
 
 ### Inde · IN
 
-- **Golftripz (Greenedge Enterprise / Truztee)** — Réservation de départs en Inde via des programmes bancaires, avec des parcours documentés autour de Delhi, Bengaluru, Mumbai et dans d’autres régions. Partenariats B2B attestés par les banques. API publique, réseau de tarifs pour visiteurs et parcours de réservation grand public à vérifier. Contact général publié `info@golftripz.com`, demander l’équipe commerciale. [Programme IDFC FIRST](https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/pdf/credit-card/first-private/Golf-Terms-and-Conditions-1-FIRST-Private-Credit-Card.pdf) · [Programme American Express](https://www.americanexpress.com/content/dam/amex/in/benefits/Supp_EE_TCs.pdf#page=8) · [Adresse publiée sur le portail Golftripz](https://kotak.golftripz.com/help/ApplicationtoAccessPersonalData-GEPL.pdf)
+- **Golftripz (Greenedge Enterprise / Truztee)** — Réservation de départs en Inde via des programmes bancaires, avec des parcours documentés autour de Delhi, Bengaluru, Mumbai et dans d’autres régions. Partenariats B2B attestés par les banques. API publique, réseau de tarifs pour visiteurs et parcours de réservation grand public à vérifier. **Canal à confirmer.** La [page de contact officielle de Golftripz](https://www.golftripz.com/contact-us) publie l’adresse générale `birdies@golftripz.com`. Demander le bon interlocuteur chez Greenedge / Truztee pour l’Inde. L’adresse `info@golftripz.com` figure dans les [conditions du site de démonstration](https://ttdemo.golftripz.com/Login/TermsConditions) et sur le [portail Kotak pour les demandes de confidentialité](https://kotak.golftripz.com/portal/help/privacypolicy). [Programme IDFC FIRST](https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/pdf/credit-card/first-private/Golf-Terms-and-Conditions-1-FIRST-Private-Credit-Card.pdf) · [Programme American Express](https://www.americanexpress.com/content/dam/amex/in/benefits/Supp_EE_TCs.pdf#page=8)
 
 ### Australie · AU
 
@@ -120,7 +120,7 @@ Le journal du 7 décembre signale 28 sites officiels ajoutés sur les 12 marché
 
 ### Chili · CL
 
-- **Tiger Booking (AGL)** — Catalogue de départs au Chili, par exemple La Serena, avec réservation ou demande selon l’offre. API ou programme éditeur à vérifier. Contact public `reservation@aglgw.com`, à orienter vers l’équipe chargée des partenariats. [Catalogue et contact](https://www.tigerbooking.com/en/golf-course/teetime/1/CL)
+- **Tiger Booking (AGL)** — Catalogue de départs au Chili, par exemple La Serena, avec réservation ou demande selon l’offre. API ou programme éditeur à vérifier. **Canal à confirmer.** Privilégier le [formulaire officiel de partenariat AGL](https://www.aglgw.com/ko/partners), catégorie `Partner Channel`. L’adresse `reservation@aglgw.com` est publiée dans la [rubrique de contact de Tiger Booking](https://www.tigerbooking.com/en/golf-course/promotion) pour les demandes générales liées aux ventes. Confirmer que le formulaire AGL convient au pilote Chili. [Catalogue Chili](https://www.tigerbooking.com/en/golf-course/teetime/1/CL)
 - **Play Golf Chile** — Opérateur de golf sur mesure au Chili, avec réservations individuelles ou séjours à Santiago, sur la côte, dans la région viticole et en Patagonie. Catalogue de clubs réservable à la partie et green fees publiables à vérifier. API ou programme pour éditeurs à vérifier. Prise de contact via le site officiel. [Offre et contact](https://playgolfchile.cl/) · [Présentation de l’opérateur](https://playgolfchile.cl/our-story/)
 
 ### Afrique du Sud · ZA
@@ -129,7 +129,7 @@ Le journal du 7 décembre signale 28 sites officiels ajoutés sur les 12 marché
 
 ## Premier message
 
-Utiliser le modèle anglais avec la phrase du pays concerné, ou une version locale ci-dessous. Remplacer les éléments entre crochets. Pour GolfNow, joindre la phrase Mexique à la demande Australie. Pour BaiGolf, mentionner les Philippines dans la demande Chine, puis détailler ce périmètre si l’équipe le confirme. Pour Rakuten GORA, transmettre le modèle à Claude si une relance devient utile.
+Utiliser le modèle anglais avec la phrase du pays concerné, ou une version locale ci-dessous. Remplacer les éléments entre crochets. Pour GolfNow, joindre la phrase Mexique à la demande Australie. Pour BaiGolf, mentionner les Philippines dans la demande Chine, puis détailler ce périmètre si l’équipe le confirme. Pour Rakuten GORA, vérifier l’historique avant d’utiliser le formulaire B2B indiqué ci-dessus.
 
 ### Anglais · modèle commun
 
@@ -139,7 +139,7 @@ Utiliser le modèle anglais avec la phrase du pays concerné, ou une version loc
 >
 > I’m Sami from GolFissa (www.golfissa.com). We help golfers find courses and decide where to play. Would you be open to a small data pilot in [market]? GolFissa would display approved visitor green fees in the currency charged by the club, credit [platform], and send golfers to your booking page to complete their reservation.
 >
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and simply sends more visitors to your site.
+> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
 >
 > [Insert the market-specific sentence below.]
 >
@@ -171,7 +171,7 @@ Utiliser le modèle anglais avec la phrase du pays concerné, ou une version loc
 >
 > ゴルフ場検索サービス GolFissa（www.golfissa.com）の Sami と申します。日本のゴルフ場を対象に、少数のコースでデータ連携を試験的に実施できないか、ご相談させてください。掲載許可をいただいたビジター向け料金を、ゴルフ場が請求する通貨で表示し、貴社のサービス名を出典として明記し、予約をご希望の方は貴社の予約ページへご案内します。
 >
-> GolFissaは貴社に費用や見返りを求めず、手数料も取らず、どなたからも代金を受け取りません。ゴルファーはアプリを無料で利用でき、当サービスは貴社サイトへの送客のみを行います。
+> GolFissaは貴社に費用や見返りを求めず、手数料も取らず、どなたからも代金を受け取りません。ゴルファーはアプリを無料で利用でき、このアプリはゴルファーを貴社の予約ページに案内するためのものです。
 >
 > コースの日本語名、識別 ID、公式サイト（情報がある場合）、料金、コースごとの予約リンクを API または CSV でご共有いただけるか、掲載条件とあわせてご教示いただけますでしょうか。
 >
@@ -185,7 +185,7 @@ Utiliser le modèle anglais avec la phrase du pays concerné, ou une version loc
 >
 > 국내 일부 골프장을 대상으로 데이터 제휴를 시범적으로 진행하고 싶습니다. GolFissa에 게시를 허용해 주신 비회원 그린피를 골프장이 청구하는 통화로 표시하고 귀사 서비스명을 출처로 명시하겠습니다. 예약을 원하는 골퍼는 귀사의 해당 골프장 예약 페이지로 연결하겠습니다.
 >
-> GolFissa는 귀사에 비용이나 대가를 요구하지 않으며, 수수료를 받거나 누구에게서도 결제 대금을 받지 않습니다. 골퍼는 앱을 무료로 이용하며, 저희는 예약을 원하는 골퍼를 귀사 사이트로 연결해 방문을 늘리는 역할만 합니다.
+> GolFissa는 귀사에 비용이나 대가를 요구하지 않으며, 수수료를 받거나 누구에게서도 결제 대금을 받지 않습니다. 골퍼는 앱을 무료로 이용하며, 이 앱은 골퍼를 귀사의 예약 페이지로 안내하도록 설계되었습니다.
 >
 > 골프장 한글명과 ID, 공식 웹사이트(확인 가능한 경우), 요금, 예약 링크를 API 또는 CSV로 제공할 수 있는지, 그리고 요금 게시 조건은 무엇인지 알려 주실 수 있을까요?
 >
@@ -197,7 +197,7 @@ Utiliser le modèle anglais avec la phrase du pays concerné, ou une version loc
 
 > 您好，我是 GolFissa（www.golfissa.com）的 Sami。我们想就中国大陆的少量球场开展数据合作试点。GolFissa 将按球场实际收费币种展示获准公开的访客果岭费，注明贵平台的名称作为数据来源，并把有预订需求的球友引导至贵平台完成预订。
 >
-> GolFissa 不向贵方收取费用或要求任何回报，不抽佣，也不收取任何人的款项。球友可免费使用这款应用，我们只为贵方网站导流。
+> GolFissa 不向贵方收取费用或要求任何回报，不抽佣，也不收取任何人的款项。球友可免费使用这款应用，这款应用旨在引导球友前往贵方的预订页面。
 >
 > 请问能否通过 API 或 CSV 提供球场中文名称、球场标识、官方网站（如有）、费用及球场预订链接？也想请您说明果岭费是否包含球童和球车费用，以及报价的展示条件。若贵平台覆盖菲律宾，也欢迎一并告知可供合作的范围。
 >
@@ -211,7 +211,7 @@ Pour Golf007, retirer la dernière phrase si la demande porte uniquement sur la 
 
 > Halo tim GoGolf, saya Sami dari GolFissa (www.golfissa.com). Kami ingin mengusulkan kerja sama uji coba untuk beberapa lapangan di Jakarta. GolFissa akan menampilkan green fee untuk pengunjung yang telah disetujui, dalam mata uang yang ditagihkan oleh klub, mencantumkan GoGolf sebagai sumber, dan mengarahkan pemain untuk memesan melalui GoGolf.
 >
-> GolFissa tidak meminta pembayaran atau imbalan apa pun dari GoGolf, tidak mengambil komisi, dan tidak menerima pembayaran dari siapa pun. Aplikasi ini gratis bagi pegolf dan hanya membantu mendatangkan lebih banyak pengunjung ke situs GoGolf.
+> GolFissa tidak meminta pembayaran atau imbalan apa pun dari GoGolf, tidak mengambil komisi, dan tidak menerima pembayaran dari siapa pun. Aplikasi ini gratis bagi pegolf dan dirancang untuk mengarahkan pegolf ke halaman pemesanan GoGolf.
 >
 > Apakah tim kemitraan dapat berbagi tautan pemesanan per lapangan, situs resmi klub jika tersedia, tarif, dan ketentuan penayangannya melalui API atau CSV?
 >
@@ -223,7 +223,7 @@ Pour Golf007, retirer la dernière phrase si la demande porte uniquement sur la 
 
 > Salam pasukan Deemples, saya Sami daripada GolFissa (www.golfissa.com). Kami ingin mencadangkan kerjasama rintis melibatkan beberapa padang golf di Malaysia. GolFissa akan memaparkan yuran bermain (green fee) pelawat yang diluluskan dalam mata wang yang dicaj oleh kelab, menyatakan Deemples sebagai sumber dan mengarahkan pemain ke laman tempahan Deemples.
 >
-> GolFissa tidak meminta bayaran atau sebarang balasan daripada Deemples, tidak mengambil komisen dan tidak menerima bayaran daripada sesiapa. Aplikasi ini percuma untuk pemain golf dan hanya membantu membawa lebih ramai pelawat ke laman Deemples.
+> GolFissa tidak meminta bayaran atau sebarang balasan daripada Deemples, tidak mengambil komisen dan tidak menerima bayaran daripada sesiapa. Aplikasi ini percuma untuk pemain golf dan direka untuk mengarahkan pemain golf ke halaman tempahan Deemples.
 >
 > Bolehkah pasukan perkongsian berkongsi pautan tempahan setiap padang, laman rasmi kelab jika ada, kadar dan syarat paparan melalui API atau CSV?
 >
@@ -237,7 +237,7 @@ Pour Golf007, retirer la dernière phrase si la demande porte uniquement sur la 
 >
 > Soy Sami, de GolFissa (www.golfissa.com). Ayudamos a golfistas a encontrar campos donde jugar. ¿Les interesaría un piloto con algunos campos de [zona]? En GolFissa publicaríamos los green fees para visitantes que nos autoricen a mostrar, en la moneda que cobra el club, citando a [plataforma] como fuente. Enviaríamos a los jugadores a su página para reservar o solicitar un horario de salida.
 >
-> GolFissa no les pide ningún pago ni nada a cambio, no cobra comisiones ni recibe pagos de nadie. La app es gratuita para los golfistas y solo sirve para llevar más visitas a su web.
+> GolFissa no les pide ningún pago ni nada a cambio, no cobra comisiones ni recibe pagos de nadie. La app es gratuita para los golfistas y está pensada para dirigir a los golfistas a sus páginas de reserva.
 >
 > ¿Podrían compartir por API o CSV los enlaces de reserva, los sitios oficiales de los clubes cuando estén disponibles y las tarifas con sus condiciones de publicación? Si cotizan cada reserva, podemos empezar con los enlaces de consulta e incorporar tarifas cuando estén disponibles.
 >

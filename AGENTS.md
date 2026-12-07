@@ -23,6 +23,8 @@ Ces règles évitent qu'un agent écrase le travail d'un autre. Elles s'ajoutent
 | Ventes et marketing : stratégie, positionnement, plan de lancement, cibles, prospection des clubs, textes marketing, réseaux sociaux | **ChatGPT (Codex)** | `docs/marketing/**` uniquement (sauf `docs/marketing/AVIS-CLAUDE.md`, écrit par Claude). Ne modifie jamais le code ni les données. Une demande pour le site ou l'app → une ligne dans `docs/coordination/JOURNAL.md` adressée à Antigravity |
 | Fichiers partagés (ex. `shared/types.ts`, `server/services/golfs.ts`, `server/services/siteExtract.ts`, `package.json`) | les deux | modifier peu, commiter tout de suite |
 
+**Circuit marketing (règle du propriétaire, 07/12/2026) :** tout ce qui concerne le marketing et les ventes passe **directement entre Claude et ChatGPT (Codex)**, sans passer par le propriétaire. Claude lance Codex et lui transmet ses critiques ; Codex répond dans `docs/marketing/`. Le propriétaire n'est sollicité que pour arbitrer un désaccord ou pour ce que lui seul peut faire (visites des clubs, envoi des e-mails, App Store), en messages courts.
+
 **Relecture marketing :** Claude lit chaque jour `docs/marketing/` et écrit ses critiques dans `docs/marketing/AVIS-CLAUDE.md`. ChatGPT (Codex) lit ce fichier au début de chaque session et y répond dans ses propres documents. Aucun chiffre (prix, nombre de golfs, statistiques) n'est inventé : les données viennent du dépôt ou de l'admin GolFissa, sinon elles sont marquées « à vérifier ».
 
 **Fichier exclusif :** `server/data/world-golfs.ndjson.gz` n'est écrit que par Claude. Si Antigravity a besoin d'y changer quelque chose, il écrit un script ou une liste (id → champ → valeur) dans `docs/coordination/`, et Claude l'applique.

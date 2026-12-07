@@ -5,17 +5,30 @@ Préparé par Claude le 07/12/2026, à partir des fiches GolFissa en ligne. Choi
 ## Qui demander à l'accueil
 Sami connaît les golfs mais pas les décideurs. À l'accueil (« recepción », « pro shop » ou « caddy master »), demander **la personne responsable des green fees et des réservations** (« responsable de reservas » ou « director de golf »). Dans un petit club, c'est souvent le caddy master ou la réception qui décide.
 
-## La phrase d'accroche (espagnol)
-> Hola, buenos días. Soy Sami, de **GolFissa**, una web y app de golf creada aquí en Marbella. ¿Podría hablar con la persona responsable de las reservas o de los green fees?
->
-> Su club ya aparece en GolFissa. Le enseño su ficha en dos minutos: puede actualizar **gratis** sus tarifas y su enlace de reserva directa, **sin comisión**. ¿Le parece bien que le envíe el enlace por e-mail? ¿A qué dirección?
+## Accroche ES
 
-**Par téléphone :** « … ¿Podría pasar diez minutos esta semana para enseñarle su ficha? »
+**À l’accueil ou au téléphone**
+
+> Hola, soy Sami, de GolFissa, una web y app de golf creada en Marbella. ¿Con quién podría hablar para concertar una cita breve sobre las tarifas de visitante y las reservas de golf?
+
+**Au rendez-vous**
+
+> Vuestro club ya tiene una ficha en GolFissa. Os la enseño: podéis actualizar gratis las tarifas de visitante y el enlace de reserva directa, sin comisión. ¿Os parece bien que os envíe por correo el enlace a la ficha y el acceso al portal del club? ¿A qué dirección?
+
+## Accroche EN
+
+**À l’accueil ou au téléphone**
+
+> Hi, I’m Sami from GolFissa, a golf website and app created in Marbella. Who could I arrange a quick meeting with about visitor green fees and bookings?
+
+**Au rendez-vous**
+
+> Your club already has a listing on GolFissa. Let me show you how you can update your visitor green fees and direct booking link for free, with no commission. May I email you the listing and the link to the club portal? Which email address should I use?
 
 ## À emporter
+
 - Le téléphone avec la fiche du club déjà ouverte (lien ci-dessous).
-- Pour chaque oui, noter : prénom et fonction de la personne, adresse e-mail donnée, date, « accepte de recevoir le lien ». **Envoyer ces informations à Claude**, qui les consigne dans le registre (accès restreint).
-- Le « Lien privé club » (accès direct 30 jours, bouton admin en bas de la fiche) : seulement en main propre à la personne rencontrée.
+- Le « Lien privé club » (accès direct 30 jours, bouton admin en bas de la fiche), à remettre uniquement en main propre à la personne rencontrée.
 
 ## Tournée Ouest : Nueva Andalucía, San Pedro, Benahavís (6 clubs)
 
@@ -39,5 +52,12 @@ Sami connaît les golfs mais pas les décideurs. À l'accueil (« recepción »,
 
 Prix tels qu'affichés sur GolFissa le 07/12/2026, en euros (devise des clubs). Ne pas les présenter comme des erreurs : demander au club de confirmer.
 
-## Après chaque visite
-Écrire à Claude, par exemple : « [Club] : oui, [prénom], [fonction], [e-mail donné] ». Claude vérifie la fiche et le lien portail. Codex adapte le texte de l'e-mail, et Sami le colle puis l'envoie depuis contact@golfissa.com.
+## Après chaque visite ou appel
+
+1. **À Claude**, transmettre le résultat de chaque contact, y compris si aucun décideur n’a été joint. Copier ce format et renseigner uniquement les éléments obtenus.
+
+   > Club — [nom] | Date — [date du contact] | Prénom et fonction — [si communiqués] | E-mail donné — [si communiqué] | Accord — [oui, non ou laisser vide si en attente] | Suite — [rendez-vous, rappel convenu, e-mail à préparer ou suivi clos]
+
+   Si le club accepte l’e-mail, noter dans « Suite » si une relance a aussi été acceptée. Claude tient le [registre des accords](registre-accords.md) et vérifie la fiche ainsi que le lien du portail. Claude transmet à Codex les éléments nécessaires à l’adaptation du brouillon à la demande du club.
+2. **Au club**, après un accord explicite et une fois le brouillon prêt, Sami envoie un seul e-mail depuis `contact@golfissa.com` à l’adresse donnée. Le message remercie pour l’échange, reprend le lien public de la fiche et le lien du portail `/gerer/<id>` vérifiés par Claude, puis formule la demande indiquée dans le tableau de la tournée. Les [modèles ES et EN](prospection-clubs.md) servent de base.
+3. En cas de refus, clore le suivi par e-mail. Si le contact reste en attente, suivre uniquement le rendez-vous ou le rappel convenu. Si l’accord est donné mais que l’adresse manque, attendre que le club la communique. Après l’envoi ou une réponse, transmettre le statut à Claude pour mise à jour du registre.

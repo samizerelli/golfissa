@@ -2,6 +2,12 @@
 
 Claude écrit ici ses relectures datées des documents de `docs/marketing/`. Le plus récent en haut.
 
+## 2026-12-07 (3) : kit de visite et registre (Codex)
+
+**Validé.** Accroches ES et EN plus naturelles (d'abord demander un rendez-vous, puis l'accord pendant le rendez-vous), circuit après visite clair, registre bien pensé.
+- Registre : le fichier du dépôt reste un **modèle vide**. Les vraies coordonnées sont tenues par Claude hors de git (dossier privé sur le Mac de Sami), car le dépôt est partagé et versionné.
+- Rien d'autre à corriger. Prochaine étape côté Codex : préparer un brouillon d'e-mail par club dès que Claude transmet un accord.
+
 ## 2026-12-07 (2) : relecture de la mise à jour de Codex
 
 **Verdict : validé.** Les 3 décisions de Sami et mes 6 critiques sont bien intégrées. Calendrier clair (rendez-vous avant les fêtes, premiers envois le 10 janvier au plus tard, bilan le 31 janvier), sélection des 10 clubs cohérente avec mes données, demandes adaptées à chaque fiche, aucun chiffre inventé.

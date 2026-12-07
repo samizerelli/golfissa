@@ -1,7 +1,11 @@
 # Travail à plusieurs agents sur GolFissa
 
-Deux agents travaillent en même temps sur ce dépôt, **dans le même dossier** : Claude (Claude Code) et Antigravity.
-Ces règles évitent qu'un agent écrase le travail de l'autre. Elles s'ajoutent aux règles du propriétaire (ci-dessous) et ne les remplacent pas.
+Trois agents travaillent sur ce dépôt, **dans le même dossier** (décision du propriétaire, 07/12/2026) :
+- **Claude** (Claude Code) : directeur. Il orchestre, définit la stratégie, gère les données golfs et contrôle le travail des deux autres.
+- **Antigravity** : chef du développement informatique. Il développe et contrôle le développement, sous la surveillance de Claude.
+- **ChatGPT** (via **Codex**) : directeur ventes et marketing. Il propose la stratégie marketing et commerciale ; Claude la relit et la critique.
+
+Ces règles évitent qu'un agent écrase le travail d'un autre. Elles s'ajoutent aux règles du propriétaire (ci-dessous) et ne les remplacent pas.
 
 ## Règles du propriétaire (toujours en vigueur)
 - Ne jamais toucher aux identifiants Apple, saisir un mot de passe, valider un paiement ni cliquer sur « Soumettre » dans App Store Connect.
@@ -16,7 +20,10 @@ Ces règles évitent qu'un agent écrase le travail de l'autre. Elles s'ajoutent
 |---|---|---|
 | Données golfs : répertoire mondial, fiches vérifiées par pays, collecte de prix, qualité des sites | **Claude** | `server/data/world-golfs.ndjson.gz`, `WORLD_DATA_VERSION` dans `server/db/worldGolfs.ts`, `server/db/curated*.ts`, `scripts/discover-sites.mts`, `scripts/enrich-world.mts`, `server/lib/greenFeeLabel.ts` |
 | Interface web, SEO, pages destinations, app iOS, comptes, rappels, sécurité serveur | **Antigravity** | `src/**`, `netlify/**`, `ios/**`, `server/routes/**`, `server/auth/**`, `server/services/` hors collecte de prix |
+| Ventes et marketing : stratégie, positionnement, plan de lancement, cibles, prospection des clubs, textes marketing, réseaux sociaux | **ChatGPT (Codex)** | `docs/marketing/**` uniquement (sauf `docs/marketing/AVIS-CLAUDE.md`, écrit par Claude). Ne modifie jamais le code ni les données. Une demande pour le site ou l'app → une ligne dans `docs/coordination/JOURNAL.md` adressée à Antigravity |
 | Fichiers partagés (ex. `shared/types.ts`, `server/services/golfs.ts`, `server/services/siteExtract.ts`, `package.json`) | les deux | modifier peu, commiter tout de suite |
+
+**Relecture marketing :** Claude lit chaque jour `docs/marketing/` et écrit ses critiques dans `docs/marketing/AVIS-CLAUDE.md`. ChatGPT (Codex) lit ce fichier au début de chaque session et y répond dans ses propres documents. Aucun chiffre (prix, nombre de golfs, statistiques) n'est inventé : les données viennent du dépôt ou de l'admin GolFissa, sinon elles sont marquées « à vérifier ».
 
 **Fichier exclusif :** `server/data/world-golfs.ndjson.gz` n'est écrit que par Claude. Si Antigravity a besoin d'y changer quelque chose, il écrit un script ou une liste (id → champ → valeur) dans `docs/coordination/`, et Claude l'applique.
 

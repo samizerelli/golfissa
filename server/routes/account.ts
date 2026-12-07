@@ -33,7 +33,7 @@ async function sendVerification(userId: string) {
   await sendMail(u.email, m.subject, m.text, m.html, url);
 }
 
-const LANGS = ['fr', 'en', 'es'] as const;
+const LANGS = ['fr', 'en', 'es', 'de', 'nl'] as const;
 export const accountRouter = Router();
 
 accountRouter.get('/auth-providers', (_req, res) => res.json(authProviders()));

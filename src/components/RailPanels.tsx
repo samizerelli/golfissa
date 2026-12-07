@@ -881,7 +881,19 @@ export function SettingsBody({ onNavigate }: { onNavigate: () => void }) {
         {[
           {
             label: t('settings.language'),
-            el: <Segmented label={t('settings.language')} value={lang} onChange={setLang} options={LANGS.map((l) => ({ value: l, label: { fr: 'Français', en: 'English', es: 'Español' }[l] }))} size="sm" />,
+            el: (
+              <Segmented
+                label={t('settings.language')}
+                value={lang}
+                onChange={setLang}
+                options={LANGS.map((l) => ({
+                  value: l,
+                  label: { fr: 'Français', en: 'English', es: 'Español', de: 'Deutsch', nl: 'Nederlands' }[l],
+                }))}
+                size="sm"
+                wrap
+              />
+            ),
           },
           {
             label: t('settings.theme'),

@@ -74,15 +74,17 @@ export function Segmented<T extends string | number>({
   options,
   onChange,
   size = 'md',
+  wrap = false,
 }: {
   label: string;
   value: T;
   options: { value: T; label: string }[];
   onChange: (v: T) => void;
   size?: 'sm' | 'md';
+  wrap?: boolean;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="frost inline-flex rounded-full p-1">
+    <div role="radiogroup" aria-label={label} className={cx('frost inline-flex p-1', wrap ? 'flex-wrap gap-0.5 rounded-[22px]' : 'rounded-full')}>
       {options.map((o) => {
         const active = o.value === value;
         return (

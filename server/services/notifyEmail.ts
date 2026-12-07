@@ -10,7 +10,7 @@ import { pushText } from './push.ts';
 
 const EMAIL_TYPES = ['friend_request', 'outing_invite'] as const;
 type EmailType = (typeof EMAIL_TYPES)[number];
-type Lang = 'fr' | 'en' | 'es';
+type Lang = 'fr' | 'en' | 'es' | 'de' | 'nl';
 
 const APP_STORE_URL = 'https://apps.apple.com/app/golfissa/id6829306363';
 
@@ -36,12 +36,26 @@ const T: Record<Lang, Record<EmailType, { subject: string; body: string }> & { b
     app: 'Instalar la app para iPhone',
     footer: 'Recibes este correo porque un amigo te ha contactado en GolFissa.',
   },
+  de: {
+    friend_request: { subject: '{name} möchte mit Ihnen auf GolFissa befreundet sein', body: 'Nehmen Sie die Anfrage in GolFissa (Menü Freunde) an, um gemeinsam Runden zu planen.' },
+    outing_invite: { subject: '{from} lädt Sie zu einer Golfrunde ein', body: 'Antworten Sie in GolFissa (Menü Meine Runden) mit Bin dabei, Vielleicht oder Nein.' },
+    button: 'GolFissa öffnen',
+    app: 'iPhone-App laden',
+    footer: 'Sie erhalten diese E-Mail, weil ein Freund Sie über GolFissa kontaktiert hat.',
+  },
+  nl: {
+    friend_request: { subject: '{name} wil vrienden worden op GolFissa', body: 'Accepteer het verzoek in GolFissa (menu Vrienden) om samen rondes te plannen.' },
+    outing_invite: { subject: '{from} nodigt je uit om te golfen', body: 'Reageer met Ik doe mee, Misschien of Nee in GolFissa (menu Mijn rondes).' },
+    button: 'GolFissa openen',
+    app: 'iPhone-app downloaden',
+    footer: 'Je ontvangt deze e-mail omdat een vriend contact met je heeft opgenomen op GolFissa.',
+  },
 };
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function notificationEmail(type: EmailType, lang: string, p: Record<string, unknown>) {
-  const l: Lang = lang === 'en' || lang === 'es' ? lang : 'fr';
+  const l: Lang = lang === 'en' || lang === 'es' || lang === 'de' || lang === 'nl' ? lang : 'fr';
   const t = T[l];
   const subject = t[type].subject.replace(/\{(\w+)\}/g, (_, k: string) => String(p[k] ?? '—'));
   // Phrase détaillée (golf, date) : la même que la notification iPhone

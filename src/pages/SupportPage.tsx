@@ -21,6 +21,14 @@ const HELP_SEO = {
     title: 'Ayuda y contacto | GolFissa',
     description: 'Preguntas frecuentes, eliminación de cuenta y formulario de contacto de GolFissa.',
   },
+  de: {
+    title: 'Hilfe & Kontakt | GolFissa',
+    description: 'Häufig gestellte Fragen, Kontolöschung und Kontaktformular von GolFissa.',
+  },
+  nl: {
+    title: 'Hulp & contact | GolFissa',
+    description: 'Veelgestelde vragen, account verwijderen en contactformulier van GolFissa.',
+  },
 } as const;
 
 const TOPICS = ['question', 'bug', 'account', 'content', 'privacy', 'other'] as const;

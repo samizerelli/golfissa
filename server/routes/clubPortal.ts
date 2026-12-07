@@ -109,7 +109,9 @@ export function allowedClubDomains(golf: { website?: string | null; email?: stri
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-const EMAIL_COPY: Record<'fr' | 'en' | 'es', { subject: string; intro: string; perks: string; button: string; expiry: string; ignore: string }> = {
+type ClubLang = 'fr' | 'en' | 'es' | 'de' | 'nl';
+
+const EMAIL_COPY: Record<ClubLang, { subject: string; intro: string; perks: string; button: string; expiry: string; ignore: string }> = {
   fr: {
     subject: 'Accès gratuit à la fiche de {golf} sur GolFissa',
     intro: 'Vous avez demandé à mettre à jour la fiche de {golf} sur GolFissa.',
@@ -134,10 +136,26 @@ const EMAIL_COPY: Record<'fr' | 'en' | 'es', { subject: string; intro: string; p
     expiry: 'Este enlace personal es de un solo uso y caduca en 2 horas.',
     ignore: 'Si no has realizado esta solicitud, ignora este correo.',
   },
+  de: {
+    subject: 'Kostenloser Zugang zur Verwaltung von {golf} auf GolFissa',
+    intro: 'Sie haben angefragt, den Eintrag von {golf} auf GolFissa zu aktualisieren.',
+    perks: 'Kostenlose Sichtbarkeit · 0 % Provision · Direkte Buchungen auf Ihrer eigenen Website.',
+    button: 'Clubeintrag aktualisieren',
+    expiry: 'Dieser persönliche Link ist einmalig nutzbar und 2 Stunden gültig.',
+    ignore: 'Wenn Sie dies nicht angefordert haben, können Sie diese E-Mail ignorieren.',
+  },
+  nl: {
+    subject: 'Gratis toegang om {golf} te beheren op GolFissa',
+    intro: 'Je hebt gevraagd om de vermelding van {golf} op GolFissa bij te werken.',
+    perks: 'Gratis zichtbaarheid · 0% commissie · Directe boekingen via je eigen website.',
+    button: 'Clubpagina bijwerken',
+    expiry: 'Deze persoonlijke link is eenmalig te gebruiken en 2 uur geldig.',
+    ignore: 'Heb je dit niet aangevraagd? Dan kun je deze e-mail negeren.',
+  },
 };
 
 function clubMagicLinkMail(lang: string, golfName: string, url: string) {
-  const l = lang === 'en' || lang === 'es' ? lang : 'fr';
+  const l: ClubLang = lang === 'en' || lang === 'es' || lang === 'de' || lang === 'nl' ? lang : 'fr';
   const c = EMAIL_COPY[l];
   const subject = c.subject.replace('{golf}', golfName);
   const intro = c.intro.replace('{golf}', golfName);
@@ -231,7 +249,7 @@ clubPortalRouter.post('/club-portal/request', dbRateLimit('club_req', 5, 3600_00
     z.object({
       golfId: z.string().regex(GOLF_ID_RE),
       email: z.string().trim().toLowerCase().email().max(200),
-      lang: z.enum(['fr', 'en', 'es']).default('fr'),
+      lang: z.enum(['fr', 'en', 'es', 'de', 'nl']).default('fr'),
     }),
     req.body,
     res,

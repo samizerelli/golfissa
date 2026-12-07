@@ -36,6 +36,14 @@ test('push : enregistrement de l’appareil réservé au compte connecté, jeton
   assert.equal(ok.status, 201);
   assert.deepEqual(await db.get('SELECT lang FROM push_devices WHERE token = ?', DEVICE), { lang: 'es' });
 
+  const okDe = await fetch(`${base}/push/devices`, { method: 'POST', headers: auth, body: JSON.stringify({ token: DEVICE, lang: 'de' }) });
+  assert.equal(okDe.status, 201);
+  assert.deepEqual(await db.get('SELECT lang FROM push_devices WHERE token = ?', DEVICE), { lang: 'de' });
+
+  const okNl = await fetch(`${base}/push/devices`, { method: 'POST', headers: auth, body: JSON.stringify({ token: DEVICE, lang: 'nl' }) });
+  assert.equal(okNl.status, 201);
+  assert.deepEqual(await db.get('SELECT lang FROM push_devices WHERE token = ?', DEVICE), { lang: 'nl' });
+
   assert.equal((await fetch(`${base}/push/devices/${DEVICE}`, { method: 'DELETE', headers: auth })).status, 200);
   assert.equal(await db.get('SELECT 1 FROM push_devices WHERE token = ?', DEVICE), undefined);
 });
@@ -44,6 +52,8 @@ test('push : textes dans la langue de l’appareil', () => {
   assert.equal(pushText('outing_invite', 'fr', { from: 'Léa', golf: 'La Cala', date: '2026-10-23' }), 'Léa vous invite au La Cala le 23 octobre');
   assert.equal(pushText('outing_response', 'en', { from: 'Tom', golf: 'La Cala', response: 'maybe' }), 'Tom answered “Maybe” for La Cala');
   assert.equal(pushText('outing_reminder', 'es', { golf: 'La Cala', timeFrom: '09:30' }), 'Mañana: tu partida en La Cala a las 09:30');
+  assert.equal(pushText('outing_reminder', 'de', { golf: 'La Cala', timeFrom: '09:30' }), 'Morgen: Ihre Runde im La Cala um 09:30');
+  assert.equal(pushText('outing_reminder', 'nl', { golf: 'La Cala', timeFrom: '09:30' }), 'Morgen: jouw ronde op La Cala om 09:30');
   assert.equal(pushText('friend_request', 'fr', { name: 'Léa' }), 'Léa vous demande en ami');
 });
 

@@ -32,7 +32,7 @@ import { notifyNewAppInstall } from '../services/installAlert.ts';
 
 export const publicRouter = Router();
 
-const LANGS = new Set(['fr', 'en', 'es']);
+const LANGS = new Set(['fr', 'en', 'es', 'de', 'nl']);
 const lang = (v: unknown) => (typeof v === 'string' && LANGS.has(v) ? v : 'fr');
 
 publicRouter.get('/health', (_req, res) => res.json({ ok: true }));

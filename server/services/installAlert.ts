@@ -4,12 +4,14 @@ import { db } from '../db/index.ts';
 import type { RequestGeo } from '../lib/analytics.ts';
 import { pushToAdmins, type AdminPushType } from './push.ts';
 
-type Lang = 'fr' | 'en' | 'es';
+type Lang = 'fr' | 'en' | 'es' | 'de' | 'nl';
 
 const UNKNOWN_LOCATION: Record<Lang, string> = {
   fr: 'Lieu inconnu',
   en: 'Unknown location',
   es: 'Ubicación desconocida',
+  de: 'Unbekannter Ort',
+  nl: 'Onbekende locatie',
 };
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -109,6 +111,8 @@ export async function notifyNewAppInstall(
   const locationFr = formatInstallLocation(input.geo, 'fr');
   const locationEn = formatInstallLocation(input.geo, 'en');
   const locationEs = formatInstallLocation(input.geo, 'es');
+  const locationDe = formatInstallLocation(input.geo, 'de');
+  const locationNl = formatInstallLocation(input.geo, 'nl');
   const time = formatMadridTime(now);
   const dateTime = formatMadridDateTime(now);
   const version = (input.appVersion ?? '').trim() || '—';
@@ -151,6 +155,8 @@ export async function notifyNewAppInstall(
       location_fr: locationFr,
       location_en: locationEn,
       location_es: locationEs,
+      location_de: locationDe,
+      location_nl: locationNl,
       time,
     }),
     mailFn(toEmail, subject, text, html, statsUrl),

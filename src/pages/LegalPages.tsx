@@ -25,9 +25,14 @@ function Page({
       <article className="glass glass-rounded mx-auto mb-4 w-[calc(100%-1.5rem)] max-w-2xl space-y-4 p-5 pb-8 leading-relaxed sm:p-8 [&_h2]:mt-6 [&_h2]:text-xl [&_h2]:font-semibold [&_a]:underline [&_li]:ml-5 [&_li]:list-disc">
         <h1 className="text-[28px] leading-tight">{title}</h1>
         {lang !== 'fr' && (
-          <p lang="en" className="frost rounded-[20px] p-3 text-sm">
-            This page is provided in French, which is the authoritative version. In short: your location is used only to
-            find nearby golf courses; it is never stored or linked to you. Favourites stay on your device.
+          <p lang={lang === 'de' || lang === 'nl' || lang === 'es' ? lang : 'en'} className="frost rounded-[20px] p-3 text-sm">
+            {lang === 'de'
+              ? 'Diese Seite wird auf Französisch bereitgestellt, was die maßgebliche Fassung ist. Kurz gesagt: Ihr Standort wird nur verwendet, um Golfplätze in Ihrer Nähe zu finden; er wird weder gespeichert noch mit Ihnen verknüpft. Favoriten bleiben auf Ihrem Gerät.'
+              : lang === 'nl'
+                ? 'Deze pagina is in het Frans opgesteld, de gezaghebbende versie. Kort gezegd: je locatie wordt alleen gebruikt om golfbanen in de buurt te vinden; deze wordt nooit opgeslagen of aan jou gekoppeld. Favorieten blijven op je apparaat.'
+                : lang === 'es'
+                  ? 'Esta página se presenta en francés, que es la versión oficial. En resumen: tu ubicación solo se usa para encontrar campos cercanos; nunca se guarda ni se vincula contigo. Tus favoritos permanecen en tu dispositivo.'
+                  : 'This page is provided in French, which is the authoritative version. In short: your location is used only to find nearby golf courses; it is never stored or linked to you. Favourites stay on your device.'}
           </p>
         )}
         {children}

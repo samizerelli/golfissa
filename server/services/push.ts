@@ -18,7 +18,9 @@ type PushType = (typeof PUSH_TYPES)[number];
 /** Types réservés aux comptes administrateurs (jamais envoyables via `pushToUser`). */
 export const ADMIN_PUSH_TYPES = ['admin_new_install'] as const;
 export type AdminPushType = (typeof ADMIN_PUSH_TYPES)[number];
-type Lang = 'fr' | 'en' | 'es';
+type Lang = 'fr' | 'en' | 'es' | 'de' | 'nl';
+const normLang = (lang: string): Lang =>
+  lang === 'en' || lang === 'es' || lang === 'de' || lang === 'nl' ? lang : 'fr';
 
 export const ANDROID_PUSH_CHANNEL_ID = 'golfissa_default';
 
@@ -65,6 +67,30 @@ const TEXTS: Record<Lang, Record<PushType, string> & { yes: string; maybe: strin
     maybe: 'Quizás',
     no: 'No viene',
   },
+  de: {
+    outing_invite: '{from} lädt Sie am {date} nach {golf} ein',
+    outing_response: '{from} hat mit „{response}“ für {golf} geantwortet',
+    outing_cancelled: '{from} hat die Runde im {golf} abgesagt',
+    outing_reminder: 'Morgen: Ihre Runde im {golf} um {time}',
+    friend_request: '{name} möchte mit Ihnen befreundet sein',
+    friend_accepted: '{name} hat Ihre Freundschaftsanfrage angenommen',
+    friend_joined: '{name} ist GolFissa über Ihre Einladung beigetreten',
+    yes: 'Bin dabei',
+    maybe: 'Vielleicht',
+    no: 'Kann nicht',
+  },
+  nl: {
+    outing_invite: '{from} nodigt je uit voor {golf} op {date}',
+    outing_response: '{from} antwoordde “{response}” voor {golf}',
+    outing_cancelled: '{from} heeft de ronde op {golf} geannuleerd',
+    outing_reminder: 'Morgen: jouw ronde op {golf} om {time}',
+    friend_request: '{name} wil vrienden met je worden',
+    friend_accepted: '{name} heeft je vriendschapsverzoek geaccepteerd',
+    friend_joined: '{name} is lid geworden van GolFissa via jouw uitnodiging',
+    yes: 'Ik doe mee',
+    maybe: 'Misschien',
+    no: 'Kan niet',
+  },
 };
 
 const ADMIN_TEXTS: Record<Lang, Record<AdminPushType, string>> = {
@@ -77,10 +103,16 @@ const ADMIN_TEXTS: Record<Lang, Record<AdminPushType, string>> = {
   es: {
     admin_new_install: '📲 Nueva instalación · {device} · {location} · {time}',
   },
+  de: {
+    admin_new_install: '📲 Neue Installation · {device} · {location} · {time}',
+  },
+  nl: {
+    admin_new_install: '📲 Nieuwe installatie · {device} · {location} · {time}',
+  },
 };
 
 export function adminPushText(type: AdminPushType, lang: string, p: Record<string, unknown>) {
-  const l: Lang = lang === 'en' || lang === 'es' ? lang : 'fr';
+  const l = normLang(lang);
   const locByLang = p[`location_${l}`];
   const vars: Record<string, string> = {
     device: String(p.device ?? 'App'),
@@ -90,10 +122,10 @@ export function adminPushText(type: AdminPushType, lang: string, p: Record<strin
   return ADMIN_TEXTS[l][type].replace(/\{(\w+)\}/g, (_, k: string) => vars[k] ?? '');
 }
 
-const LOCALES: Record<Lang, string> = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES' };
+const LOCALES: Record<Lang, string> = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES', de: 'de-DE', nl: 'nl-NL' };
 
 export function pushText(type: PushType, lang: string, p: Record<string, unknown>) {
-  const l: Lang = lang === 'en' || lang === 'es' ? lang : 'fr';
+  const l = normLang(lang);
   const T = TEXTS[l];
   const date =
     typeof p.date === 'string' && /^\d{4}-\d\d-\d\d$/.test(p.date)

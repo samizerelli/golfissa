@@ -1,14 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { parseLocalizedPath } from '../../shared/seoLocales';
 import { readStore, writeStore } from '../lib/storage';
+import { de } from './de';
 import { en } from './en';
 import { es } from './es';
 import { fr, type Dict, type DictKey } from './fr';
+import { nl } from './nl';
 
-export const LANGS = ['fr', 'en', 'es'] as const;
+export const LANGS = ['fr', 'en', 'es', 'de', 'nl'] as const;
 export type Lang = (typeof LANGS)[number];
-const DICTS: Record<Lang, Dict> = { fr, en, es };
-const LOCALES: Record<Lang, string> = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES' };
+const DICTS: Record<Lang, Dict> = { fr, en, es, de, nl };
+const LOCALES: Record<Lang, string> = { fr: 'fr-FR', en: 'en-GB', es: 'es-ES', de: 'de-DE', nl: 'nl-NL' };
 
 type Vars = Record<string, string | number>;
 type TFn = (key: DictKey, vars?: Vars) => string;
@@ -27,11 +29,11 @@ interface Ctx {
 const I18nContext = createContext<Ctx | null>(null);
 
 function initialLang(): Lang {
-  // Si l'URL porte un préfixe SEO (/en/…, /es/…, /de/…), la langue de l'interface suit (anglais pour les 6 langues SEO hors FR/EN/ES)
+  // Si l'URL porte un préfixe SEO (/en/…, /es/…, /de/…, /nl/…), la langue de l'interface suit si traduite, sinon l'anglais
   if (typeof window !== 'undefined') {
     const parsed = parseLocalizedPath(window.location.pathname);
     if (parsed.hasPrefix) {
-      return parsed.locale === 'es' ? 'es' : 'en';
+      return LANGS.includes(parsed.locale as Lang) ? (parsed.locale as Lang) : 'en';
     }
   }
   const saved = readStore<Lang | null>('gf.lang', null);

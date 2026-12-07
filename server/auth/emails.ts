@@ -15,6 +15,8 @@ const V: Record<string, { subject: string; hello: string; intro: string; button:
   fr: { subject: 'Confirmez votre adresse e-mail GolFissa', hello: 'Bonjour {name},', intro: 'Bienvenue sur GolFissa ! Confirmez votre adresse e-mail pour sécuriser votre compte (lien valable 48 heures) :', button: 'Confirmer mon e-mail', ignore: 'Si vous n’avez pas créé de compte GolFissa, ignorez cet e-mail.' },
   en: { subject: 'Confirm your GolFissa email address', hello: 'Hi {name},', intro: 'Welcome to GolFissa! Please confirm your email address to secure your account (link valid for 48 hours):', button: 'Confirm my email', ignore: 'If you did not create a GolFissa account, you can ignore this email.' },
   es: { subject: 'Confirma tu dirección de correo de GolFissa', hello: 'Hola {name}:', intro: '¡Bienvenido a GolFissa! Confirma tu dirección de correo para proteger tu cuenta (enlace válido 48 horas):', button: 'Confirmar mi correo', ignore: 'Si no has creado una cuenta de GolFissa, ignora este correo.' },
+  de: { subject: 'Bestätigen Sie Ihre GolFissa-E-Mail-Adresse', hello: 'Hallo {name},', intro: 'Willkommen bei GolFissa! Bitte bestätigen Sie Ihre E-Mail-Adresse, um Ihr Konto zu schützen (Link 48 Stunden gültig):', button: 'Meine E-Mail bestätigen', ignore: 'Wenn Sie kein GolFissa-Konto erstellt haben, ignorieren Sie diese E-Mail.' },
+  nl: { subject: 'Bevestig je e-mailadres voor GolFissa', hello: 'Hallo {name},', intro: 'Welkom bij GolFissa! Bevestig je e-mailadres om je account te beveiligen (link 48 uur geldig):', button: 'Mijn e-mail bevestigen', ignore: 'Heb je geen GolFissa-account aangemaakt? Negeer dan deze e-mail.' },
 };
 
 export function verifyEmailMessage(lang: string, name: string, url: string) {

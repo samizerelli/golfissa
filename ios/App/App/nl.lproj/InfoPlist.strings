@@ -1,0 +1,5 @@
+/* Systeemteksten van de app (locatie- en contactmachtigingen) */
+"NSLocationWhenInUseUsageDescription" = "GolFissa gebruikt je locatie om golfbanen in de buurt en de reistijd ernaartoe te tonen. Je locatie wordt nooit opgeslagen of gedeeld.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "GolFissa gebruikt je locatie om golfbanen in de buurt en de reistijd ernaartoe te tonen. Je locatie wordt nooit opgeslagen of gedeeld.";
+"CFBundleDisplayName" = "GolFissa";
+"NSContactsUsageDescription" = "GolFissa zoekt in de contacten op je iPhone zodat je kunt kiezen wie je voor een ronde wilt uitnodigen. Je adresboek wordt nooit naar GolFissa gekopieerd: alleen het e-mailadres van de persoon die je uitnodigt wordt verzonden, om diegene in de app een melding te sturen als die een account heeft.";

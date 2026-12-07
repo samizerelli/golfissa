@@ -8,7 +8,7 @@ import { config } from '../config.ts';
 import { db } from '../db/index.ts';
 import { timeZoneForCoords } from '../lib/timezone.ts';
 
-type Lang = 'fr' | 'en' | 'es';
+type Lang = 'fr' | 'en' | 'es' | 'de' | 'nl';
 
 export interface RatingTokenPayload {
   /** outing_id */
@@ -160,9 +160,40 @@ const COPY: Record<
     invalidTitle: 'Enlace no válido o caducado',
     invalidBody: 'Este enlace de valoración ya no es válido.',
   },
+  de: {
+    subject: 'Wie war {golf}? In 1 Tipp bewerten ★',
+    hello: 'Hallo {name},',
+    intro: 'Sie haben gerade im {golf} gespielt. Welche Bewertung von 1 bis 5 Sternen geben Sie dem Platz?',
+    tapHint: 'Tippen Sie unten auf eine Bewertung — sonst ist nichts auszufüllen:',
+    footer: 'Automatisch von GolFissa nach Ihrer Runde gesendet.',
+    thanksTitle: 'Vielen Dank für Ihre Bewertung!',
+    thanksBody: 'Ihre Bewertung von {stars}/5 für {golf} wurde gespeichert.',
+    changeHint: 'Falscher Stern? In 1 Tipp ändern:',
+    openGolf: 'Platz auf GolFissa ansehen',
+    sharePriceHint: 'Helfen Sie anderen Golfern: Wie viel haben Sie für Ihr Greenfee bezahlt?',
+    sharePriceBtn: 'Bezahlten Preis teilen (10 Sek.)',
+    invalidTitle: 'Ungültiger oder abgelaufener Link',
+    invalidBody: 'Dieser Bewertungslink ist nicht mehr gültig.',
+  },
+  nl: {
+    subject: 'Hoe was {golf}? Beoordeel met 1 tik ★',
+    hello: 'Hallo {name},',
+    intro: 'Je hebt net gespeeld op {golf}. Welk cijfer op 5 geef je deze baan met één tik?',
+    tapHint: 'Tik hieronder op een score — verder hoef je niets in te vullen:',
+    footer: 'Automatisch verzonden door GolFissa na je ronde.',
+    thanksTitle: 'Bedankt voor je beoordeling!',
+    thanksBody: 'Je score van {stars}/5 voor {golf} is opgeslagen.',
+    changeHint: 'Verkeerde ster aangetikt? Pas aan met 1 tik:',
+    openGolf: 'Baan bekijken op GolFissa',
+    sharePriceHint: 'Help andere golfers: hoeveel betaalde je voor je greenfee?',
+    sharePriceBtn: 'Deel de betaalde prijs (10 sec.)',
+    invalidTitle: 'Ongeldige of verlopen link',
+    invalidBody: 'Deze beoordelingslink is niet meer geldig.',
+  },
 };
 
-const normLang = (l: string | null | undefined): Lang => (l === 'en' || l === 'es' ? l : 'fr');
+const normLang = (l: string | null | undefined): Lang =>
+  l === 'en' || l === 'es' || l === 'de' || l === 'nl' ? l : 'fr';
 
 export function postRoundRatingEmail(lang: string, params: { golfName: string; playerName: string; token: string; golfId?: string }) {
   const l = normLang(lang);

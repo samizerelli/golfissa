@@ -85,7 +85,7 @@ const AppleBody = z.object({
   authorizationCode: z.string().max(500).optional(),
   // Apple ne transmet le prénom qu'à la toute première connexion
   givenName: z.string().trim().max(60).refine(clean, { message: 'inappropriate' }).optional(),
-  lang: z.enum(['fr', 'en', 'es']).default('fr'),
+  lang: z.enum(['fr', 'en', 'es', 'de', 'nl']).default('fr'),
 });
 
 /**
@@ -158,7 +158,7 @@ function oauthCookieHeader(req: Request, value: string, maxAge: number) {
 
 const StartOAuthBody = z.object({
   provider: z.enum(['google']).default('google'),
-  lang: z.enum(['fr', 'en', 'es']).default('fr'),
+  lang: z.enum(['fr', 'en', 'es', 'de', 'nl']).default('fr'),
 });
 
 mobileRouter.post('/mobile/oauth/start', dbRateLimit('mobile_oauth_start', 20, 15 * 60_000), async (req, res) => {

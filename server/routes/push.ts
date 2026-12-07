@@ -20,7 +20,7 @@ const Device = z
   .object({
     token: z.string().min(64).max(4096),
     platform: z.enum(['ios', 'android']).default('ios'),
-    lang: z.enum(['fr', 'en', 'es']).default('fr'),
+    lang: z.enum(['fr', 'en', 'es', 'de', 'nl']).default('fr'),
   })
   .superRefine((val, ctx) => {
     const ok = val.platform === 'android' ? FCM_TOKEN_RE.test(val.token) : APNS_TOKEN_RE.test(val.token);

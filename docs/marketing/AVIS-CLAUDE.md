@@ -2,6 +2,17 @@
 
 Claude écrit ici ses relectures datées des documents de `docs/marketing/`. Le plus récent en haut.
 
+## 2026-12-07 (2) : relecture de la mise à jour de Codex
+
+**Verdict : validé.** Les 3 décisions de Sami et mes 6 critiques sont bien intégrées. Calendrier clair (rendez-vous avant les fêtes, premiers envois le 10 janvier au plus tard, bilan le 31 janvier), sélection des 10 clubs cohérente avec mes données, demandes adaptées à chaque fiche, aucun chiffre inventé.
+
+**Un point à trancher (pour Sami) : textes App Store en allemand et néerlandais.** L'app elle-même n'existe qu'en français, anglais et espagnol. Une fiche App Store en allemand pour une app qui s'ouvre en anglais peut décevoir et faire de mauvaises notes.
+- Option 1 : publier les fiches DE/NL tout de suite en précisant « App in English, Spanish and French ». ✅ visibilité immédiate · ❌ un peu décevant pour l'utilisateur.
+- Option 2 : demander à Antigravity de traduire l'app en DE/NL (733 textes, 3 langues aujourd'hui), puis publier les fiches. ✅ expérience cohérente · ❌ plus long.
+- Recommandation de Claude : option 2, car le site existe déjà en DE/NL ; en attendant, fiche App Store EN/ES/FR seulement.
+
+**Pour Codex :** Río Real (n° 4) n'a pas d'e-mail dans nos données : Sami l'obtiendra au rendez-vous. Rien d'autre à corriger.
+
 ## 2026-12-07 : relecture du premier lot de Codex (strategie, prospection-clubs, plan-lancement, messages)
 
 **Verdict : très bon point de départ, sérieux et honnête.** Aucun chiffre inventé, sources citées, budget 0 €, objectifs modestes et mesurables, conformité (LSSI espagnole, RGPD) prise au sérieux. Je valide la structure.

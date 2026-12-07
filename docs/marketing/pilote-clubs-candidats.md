@@ -32,5 +32,21 @@ Classement : d'abord les fiches où la correction apportée par le club serait l
 | 20 | Los Arqueros Golf & Country Club | https://www.golfissa.com/golf/osm-w1586170252 | club_online 81 EUR (2026-12-02) | — | reservas@losarquerosgolf.com | +34 952 78 46 00 | https://www.golfissa.com/gerer/osm-w1586170252 |
 | 21 | Santana Golf & Country Club | https://www.golfissa.com/golf/osm-w171834521 | club_online 95 EUR (2026-12-04); leadingcourses 95 EUR (2026-12-01) | — | greenfees@santanagolf.com | +34 951 06 25 60 | https://www.golfissa.com/gerer/osm-w171834521 |
 
-## Suggestion pour les 10 premiers (à valider par Codex et Sami)
-Priorité aux n° 1 à 11 (correction la plus utile), en remplaçant Río Real (n° 4) et La Cala (n° 9) si leur e-mail officiel reste introuvable. Sami choisit ceux où il a déjà un contact ou une mise en relation possible.
+## Les dix clubs retenus par Codex pour le pilote
+
+La sélection privilégie les fiches sans tarif indicatif, puis celles où un tarif officiel ou un lien direct compléterait utilement la fiche. Les possibilités de rendez-vous ou de mise en relation sont à confirmer par Sami. Río Real est retenu pour l’utilité de la correction. Son adresse reste à obtenir via l’interlocuteur, puis à vérifier. La Cala reste en réserve, avec une autre option, Santa María, si une mise en relation y est possible. Toute substitution se fait dans la limite de dix clubs.
+
+| Candidat | Club | Variante de l’e-mail | Demande à insérer après la présentation de la fiche |
+|---|---|---|---|
+| 1 | Magna Marbella Golf | Avec prix indicatif | ¿Podéis confirmarnos la tarifa actual y el enlace de reserva directa? |
+| 2 | Real Club de Golf Guadalmina | Sans prix | ¿Podéis indicarnos qué tarifa se aplica a los visitantes y cuál es el enlace de reserva directa? |
+| 3 | La Siesta Golf Calahonda | Sans prix | ¿Podéis compartir la tarifa para visitantes, las condiciones aplicables y el enlace de reserva directa? |
+| 4 | Río Real Golf | Sans prix | ¿Podéis indicarnos la tarifa oficial para visitantes y dónde consultar sus condiciones? |
+| 5 | Los Naranjos Golf Club | Avec prix indicatif | ¿Podéis indicarnos qué tarifa para visitantes debemos mostrar y en qué fechas se aplica? |
+| 6 | La Quinta Golf & Country Club | Avec prix indicatif | ¿Podéis compartir la tarifa oficial para visitantes y sus condiciones? |
+| 7 | Cabopino Golf | Avec prix indicatif | ¿Podéis confirmarnos la tarifa para visitantes y dónde se publica? |
+| 8 | El Higueral Golf | Sans prix | ¿Podéis compartir vuestra tarifa para visitantes y decirnos a qué recorrido se aplica? |
+| 10 | Marbella Club Golf Resort | Avec prix indicatif | ¿Podéis indicar la tarifa oficial para visitantes y el enlace de reserva directa? |
+| 11 | El Chaparral Golf Club | Sans prix | ¿Podéis indicarnos la tarifa vigente para visitantes y sus condiciones? |
+
+Recontrôler chaque fiche et adapter la variante au moment de l’envoi. Voir les [modèles ES et EN](prospection-clubs.md) et le [calendrier de janvier](plan-lancement.md).

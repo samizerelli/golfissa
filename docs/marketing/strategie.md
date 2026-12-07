@@ -4,13 +4,15 @@
 
 GolFissa aide à choisir où jouer et à préparer sa partie. Le premier usage à prouver est celui d’un golfeur qui a une date en tête à Marbella ou sur la Costa del Sol. Il cherche un parcours, consulte les prix indicatifs disponibles par canal, puis se rend chez le club ou le prestataire pour vérifier les conditions et réserver. S’il joue en groupe, il peut ensuite inviter ses amis.
 
-Le brief du 7 décembre fait état de premières inscriptions et invitations locales. Le volume et la fréquence d’usage restent à vérifier dans l’admin. Le répertoire mondial est un atout de couverture. Pour le lancement, la preuve à montrer est une fiche locale où l’on comprend la source, la date et les conditions du tarif. [Brief de lancement](PROMPT-CHATGPT.md)
+Le brief du 7 décembre fait état de premières inscriptions et invitations locales. Le volume et la fréquence d’usage restent à vérifier dans l’admin. Le répertoire mondial aide les voyageurs à repérer des parcours où qu’ils voyagent. Les tarifs indicatifs, avec leur source et leur date, sont affichés lorsqu’ils sont disponibles. Pour le lancement, la preuve à montrer est une fiche locale où l’on comprend la source, la date et les conditions du tarif. [Brief de lancement](PROMPT-CHATGPT.md)
 
 | Cible | Moment où GolFissa doit aider | Action recherchée |
 | --- | --- | --- |
-| Voyageurs, priorité d’acquisition, ES et EN en premier | Préparer une partie pendant un séjour sans connaître les parcours | Ouvrir la page Marbella, consulter une fiche et suivre le lien de réservation |
-| Golfeurs locaux, priorité de réusage | Choisir le parcours du week-end et mettre le groupe d’accord | Refaire une recherche, garder un favori ou envoyer une invitation |
-| Clubs accueillant les visiteurs, priorité pour la qualité des fiches | Corriger un tarif, ses conditions ou un lien de réservation directe | Vérifier le domaine officiel, mettre à jour la fiche et confirmer son affichage |
+| Voyageurs, priorité d’acquisition en EN, puis DE, NL et langues scandinaves | Préparer une partie pendant un séjour sans connaître les parcours | Ouvrir la page Marbella, consulter une fiche et suivre le lien de réservation |
+| Golfeurs locaux, priorité de réusage en ES | Choisir le parcours du week-end et mettre le groupe d’accord | Refaire une recherche, garder un favori ou envoyer une invitation |
+| Clubs accueillant les visiteurs, prospection en ES par défaut | Corriger un tarif, ses conditions ou un lien de réservation directe | Vérifier le domaine officiel, mettre à jour la fiche et confirmer son affichage |
+
+Les langues scandinaves arrivent après le néerlandais, sous réserve de disponibilité des pages. La demande SEO est déjà transmise à Antigravity dans le journal. Le poids des marchés d’origine et la saisonnalité restent à confirmer auprès d’une source touristique officielle. [Avis de Claude et décisions de Sami](AVIS-CLAUDE.md) · [Journal](../coordination/JOURNAL.md)
 
 ## Concurrence et proposition de valeur
 
@@ -25,6 +27,6 @@ Le Portail Club donne aux clubs la main sur leurs tarifs et leur lien direct, gr
 
 ## Les trois messages clés
 
-1. **Trouvez un parcours pour le jour où vous voulez jouer.** Commencez par votre destination, votre horaire et votre groupe.
-2. **Comparez les green fees avec leur source et leur date.** Vérifiez le tarif final sur le canal choisi.
+1. **Explorez les parcours de golf où que vous voyagiez.** Commencez par votre destination, votre date et votre groupe.
+2. **Comparez les green fees disponibles avec leur source et leur date.** Vérifiez le tarif final sur le canal choisi.
 3. **Organisez la partie avec vos amis.** Partagez l’invitation une fois le parcours choisi.

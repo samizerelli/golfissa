@@ -4,6 +4,7 @@ export const en: Dict = {
   'app.tagline': 'Golf courses around you, compared',
   'nav.profile': 'Profile',
   'nav.back': 'Back',
+  'nav.home': 'Home',
   'hours.openUntil': 'Open · until {t}',
   'hours.closedShort': 'Closed',
   'auth.title': 'Sign in',

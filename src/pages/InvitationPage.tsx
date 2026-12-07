@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, CalendarPlus, Check, Clock, Download, ExternalLink, Flag, HelpCircle, Navigation, Users, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { BackLink } from '../components/BackLink';
+import { BackLink, HomeButton } from '../components/BackLink';
 import { Logo } from '../components/Logo';
 import { APP_STORE_URL } from '../components/RailPanels';
 import { downloadIcs, googleCalendarUrl } from '../lib/calendar';
@@ -74,8 +74,14 @@ export function InvitationPage() {
               Gol<span className="text-gold-400">Fissa</span>
             </span>
           </Link>
-          {/* Retour : indispensable dans l'app (ouverte depuis Mes parties, une notification ou un lien) */}
-          <BackLink className="inline-flex h-11 items-center gap-1.5 rounded-full bg-white/15 px-4 text-sm font-semibold hover:bg-white/25" />
+          {/* Retour + Accueil : indispensable dans l'app (ouverte depuis Mes parties, une notification ou un lien) */}
+          <div className="flex items-center gap-2">
+            <BackLink
+              showHome={false}
+              className="inline-flex h-11 items-center gap-1.5 rounded-full bg-white/15 px-4 text-sm font-semibold hover:bg-white/25"
+            />
+            <HomeButton className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25" />
+          </div>
         </div>
 
         {q.isLoading && <div className="h-72 animate-pulse rounded-[28px] bg-white/10" aria-hidden />}

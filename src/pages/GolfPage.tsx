@@ -1,10 +1,10 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Building2, CalendarCheck, CalendarClock, Check, Copy, ExternalLink, Link2, Loader2, Lock, Globe, Mail, MapPin, MessageCircle, Navigation, Pencil, Phone, Search, ShieldCheck, Tag } from 'lucide-react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, CalendarCheck, CalendarClock, Check, Copy, ExternalLink, Home, Link2, Loader2, Lock, Globe, Mail, MapPin, MessageCircle, Navigation, Pencil, Phone, Search, ShieldCheck } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { isLiveBookingUrl } from '../../shared/engines';
-import { CURRENCIES, type Currency, type GolfDetail } from '../../shared/types';
-import { hasAppHistory } from '../components/BackLink';
+import { type Currency, type GolfDetail } from '../../shared/types';
+import { hasAppHistory, HomeButton } from '../components/BackLink';
 import { choiceChannel } from '../components/BookingButton';
 import { GlassButton, GlassCard } from '../components/glass';
 import { FavoriteButton, GolfPhoto, OpenPill, ShareButton } from '../components/GolfBits';
@@ -386,168 +386,8 @@ function PublishedPricesSection({ golf }: { golf: GolfDetail }) {
   );
 }
 
-/** Bloc « Prix payé par les golfeurs » : affiche le dernier tarif partagé (daté) et permet d'en partager un en 10 s. */
-function CommunityPriceSection({ golf, autoOpen }: { golf: GolfDetail; autoOpen: boolean }) {
-  const { t, locale } = useI18n();
-  const { money } = useSettings();
-  const qc = useQueryClient();
-  const defaultCurrency: Currency = golf.communityPrice?.currency ?? golf.prices[0]?.currency ?? golf.offers[0]?.currency ?? 'EUR';
-  const [open, setOpen] = useState(autoOpen);
-  const [amount, setAmount] = useState('');
-  const [currency, setCurrency] = useState<Currency>(defaultCurrency);
-  const [holes, setHoles] = useState<9 | 18>(golf.holes === 9 ? 9 : 18);
-  const [playedOn, setPlayedOn] = useState(() => new Date().toISOString().slice(0, 10));
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (autoOpen) setOpen(true);
-  }, [autoOpen]);
-
-  if (golf.access === 'members') return null;
-
-  const cp = golf.communityPrice;
-  const formattedDate = cp
-    ? new Date(`${cp.playedOn}T12:00:00`).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })
-    : null;
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const n = Number(amount.replace(',', '.').trim());
-    if (!Number.isFinite(n) || n <= 0) {
-      setErr(t('paid.errorImplausible'));
-      return;
-    }
-    setSaving(true);
-    setErr(null);
-    try {
-      await api.reportPaidPrice(golf.id, { amount: n, currency, holes, playedOn });
-      haptic(15);
-      setSaved(true);
-      setAmount('');
-      qc.invalidateQueries({ queryKey: ['golf', golf.id] });
-      qc.invalidateQueries({ queryKey: ['golfs'] });
-    } catch (e2) {
-      setErr(e2 instanceof ApiError && e2.code === 'implausible_price' ? t('paid.errorImplausible') : t('paid.errorGeneric'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <GlassCard className="space-y-3 p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <Tag className="size-4 shrink-0 text-fairway-700 dark:text-fairway-300" aria-hidden />
-          {cp && formattedDate ? (
-            <p className="text-sm font-medium text-ink">
-              {cp.reports >= 3
-                ? t('paid.bannerMulti', { price: money(cp.amount, cp.currency).text, holes: cp.holes, n: cp.reports, date: formattedDate })
-                : t('paid.bannerSingle', { price: money(cp.amount, cp.currency).text, date: formattedDate, holes: cp.holes })}
-            </p>
-          ) : (
-            <p className="text-sm text-muted">{t('paid.promptSub')}</p>
-          )}
-        </div>
-        {!open && !saved && (
-          <button
-            type="button"
-            onClick={() => {
-              haptic();
-              setOpen(true);
-            }}
-            className={buttonClass('secondary', 'sm')}
-          >
-            {t('paid.shareCta')}
-          </button>
-        )}
-      </div>
-
-      {saved && (
-        <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-fairway-700 dark:text-fairway-300">
-          <Check className="size-4" aria-hidden /> {t('paid.saved')}
-        </p>
-      )}
-
-      {open && !saved && (
-        <form onSubmit={(e) => void submit(e)} className="space-y-2.5 border-t border-[var(--line)] pt-3">
-          <p className="text-xs font-semibold text-ink">{t('paid.promptTitle')}</p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <label className="space-y-1 text-xs text-muted">
-              <span>{t('paid.amount')}</span>
-              <input
-                type="number"
-                inputMode="decimal"
-                min="1"
-                step="1"
-                required
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder="95"
-                className="h-10 w-full rounded-xl border border-[var(--line)] bg-white px-3 text-sm font-semibold text-ink tabular-nums dark:bg-white/10"
-              />
-            </label>
-            <label className="space-y-1 text-xs text-muted">
-              <span>{t('paid.currency')}</span>
-              <select
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value as Currency)}
-                className="h-10 w-full rounded-xl border border-[var(--line)] bg-white px-2.5 text-sm font-semibold text-ink dark:bg-white/10"
-              >
-                {CURRENCIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </label>
-            <div className="space-y-1 text-xs text-muted">
-              <span>{t('paid.holes')}</span>
-              <div className="grid h-10 grid-cols-2 rounded-xl border border-[var(--line)] bg-white p-0.5 dark:bg-white/10">
-                {([18, 9] as const).map((h) => (
-                  <button
-                    key={h}
-                    type="button"
-                    onClick={() => setHoles(h)}
-                    className={cx(
-                      'rounded-lg text-xs font-semibold transition-colors',
-                      holes === h ? 'bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950' : 'text-muted',
-                    )}
-                  >
-                    {h}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <label className="space-y-1 text-xs text-muted">
-              <span>{t('paid.date')}</span>
-              <input
-                type="date"
-                value={playedOn}
-                max={new Date().toISOString().slice(0, 10)}
-                onChange={(e) => setPlayedOn(e.target.value)}
-                className="h-10 w-full rounded-xl border border-[var(--line)] bg-white px-2.5 text-xs font-medium text-ink dark:bg-white/10"
-              />
-            </label>
-          </div>
-          {err && <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{err}</p>}
-          <div className="flex items-center gap-2 pt-0.5">
-            <Button type="submit" variant="primary" size="sm" disabled={saving || !amount.trim()}>
-              {t('paid.submit')}
-            </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-          </div>
-        </form>
-      )}
-    </GlassCard>
-  );
-}
-
 export function GolfPage() {
   const { id = '' } = useParams();
-  const [searchParams] = useSearchParams();
-  const reportPriceParam = searchParams.get('reportPrice') === '1';
   const { t, locale } = useI18n();
   const navigate = useNavigate();
   const { origin } = useSearch();
@@ -622,12 +462,17 @@ export function GolfPage() {
   });
 
   const fromApp = hasAppHistory();
+  const homePath = localizedPath(seoLocale, '/');
   const backLabel = fromApp ? t('nav.back') : t('detail.back');
-  const goBack = () => (fromApp ? navigate(-1) : navigate(localizedPath(seoLocale, '/')));
+  const goBack = () => (fromApp ? navigate(-1) : navigate(homePath));
+  const goHome = () => navigate(homePath);
   const back = (
-    <button type="button" onClick={goBack} className="glass glass-interactive inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold">
-      <ArrowLeft className="size-4" aria-hidden /> {backLabel}
-    </button>
+    <div className="flex items-center justify-between gap-2">
+      <button type="button" onClick={goBack} className="glass glass-interactive inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold">
+        <ArrowLeft className="size-4" aria-hidden /> {backLabel}
+      </button>
+      <HomeButton to={homePath} />
+    </div>
   );
 
   if (q.isLoading) {
@@ -672,9 +517,14 @@ export function GolfPage() {
               style={{ viewTransitionName: vtName(g.id) }}
             />
             <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-              <GlassButton round onClick={goBack} aria-label={backLabel}>
-                <ArrowLeft className="size-5" aria-hidden />
-              </GlassButton>
+              <div className="flex gap-2">
+                <GlassButton round onClick={goBack} aria-label={backLabel}>
+                  <ArrowLeft className="size-5" aria-hidden />
+                </GlassButton>
+                <GlassButton round onClick={goHome} aria-label={t('nav.home')} title={t('nav.home')}>
+                  <Home className="size-5" aria-hidden />
+                </GlassButton>
+              </div>
               <div className="flex gap-2">
                 <ShareButton golf={g} variant="icon" />
                 <FavoriteButton golf={g} />
@@ -683,9 +533,14 @@ export function GolfPage() {
           </div>
         ) : (
           <div className="flex items-center justify-between gap-2">
-            <GlassButton round onClick={goBack} aria-label={backLabel}>
-              <ArrowLeft className="size-5" aria-hidden />
-            </GlassButton>
+            <div className="flex gap-2">
+              <GlassButton round onClick={goBack} aria-label={backLabel}>
+                <ArrowLeft className="size-5" aria-hidden />
+              </GlassButton>
+              <GlassButton round onClick={goHome} aria-label={t('nav.home')} title={t('nav.home')}>
+                <Home className="size-5" aria-hidden />
+              </GlassButton>
+            </div>
             <div className="flex gap-2">
               <ShareButton golf={g} variant="icon" />
               <FavoriteButton golf={g} />
@@ -760,56 +615,49 @@ export function GolfPage() {
 
         <PublishedPricesSection golf={g} />
 
-        <CommunityPriceSection golf={g} autoOpen={reportPriceParam} />
-
-        <div className="space-y-2 pt-1">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Link to={`/gerer/${encodeURIComponent(g.id)}`} className={buttonClass('ghost', 'sm')}>
-              <Building2 className="size-4" aria-hidden /> {t('clubPortal.manageCta')}
-            </Link>
-            {session.data?.admin && (
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  disabled={adminLinkBusy}
-                  onClick={() => void generateAdminClubLink(g.id)}
-                >
-                  <Link2 className="size-4" aria-hidden />
-                  {adminLinkBusy ? '…' : adminClubLink?.copied ? 'Lien club copié (30 j)' : 'Lien privé club'}
-                </Button>
-                <Link to={`/admin/golf/${encodeURIComponent(g.id)}`} className={buttonClass('secondary', 'sm')}>
-                  <Pencil className="size-4" aria-hidden /> {t('detail.edit')}
-                </Link>
-              </div>
-            )}
-          </div>
-          {session.data?.admin && adminClubLink && (
-            <div className="flex items-center gap-2 rounded-2xl border border-fairway-500/30 bg-fairway-50/70 p-2.5 dark:bg-fairway-900/30">
-              <input
-                type="text"
-                readOnly
-                value={adminClubLink.url}
-                onFocus={(e) => e.currentTarget.select()}
-                aria-label="Lien privé Portail Club"
-                className="h-9 min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-white px-2.5 font-mono text-xs text-ink dark:bg-white/10"
-              />
+        {session.data?.admin && (
+          <div className="space-y-2 pt-1">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <Button
                 type="button"
                 size="sm"
-                onClick={() => {
-                  navigator.clipboard?.writeText(adminClubLink.url).then(
-                    () => setAdminClubLink((cur) => (cur ? { ...cur, copied: true } : cur)),
-                    () => {},
-                  );
-                }}
+                variant="secondary"
+                disabled={adminLinkBusy}
+                onClick={() => void generateAdminClubLink(g.id)}
               >
-                {adminClubLink.copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+                <Link2 className="size-4" aria-hidden />
+                {adminLinkBusy ? '…' : adminClubLink?.copied ? 'Lien club copié (30 j)' : 'Lien privé club'}
               </Button>
+              <Link to={`/admin/golf/${encodeURIComponent(g.id)}`} className={buttonClass('secondary', 'sm')}>
+                <Pencil className="size-4" aria-hidden /> {t('detail.edit')}
+              </Link>
             </div>
-          )}
-        </div>
+            {adminClubLink && (
+              <div className="flex items-center gap-2 rounded-2xl border border-fairway-500/30 bg-fairway-50/70 p-2.5 dark:bg-fairway-900/30">
+                <input
+                  type="text"
+                  readOnly
+                  value={adminClubLink.url}
+                  onFocus={(e) => e.currentTarget.select()}
+                  aria-label="Lien privé Portail Club"
+                  className="h-9 min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-white px-2.5 font-mono text-xs text-ink dark:bg-white/10"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(adminClubLink.url).then(
+                      () => setAdminClubLink((cur) => (cur ? { ...cur, copied: true } : cur)),
+                      () => {},
+                    );
+                  }}
+                >
+                  {adminClubLink.copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
       </article>
     </div>
   );

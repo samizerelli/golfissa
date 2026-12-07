@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Building2, Check, Mail, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CURRENCIES, PRICE_CATEGORIES, type Currency, type PriceCategory, type PriceRow } from '../../shared/types';
+import { hasAppHistory, HomeButton } from '../components/BackLink';
 import { GlassCard } from '../components/glass';
 import { Badge, Button, buttonClass, Notice } from '../components/ui';
 import { useI18n } from '../i18n';
@@ -23,6 +24,7 @@ const EMPTY_ROW = (currency: Currency = 'EUR'): PriceRow => ({
 
 export function ClubPortalPage() {
   const { id = '' } = useParams();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token')?.trim() ?? '';
   const { t, lang } = useI18n();
@@ -144,14 +146,25 @@ export function ClubPortalPage() {
   };
 
   const backHref = id ? `/golf/${encodeURIComponent(id)}` : '/';
+  const goBack = () => {
+    if (hasAppHistory()) navigate(-1);
+    else navigate(backHref, { replace: true });
+  };
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-2xl space-y-4 px-3 pt-[max(0.75rem,var(--gf-safe-top))] pb-14 sm:px-4">
         <div className="flex items-center justify-between gap-2">
-          <Link to={backHref} className="glass glass-interactive inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold">
-            <ArrowLeft className="size-4" aria-hidden /> {t('clubPortal.backToGolf')}
-          </Link>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={goBack}
+              className="glass glass-interactive inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold"
+            >
+              <ArrowLeft className="size-4" aria-hidden /> {t('clubPortal.backToGolf')}
+            </button>
+            <HomeButton />
+          </div>
           <Badge tone="green">{t('clubPortal.badge')}</Badge>
         </div>
 
@@ -165,7 +178,7 @@ export function ClubPortalPage() {
               <h1 className="text-2xl font-semibold">{t('clubPortal.savedTitle')}</h1>
               <p className="text-sm text-muted">{t('clubPortal.savedBody')}</p>
               <div>
-                <Link to={`/golf/${encodeURIComponent(savedGolfId)}`} className={buttonClass('primary')}>
+                <Link to={`/golf/${encodeURIComponent(savedGolfId)}`} replace className={buttonClass('primary')}>
                   {t('clubPortal.viewGolf')}
                 </Link>
               </div>
@@ -179,7 +192,7 @@ export function ClubPortalPage() {
           ) : sessionQ.error || !sessionQ.data ? (
             <GlassCard strong className="space-y-4 p-6">
               <Notice tone="error">{t('clubPortal.errToken')}</Notice>
-              <Link to={`/gerer/${encodeURIComponent(id)}`} className={buttonClass('primary')}>
+              <Link to={`/gerer/${encodeURIComponent(id)}`} replace className={buttonClass('primary')}>
                 {t('clubPortal.sendLink')}
               </Link>
             </GlassCard>

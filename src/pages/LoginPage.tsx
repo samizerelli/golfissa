@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Check, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
+import { Check, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { BackLink } from '../components/BackLink';
 import { GlassButton, GlassCard } from '../components/glass';
 import { Logo } from '../components/Logo';
 import { Button, Notice, Segmented } from '../components/ui';
@@ -160,9 +161,7 @@ export function LoginPage() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-md space-y-4 px-4 pt-[max(1.25rem,var(--gf-safe-top))] pb-32">
-        <Link to="/profil" className="inline-flex h-11 items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
-          <ArrowLeft className="size-4" aria-hidden /> {t('nav.profile')}
-        </Link>
+        <BackLink />
         <header className="flex items-center gap-3">
           <Logo className="size-11" />
           <h1 className="text-[28px] leading-tight">{mode === 'register' ? t('auth.tabRegister') : mode === 'forgot' ? t('auth.forgot') : t('auth.title')}</h1>

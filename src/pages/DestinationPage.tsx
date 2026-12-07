@@ -6,6 +6,7 @@ import { SEO_DESTINATIONS, SEO_DESTINATIONS_BY_SLUG } from '../../shared/destina
 import { isLiveBookingUrl, realBookingUrl } from '../../shared/engines';
 import { destinationsIndexCopy, destinationTitleCopy, getDestinationCopy, localizedPath } from '../../shared/seoLocales';
 import { GlassCard } from '../components/glass';
+import { HomeButton } from '../components/BackLink';
 import { Logo } from '../components/Logo';
 import { Badge, buttonClass } from '../components/ui';
 import { useI18n } from '../i18n';
@@ -121,9 +122,12 @@ export function DestinationsIndexPage() {
     <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 pb-20">
       <div className="mx-auto max-w-4xl space-y-5">
         <header className="flex items-center justify-between gap-3">
-          <Link to={homePath} className="inline-flex items-center gap-2 text-sm font-semibold text-link hover:underline">
-            <ArrowLeft className="size-4" aria-hidden /> {c.backHome}
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link to={homePath} className="inline-flex items-center gap-2 text-sm font-semibold text-link hover:underline">
+              <ArrowLeft className="size-4" aria-hidden /> {c.backHome}
+            </Link>
+            <HomeButton to={homePath} />
+          </div>
           <Link to={homePath} className="inline-flex items-center gap-2">
             <Logo className="size-8" />
             <span className="font-semibold tracking-tight">
@@ -257,9 +261,12 @@ export function DestinationPage() {
     <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 pb-20">
       <div className="mx-auto max-w-4xl space-y-5">
         <header className="flex flex-wrap items-center justify-between gap-3">
-          <Link to={dirPath} className="inline-flex items-center gap-1.5 text-sm font-semibold text-link hover:underline">
-            <ArrowLeft className="size-4" aria-hidden /> {c.allDestinations}
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link to={dirPath} replace className="inline-flex items-center gap-1.5 text-sm font-semibold text-link hover:underline">
+              <ArrowLeft className="size-4" aria-hidden /> {c.allDestinations}
+            </Link>
+            <HomeButton to={homePath} />
+          </div>
           <Link to={homePath} className="inline-flex items-center gap-2">
             <Logo className="size-8" />
             <span className="font-semibold tracking-tight">

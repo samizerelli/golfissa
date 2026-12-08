@@ -8,6 +8,7 @@ process.env.ADMIN_SESSION_SECRET ??= 'admin-session-secret-0123456789';
 
 const { createApp } = await import('../app.ts');
 const { db } = await import('../db/index.ts');
+const { encodeOutboundContext } = await import('../../shared/bookingUrl.ts');
 const { purgeExpiredAnalytics, sanitizeReferrerDomain } = await import('../lib/analytics.ts');
 const { assertNoPiiInSnapshot, assertSnapshotConsistency } = await import('../services/marketingSnapshot.ts');
 const { handleMarketingMcpRequest } = await import('../services/marketingMcp.ts');
@@ -72,18 +73,38 @@ test('P1 /go/:offer : redirection 302 sécurisée, pré-remplissage, zéro param
   assert.equal(gfRes.status, 302);
   assert.equal(gfRes.headers.get('location'), 'https://greenfee365.com/golf-course/marbella-club-p1?date=2026-12-20');
 
-  // 3. Redirection TeeOne (pré-remplissage fecha/numJug/hora) + site officiel + recherche web
-  const teeOneRes = await fetch(
-    `${root}/go/osm-w99002~club_online?d=2026-12-21&tf=09:30&tt=12:30&p=3&pl=android&sid=sess_go_0002&iid=inst_go_0002&a=0`,
-    {
-      redirect: 'manual',
-      headers: { 'x-nf-geo': nfGeo({ country: { code: 'CH' }, subdivision: { name: 'Geneva' }, city: 'Geneva' }) },
-    },
-  );
+  // 3. Redirection TeeOne (pré-remplissage fecha/numJug/hora) + site officiel via segment `:ctx` sans query string
+  const teeOneCtx = encodeOutboundContext({
+    d: '2026-12-21',
+    tf: '09:30',
+    tt: '12:30',
+    p: '3',
+    pr: '140',
+    cur: 'CHF',
+    pl: 'android',
+    sid: 'sess_go_0002',
+    iid: 'inst_go_0002',
+    a: '0',
+  });
+  const teeOneRes = await fetch(`${root}/go/osm-w99002~club_online/${teeOneCtx}`, {
+    redirect: 'manual',
+    headers: { 'x-nf-geo': nfGeo({ country: { code: 'CH' }, subdivision: { name: 'Geneva' }, city: 'Geneva' }) },
+  });
   assert.equal(teeOneRes.status, 302);
   assert.equal(teeOneRes.headers.get('location'), 'https://open.teeone.golf/en/genevap1/disponibilidad?fecha=20261221&numJug=3&hora=m');
+  const teeOneRow = await db.get<{
+    platform: string;
+    is_authenticated: boolean | null;
+    displayed_price: number | null;
+    currency: string | null;
+  }>(`SELECT platform, is_authenticated, displayed_price, currency FROM outbound_clicks WHERE session_id = 'sess_go_0002' AND partner = 'teeone'`);
+  assert.equal(teeOneRow?.platform, 'android');
+  assert.equal(teeOneRow?.is_authenticated, false);
+  assert.equal(teeOneRow?.displayed_price, 140);
+  assert.equal(teeOneRow?.currency, 'CHF');
 
-  const webRes = await fetch(`${root}/go/osm-w99002~website?pl=web&sid=sess_go_0002&iid=inst_go_0002`, { redirect: 'manual' });
+  const webCtx = encodeOutboundContext({ pl: 'web', sid: 'sess_go_0002', iid: 'inst_go_0002' });
+  const webRes = await fetch(`${root}/go/osm-w99002~website/${webCtx}`, { redirect: 'manual' });
   assert.equal(webRes.status, 302);
   assert.equal(webRes.headers.get('location'), 'https://genevap1.ch/');
 

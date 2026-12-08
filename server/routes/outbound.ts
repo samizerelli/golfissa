@@ -3,7 +3,7 @@
  * session, prix affiché, qualification anti-fraude) puis redirige en 302 vers le site du club ou de la plateforme.
  */
 import { Router } from 'express';
-import { parseOutboundOffer, type BookingPrefill } from '../../shared/bookingUrl.ts';
+import { decodeOutboundContext, parseOutboundOffer, type BookingPrefill, type OutboundClickContext } from '../../shared/bookingUrl.ts';
 import { CURRENCIES, type Currency } from '../../shared/types.ts';
 import { recordOutboundClick, resolveOutboundTarget } from '../lib/outbound.ts';
 import { rateLimit } from '../lib/rateLimit.ts';
@@ -19,7 +19,7 @@ function strParam(v: unknown): string | null {
   return typeof v === 'string' ? v.trim() || null : null;
 }
 
-outboundRouter.get('/:offer', rateLimit(120, 60_000), async (req, res) => {
+outboundRouter.get(['/:offer', '/:offer/:ctx'], rateLimit(120, 60_000), async (req, res) => {
   res.set({
     'Cache-Control': 'no-store, private',
     'X-Robots-Tag': 'noindex, nofollow',
@@ -30,10 +30,13 @@ outboundRouter.get('/:offer', rateLimit(120, 60_000), async (req, res) => {
     return res.status(404).json({ error: 'invalid_offer' });
   }
 
-  const date = strParam(req.query.d);
-  const timeFrom = strParam(req.query.tf);
-  const timeTo = strParam(req.query.tt);
-  const playersRaw = Number(req.query.p);
+  const ctx = decodeOutboundContext(typeof req.params.ctx === 'string' ? req.params.ctx : null);
+  const param = (key: keyof OutboundClickContext): string | null => strParam(ctx[key]) ?? strParam(req.query[key]);
+
+  const date = param('d');
+  const timeFrom = param('tf');
+  const timeTo = param('tt');
+  const playersRaw = Number(param('p'));
   const prefill: BookingPrefill | null =
     date && DATE_RE.test(date)
       ? {
@@ -49,29 +52,29 @@ outboundRouter.get('/:offer', rateLimit(120, 60_000), async (req, res) => {
     channel: parsed.channel,
     offerIndex: parsed.offerIndex,
     prefill,
-    searchSuffix: strParam(req.query.q),
-    goraUrl: strParam(req.query.g),
+    searchSuffix: param('q'),
+    goraUrl: param('g'),
   });
 
   if (!resolved) {
     return res.status(404).json({ error: 'offer_not_found' });
   }
 
-  const plRaw = strParam(req.query.pl);
+  const plRaw = param('pl');
   const platform: 'web' | 'ios' | 'android' = plRaw === 'ios' || plRaw === 'android' ? plRaw : 'web';
-  const sidRaw = strParam(req.query.sid);
-  const iidRaw = strParam(req.query.iid);
+  const sidRaw = param('sid');
+  const iidRaw = param('iid');
   const sessionId = sidRaw && SAFE_ID_RE.test(sidRaw) ? sidRaw : null;
   const installId = iidRaw && SAFE_ID_RE.test(iidRaw) ? iidRaw : null;
 
-  const authRaw = strParam(req.query.a);
+  const authRaw = param('a');
   const isAuthenticated = authRaw === '1' ? true : authRaw === '0' ? false : null;
 
-  const prRaw = strParam(req.query.pr);
+  const prRaw = param('pr');
   const prNum = prRaw != null ? Number(prRaw) : NaN;
   const displayedPrice = Number.isFinite(prNum) && prNum >= 0 && prNum <= 2_000_000 ? Math.round(prNum * 100) / 100 : null;
 
-  const curRaw = strParam(req.query.cur)?.toUpperCase() ?? null;
+  const curRaw = param('cur')?.toUpperCase() ?? null;
   const currency: Currency | null = curRaw && CURRENCY_SET.has(curRaw) ? (curRaw as Currency) : null;
 
   try {

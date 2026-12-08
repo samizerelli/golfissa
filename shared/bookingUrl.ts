@@ -144,6 +144,60 @@ export function parseOutboundOffer(raw: string): { golfId: string; channel: Outb
   return { golfId, channel: channel as OutboundChannel, offerIndex };
 }
 
+export interface OutboundClickContext {
+  pl?: string;
+  sid?: string;
+  iid?: string;
+  a?: string;
+  d?: string;
+  tf?: string;
+  tt?: string;
+  p?: string;
+  pr?: string;
+  cur?: string;
+  q?: string;
+  g?: string;
+}
+
+/**
+ * Encode le contexte d'un lien `/go/:offer/:ctx` en base64url dans le chemin (sans query string).
+ * Évite que le routeur Edge Netlify ne recopie les paramètres de suivi (`pl`, `sid`, `iid`, `a`)
+ * sur l'en-tête `Location` des redirections 302 vers des URL sans `?`.
+ */
+export function encodeOutboundContext(ctx: OutboundClickContext): string {
+  const clean: Record<string, string> = {};
+  for (const [k, v] of Object.entries(ctx)) {
+    if (typeof v === 'string' && v.length > 0) clean[k] = v;
+  }
+  if (!Object.keys(clean).length) return '';
+  const bytes = new TextEncoder().encode(JSON.stringify(clean));
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/** Décode le segment `:ctx` d'un lien `GET /go/:offer/:ctx`. */
+export function decodeOutboundContext(raw: string | null | undefined): OutboundClickContext {
+  if (!raw || raw.length > 2400 || !/^[A-Za-z0-9_-]+$/.test(raw)) return {};
+  try {
+    const b64 = raw.replace(/-/g, '+').replace(/_/g, '/');
+    const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+    const bin = atob(b64 + pad);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof v === 'string') out[k] = v;
+      else if (typeof v === 'number' && Number.isFinite(v)) out[k] = String(v);
+    }
+    return out as OutboundClickContext;
+  } catch {
+    return {};
+  }
+}
+
 /**
  * Normalise le partenaire / moteur de réservation à partir du canal et de l'URL cible finale,
  * pour le suivi côté serveur (`outbound_clicks.partner`).

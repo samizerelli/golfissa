@@ -3,7 +3,7 @@
  * (club, moteur de réservation, plateformes tierces, site officiel, grille tarifaire, recherche web),
  * sur le site web comme dans les apps mobiles iOS et Android.
  */
-import { encodeOutboundOffer, type OutboundChannel } from '../../shared/bookingUrl';
+import { encodeOutboundContext, encodeOutboundOffer, type OutboundChannel, type OutboundClickContext } from '../../shared/bookingUrl';
 import type { Currency } from '../../shared/types';
 import { getAnalyticsAuthenticated, getAnalyticsSessionId, getInstallId } from './analytics';
 import type { BookingChoice } from './booking';
@@ -25,30 +25,34 @@ export interface OutboundLinkParams {
   goraUrl?: string | null;
 }
 
-/** Renvoie l'URL `/go/<offer>?…` (ou `https://www.golfissa.com/go/<offer>?…` dans les apps natives iOS/Android). */
+/** Renvoie l'URL `/go/<offer>/<ctx>` (sans query string, pour éviter toute recopie CDN vers la destination). */
 export function buildOutboundHref(params: OutboundLinkParams): string {
   const offer = encodeOutboundOffer(params.golfId, params.channel, params.offerIndex);
-  const qs = new URLSearchParams();
-  qs.set('pl', nativePlatform());
-  qs.set('sid', getAnalyticsSessionId());
-  qs.set('iid', getInstallId());
+  const ctx: OutboundClickContext = {
+    pl: nativePlatform(),
+    sid: getAnalyticsSessionId(),
+    iid: getInstallId(),
+  };
   const auth = getAnalyticsAuthenticated();
-  if (auth !== null) qs.set('a', auth ? '1' : '0');
-  if (params.date) qs.set('d', params.date);
-  if (params.timeFrom) qs.set('tf', params.timeFrom);
-  if (params.timeTo) qs.set('tt', params.timeTo);
-  if (params.players != null && params.players > 0) qs.set('p', String(params.players));
+  if (auth !== null) ctx.a = auth ? '1' : '0';
+  if (params.date) ctx.d = params.date;
+  if (params.timeFrom) ctx.tf = params.timeFrom;
+  if (params.timeTo) ctx.tt = params.timeTo;
+  if (params.players != null && params.players > 0) ctx.p = String(params.players);
   if (params.displayedPrice != null && Number.isFinite(params.displayedPrice)) {
-    qs.set('pr', String(params.displayedPrice));
+    ctx.pr = String(params.displayedPrice);
   }
-  if (params.currency) qs.set('cur', params.currency);
+  if (params.currency) ctx.cur = params.currency;
   if (params.channel === 'search' && params.searchSuffix) {
-    qs.set('q', params.searchSuffix.slice(0, 80));
+    ctx.q = params.searchSuffix.slice(0, 80);
   }
   if (params.channel === 'gora' && params.goraUrl) {
-    qs.set('g', params.goraUrl);
+    ctx.g = params.goraUrl;
   }
-  return `${API_ORIGIN}/go/${encodeURIComponent(offer)}?${qs.toString()}`;
+  const encodedCtx = encodeOutboundContext(ctx);
+  return encodedCtx
+    ? `${API_ORIGIN}/go/${encodeURIComponent(offer)}/${encodedCtx}`
+    : `${API_ORIGIN}/go/${encodeURIComponent(offer)}`;
 }
 
 /** Déduit le canal et l'index d'offre d'un `BookingChoice` et génère le lien `/go/:offer` correspondant. */

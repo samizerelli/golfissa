@@ -13,8 +13,15 @@ import { appleAppSiteAssociation, pushRouter } from './routes/push.ts';
 import { sitemapLocaleXml, sitemapXml } from './routes/seo.ts';
 import { moderationRouter } from './routes/moderation.ts';
 import { mcpAuthServerMetadata, mcpOAuthRouter, mcpProtectedResourceMetadata } from './routes/mcpOAuth.ts';
+import {
+  tasksMcpAuthServerMetadata,
+  tasksMcpGoogleRouter,
+  tasksMcpOAuthRouter,
+  tasksMcpProtectedResourceMetadata,
+} from './routes/tasksMcpOAuth.ts';
 import { outboundRouter } from './routes/outbound.ts';
 import { handleMarketingMcpRequest } from './services/marketingMcp.ts';
+import { handleTasksMcpRequest } from './services/tasksMcp.ts';
 import { rateLimit } from './lib/rateLimit.ts';
 
 /** Application Express (API) : utilisée par le serveur Node (server/index.ts) et par la fonction Netlify. */
@@ -68,8 +75,11 @@ export function createApp(extra?: (app: express.Express) => void) {
   app.get('/.well-known/apple-app-site-association', appleAppSiteAssociation);
   app.all('/.well-known/oauth-protected-resource', mcpProtectedResourceMetadata);
   app.all('/.well-known/oauth-protected-resource/mcp', mcpProtectedResourceMetadata);
+  app.all('/.well-known/oauth-protected-resource/mcp-tasks', tasksMcpProtectedResourceMetadata);
   app.all('/.well-known/oauth-authorization-server', mcpAuthServerMetadata);
+  app.all('/.well-known/oauth-authorization-server/api/tasks-mcp/oauth', tasksMcpAuthServerMetadata);
   app.all('/.well-known/openid-configuration', mcpAuthServerMetadata);
+  app.all('/.well-known/openid-configuration/api/tasks-mcp/oauth', tasksMcpAuthServerMetadata);
   app.get('/sitemap.xml', sitemapXml);
   app.get('/sitemaps/:file', sitemapLocaleXml);
   // Redirection serveur des clics sortants (/go/:offer → 302 + journalisation outbound_clicks, anti-fraude)
@@ -98,6 +108,30 @@ export function createApp(extra?: (app: express.Express) => void) {
   });
   // OAuth 2.1 dédié au serveur MCP marketing (avant csrfGuard : utilise son propre CSRF + PKCE S256)
   app.use('/api/mcp/oauth', mcpOAuthRouter);
+  // Serveur MCP Google Tasks (liste GolFissa uniquement, isolé du MCP marketing) + OAuth 2.1 dédié + connexion Google 1-clic
+  app.all('/mcp-tasks', async (req, res) => {
+    const proto = req.get('x-forwarded-proto') || req.protocol || 'http';
+    const host = req.get('x-forwarded-host') || req.get('host') || '127.0.0.1';
+    const origin = `${proto}://${host}`;
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(req.headers)) {
+      if (Array.isArray(v)) headers.set(k, v.join(', '));
+      else if (typeof v === 'string') headers.set(k, v);
+    }
+    const init: RequestInit = { method: req.method, headers };
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') {
+      init.body = typeof req.body === 'string' ? req.body : JSON.stringify(req.body ?? {});
+    }
+    const webRes = await handleTasksMcpRequest(new Request(`${origin}${req.originalUrl}`, init), origin);
+    res.status(webRes.status);
+    webRes.headers.forEach((value, key) => {
+      if (key.toLowerCase() !== 'transfer-encoding') res.setHeader(key, value);
+    });
+    const buf = Buffer.from(await webRes.arrayBuffer());
+    res.send(buf);
+  });
+  app.use('/api/tasks-mcp/oauth', tasksMcpOAuthRouter);
+  app.use('/api/tasks-mcp/google', tasksMcpGoogleRouter);
   // Connexion de l'app iOS par jeton (avant la protection CSRF, qui concerne les cookies du site)
   app.use('/api', mobileRouter);
   app.use('/api', csrfGuard, attachUser);

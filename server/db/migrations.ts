@@ -623,6 +623,37 @@ CREATE INDEX IF NOT EXISTS outbound_clicks_dedup ON outbound_clicks (session_id,
 CREATE INDEX IF NOT EXISTS outbound_clicks_qualified ON outbound_clicks (qualified, created_at DESC);
 `,
   },
+  {
+    id: 30,
+    name: 'MCP Google Tasks (liste GolFissa uniquement) : sauvegardes persistantes et journal d’audit des modifications',
+    sql: `
+CREATE TABLE IF NOT EXISTS google_tasks_backups (
+  id TEXT PRIMARY KEY,
+  list_id TEXT NOT NULL,
+  list_title TEXT NOT NULL,
+  task_count INTEGER NOT NULL DEFAULT 0,
+  open_count INTEGER NOT NULL DEFAULT 0,
+  completed_count INTEGER NOT NULL DEFAULT 0,
+  reason TEXT,
+  created_by TEXT NOT NULL DEFAULT 'mcp',
+  payload_json TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS google_tasks_backups_created ON google_tasks_backups (created_at DESC);
+CREATE TABLE IF NOT EXISTS google_tasks_audit_log (
+  id TEXT PRIMARY KEY,
+  action TEXT NOT NULL,
+  list_id TEXT NOT NULL,
+  task_id TEXT,
+  backup_id TEXT,
+  before_json TEXT,
+  after_json TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS google_tasks_audit_created ON google_tasks_audit_log (created_at DESC);
+CREATE INDEX IF NOT EXISTS google_tasks_audit_task ON google_tasks_audit_log (task_id, created_at DESC) WHERE task_id IS NOT NULL;
+`,
+  },
 ];
 
 interface MigDriver {

@@ -9,5 +9,6 @@ Disallow: /rejoindre/
 Disallow: /gerer/
 Disallow: /api/
 Disallow: /go/
+Disallow: /mcp-tasks
 
 Sitemap: https://www.golfissa.com/sitemap.xml

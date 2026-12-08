@@ -152,3 +152,38 @@ export function getMarketingReadToken(): string {
   if (fromNetlify) return fromNetlify;
   return process.env.MARKETING_READ_TOKEN?.trim() || '';
 }
+
+function readDynamicEnv(name: string): string {
+  const nf = (globalThis as { Netlify?: { env?: { get(k: string): string | undefined } } }).Netlify;
+  const fromNetlify = nf?.env?.get(name)?.trim();
+  if (fromNetlify) return fromNetlify;
+  return process.env[name]?.trim() || '';
+}
+
+/** Jeton dédié et isolé pour le serveur MCP Google Tasks (`https://www.golfissa.com/mcp-tasks`). */
+export function getTasksMcpToken(): string {
+  return readDynamicEnv('TASKS_MCP_TOKEN');
+}
+
+/** Identifiants OAuth Google dédiés au serveur MCP Google Tasks (projet Google Cloud personnel recommandé). */
+export function getGoogleTasksOAuthConfig(): { clientId: string; clientSecret: string } | null {
+  const clientId = readDynamicEnv('GOOGLE_TASKS_CLIENT_ID');
+  const clientSecret = readDynamicEnv('GOOGLE_TASKS_CLIENT_SECRET');
+  if (!clientId || !clientSecret) return null;
+  return { clientId, clientSecret };
+}
+
+/** Nom exact de l'unique liste Google Tasks autorisée (par défaut « GolFissa »). */
+export function getGoogleTasksListTitle(): string {
+  return readDynamicEnv('GOOGLE_TASKS_LIST_TITLE') || 'GolFissa';
+}
+
+/** Identifiant fixe facultatif de la liste Google Tasks « GolFissa » (verrouillage supplémentaire côté serveur). */
+export function getGoogleTasksListId(): string {
+  return readDynamicEnv('GOOGLE_TASKS_LIST_ID');
+}
+
+/** Refresh token Google Tasks facultatif en variable d'environnement (sinon stocké chiffré en base après connexion 1-clic). */
+export function getGoogleTasksRefreshTokenEnv(): string {
+  return readDynamicEnv('GOOGLE_TASKS_REFRESH_TOKEN');
+}

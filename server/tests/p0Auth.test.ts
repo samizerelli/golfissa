@@ -17,7 +17,9 @@ let base = '';
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
 
 before(async () => {
+  await db.get('SELECT 1');
   server = createApp().listen(0);
+  server.keepAliveTimeout = 60_000;
   await new Promise((r) => server.once('listening', r));
   root = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   base = `${root}/api`;

@@ -31,7 +31,9 @@ let server: ReturnType<ReturnType<typeof createApp>['listen']>;
 const VALID_TOKEN = 'mkt_test_token_0123456789abcdef0123456789abcdef';
 
 before(async () => {
+  await db.get('SELECT 1');
   server = createApp().listen(0);
+  server.keepAliveTimeout = 60_000;
   await new Promise((r) => server.once('listening', r));
   root = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });

@@ -18,6 +18,7 @@ import { startBookingAttempt } from '../lib/bookingTrack';
 import { haversineKm } from '../lib/geo';
 import { golfName, vtName } from '../lib/golf';
 import { directionsUrl, internationalDigits as whatsappNumber, telHref } from '../lib/links';
+import { buildChoiceOutboundHref, buildOutboundHref } from '../lib/outbound';
 import { formatMonthDay, formatObservedDate, isOutsideDatedPrices, nearestDatedPrice, visitorClosureOn, priceRowMatchesDate } from '../lib/prices';
 import { golfSeoCopy, localizedPath } from '../../shared/seoLocales';
 import { useSeo, useSeoLocale } from '../lib/seo';
@@ -40,6 +41,18 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
   });
   const liveAvail = liveQ.data?.[golf.id];
   const choices = bookingChoices(golf, criteria, liveAvail, convert);
+  const compareTrackedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (golf.access === 'members' || choices.length <= 1) return;
+    if (compareTrackedRef.current === golf.id) return;
+    compareTrackedRef.current = golf.id;
+    trackEvent({
+      type: 'price_compare_open',
+      golfId: golf.id,
+      golfName: golf.name || null,
+      meta: { choices: choices.length, surface: 'detail' },
+    });
+  }, [golf.id, golf.name, golf.access, choices.length]);
   const outsideDated = isOutsideDatedPrices(golf.prices, new Date(`${criteria.date}T12:00:00`));
   const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short' });
   const closure = visitorClosureOn(golf.visitorClosed, new Date(`${criteria.date}T12:00:00`));
@@ -80,7 +93,12 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
         </h2>
         <p className="text-sm text-muted">{t('status.membersDetail')}</p>
         {golf.accessSource && (
-          <a href={golf.accessSource} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-link">
+          <a
+            href={buildOutboundHref({ golfId: golf.id, channel: 'access_source' })}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className="inline-flex items-center gap-1 text-xs font-medium text-link"
+          >
             {t('status.membersSource')} <ExternalLink className="size-3.5" aria-hidden />
           </a>
         )}
@@ -164,9 +182,9 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
                   return (
                     <li key={c.key}>
                       <a
-                        href={c.url}
+                        href={buildChoiceOutboundHref(golf.id, c, criteria)}
                         target="_blank"
-                        rel="noopener noreferrer"
+                        rel="noopener noreferrer nofollow"
                         onClick={() => {
                           haptic();
                           track(choiceChannel(c), c.amount, c.currency);
@@ -271,9 +289,15 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
           )}
           {!golf.email && !wa && !golf.phone && (
             <a
-              href={`https://www.google.com/search?q=${encodeURIComponent(`${golf.name} ${t('book.searchTerms')}`)}`}
+              href={buildOutboundHref({
+                golfId: golf.id,
+                channel: 'search',
+                date: criteria.date,
+                players: criteria.players,
+                searchSuffix: t('book.searchTerms'),
+              })}
               target="_blank"
-              rel="noopener noreferrer"
+              rel="noopener noreferrer nofollow"
               onClick={() => {
                 haptic();
                 track('search');
@@ -373,9 +397,9 @@ function PublishedPricesSection({ golf }: { golf: GolfDetail }) {
       {golf.pricingUrl && (
         <div className="border-t border-[var(--line)] pt-2.5">
           <a
-            href={golf.pricingUrl}
+            href={buildOutboundHref({ golfId: golf.id, channel: 'pricing' })}
             target="_blank"
-            rel="noopener noreferrer"
+            rel="noopener noreferrer nofollow"
             className="inline-flex items-center gap-1 text-xs font-medium text-link hover:underline"
           >
             {t('price.officialSource')} <ExternalLink className="size-3.5" aria-hidden />
@@ -588,9 +612,9 @@ export function GolfPage() {
             )}
             {g.website && (
               <a
-                href={g.website}
+                href={buildOutboundHref({ golfId: g.id, channel: 'website' })}
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="noopener noreferrer nofollow"
                 onClick={() => trackEvent({ type: 'golf_website_click', golfId: g.id, golfName: name })}
                 className="flex flex-col items-center gap-1 rounded-2xl bg-card-2 py-2.5 text-xs font-semibold text-ink transition-transform active:scale-95 hover:bg-fairway-50 dark:hover:bg-white/10"
               >

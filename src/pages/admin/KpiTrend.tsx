@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cx } from '../../components/ui';
 import { DailyBars } from './DailyBars';
-import { api, type SeriesMetric, type SeriesRange, type StatsPlatform } from '../../lib/api';
+import { api, type AdminStatsQueryFilters, type SeriesMetric, type SeriesRange, type StatsPlatform } from '../../lib/api';
 
 /** Titres des cartes du rapport Fréquentation, repris tels quels au-dessus du graphique */
 export const TREND_TITLES: Record<SeriesMetric, string> = {
@@ -15,7 +15,8 @@ export const TREND_TITLES: Record<SeriesMetric, string> = {
   events: 'Actions des visiteurs',
   searches: 'Recherches golfs',
   golfClicks: 'Clics sur les clubs',
-  bookings: 'Réservations confirmées',
+  outboundClicks: 'Clics sortants qualifiés (/go/)',
+  bookings: 'Réservations déclarées',
   newVisitors: 'Nouveaux visiteurs',
   returningVisitors: 'Visiteurs revenus',
 };
@@ -49,12 +50,26 @@ function niceTicks(max: number): number[] {
  * Évolution d'un chiffre du rapport, façon cours de bourse : courbe jour par jour, choix de la période,
  * variation sur la période et valeur exacte au survol (ligne verticale + infobulle).
  */
-export function KpiTrend({ metric, platform, onClose }: { metric: SeriesMetric; platform: StatsPlatform; onClose: () => void }) {
+export function KpiTrend({
+  metric,
+  platform,
+  filters,
+  onClose,
+}: {
+  metric: SeriesMetric;
+  platform: StatsPlatform;
+  filters?: AdminStatsQueryFilters;
+  onClose: () => void;
+}) {
   const [range, setRange] = useState<SeriesRange>('30');
-  const q = useQuery({ queryKey: ['admin-series', metric, range, platform], queryFn: () => api.admin.series(metric, range, platform), staleTime: 60_000 });
+  const q = useQuery({
+    queryKey: ['admin-series', metric, range, platform, filters],
+    queryFn: () => api.admin.series(metric, range, platform, filters),
+    staleTime: 60_000,
+  });
   const points = useMemo(() => q.data?.points ?? [], [q.data]);
   const cumulative = q.data?.kind === 'cumulative';
-  const twoSeries = metric === 'bookings';
+  const twoSeries = metric === 'bookings' || metric === 'outboundClicks';
 
   // Largeur réelle du conteneur (pas d'étirement du texte)
   const boxRef = useRef<HTMLDivElement>(null);
@@ -116,7 +131,11 @@ export function KpiTrend({ metric, platform, onClose }: { metric: SeriesMetric; 
             <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2.5">
               <span className="text-2xl font-bold tabular-nums">{nf(total)}</span>
               <span className="text-xs text-muted tabular-nums">
-                {twoSeries ? `confirmées sur ${nf(total2)} commencées · ` : 'sur la période · '}
+                {metric === 'bookings'
+                  ? `déclarées sur ${nf(total2)} tentatives · `
+                  : metric === 'outboundClicks'
+                    ? `qualifiés sur ${nf(total2)} clics sortants · `
+                    : 'sur la période · '}
                 {points.length ? `${(Math.round((total / points.length) * 10) / 10).toLocaleString('fr-FR')} par jour en moyenne` : ''}
               </span>
             </p>
@@ -149,10 +168,10 @@ export function KpiTrend({ metric, platform, onClose }: { metric: SeriesMetric; 
       {twoSeries && (
         <div className="flex gap-4 text-xs text-muted" aria-hidden>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-5 rounded bg-fairway-700 dark:bg-fairway-300" /> Confirmées
+            <span className="h-0.5 w-5 rounded bg-fairway-700 dark:bg-fairway-300" /> {metric === 'outboundClicks' ? 'Qualifiés' : 'Déclarées'}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-5 border-t-2 border-dashed border-current" /> Commencées
+            <span className="w-5 border-t-2 border-dashed border-current" /> {metric === 'outboundClicks' ? 'Total brut' : 'Tentatives'}
           </span>
         </div>
       )}
@@ -227,7 +246,13 @@ export function KpiTrend({ metric, platform, onClose }: { metric: SeriesMetric; 
                 <p className="text-muted">{dayLabel(hp.day, true)}</p>
                 <p className="text-sm font-semibold tabular-nums">
                   {nf(hp.value)}
-                  {twoSeries ? ` confirmée${hp.value > 1 ? 's' : ''} / ${nf(hp.value2 ?? 0)} commencée${(hp.value2 ?? 0) > 1 ? 's' : ''}` : cumulative ? ' au total' : ' ce jour-là'}
+                  {metric === 'bookings'
+                    ? ` déclarée${hp.value > 1 ? 's' : ''} / ${nf(hp.value2 ?? 0)} tentative${(hp.value2 ?? 0) > 1 ? 's' : ''}`
+                    : metric === 'outboundClicks'
+                      ? ` qualifié${hp.value > 1 ? 's' : ''} / ${nf(hp.value2 ?? 0)} total`
+                      : cumulative
+                        ? ' au total'
+                        : ' ce jour-là'}
                 </p>
               </div>
             )}

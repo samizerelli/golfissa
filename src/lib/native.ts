@@ -171,7 +171,7 @@ export async function initNative() {
         return;
       }
       if (!/^https?:$/.test(url.protocol)) return;
-      const internal = url.origin === location.origin || isSiteUrl(url);
+      const internal = (url.origin === location.origin || isSiteUrl(url)) && !url.pathname.startsWith('/go/');
       if (internal && a.target !== '_blank') return;
       e.preventDefault();
       // WhatsApp : ouverture directe de l'app WhatsApp sur la conversation, pas de navigateur intégré

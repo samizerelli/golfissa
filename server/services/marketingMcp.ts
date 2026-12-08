@@ -19,6 +19,7 @@ import { getMarketingReadToken } from '../config.ts';
 import {
   buildMarketingSnapshot,
   buildMarketingSnapshotSummary,
+  parseSnapshotFilters,
   parseSnapshotWindowDays,
   parseSnapshotZone,
 } from './marketingSnapshot.ts';
@@ -191,10 +192,55 @@ const zoneSchema = z
   .optional()
   .describe('Zone géographique à filtrer : marbella, costa-del-sol, espagne ou monde. Omis = les 4 zones.');
 
+const countrySchema = z
+  .string()
+  .regex(/^[A-Za-z]{2}$/)
+  .optional()
+  .describe('Code pays ISO-2 facultatif pour filtrer audience, installations et clics sortants (ex. ES, FR, CH, DE, NL).');
+
+const regionSchema = z
+  .string()
+  .max(100)
+  .optional()
+  .describe('Nom de région facultatif pour filtrer audience, installations et clics sortants (ex. Andalusia, Geneva).');
+
+const golfIdSchema = z
+  .string()
+  .max(80)
+  .optional()
+  .describe('Identifiant d’un parcours précis (ex. osm-r3299800) pour filtrer activité, réservations et clics sortants.');
+
+const partnerSchema = z
+  .string()
+  .max(40)
+  .optional()
+  .describe('Partenaire ou moteur de réservation (ex. golfmanager, teeone, greenfee365, leadingcourses, club_direct, club_website).');
+
+const platformSchema = z
+  .enum(['web', 'ios', 'android'])
+  .optional()
+  .describe('Plateforme à filtrer : web, ios ou android.');
+
+const authenticatedSchema = z
+  .enum(['yes', 'no'])
+  .optional()
+  .describe('État de connexion anonyme : yes (visiteur connecté) ou no (sans compte).');
+
+const commonInputSchema = {
+  days: daysSchema,
+  zone: zoneSchema,
+  country: countrySchema,
+  region: regionSchema,
+  golfId: golfIdSchema,
+  partner: partnerSchema,
+  platform: platformSchema,
+  authenticated: authenticatedSchema,
+};
+
 function buildMarketingMcpServer(): McpServer {
   const server = new McpServer({
     name: 'golfissa-marketing',
-    version: '1.0.0',
+    version: '1.1.0',
   });
 
   server.registerTool(
@@ -202,11 +248,8 @@ function buildMarketingMcpServer(): McpServer {
     {
       title: 'GolFissa Marketing Summary (Read-Only)',
       description:
-        'Retourne le résumé marketing agrégé et anonyme de GolFissa en lecture seule (catalogue unifié et dédoublonné, zones strictement emboîtées Marbella ⊂ Costa del Sol ⊂ Espagne ⊂ Monde — ne jamais les additionner) : golfs recensés, joignables, sites web, réservation directe, disponibilités temps réel, green fees publiés, fiches vérifiées (avec/sans tarif), confirmés club, installations, utilisateurs actifs (7j/30j/sessions dédoublonnées), recherches, clics, réservations, favoris, comptes et top 20 pays. Aucune donnée personnelle.',
-      inputSchema: {
-        days: daysSchema,
-        zone: zoneSchema,
-      },
+        'Retourne le résumé marketing agrégé et anonyme de GolFissa en lecture seule (catalogue unifié et dédoublonné, zones strictement emboîtées Marbella ⊂ Costa del Sol ⊂ Espagne ⊂ Monde — ne jamais les additionner) : golfs, installations, utilisateurs actifs, audience enrichie (connecté oui/non, acquisition UTM/domaine, ouvertures comparateur, recherches sans résultat), clics sortants qualifiés côté serveur (/go/, par partenaire/canal/plateforme/zone/club), réservations déclarées, favoris, comptes et top 20 pays. Filtres : days, zone, country, region, golfId, partner, platform, authenticated. Aucune donnée personnelle.',
+      inputSchema: commonInputSchema,
       annotations: {
         title: 'GolFissa Marketing Summary',
         readOnlyHint: true,
@@ -215,11 +258,12 @@ function buildMarketingMcpServer(): McpServer {
         openWorldHint: false,
       },
     },
-    async ({ days, zone }) => {
-      const windowDays = parseSnapshotWindowDays(days);
-      const zoneFilter = parseSnapshotZone(zone);
-      console.info('[mcp] getMarketingSummary', { days: windowDays, zone: zoneFilter ?? 'all' });
-      const data = await buildMarketingSnapshotSummary(windowDays, zoneFilter);
+    async (args) => {
+      const windowDays = parseSnapshotWindowDays(args.days);
+      const zoneFilter = parseSnapshotZone(args.zone);
+      const filters = parseSnapshotFilters(args);
+      console.info('[mcp] getMarketingSummary', { days: windowDays, zone: zoneFilter ?? 'all', ...filters });
+      const data = await buildMarketingSnapshotSummary(windowDays, zoneFilter, filters);
       return {
         content: [{ type: 'text', text: JSON.stringify(data) }],
       };
@@ -231,11 +275,8 @@ function buildMarketingMcpServer(): McpServer {
     {
       title: 'GolFissa Marketing Full Snapshot (Read-Only)',
       description:
-        'Retourne le snapshot marketing complet en lecture seule (catalogue unifié et dédoublonné, zones emboîtées Marbella ⊂ Costa del Sol ⊂ Espagne ⊂ Monde — ne jamais additionner les zones), tous les pays (~191), séries quotidiennes (installations et activité) et top 100 golfs. Préférer getMarketingSummary pour les synthèses rapides. Aucune donnée personnelle.',
-      inputSchema: {
-        days: daysSchema,
-        zone: zoneSchema,
-      },
+        'Retourne le snapshot marketing complet en lecture seule (catalogue unifié et dédoublonné, zones emboîtées Marbella ⊂ Costa del Sol ⊂ Espagne ⊂ Monde — ne jamais additionner les zones), tous les pays (~191), audience enrichie, clics sortants prouvés côté serveur (/go/), séries quotidiennes et top 100 golfs. Filtres : days, zone, country, region, golfId, partner, platform, authenticated. Préférer getMarketingSummary pour les synthèses rapides. Aucune donnée personnelle.',
+      inputSchema: commonInputSchema,
       annotations: {
         title: 'GolFissa Marketing Full Snapshot',
         readOnlyHint: true,
@@ -244,11 +285,12 @@ function buildMarketingMcpServer(): McpServer {
         openWorldHint: false,
       },
     },
-    async ({ days, zone }) => {
-      const windowDays = parseSnapshotWindowDays(days);
-      const zoneFilter = parseSnapshotZone(zone);
-      console.info('[mcp] getMarketingSnapshot', { days: windowDays, zone: zoneFilter ?? 'all' });
-      const data = await buildMarketingSnapshot(windowDays, zoneFilter);
+    async (args) => {
+      const windowDays = parseSnapshotWindowDays(args.days);
+      const zoneFilter = parseSnapshotZone(args.zone);
+      const filters = parseSnapshotFilters(args);
+      console.info('[mcp] getMarketingSnapshot', { days: windowDays, zone: zoneFilter ?? 'all', ...filters });
+      const data = await buildMarketingSnapshot(windowDays, zoneFilter, filters);
       return {
         content: [{ type: 'text', text: JSON.stringify(data) }],
       };

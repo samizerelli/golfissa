@@ -13,6 +13,7 @@ import { BookingButton } from './BookingButton';
 import { Badge, buttonClass, cx, haptic } from './ui';
 import { shareLink } from '../lib/share';
 import { trackEvent } from '../lib/analytics';
+import { buildOutboundHref } from '../lib/outbound';
 
 const PLACEHOLDER_PALETTES = [
   { skyA: '#c6def2', skyB: '#eef5fb', back: '#8fc7b0', hillA: '#4f9a7f', hillB: '#1f5d4a', green: '#b0d5c6', flag: '#d9c7a0' },
@@ -166,7 +167,12 @@ export function PriceSummary({ golf }: { golf: GolfSummary }) {
           </a>
         )}
         {golf.pricingUrl && (
-          <a href={golf.pricingUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-fairway-700 underline underline-offset-2 dark:text-fairway-300">
+          <a
+            href={buildOutboundHref({ golfId: golf.id, channel: 'pricing' })}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className="font-medium text-fairway-700 underline underline-offset-2 dark:text-fairway-300"
+          >
             {t('action.pricingPage')}
           </a>
         )}
@@ -334,8 +340,9 @@ export function GolfActions({ golf, size = 'sm', showDirections = true }: { golf
       )}
       {golf.website && (
         <a
-          href={golf.website}
-          {...ext}
+          href={buildOutboundHref({ golfId: golf.id, channel: 'website' })}
+          target="_blank"
+          rel="noopener noreferrer nofollow"
           onClick={(e) => {
             stop(e);
             trackEvent({ type: 'golf_website_click', golfId: golf.id, golfName: golf.name || null });

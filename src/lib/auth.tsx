@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { api, auth, type Me } from './api';
+import { setAnalyticsAuthenticated } from './analytics';
 
 interface Ctx {
   user: Me | null;
@@ -15,8 +16,12 @@ const AuthContext = createContext<Ctx | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
   const me = useQuery({ queryKey: ['me'], queryFn: api.me, staleTime: 60_000, retry: false });
-  // Mémorise qu'un compte a été utilisé sur cet appareil : l'intro proposera alors la connexion
+  // Mémorise qu'un compte a été utilisé sur cet appareil : l'intro proposera alors la connexion,
+  // et synchronise le booléen anonyme « connecté oui/non » pour la mesure d'audience (sans identifiant).
   useEffect(() => {
+    if (!me.isLoading) {
+      setAnalyticsAuthenticated(Boolean(me.data?.user));
+    }
     if (me.data?.user) {
       try {
         localStorage.setItem('gf.hadAccount', '1');
@@ -24,7 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         /* stockage indisponible */
       }
     }
-  }, [me.data]);
+  }, [me.data, me.isLoading]);
   const value = useMemo<Ctx>(
     () => ({
       user: me.data?.user ?? null,
@@ -32,6 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refresh: () => qc.invalidateQueries({ queryKey: ['me'] }),
       signOut: async () => {
         await auth.signOut();
+        setAnalyticsAuthenticated(false);
         qc.setQueryData(['me'], { user: null });
       },
     }),

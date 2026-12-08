@@ -158,7 +158,7 @@ export function PrivacyPage() {
       description="Comment GolFissa protège vos données personnelles, votre géolocalisation et vos préférences."
       canonicalPath="/confidentialite"
     >
-      <p className="text-sm text-muted">Mise à jour le 6 décembre 2026. S’applique au site www.golfissa.com et aux apps GolFissa (iPhone et Android).</p>
+      <p className="text-sm text-muted">Mise à jour le 8 décembre 2026. S’applique au site www.golfissa.com et aux apps GolFissa (iPhone et Android).</p>
       <h2>En résumé</h2>
       <ul>
         <li>
@@ -213,24 +213,51 @@ export function PrivacyPage() {
       <h2>Mesure d’audience anonyme</h2>
       <p>
         Pour savoir quelles fonctions servent et améliorer GolFissa, le site et l’app comptent les visites et les actions
-        principales (pages ouvertes, recherches, golfs consultés, clics sur Réserver, Itinéraire ou Appeler, favoris, invitations
-        partagées). Cette mesure est faite par notre propre serveur, sans aucun outil tiers, et elle est <strong>anonyme</strong> :
+        principales (pages ouvertes, recherches y compris sans résultat, ouverture du comparateur de tarifs, golfs consultés,
+        clics sur Réserver, Itinéraire ou Appeler, favoris, invitations partagées). Cette mesure est faite par notre propre
+        serveur, sans aucun outil tiers ni publicité, dans le cadre de l’exemption de consentement CNIL, et elle est{' '}
+        <strong>anonyme</strong> :
       </p>
       <ul>
-        <li>elle n’est jamais reliée à votre compte, même si vous êtes connecté ;</li>
-        <li>aucune adresse IP et aucune coordonnée GPS ne sont enregistrées ; seule la zone approximative déduite de la connexion
-          (pays, région, ville) est gardée, ainsi que le nom du lieu recherché (par ex. « Marbella ») ;</li>
-        <li>un identifiant aléatoire est gardé sur votre appareil pour compter les visites sans double compte ; il ne contient
-          aucune information sur vous et vous pouvez l’effacer en vidant les données du site ;</li>
-        <li>les données sont conservées au plus 13 mois et ne sont jamais vendues ni partagées.</li>
+        <li>
+          elle n’est jamais reliée à votre compte ni à votre identité ; seul un indicateur anonyme « connecté oui / non » est
+          enregistré pour distinguer l’usage sans compte de l’usage connecté, sans aucun identifiant de compte ;
+        </li>
+        <li>
+          à l’ouverture d’une visite uniquement, la source d’arrivée peut être notée (paramètres de campagne <code>utm_*</code>{' '}
+          et nom de domaine externe d’origine uniquement — jamais l’adresse complète ni le contenu d’une recherche externe) ;
+        </li>
+        <li>
+          aucune adresse IP, aucune empreinte d’appareil (<em>fingerprinting</em>) et aucune coordonnée GPS ne sont
+          enregistrées ; seule la zone approximative déduite de la connexion (pays, région, ville) est gardée, ainsi que le nom
+          du lieu recherché (par ex. « Marbella ») ;
+        </li>
+        <li>
+          un identifiant aléatoire est gardé sur votre appareil pour compter les visites sans double compte ; il ne contient
+          aucune information sur vous et vous pouvez l’effacer en vidant les données du site ;
+        </li>
+        <li>
+          les données sont purgées automatiquement au bout de 13 mois au plus et ne sont jamais vendues ni partagées à des fins
+          publicitaires ou de pistage inter-apps.
+        </li>
       </ul>
 
-      <h2>Réservations</h2>
+      <h2>Redirections sortantes et réservations</h2>
       <p>
-        La réservation et le paiement se font toujours sur le site du golf ou de la plateforme choisie. Quand vous touchez
-        « Réserver », GolFissa note le golf, le canal choisi, la date, l’heure, le nombre de joueurs et le prix estimé affiché,
-        puis vous demande au retour si la réservation a abouti, pour vous proposer d’inviter vos amis. Si vous êtes connecté, cet
-        historique est lié à votre compte, inclus dans le téléchargement de vos données et effacé avec le compte.
+        La réservation et le paiement se font toujours sur le site du golf ou de la plateforme choisie : GolFissa ne vend rien
+        et n’encaisse aucun paiement. Les liens sortants vers un club, son moteur de réservation, ses tarifs officiels ou une
+        plateforme passent par une redirection GolFissa (<code>/go/…</code>) afin de mesurer le trafic envoyé de manière fiable
+        et d’écarter les robots et clics anormaux (doublons en moins de 30 minutes, cadences automatisées). Ce journal de
+        redirection enregistre uniquement : le golf, le partenaire ou canal, la plateforme (web, iPhone, Android), un
+        identifiant anonyme de session/appareil, l’indicateur anonyme « connecté oui / non », la zone approximative (sans
+        adresse IP) et le prix affiché — sans aucun identifiant de compte et sans paramètre d’affiliation tant qu’aucun accord
+        partenaire n’existe. Ces journaux sont purgés automatiquement au bout de 13 mois.
+      </p>
+      <p>
+        En complément, quand vous touchez « Réserver », GolFissa note localement votre tentative (golf, canal, date, heure,
+        nombre de joueurs et prix estimé) puis vous demande au retour si la réservation a abouti, afin de vous proposer
+        d’inviter vos amis. Si vous êtes connecté, cet historique déclaratif est lié à votre compte, inclus dans le
+        téléchargement de vos données et effacé avec le compte.
       </p>
 
       <h2>Compte GolFissa (facultatif)</h2>
@@ -252,8 +279,10 @@ export function PrivacyPage() {
       <p>
         Avec « Se connecter avec Apple » (sur iPhone), Apple nous transmet un identifiant propre à GolFissa, votre e-mail
         (éventuellement une adresse relais Apple que vous pouvez désactiver) et, la première fois, votre prénom. Lorsque ce service
-        est configuré, la suppression du compte révoque aussi l’accès auprès d’Apple. Avec « Continuer avec Google » (sur le site ou
-        Android via le navigateur système), Google nous transmet votre identifiant Google, votre e-mail vérifié et votre prénom.
+        est configuré, la suppression du compte révoque aussi l’accès auprès d’Apple. Avec « Continuer avec Google » (sur le site,
+        iPhone et Android via le navigateur système), nous demandons exclusivement les autorisations minimales (<code>openid</code>,{' '}
+        <code>email</code>, <code>profile</code>) : Google nous transmet uniquement votre identifiant Google, votre e-mail vérifié
+        et votre prénom/photo de profil.
       </p>
       <h2>Notifications sur mobile (iPhone et Android)</h2>
       <p>

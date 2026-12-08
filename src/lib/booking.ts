@@ -1,92 +1,12 @@
+import { PLATFORM_NAMES, platformUrl, prefilledBookingUrl, type BookingPrefill, type PrefilledLink } from '../../shared/bookingUrl';
 import { realBookingUrl } from '../../shared/engines';
-import type { Availability, BookingOffer, Currency, GolfSummary } from '../../shared/types';
+import { sortBookingChoices } from '../../shared/ranking';
+import type { Availability, Currency, GolfSummary } from '../../shared/types';
 import type { Criteria } from '../state/search';
 import { pricePerPerson } from './criteria';
 import { cheapestGreenFee, isOutsideDatedPrices } from './prices';
 
-/**
- * Lien de réservation pré-rempli : ouvre la page de disponibilités du golf directement sur la date,
- * le nombre de joueurs et la demi-journée choisis, selon ce que chaque moteur de réservation accepte.
- *
- * - TeeOne (open.teeone.golf/…/disponibilidad) : ?fecha=AAAAMMJJ&numJug=N&hora=m|t
- * - Golfmanager (*.golfmanager.com/consumer/ebookings) : ?date=AAAA-MM-JJ (joueurs choisis sur la page)
- * - Río Real (reservas-golf.rioreal.com/reserva) : /reserva/fecha:AAAA-MM-JJ
- * Autres moteurs : lien inchangé.
- */
-export interface BookingPrefill {
-  date: string; // AAAA-MM-JJ
-  timeFrom: string; // HH:MM
-  timeTo: string; // HH:MM
-  players: number;
-}
-
-export interface PrefilledLink {
-  url: string;
-  /** Ce que la page de réservation reprend réellement */
-  filled: { date: boolean; players: boolean; halfDay: boolean };
-}
-
-export function prefilledBookingUrl(raw: string, p: BookingPrefill): PrefilledLink {
-  const none = { url: raw, filled: { date: false, players: false, halfDay: false } };
-  let u: URL;
-  try {
-    u = new URL(raw);
-  } catch {
-    return none;
-  }
-
-  if (u.hostname === 'open.teeone.golf' && /\/disponibilidad\/?$/.test(u.pathname)) {
-    u.searchParams.set('fecha', p.date.replaceAll('-', ''));
-    // Un départ accueille 4 joueurs au plus : au-delà, la page propose les départs à 4 places
-    u.searchParams.set('numJug', String(Math.min(4, Math.max(1, p.players))));
-    // Matin (m) jusqu'à 13:30 (ex. créneau par défaut 09:30–12:30) ou après-midi (t) à partir de 12:00
-    const halfDay = p.timeFrom < '12:00' && p.timeTo <= '13:30' ? 'm' : p.timeFrom >= '12:00' ? 't' : null;
-    if (halfDay) u.searchParams.set('hora', halfDay);
-    else u.searchParams.delete('hora');
-    return { url: u.href, filled: { date: true, players: true, halfDay: !!halfDay } };
-  }
-
-  if (u.hostname.endsWith('.golfmanager.com') && u.pathname.startsWith('/consumer/ebookings')) {
-    u.searchParams.set('date', p.date);
-    return { url: u.href, filled: { date: true, players: false, halfDay: false } };
-  }
-
-  if (/\.(?:book(?:-v2)?|play)\.teeitup\.(?:golf|com)$/i.test(u.hostname)) {
-    u.searchParams.set('date', p.date);
-    return { url: u.href, filled: { date: true, players: false, halfDay: false } };
-  }
-
-  if (/^[a-z0-9][a-z0-9-]*\.intelligentgolf\.co\.uk$/i.test(u.hostname) && /^\/visitorbooking(?:\/|$)/i.test(u.pathname)) {
-    const [yyyy, mm, dd] = p.date.split('-');
-    if (yyyy && mm && dd) {
-      u.searchParams.set('date', `${dd}-${mm}-${yyyy}`);
-      return { url: u.href, filled: { date: true, players: false, halfDay: false } };
-    }
-  }
-
-  if (/^[a-z0-9][a-z0-9-]*\.hub\.clubv1\.com$/i.test(u.hostname) && /^\/visitors(?:\/|$)/i.test(u.pathname)) {
-    u.pathname = '/visitors/TeeSheet';
-    u.searchParams.set('date', p.date);
-    return { url: u.href, filled: { date: true, players: false, halfDay: false } };
-  }
-
-  if (u.hostname === 'reservas-golf.rioreal.com' && u.pathname.startsWith('/reserva')) {
-    u.pathname = `/reserva/fecha:${p.date}`;
-    return { url: u.href, filled: { date: true, players: false, halfDay: false } };
-  }
-
-  if (/(^|\.)chronogolf\.(?:com|ca|eu|fr)$/i.test(u.hostname) && /^\/club\//i.test(u.pathname)) {
-    u.searchParams.set('date', p.date);
-    return { url: u.href, filled: { date: true, players: false, halfDay: false } };
-  }
-
-  if (/(^|\.)cps\.golf$/i.test(u.hostname) && !/login/i.test(u.pathname)) {
-    u.searchParams.set('date', p.date);
-    return { url: u.href, filled: { date: true, players: false, halfDay: false } };
-  }
-
-  return none;
-}
+export { PLATFORM_NAMES, platformUrl, prefilledBookingUrl, type BookingPrefill, type PrefilledLink };
 
 // ───────────── Comparatif des canaux de réservation ─────────────
 
@@ -110,18 +30,6 @@ export interface BookingChoice {
   /** Date, joueurs… repris par la page ouverte */
   prefilled: boolean;
   cheapest: boolean;
-}
-
-export const PLATFORM_NAMES: Record<string, string> = { gora: 'Rakuten GORA', greenfee365: 'greenfee365', leadingcourses: 'Leading Courses', golfscape: 'Golfscape', golfnow: 'GolfNow' };
-
-/** Page du golf sur chaque plateforme (chemin relevé et vérifié, pas une recherche) */
-const PLATFORM_ORIGINS: Record<string, string> = { leadingcourses: 'https://www.leadingcourses.com', golfscape: 'https://golfscape.com', golfnow: 'https://www.golfnow.com' };
-
-function platformUrl(o: BookingOffer, date: string) {
-  if (o.platform === 'greenfee365' && o.ref) return `https://greenfee365.com/golf-course/${encodeURIComponent(o.ref)}?date=${date}`;
-  const origin = PLATFORM_ORIGINS[o.platform];
-  if (origin && o.ref) return `${origin}/${o.ref.replace(/^\/+/, '')}`;
-  return null;
 }
 
 /**
@@ -220,12 +128,8 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
       cheapest: false,
     });
   }
-  // Tri : prix connus croissants (comparés dans une même unité si les devises diffèrent), puis canaux à consulter
-  const key = (x: BookingChoice) => (x.amount == null ? Infinity : (toBase?.(x.amount, x.currency) ?? x.amount));
-  list.sort((a, b) => key(a) - key(b));
-  const priced = list.filter((x) => x.amount != null);
-  if (priced.length > 1) priced[0].cheapest = true;
-  return list;
+  // Tri neutre : prix connus croissants (comparés dans une même unité si les devises diffèrent), puis canaux à consulter
+  return sortBookingChoices(list, toBase);
 }
 
 /** Offre la moins chère d'une plateforme (ou du club en ligne) si elle bat le tarif officiel du jour. */

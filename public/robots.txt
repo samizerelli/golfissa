@@ -8,5 +8,6 @@ Disallow: /inviter/
 Disallow: /rejoindre/
 Disallow: /gerer/
 Disallow: /api/
+Disallow: /go/
 
 Sitemap: https://www.golfissa.com/sitemap.xml

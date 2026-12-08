@@ -1,64 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
-import { isLiveBookingUrl, realBookingUrl } from '../../shared/engines';
-import type { Availability, GolfSummary, TravelInfo } from '../../shared/types';
-import { useSearch, type Criteria } from '../state/search';
+import { isLiveBookingUrl } from '../../shared/engines';
+import type { GolfSummary, TravelInfo } from '../../shared/types';
+import { useSearch } from '../state/search';
 import { trackSearch } from './analytics';
-import { bookingChoices } from './booking';
-import { matchGolf, passes, pricePerPerson, type GolfMatch } from './criteria';
+import { matchGolf, passes, type GolfMatch } from './criteria';
 import { api } from './api';
 import { useFavorites } from './favorites';
 import { haversineKm } from './geo';
 import { useHoursLib } from './hours';
+import { golfStatus, hasDisplayPrice, hasOnlineBooking, isListedFirst, sortVisibleGolfs, type GolfStatus } from './ranking';
 import { useSettings } from './settings';
 
-/** Un club est réservable en ligne s'il dispose d'un moteur de réservation ou d'au moins une plateforme partenaire. */
-export function hasOnlineBooking(g: GolfSummary) {
-  if (g.access === 'members') return false;
-  return Boolean(realBookingUrl(g.bookingUrl, g.website) || g.offers?.some((o) => o.platform !== 'club_online' && o.ref));
-}
-
-/**
- * Statut d'un golf dans la liste :
- * - primary  : réservable en ligne (ou départs libres) avec un tarif affiché
- * - noPrice  : réservable en ligne mais sans tarif communiqué
- * - full     : public, complet sur ce créneau (autre horaire ou autre jour possible)
- * - noOnline : pas de réservation en ligne, réservation par téléphone ou e-mail auprès du club
- * - members  : club privé réservé aux membres (indiqué par le site officiel du club)
- * - unknown  : aucune information de réservation ni de contact (ni site, ni téléphone, ni e-mail)
- */
-export type GolfStatus = 'primary' | 'noPrice' | 'full' | 'noOnline' | 'unknown' | 'members';
-export function golfStatus(g: GolfSummary, criteria: Criteria, avail?: Availability): GolfStatus {
-  if (g.access === 'members') return 'members';
-  if (avail?.status === 'full') return 'full';
-  const online = avail?.status === 'available' || hasOnlineBooking(g);
-  if (!online) return g.phone || g.email || g.website ? 'noOnline' : 'unknown';
-  return hasDisplayPrice(g, criteria, avail) ? 'primary' : 'noPrice';
-}
-/**
- * Ordre d'affichage : réservables avec tarif d'abord, puis grisés, du plus au moins réservable :
- * complets (réservables en ligne à un autre créneau), réservables en ligne sans tarif, réservation par
- * téléphone / e-mail, sans aucune information, clubs privés.
- */
-const STATUS_ORDER: Record<GolfStatus, number> = { primary: 0, full: 1, noPrice: 2, noOnline: 3, unknown: 4, members: 5 };
-
-/**
- * En tête de liste (non grisé) : tout golf qui affiche un tarif, réservable en ligne ou par téléphone / e-mail.
- * Complets et clubs privés restent en fin de liste.
- */
-export function isListedFirst(g: GolfSummary, criteria: Criteria, avail?: Availability): boolean {
-  const s = golfStatus(g, criteria, avail);
-  return s === 'primary' || (s === 'noOnline' && hasDisplayPrice(g, criteria, avail));
-}
-
-/** Un club affiche un tarif clair (temps réel, grille club, plateforme ou prix payé récent par un golfeur). */
-export function hasDisplayPrice(g: GolfSummary, criteria: Criteria, avail?: Availability): boolean {
-  if (avail?.status === 'available' && avail.minPrice != null) return true;
-  if (pricePerPerson(g, criteria) != null) return true;
-  if (bookingChoices(g, criteria, avail).some((c) => c.amount != null)) return true;
-  if (g.communityPrice && (criteria.holes === 'any' || String(g.communityPrice.holes) === criteria.holes)) return true;
-  return false;
-}
+export { golfStatus, hasDisplayPrice, hasOnlineBooking, isListedFirst, sortVisibleGolfs, type GolfStatus };
 
 const snapCoord = (v: number) => Math.round(v * 50) / 50; // ~2 km pour maximiser les hits de cache lors d'un déplacement carte
 
@@ -158,38 +112,14 @@ export function useResults() {
     // qu'on peut réserver en ligne ou contacter (téléphone, e-mail ou site). Un golf connu seulement par son nom
     // n'apparaît plus. Le filtre « Réservable en ligne » restreint ensuite aux golfs réservables en ligne.
     const reachable = (g: (typeof all)[number]) => !!(g.phone || g.email || g.website || g.bookingUrl || g.offers?.length);
-    // Réservables avec tarif d'abord, puis en grisé : complets, sans tarif, sans résa en ligne, sans infos, clubs privés.
-    // À l'intérieur de chaque section : tri choisi (distance, prix croissant converti en EUR pour comparer, ou note).
-    const section = (g: GolfSummary) => (isListedFirst(g, criteria, avail?.[g.id]) ? 0 : STATUS_ORDER[golfStatus(g, criteria, avail?.[g.id])]);
-    const minPriceEur = (g: GolfSummary): number => {
-      const a = avail?.[g.id];
-      const vals: number[] = [];
-      if (a?.status === 'available' && a.minPrice != null) vals.push(convert(a.minPrice, a.currency ?? 'EUR') ?? a.minPrice);
-      const p = pricePerPerson(g, criteria);
-      if (p) vals.push(convert(p.amount, p.currency) ?? p.amount);
-      for (const ch of bookingChoices(g, criteria, a)) {
-        if (ch.amount != null) vals.push(convert(ch.amount, ch.currency) ?? ch.amount);
-      }
-      if (!vals.length && g.communityPrice && (criteria.holes === 'any' || String(g.communityPrice.holes) === criteria.holes)) {
-        vals.push(convert(g.communityPrice.amount, g.communityPrice.currency) ?? g.communityPrice.amount);
-      }
-      return vals.length ? Math.min(...vals) : Infinity;
-    };
-    const byDist = (a: GolfSummary, b: GolfSummary) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity);
-    const bySort = (a: GolfSummary, b: GolfSummary) => {
-      if (sort === 'price') return minPriceEur(a) - minPriceEur(b) || byDist(a, b);
-      if (sort === 'rating') return (b.rating?.average ?? -1) - (a.rating?.average ?? -1) || byDist(a, b);
-      return byDist(a, b);
-    };
-    const visible = all
-      .filter(
-        (g) =>
-          (reachable(g) || (criteria.onlyFavorites && isFavorite(g.id))) &&
-          passes(matches.get(g.id)!, criteria) &&
-          (!criteria.onlyFavorites || isFavorite(g.id)) &&
-          (!criteria.onlineBookingOnly || avail?.[g.id]?.status === 'available' || hasOnlineBooking(g)),
-      )
-      .sort((a, b) => section(a) - section(b) || bySort(a, b));
+    const filtered = all.filter(
+      (g) =>
+        (reachable(g) || (criteria.onlyFavorites && isFavorite(g.id))) &&
+        passes(matches.get(g.id)!, criteria) &&
+        (!criteria.onlyFavorites || isFavorite(g.id)) &&
+        (!criteria.onlineBookingOnly || avail?.[g.id]?.status === 'available' || hasOnlineBooking(g)),
+    );
+    const visible = sortVisibleGolfs(filtered, criteria, sort, avail, convert);
     return { visible, matches };
     // hoursReady : on recalcule quand la bibliothèque d'horaires est chargée
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -8,26 +8,58 @@ import { KpiTrend } from './KpiTrend';
 import { Loyalty } from './Loyalty';
 import { OwnerDevices } from './OwnerDevices';
 import './dashboard.css';
-import { api, type SeriesMetric, type StatsPeriod, type StatsPlatform } from '../../lib/api';
+import { api, type AdminStatsQueryFilters, type SeriesMetric, type StatsAuthFilter, type StatsPeriod, type StatsPlatform } from '../../lib/api';
 import { SortTable } from './SortTable';
 
 const CHANNEL_LABEL: Record<string, string> = {
   club_online: 'Moteur en ligne du club',
+  gora: 'Rakuten GORA',
   greenfee365: 'Greenfee365',
   leadingcourses: 'Leading Courses',
   golfscape: 'Golfscape',
   golfnow: 'GolfNow',
   website: 'Site officiel du club',
+  pricing: 'Page tarifs du club',
+  access_source: 'Source accès membres',
   search: 'Recherche web',
   email: 'E-mail',
   whatsapp: 'WhatsApp',
   phone: 'Téléphone',
 };
 
+const PARTNER_LABEL: Record<string, string> = {
+  golfmanager: 'Golfmanager',
+  teeone: 'TeeOne',
+  teeitup: 'TeeItUp',
+  clubv1: 'ClubV1',
+  brsgolf: 'BRS Golf',
+  intelligentgolf: 'IntelligentGolf',
+  chronogolf: 'Chronogolf',
+  cpsgolf: 'CPS Golf',
+  imaster: 'iMaster',
+  greenfee365: 'greenfee365',
+  leadingcourses: 'Leading Courses',
+  golfscape: 'Golfscape',
+  golfnow: 'GolfNow',
+  gora: 'Rakuten GORA',
+  club_direct: 'Moteur club direct',
+  club_website: 'Site officiel du club',
+  google_search: 'Recherche Google',
+};
+
+const DISQUALIFY_LABEL: Record<string, string> = {
+  bot: 'Robot / préchargement',
+  duplicate_30m: 'Doublon < 30 min',
+  rate_burst: 'Cadence anormale',
+  owner: 'Propriétaire',
+};
+
 const EVENT_LABEL: Record<string, string> = {
   session_start: 'Ouverture session / app',
   page_view: 'Page vue',
   search: 'Recherche parcours',
+  search_no_result: 'Recherche sans résultat',
+  price_compare_open: 'Comparateur de tarifs ouvert',
   golf_view: 'Fiche club ouverte',
   golf_map_click: 'Clic marqueur carte',
   golf_book_click: 'Clic Réserver',
@@ -153,6 +185,19 @@ export function AdminStats() {
   const [trend, setTrend] = useState<SeriesMetric | null>(null);
   const trendProps = (m: SeriesMetric) => ({ onClick: () => setTrend((cur) => (cur === m ? null : m)), active: trend === m });
   const [platform, setPlatform] = useState<StatsPlatform>('all');
+  const [country, setCountry] = useState<string>('');
+  const [region, setRegion] = useState<string>('');
+  const [golfId, setGolfId] = useState<string>('');
+  const [partner, setPartner] = useState<string>('');
+  const [authenticated, setAuthenticated] = useState<StatsAuthFilter>('all');
+  const extraFilters: AdminStatsQueryFilters = {
+    ...(country ? { country } : {}),
+    ...(region ? { region } : {}),
+    ...(golfId ? { golfId } : {}),
+    ...(partner ? { partner } : {}),
+    ...(authenticated !== 'all' ? { authenticated } : {}),
+  };
+  const hasExtraFilter = Boolean(country || region || golfId || partner || authenticated !== 'all');
   const [params, setParams] = useSearchParams();
   const tabParam = params.get('onglet') ?? '';
   const tab: TabKey = TABS.some((x) => x.id === tabParam)
@@ -162,15 +207,15 @@ export function AdminStats() {
   const family: Family = TABS.find((x) => x.id === tab)!.family;
 
   const ovQ = useQuery({
-    queryKey: ['admin-analytics-overview', days, platform],
-    queryFn: () => api.admin.analyticsOverview(days, platform),
+    queryKey: ['admin-analytics-overview', days, platform, extraFilters],
+    queryFn: () => api.admin.analyticsOverview(days, platform, extraFilters),
     enabled: family === 'visiteurs',
     staleTime: 15_000,
   });
 
   const bkQ = useQuery({
-    queryKey: ['admin-booking-stats', days, platform],
-    queryFn: () => api.admin.bookingStats(days, platform),
+    queryKey: ['admin-booking-stats', days, platform, extraFilters],
+    queryFn: () => api.admin.bookingStats(days, platform, extraFilters),
     enabled: family === 'visiteurs',
     staleTime: 15_000,
   });
@@ -255,7 +300,7 @@ export function AdminStats() {
                 <RefreshCw className={cx('size-3.5', refreshing && 'animate-spin')} aria-hidden />
               </button>
               <a
-                href={api.admin.activityCsvUrl(days, platform)}
+                href={api.admin.activityCsvUrl(days, platform, extraFilters)}
                 title="Télécharger l’activité (CSV)"
                 className="frost inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold text-ink hover:bg-card-2"
                 download
@@ -263,8 +308,16 @@ export function AdminStats() {
                 <Download className="size-3.5" aria-hidden /> CSV Activité
               </a>
               <a
-                href={api.admin.bookingStatsCsvUrl(days, platform)}
-                title="Télécharger les réservations (CSV)"
+                href={api.admin.outboundCsvUrl(days, platform, extraFilters)}
+                title="Télécharger les clics sortants côté serveur (CSV)"
+                className="frost inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold text-ink hover:bg-card-2"
+                download
+              >
+                <Download className="size-3.5" aria-hidden /> CSV Clics /go/
+              </a>
+              <a
+                href={api.admin.bookingStatsCsvUrl(days, platform, extraFilters)}
+                title="Télécharger les réservations déclarées (CSV)"
                 className="inline-flex h-7 items-center gap-1 rounded-full bg-fairway-700 px-2.5 text-[11px] font-semibold text-white dark:bg-fairway-300 dark:text-fairway-950"
                 download
               >
@@ -276,6 +329,100 @@ export function AdminStats() {
         </div>
       </div>
 
+      {/* Filtres P1 : connecté oui/non, pays, région, club, partenaire */}
+      {family === 'visiteurs' && (
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <div className="frost inline-flex rounded-full p-0.5" role="group" aria-label="État connecté">
+            {(
+              [
+                ['all', 'Tous'],
+                ['yes', 'Connectés'],
+                ['no', 'Sans compte'],
+              ] as const
+            ).map(([val, lbl]) => (
+              <button
+                key={val}
+                type="button"
+                onClick={() => setAuthenticated(val)}
+                className={cx(
+                  'h-6 rounded-full px-2 font-semibold transition-colors',
+                  authenticated === val ? 'bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950' : 'text-muted hover:text-ink',
+                )}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+          <select
+            aria-label="Filtrer par pays"
+            value={country}
+            onChange={(e) => setCountry(e.target.value)}
+            className="frost h-7 rounded-full px-2.5 text-[11px] font-medium text-ink"
+          >
+            <option value="">Tous pays</option>
+            {(ov?.filterOptions?.countries ?? []).map((c) => (
+              <option key={c} value={c}>
+                {countryFlag(c)} {countryName(c)}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filtrer par région"
+            value={region}
+            onChange={(e) => setRegion(e.target.value)}
+            className="frost h-7 max-w-[170px] rounded-full px-2.5 text-[11px] font-medium text-ink"
+          >
+            <option value="">Toutes régions</option>
+            {(ov?.filterOptions?.regions ?? []).map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filtrer par club"
+            value={golfId}
+            onChange={(e) => setGolfId(e.target.value)}
+            className="frost h-7 max-w-[200px] rounded-full px-2.5 text-[11px] font-medium text-ink"
+          >
+            <option value="">Tous les clubs</option>
+            {(ov?.filterOptions?.clubs ?? []).map((g) => (
+              <option key={g.golfId} value={g.golfId}>
+                {g.golfName}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filtrer par partenaire"
+            value={partner}
+            onChange={(e) => setPartner(e.target.value)}
+            className="frost h-7 rounded-full px-2.5 text-[11px] font-medium text-ink"
+          >
+            <option value="">Tous partenaires</option>
+            {(ov?.filterOptions?.partners ?? []).map((p) => (
+              <option key={p} value={p}>
+                {PARTNER_LABEL[p] ?? p}
+              </option>
+            ))}
+          </select>
+          {hasExtraFilter && (
+            <button
+              type="button"
+              onClick={() => {
+                setCountry('');
+                setRegion('');
+                setGolfId('');
+                setPartner('');
+                setAuthenticated('all');
+              }}
+              className="frost h-7 rounded-full px-2.5 font-semibold text-muted hover:text-ink"
+            >
+              Réinitialiser
+            </button>
+          )}
+        </div>
+      )}
+
       {family === 'golfs' && <AdminCoverage view={tab as CoverageView} />}
 
       {family === 'visiteurs' && (ovQ.isLoading || bkQ.isLoading) && <div className="skeleton h-48 w-full rounded-[24px]" aria-hidden />}
@@ -284,7 +431,7 @@ export function AdminStats() {
       {/* ───────── FRÉQUENTATION ───────── */}
       {tab === 'frequentation' && ov && (
         <div className="space-y-2">
-          <section className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-5 xl:grid-cols-9">
+          <section className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-5 xl:grid-cols-10">
             <Kpi
               {...trendProps('iosInstalls')}
               label="Installations app iPhone"
@@ -313,19 +460,19 @@ export function AdminStats() {
               {...trendProps('sessions')}
               label="Sessions"
               value={ov.kpis.sessions}
-              sub={`${ov.kpis.activeInstalls} appareils actifs`}
+              sub={`${ov.kpis.authenticatedSessions ?? 0} conn. · ${ov.kpis.guestSessions ?? 0} invité`}
             />
             <Kpi
               {...trendProps('events')}
               label="Actions des visiteurs"
               value={ov.kpis.totalEvents}
-              sub={`${ov.kpis.pageViews} pages / écrans vus`}
+              sub={`${ov.kpis.pageViews} pages · ${ov.kpis.priceCompareOpens ?? 0} compar.`}
             />
             <Kpi
               {...trendProps('searches')}
               label="Recherches golfs"
               value={ov.kpis.searches}
-              sub={`${ov.topDestinations.length} destinations distinctes`}
+              sub={`${ov.kpis.zeroResultSearches ?? 0} sans résultat`}
             />
             <Kpi
               {...trendProps('golfClicks')}
@@ -334,10 +481,16 @@ export function AdminStats() {
               sub={`${ov.kpis.golfViews} fiches détaillées vues`}
             />
             <Kpi
+              {...trendProps('outboundClicks')}
+              label="Clics sortants (/go/)"
+              value={`${ov.kpis.outboundClicksQualified ?? 0} / ${ov.kpis.outboundClicksTotal ?? 0}`}
+              sub={`Qualifiés · ${ov.kpis.outboundClicksDisqualified ?? 0} filtrés`}
+            />
+            <Kpi
               {...trendProps('bookings')}
-              label="Réservations"
+              label="Résas déclarées"
               value={`${ov.kpis.bookingConfirmed} / ${ov.kpis.bookingAttempts}`}
-              sub={`Taux conversion : ${ov.kpis.conversionRate} %`}
+              sub={`Déclaratif : ${ov.kpis.conversionRate} %`}
             />
           </section>
 
@@ -345,7 +498,7 @@ export function AdminStats() {
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-2 md:grid-cols-2 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
             <div className="min-w-0 space-y-2">
               {trend ? (
-                <KpiTrend metric={trend} platform={platform} onClose={() => setTrend(null)} />
+                <KpiTrend metric={trend} platform={platform} filters={extraFilters} onClose={() => setTrend(null)} />
               ) : (
                 <section className="glass glass-rounded space-y-3 p-5">
                   <h2 className="text-lg font-semibold">Jour par jour : visiteurs, recherches et réservations</h2>
@@ -499,7 +652,9 @@ export function AdminStats() {
                                   detail
                                 )}
                               </td>
-                              <td className="py-2 pl-2 text-xs text-muted">{e.userName || e.userEmail || 'Visiteur'}</td>
+                              <td className="py-2 pl-2 text-xs text-muted">
+                                {e.isAuthenticated === true ? 'Connecté' : e.isAuthenticated === false ? 'Sans compte' : 'Visiteur'}
+                              </td>
                             </tr>
                           );
                         })}
@@ -601,9 +756,70 @@ export function AdminStats() {
             )}
           </section>
           </div>
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-2 md:grid-cols-2">
+            <section className="glass glass-rounded space-y-3 p-5">
+              <h2 className="text-lg font-semibold">Campagnes d’acquisition (UTM à l’ouverture)</h2>
+              {!(ov.acquisition?.bySource.length) ? (
+                <p className="text-sm text-muted">Aucun paramètre UTM enregistré sur cette période.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <SortTable className="w-full text-sm">
+                    <thead className="border-b border-line text-left text-xs text-muted">
+                      <tr>
+                        <th className="py-1.5 pr-3">Source</th>
+                        <th className="px-2 py-1.5">Medium</th>
+                        <th className="px-2 py-1.5">Campagne</th>
+                        <th className="px-2 py-1.5 text-right">Sessions</th>
+                        <th className="py-1.5 pl-2 text-right">Appareils</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line tabular-nums">
+                      {ov.acquisition.bySource.map((s, idx) => (
+                        <tr key={`${s.source}-${s.medium ?? ''}-${s.campaign ?? ''}-${idx}`}>
+                          <td className="py-2 pr-3 font-medium">{s.source}</td>
+                          <td className="px-2 py-2 text-muted">{s.medium || '—'}</td>
+                          <td className="px-2 py-2 text-muted">{s.campaign || '—'}</td>
+                          <td className="px-2 py-2 text-right font-semibold">{s.sessions}</td>
+                          <td className="py-2 pl-2 text-right text-muted">{s.installs}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </SortTable>
+                </div>
+              )}
+            </section>
+            <section className="glass glass-rounded space-y-3 p-5">
+              <h2 className="text-lg font-semibold">Domaines référents (domaine seul, sans URL complète)</h2>
+              {!(ov.acquisition?.byReferrer.length) ? (
+                <p className="text-sm text-muted">Aucun domaine référent externe sur cette période.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <SortTable className="w-full text-sm">
+                    <thead className="border-b border-line text-left text-xs text-muted">
+                      <tr>
+                        <th className="py-1.5 pr-3">Domaine d’origine</th>
+                        <th className="px-2 py-1.5 text-right">Sessions</th>
+                        <th className="py-1.5 pl-2 text-right">Appareils</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line tabular-nums">
+                      {ov.acquisition.byReferrer.map((r) => (
+                        <tr key={r.domain}>
+                          <td className="py-2 pr-3 font-medium">{r.domain}</td>
+                          <td className="px-2 py-2 text-right font-semibold">{r.sessions}</td>
+                          <td className="py-2 pl-2 text-right text-muted">{r.installs}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </SortTable>
+                </div>
+              )}
+            </section>
+          </div>
           <Legend
             items={[
               ['Pays, région, ville', 'lieu approximatif de la connexion internet, donné par l’hébergeur (Netlify). L’adresse IP n’est jamais enregistrée.'],
+              ['Campagnes UTM & Domaines référents', 'capturés uniquement à l’ouverture de session (paramètres utm_* et nom de domaine externe seulement, jamais l’URL complète).'],
               ['Sessions', 'nombre de visites venues de ce lieu sur la période choisie.'],
             ]}
           />
@@ -653,7 +869,7 @@ export function AdminStats() {
                 <p className="text-sm text-muted">Aucune action enregistrée.</p>
               ) : (
                 <ul className="space-y-2">
-                  {ov.eventBreakdown.slice(0, 10).map((e) => {
+                  {ov.eventBreakdown.slice(0, 12).map((e) => {
                     const pct = Math.round((e.count / maxEventType) * 100);
                     return (
                       <li key={e.eventType} className="space-y-1">
@@ -723,6 +939,22 @@ export function AdminStats() {
           )}
         </section>
           </div>
+          {ov.zeroResultTop && ov.zeroResultTop.length > 0 && (
+            <section className="glass glass-rounded space-y-2 p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-lg font-semibold">Recherches sans résultat ({ov.kpis.zeroResultSearches ?? 0})</h2>
+                <span className="text-xs text-muted">Zones où aucun golf n’a été renvoyé (priorités de couverture)</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {ov.zeroResultTop.map((z) => (
+                  <span key={z.searchLabel} className="frost inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs">
+                    <span className="font-medium text-ink">{z.searchLabel}</span>
+                    <strong className="text-fairway-700 tabular-nums dark:text-fairway-300">{z.count}</strong>
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
           <Legend
             items={[
               ['Zone / Ville recherchée', 'lieu autour duquel le visiteur a cherché des golfs.'],
@@ -736,13 +968,142 @@ export function AdminStats() {
         </div>
       )}
 
-      {/* ───────── RÉSERVATIONS ───────── */}
+      {/* ───────── RÉSERVATIONS & CLICS SORTANTS (/go/) ───────── */}
       {tab === 'reservations' && bk && (
         <div className="space-y-2">
+          {/* Bloc 1 : Clics sortants prouvés côté serveur (/go/:offer) */}
+          {ov?.outbound && (
+            <div className="space-y-2">
+              <section className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5">
+                <Kpi
+                  label="Clics sortants qualifiés"
+                  value={ov.outbound.qualified}
+                  sub={`sur ${ov.outbound.total} clics /go/ bruts`}
+                />
+                <Kpi
+                  label="Clics filtrés (anti-fraude)"
+                  value={ov.outbound.disqualified}
+                  sub={
+                    ov.outbound.byReason.length
+                      ? ov.outbound.byReason.map((r) => `${DISQUALIFY_LABEL[r.reason] ?? r.reason} : ${r.count}`).join(' · ')
+                      : 'Aucun robot ou doublon'
+                  }
+                />
+                <Kpi
+                  label="Partenaires / moteurs"
+                  value={ov.outbound.byPartner.length}
+                  sub={ov.outbound.byPartner[0] ? `1er : ${PARTNER_LABEL[ov.outbound.byPartner[0].partner] ?? ov.outbound.byPartner[0].partner} (${ov.outbound.byPartner[0].qualified})` : 'Aucun clic'}
+                />
+                <Kpi
+                  label="Clubs cliqués (/go/)"
+                  value={ov.outbound.byGolf.length}
+                  sub={ov.outbound.byGolf[0] ? `1er : ${ov.outbound.byGolf[0].golfName}` : 'Aucun club'}
+                />
+                <Kpi
+                  label="Comparateur ouvert"
+                  value={ov.kpis.priceCompareOpens ?? 0}
+                  sub={`${ov.kpis.authenticatedSessions ?? 0} sess. conn. · ${ov.kpis.guestSessions ?? 0} sans compte`}
+                />
+              </section>
+
+              <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-2 md:grid-cols-2 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,2fr)]">
+                <section className="glass glass-rounded space-y-3 p-5">
+                  <h2 className="text-lg font-semibold">Clics sortants prouvés par partenaire (/go/)</h2>
+                  {!ov.outbound.byPartner.length ? (
+                    <p className="text-sm text-muted">Aucun clic sortant enregistré sur cette période.</p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {ov.outbound.byPartner.slice(0, 12).map((p) => {
+                        const maxP = Math.max(1, ov.outbound!.byPartner[0]?.total ?? 1);
+                        const pct = Math.round((p.total / maxP) * 100);
+                        return (
+                          <li key={p.partner} className="space-y-1">
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="font-medium">{PARTNER_LABEL[p.partner] ?? p.partner}</span>
+                              <span className="text-xs text-muted tabular-nums">
+                                <strong className="text-ink">{p.qualified}</strong> qual. / {p.total} bruts
+                              </span>
+                            </div>
+                            <div className="h-2 overflow-hidden rounded-full bg-card-2">
+                              <div className="h-full rounded-full bg-fairway-700 dark:bg-fairway-300" style={{ width: `${Math.max(pct, 4)}%` }} />
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+
+                <section className="glass glass-rounded space-y-3 p-5">
+                  <h2 className="text-lg font-semibold">Top clubs en clics sortants (/go/)</h2>
+                  {!ov.outbound.byGolf.length ? (
+                    <p className="text-sm text-muted">Aucun club cliqué sur cette période.</p>
+                  ) : (
+                    <ul className="divide-y divide-line text-sm">
+                      {ov.outbound.byGolf.slice(0, 15).map((g) => (
+                        <li key={g.golfId} className="flex items-center justify-between gap-2 py-2">
+                          <Link to={`/golf/${encodeURIComponent(g.golfId)}`} className="min-w-0 flex-1 truncate font-medium hover:underline">
+                            {g.golfName}
+                          </Link>
+                          <span className="shrink-0 text-xs text-muted tabular-nums">
+                            <strong className="text-ink">{g.qualified}</strong> qual. / {g.total}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+
+                <section className="gf-tall glass glass-rounded space-y-3 p-5 md:col-span-2 xl:col-span-1">
+                  <h2 className="text-lg font-semibold">Derniers clics sortants côté serveur ({ov.outbound.recent.length})</h2>
+                  {!ov.outbound.recent.length ? (
+                    <p className="text-sm text-muted">Aucun clic sortant enregistré.</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <SortTable className="w-full text-sm">
+                        <thead className="border-b border-line text-left text-xs text-muted">
+                          <tr>
+                            <th className="py-2 pr-3">Date</th>
+                            <th className="px-2 py-2">Club</th>
+                            <th className="px-2 py-2">Partenaire</th>
+                            <th className="px-2 py-2">App</th>
+                            <th className="px-2 py-2 text-right">Prix affiché</th>
+                            <th className="py-2 pl-2 text-right">Statut</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-line">
+                          {ov.outbound.recent.slice(0, 30).map((r) => (
+                            <tr key={r.id}>
+                              <td className="py-2 pr-3 text-xs whitespace-nowrap text-muted tabular-nums">
+                                {new Date(r.createdAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                              </td>
+                              <td className="px-2 py-2 font-medium">{r.golfName ?? r.golfId}</td>
+                              <td className="px-2 py-2 text-xs text-muted">{PARTNER_LABEL[r.partner] ?? r.partner}</td>
+                              <td className="px-2 py-2 text-xs uppercase text-muted">{r.platform}</td>
+                              <td className="px-2 py-2 text-right text-xs tabular-nums">
+                                {r.displayedPrice != null ? `${r.displayedPrice} ${r.currency ?? ''}`.trim() : '—'}
+                              </td>
+                              <td className="py-2 pl-2 text-right">
+                                <Badge tone={r.qualified ? 'green' : 'neutral'}>
+                                  {r.qualified ? 'Qualifié' : (DISQUALIFY_LABEL[r.disqualifyReason ?? ''] ?? r.disqualifyReason ?? 'Filtré')}
+                                </Badge>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </SortTable>
+                    </div>
+                  )}
+                </section>
+              </div>
+            </div>
+          )}
+
+          {/* Bloc 2 : Réservations déclarées par les golfeurs (retour d'expérience déclaratif) */}
           <section className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5">
-            <Kpi label="Tentatives" value={bk.summary.totalAttempts} sub={`${bk.summary.pending} en attente`} />
-            <Kpi label="Confirmées" value={bk.summary.confirmed} sub={`${bk.summary.notBooked} non réservées`} />
-            <Kpi label="Conversion" value={`${bk.summary.conversionRate} %`} sub="Confirmées / tentatives" />
+            <Kpi label="Tentatives (déclaratif)" value={bk.summary.totalAttempts} sub={`${bk.summary.pending} en attente`} />
+            <Kpi label="Réservations déclarées" value={bk.summary.confirmed} sub={`${bk.summary.notBooked} non réservées`} />
+            <Kpi label="Taux déclaratif" value={`${bk.summary.conversionRate} %`} sub="Déclarées / tentatives" />
             <Kpi label="Invitations amis" value={bk.summary.withInvites} sub="Parties créées après résa" />
             <Kpi
               label="Web / iOS / Android"

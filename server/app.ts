@@ -13,6 +13,7 @@ import { appleAppSiteAssociation, pushRouter } from './routes/push.ts';
 import { sitemapLocaleXml, sitemapXml } from './routes/seo.ts';
 import { moderationRouter } from './routes/moderation.ts';
 import { mcpAuthServerMetadata, mcpOAuthRouter, mcpProtectedResourceMetadata } from './routes/mcpOAuth.ts';
+import { outboundRouter } from './routes/outbound.ts';
 import { handleMarketingMcpRequest } from './services/marketingMcp.ts';
 import { rateLimit } from './lib/rateLimit.ts';
 
@@ -71,6 +72,8 @@ export function createApp(extra?: (app: express.Express) => void) {
   app.all('/.well-known/openid-configuration', mcpAuthServerMetadata);
   app.get('/sitemap.xml', sitemapXml);
   app.get('/sitemaps/:file', sitemapLocaleXml);
+  // Redirection serveur des clics sortants (/go/:offer → 302 + journalisation outbound_clicks, anti-fraude)
+  app.use('/go', outboundRouter);
   // Serveur MCP marketing lecture seule (utilisé en dev/tests ; en prod Netlify, netlify/functions/mcp.mts répond directement)
   app.all('/mcp', async (req, res) => {
     const proto = req.get('x-forwarded-proto') || req.protocol || 'http';

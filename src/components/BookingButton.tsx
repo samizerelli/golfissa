@@ -4,11 +4,13 @@ import { useState, type MouseEvent, type ReactNode } from 'react';
 import { realBookingUrl } from '../../shared/engines';
 import type { Availability, Currency, GolfSummary } from '../../shared/types';
 import { useI18n } from '../i18n';
+import { trackEvent } from '../lib/analytics';
 import { api, type BookingChannel } from '../lib/api';
 import { bookingChoices, choiceNote, prefilledBookingUrl, type BookingChoice } from '../lib/booking';
 import { startBookingAttempt } from '../lib/bookingTrack';
 import { cheaperLater } from '../lib/criteria';
 import { internationalDigits as whatsappNumber, telHref } from '../lib/links';
+import { buildChoiceOutboundHref, buildOutboundHref } from '../lib/outbound';
 import { useSearch } from '../state/search';
 import { useSettings } from '../lib/settings';
 import { Badge, buttonClass, cx, Dialog, haptic } from './ui';
@@ -46,7 +48,7 @@ function Option({
   return (
     <a
       href={href}
-      {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+      {...(external ? { target: '_blank', rel: 'noopener noreferrer nofollow' } : {})}
       onClick={() => {
         haptic();
         onSelect?.();
@@ -136,6 +138,12 @@ export function BookingButton({
           onClick={(e: MouseEvent) => {
             e.stopPropagation();
             haptic();
+            trackEvent({
+              type: 'price_compare_open',
+              golfId: golf.id,
+              golfName: golf.name || null,
+              meta: { choices: choices.length, surface: 'dialog' },
+            });
             setCompareOpen(true);
           }}
           className={btnCls}
@@ -146,6 +154,7 @@ export function BookingButton({
         </button>
         <Dialog open={compareOpen} onClose={() => setCompareOpen(false)} title={golf.name || t('card.unnamed')}>
           <CompareList
+            golfId={golf.id}
             choices={choices}
             avail={avail}
             phone={golf.phone}
@@ -167,11 +176,21 @@ export function BookingButton({
     const link = prefilledBookingUrl(bookingHref, { date: criteria.date, timeFrom: criteria.timeFrom, timeTo: criteria.timeTo, players: criteria.players });
     const when = new Date(`${criteria.date}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
     const primaryChoice = choices[0];
+    const goHref = buildOutboundHref({
+      golfId: golf.id,
+      channel: 'club_online',
+      date: criteria.date,
+      timeFrom: criteria.timeFrom,
+      timeTo: criteria.timeTo,
+      players: criteria.players,
+      displayedPrice: primaryChoice?.amount ?? null,
+      currency: primaryChoice?.currency ?? null,
+    });
     return (
       <a
-        href={link.url}
+        href={goHref}
         target="_blank"
-        rel="noopener noreferrer"
+        rel="noopener noreferrer nofollow"
         onClick={(e: MouseEvent) => {
           e.stopPropagation();
           haptic();
@@ -191,11 +210,17 @@ export function BookingButton({
     const siteCls = compact
       ? 'inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-full bg-card-2 px-2.5 text-xs font-semibold text-link whitespace-nowrap transition-transform active:scale-95 hover:underline'
       : cx(buttonClass('secondary', size), fullWidth && 'h-13 w-full text-base');
+    const goSiteHref = buildOutboundHref({
+      golfId: golf.id,
+      channel: golf.pricingUrl ? 'pricing' : 'website',
+      displayedPrice: choices[0]?.amount ?? null,
+      currency: choices[0]?.currency ?? null,
+    });
     return (
       <a
-        href={golf.pricingUrl ?? golf.website}
+        href={goSiteHref}
         target="_blank"
-        rel="noopener noreferrer"
+        rel="noopener noreferrer nofollow"
         onClick={(e: MouseEvent) => {
           e.stopPropagation();
           haptic();
@@ -261,7 +286,14 @@ export function BookingButton({
             {golf.bookingUrl && (
               <Option
                 primary
-                href={golf.bookingUrl}
+                href={buildOutboundHref({
+                  golfId: golf.id,
+                  channel: 'club_online',
+                  date,
+                  timeFrom: time,
+                  timeTo: criteria.timeTo,
+                  players,
+                })}
                 icon={<Ticket className="size-5" aria-hidden />}
                 title={t('book.online')}
                 onSelect={() => {
@@ -273,7 +305,12 @@ export function BookingButton({
             {golf.website && (
               <Option
                 primary={!golf.bookingUrl}
-                href={golf.pricingUrl ?? golf.website}
+                href={buildOutboundHref({
+                  golfId: golf.id,
+                  channel: golf.pricingUrl ? 'pricing' : 'website',
+                  date,
+                  players,
+                })}
                 icon={<Globe className="size-5" aria-hidden />}
                 title={t('cmp.clubShort')}
                 onSelect={() => {
@@ -285,7 +322,13 @@ export function BookingButton({
             {!golf.bookingUrl && golf.name && (
               <Option
                 primary={!golf.website}
-                href={`https://www.google.com/search?q=${encodeURIComponent(`${golf.name} tee times ${date}`)}`}
+                href={buildOutboundHref({
+                  golfId: golf.id,
+                  channel: 'search',
+                  date,
+                  players,
+                  searchSuffix: `tee times ${date}`,
+                })}
                 icon={<Search className="size-5" aria-hidden />}
                 title={t('book.search')}
                 onSelect={() => {
@@ -340,12 +383,14 @@ export function BookingButton({
 
 /** Comparatif ultra-épuré : date/créneau/joueurs + liste directe des options de réservation. */
 function CompareList({
+  golfId,
   choices,
   avail,
   phone,
   onSelectChoice,
   onCall,
 }: {
+  golfId: string;
   choices: BookingChoice[];
   avail?: Availability;
   phone: string | null;
@@ -384,9 +429,9 @@ function CompareList({
                 return (
                   <li key={c.key}>
                     <a
-                      href={c.url}
+                      href={buildChoiceOutboundHref(golfId, c, criteria)}
                       target="_blank"
-                      rel="noopener noreferrer"
+                      rel="noopener noreferrer nofollow"
                       onClick={() => {
                         haptic();
                         onSelectChoice(c);
@@ -426,9 +471,9 @@ function CompareList({
                   {unpriced.map((c) => (
                     <a
                       key={c.key}
-                      href={c.url}
+                      href={buildChoiceOutboundHref(golfId, c, criteria)}
                       target="_blank"
-                      rel="noopener noreferrer"
+                      rel="noopener noreferrer nofollow"
                       onClick={() => {
                         haptic();
                         onSelectChoice(c);

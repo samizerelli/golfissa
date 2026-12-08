@@ -11,6 +11,7 @@ export type TrackEventType =
   | 'session_start'
   | 'page_view'
   | 'search'
+  | 'search_no_result'
   | 'golf_view'
   | 'golf_map_click'
   | 'golf_book_click'
@@ -19,6 +20,7 @@ export type TrackEventType =
   | 'golf_directions_click'
   | 'golf_share'
   | 'golf_favorite'
+  | 'price_compare_open'
   | 'filter_change'
   | 'friend_request'
   | 'friend_remind'
@@ -121,6 +123,53 @@ let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let initialized = false;
 let lastPagePath = '';
 let lastSearchSig = '';
+/** Indicateur anonyme « connecté oui/non » (jamais d'identifiant de compte). */
+let authenticatedState: boolean | null = null;
+
+interface SessionAcquisition {
+  utmSource: string | null;
+  utmMedium: string | null;
+  utmCampaign: string | null;
+  utmContent: string | null;
+  utmTerm: string | null;
+  referrerDomain: string | null;
+}
+
+let pendingAcquisition: SessionAcquisition | null = null;
+
+export function setAnalyticsAuthenticated(v: boolean | null) {
+  authenticatedState = v;
+}
+
+export function getAnalyticsAuthenticated(): boolean | null {
+  return authenticatedState;
+}
+
+function captureSessionAcquisition(): SessionAcquisition | null {
+  if (typeof window === 'undefined') return null;
+  const sp = new URLSearchParams(window.location.search);
+  const utm = (k: string) => sp.get(k)?.trim().slice(0, 80) || null;
+  let referrerDomain: string | null = null;
+  try {
+    if (document.referrer) {
+      const host = new URL(document.referrer).hostname.toLowerCase().replace(/^www\./, '');
+      if (host && host !== 'golfissa.com' && !host.endsWith('.golfissa.com') && host !== 'localhost' && host !== '127.0.0.1') {
+        referrerDomain = host.slice(0, 120);
+      }
+    }
+  } catch {
+    referrerDomain = null;
+  }
+  const acq: SessionAcquisition = {
+    utmSource: utm('utm_source'),
+    utmMedium: utm('utm_medium'),
+    utmCampaign: utm('utm_campaign'),
+    utmContent: utm('utm_content'),
+    utmTerm: utm('utm_term'),
+    referrerDomain,
+  };
+  return Object.values(acq).some(Boolean) ? acq : null;
+}
 
 export function flushAnalytics(keepalive = false) {
   if (!queue.length || trackingDisabled()) {
@@ -132,12 +181,17 @@ export function flushAnalytics(keepalive = false) {
     flushTimer = null;
   }
   const batch = queue.splice(0, 30);
+  const hasStart = batch.some((e) => e.type === 'session_start');
+  const acquisition = hasStart ? pendingAcquisition : null;
+  if (hasStart) pendingAcquisition = null;
   const payload = {
     installId: getInstallId(),
     sessionId: getAnalyticsSessionId(),
     platform: nativePlatform(),
     lang: typeof navigator !== 'undefined' ? (navigator.language || '').slice(0, 16) : null,
-    appVersion: isAndroid() ? '1.0.0' : isIOS() ? '1.0.5' : 'web',
+    appVersion: isAndroid() ? '1.0.0' : isIOS() ? '1.0.6' : 'web',
+    authenticated: authenticatedState,
+    ...(acquisition ? { acquisition } : {}),
     events: batch,
   };
   try {
@@ -179,10 +233,12 @@ export function initAnalytics() {
     try {
       if (!sessionStorage.getItem(SESSION_STARTED_KEY)) {
         sessionStorage.setItem(SESSION_STARTED_KEY, '1');
+        pendingAcquisition = captureSessionAcquisition();
         trackEvent({ type: 'session_start', path: location.pathname });
         flushAnalytics(false);
       }
     } catch {
+      pendingAcquisition = captureSessionAcquisition();
       trackEvent({ type: 'session_start', path: location.pathname });
     }
   }
@@ -214,16 +270,25 @@ export function trackSearch(input: {
   const sig = `${lat},${lon},${input.radiusKm},${input.searchLabel ?? ''}`;
   if (sig === lastSearchSig) return;
   lastSearchSig = sig;
+  const meta = {
+    results: input.resultCount,
+    holes: input.holes ?? 'all',
+    players: input.players ?? 2,
+    onlyFavorites: Boolean(input.onlyFavorites),
+  };
   trackEvent({
     type: 'search',
     searchLabel: input.searchLabel?.slice(0, 160) ?? null,
     // Position de recherche jamais envoyée : seul le libellé (ex. « Marbella, Spain ») sert aux statistiques
     radiusKm: input.radiusKm,
-    meta: {
-      results: input.resultCount,
-      holes: input.holes ?? 'all',
-      players: input.players ?? 2,
-      onlyFavorites: Boolean(input.onlyFavorites),
-    },
+    meta,
   });
+  if (input.resultCount === 0) {
+    trackEvent({
+      type: 'search_no_result',
+      searchLabel: input.searchLabel?.slice(0, 160) ?? null,
+      radiusKm: input.radiusKm,
+      meta,
+    });
+  }
 }

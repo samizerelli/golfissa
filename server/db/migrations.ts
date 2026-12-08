@@ -577,6 +577,52 @@ del_ev AS (
 DELETE FROM analytics_installs WHERE install_id IN (SELECT install_id FROM bot_installs);
 `,
   },
+  {
+    id: 29,
+    name: 'P1 Kayak/Skyscanner : mesure d’audience enrichie (connecté oui/non, acquisition UTM/domaine) + table outbound_clicks côté serveur',
+    sql: `
+ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS is_authenticated BOOLEAN;
+ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS utm_source TEXT;
+ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS utm_medium TEXT;
+ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS utm_campaign TEXT;
+ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS utm_content TEXT;
+ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS utm_term TEXT;
+ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS referrer_domain TEXT;
+ALTER TABLE analytics_installs ADD COLUMN IF NOT EXISTS utm_source TEXT;
+ALTER TABLE analytics_installs ADD COLUMN IF NOT EXISTS utm_medium TEXT;
+ALTER TABLE analytics_installs ADD COLUMN IF NOT EXISTS utm_campaign TEXT;
+ALTER TABLE analytics_installs ADD COLUMN IF NOT EXISTS referrer_domain TEXT;
+CREATE INDEX IF NOT EXISTS analytics_events_auth ON analytics_events (is_authenticated, created_at DESC) WHERE is_authenticated IS NOT NULL;
+CREATE INDEX IF NOT EXISTS analytics_events_utm ON analytics_events (utm_source, created_at DESC) WHERE utm_source IS NOT NULL;
+CREATE INDEX IF NOT EXISTS analytics_events_ref ON analytics_events (referrer_domain, created_at DESC) WHERE referrer_domain IS NOT NULL;
+CREATE TABLE IF NOT EXISTS outbound_clicks (
+  id TEXT PRIMARY KEY,
+  golf_id TEXT NOT NULL,
+  golf_name TEXT,
+  partner TEXT NOT NULL,
+  channel TEXT NOT NULL,
+  platform TEXT NOT NULL DEFAULT 'web' CHECK (platform IN ('web','ios','android')),
+  session_id TEXT,
+  install_id TEXT,
+  is_authenticated BOOLEAN,
+  country TEXT,
+  region TEXT,
+  city TEXT,
+  displayed_price DOUBLE PRECISION,
+  currency TEXT,
+  target_host TEXT,
+  target_url TEXT,
+  qualified BOOLEAN NOT NULL DEFAULT true,
+  disqualify_reason TEXT CHECK (disqualify_reason IS NULL OR disqualify_reason IN ('bot','owner','duplicate_30m','rate_burst')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS outbound_clicks_created ON outbound_clicks (created_at DESC);
+CREATE INDEX IF NOT EXISTS outbound_clicks_golf ON outbound_clicks (golf_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS outbound_clicks_partner ON outbound_clicks (partner, created_at DESC);
+CREATE INDEX IF NOT EXISTS outbound_clicks_dedup ON outbound_clicks (session_id, golf_id, partner, created_at DESC) WHERE session_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS outbound_clicks_qualified ON outbound_clicks (qualified, created_at DESC);
+`,
+  },
 ];
 
 interface MigDriver {

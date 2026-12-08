@@ -5,9 +5,11 @@
 export default async () => {
   process.env.NODE_ENV ??= 'production';
   const { sendDayBeforeReminders } = await import('../../server/services/reminders.ts');
+  const { purgeExpiredAnalytics } = await import('../../server/lib/analytics.ts');
   const r = await sendDayBeforeReminders();
-  console.log(`[rappels] ${r.date} : ${r.outings} partie(s), ${r.sent} notification(s)`);
-  return new Response(JSON.stringify(r), { headers: { 'content-type': 'application/json' } });
+  const purged = await purgeExpiredAnalytics(13).catch(() => null);
+  console.log(`[rappels] ${r.date} : ${r.outings} partie(s), ${r.sent} notification(s)`, purged ? `· purge 13m=${JSON.stringify(purged)}` : '');
+  return new Response(JSON.stringify({ ...r, purged }), { headers: { 'content-type': 'application/json' } });
 };
 
 export const config = { schedule: '0 */2 * * *' };

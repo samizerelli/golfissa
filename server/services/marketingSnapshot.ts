@@ -237,6 +237,7 @@ const EXCLUDED_BOOKING_SESSIONS =
   'SELECT booking_session_id FROM analytics_excluded_devices WHERE booking_session_id IS NOT NULL';
 
 const NOT_OWNER_BOOKING = `NOT (b.session_id IN (${EXCLUDED_BOOKING_SESSIONS}) OR (b.user_id IS NOT NULL AND b.user_id IN (SELECT x.user_id FROM booking_events x WHERE x.user_id IS NOT NULL AND x.session_id IN (${EXCLUDED_BOOKING_SESSIONS}))))`;
+const NOT_OWNER_OUTBOUND = `(o.disqualify_reason IS NULL OR o.disqualify_reason <> 'owner') AND (o.install_id IS NULL OR o.install_id NOT IN (${EXCLUDED_INSTALLS})) AND (o.session_id IS NULL OR o.session_id NOT IN (${EXCLUDED_BOOKING_SESSIONS}))`;
 
 /** Clés interdites à n'importe quelle profondeur du JSON exporté (garde-fou anti-fuite PII). */
 export const FORBIDDEN_PII_KEYS = new Set([
@@ -307,6 +308,39 @@ export function parseSnapshotZone(raw: unknown): MarketingZoneId | null {
   return null;
 }
 
+export interface MarketingSnapshotFilters {
+  country?: string | null;
+  region?: string | null;
+  golfId?: string | null;
+  partner?: string | null;
+  platform?: 'web' | 'ios' | 'android' | null;
+  authenticated?: boolean | null;
+}
+
+export function parseSnapshotFilters(q: Record<string, unknown> | undefined | null): MarketingSnapshotFilters {
+  if (!q) return {};
+  const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  const rawCountry = str(q.country).toUpperCase();
+  const country = /^[A-Z]{2}$/.test(rawCountry) ? rawCountry : null;
+  const rawRegion = str(q.region).slice(0, 100) || null;
+  const rawGolfId = str(q.golfId);
+  const golfId = /^(osm-[nwr]\d+|demo-[\w-]+|man-[\w-]+|curated-[\w-]+)$/.test(rawGolfId) ? rawGolfId : null;
+  const rawPartner = str(q.partner).toLowerCase();
+  const partner = /^[a-z0-9_-]{2,40}$/.test(rawPartner) ? rawPartner : null;
+  const rawPlat = str(q.platform).toLowerCase();
+  const platform: 'web' | 'ios' | 'android' | null = rawPlat === 'web' || rawPlat === 'ios' || rawPlat === 'android' ? rawPlat : null;
+  const rawAuth = str(q.authenticated).toLowerCase();
+  const authenticated =
+    rawAuth === 'yes' || rawAuth === 'true' || rawAuth === '1'
+      ? true
+      : rawAuth === 'no' || rawAuth === 'false' || rawAuth === '0'
+        ? false
+        : typeof q.authenticated === 'boolean'
+          ? q.authenticated
+          : null;
+  return { country, region: rawRegion, golfId, partner, platform, authenticated };
+}
+
 function assertGolfBucketInvariants(label: string, g: GolfMetricsBucket): void {
   const nums: [string, number][] = [
     ['totalGolfs', g.totalGolfs],
@@ -352,6 +386,7 @@ export interface SnapshotConsistencyInput {
     installs: { total: number; ios: number; android: number; web: number; inWindow: number };
     activeUsers: { last7Days: number; last30Days: number; inWindow: number; sessionsInWindow: number };
     activity: { searches: number; destinationPageViews: number; golfViews: number; bookingClicks: number };
+    outboundClicks?: { total: number; qualified: number };
     bookings: { attempts: number; confirmed: number };
     favorites: { totalActive: number; uniqueGolfs: number };
   }[];
@@ -364,6 +399,12 @@ export interface SnapshotConsistencyInput {
     inWindow: { total: number; ios: number; android: number; web: number };
   };
   activeUsers: { last7Days: number; last30Days: number; inWindow: number; sessionsInWindow: number };
+  outboundClicks?: {
+    totals: { total: number; qualified: number; disqualified: number };
+    byPartner: { total: number; qualified: number }[];
+    byChannel: { total: number; qualified: number }[];
+    byPlatform: { total: number; qualified: number }[];
+  };
   bookings: {
     totals: { attempts: number; confirmed: number; notBooked: number; pending: number };
     byChannel: { attempts: number; confirmed: number }[];
@@ -445,6 +486,14 @@ export function assertSnapshotConsistency(s: SnapshotConsistencyInput): void {
     if (monde.bookings.attempts !== s.bookings.totals.attempts || monde.bookings.confirmed !== s.bookings.totals.confirmed) {
       throw new Error('Consistency guard: byZone[monde].bookings !== bookings.totals');
     }
+    if (s.outboundClicks && monde.outboundClicks) {
+      if (
+        monde.outboundClicks.total !== s.outboundClicks.totals.total ||
+        monde.outboundClicks.qualified !== s.outboundClicks.totals.qualified
+      ) {
+        throw new Error('Consistency guard: byZone[monde].outboundClicks !== outboundClicks.totals');
+      }
+    }
     if (monde.favorites.totalActive !== s.favorites.totalActive || monde.favorites.uniqueGolfs !== s.favorites.uniqueGolfs) {
       throw new Error('Consistency guard: byZone[monde].favorites !== favorites');
     }
@@ -495,6 +544,11 @@ export function assertSnapshotConsistency(s: SnapshotConsistencyInput): void {
       if (sub.bookings.attempts > sup.bookings.attempts || sub.bookings.confirmed > sup.bookings.confirmed) {
         throw new Error(`Consistency guard: ${sub.id}.bookings > ${sup.id}.bookings`);
       }
+      if (sub.outboundClicks && sup.outboundClicks) {
+        if (sub.outboundClicks.total > sup.outboundClicks.total || sub.outboundClicks.qualified > sup.outboundClicks.qualified) {
+          throw new Error(`Consistency guard: ${sub.id}.outboundClicks > ${sup.id}.outboundClicks`);
+        }
+      }
       if (sub.favorites.totalActive > sup.favorites.totalActive || sub.favorites.uniqueGolfs > sup.favorites.uniqueGolfs) {
         throw new Error(`Consistency guard: ${sub.id}.favorites > ${sup.id}.favorites`);
       }
@@ -510,6 +564,20 @@ export function assertSnapshotConsistency(s: SnapshotConsistencyInput): void {
   const plSum = s.bookings.byPlatform.reduce((acc, r) => acc + r.attempts, 0);
   if (chSum !== bk.attempts || plSum !== bk.attempts) {
     throw new Error(`Consistency guard: bookings channel/platform sums (${chSum}/${plSum}) !== attempts (${bk.attempts})`);
+  }
+
+  // Cohérence clics sortants côté serveur
+  if (s.outboundClicks) {
+    const oc = s.outboundClicks.totals;
+    if (oc.qualified + oc.disqualified !== oc.total) {
+      throw new Error(`Consistency guard: outboundClicks qualified+disqualified (${oc.qualified + oc.disqualified}) !== total (${oc.total})`);
+    }
+    const ocPartSum = s.outboundClicks.byPartner.reduce((acc, r) => acc + r.total, 0);
+    const ocChanSum = s.outboundClicks.byChannel.reduce((acc, r) => acc + r.total, 0);
+    const ocPlatSum = s.outboundClicks.byPlatform.reduce((acc, r) => acc + r.total, 0);
+    if (ocPartSum !== oc.total || ocChanSum !== oc.total || ocPlatSum !== oc.total) {
+      throw new Error(`Consistency guard: outboundClicks breakdown sums (${ocPartSum}/${ocChanSum}/${ocPlatSum}) !== total (${oc.total})`);
+    }
   }
 
   // Cohérence ventilations par pays (dans le snapshot complet)
@@ -550,19 +618,128 @@ export function assertSnapshotConsistency(s: SnapshotConsistencyInput): void {
   }
 }
 
-export async function buildMarketingSnapshot(windowDays: number | null = 90, zoneFilter: MarketingZoneId | null = null) {
+export async function buildMarketingSnapshot(
+  windowDays: number | null = 90,
+  zoneFilter: MarketingZoneId | null = null,
+  rawFilters?: MarketingSnapshotFilters,
+) {
+  const filters: MarketingSnapshotFilters = rawFilters ?? {};
+  const activeFilters: Record<string, string | boolean> = {};
+  if (filters.country) activeFilters.country = filters.country;
+  if (filters.region) activeFilters.region = filters.region;
+  if (filters.golfId) activeFilters.golfId = filters.golfId;
+  if (filters.partner) activeFilters.partner = filters.partner;
+  if (filters.platform) activeFilters.platform = filters.platform;
+  if (typeof filters.authenticated === 'boolean') activeFilters.authenticated = filters.authenticated;
+
   // Date d'extraction commune à toutes les fenêtres et au champ `generatedAt`
   const nowMs = Date.now();
   const generatedAt = new Date(nowMs).toISOString();
   const since = windowDays ? new Date(nowMs - windowDays * 86_400_000).toISOString() : null;
   const since7d = new Date(nowMs - 7 * 86_400_000).toISOString();
   const since30d = new Date(nowMs - 30 * 86_400_000).toISOString();
-  const evSinceSql = since ? ' AND e.created_at >= ?' : '';
-  const evArgs = since ? [since] : [];
-  const instSinceSql = since ? ' AND i.first_seen_at >= ?' : '';
-  const instArgs = since ? [since] : [];
-  const bkSinceSql = since ? ' AND b.created_at >= ?' : '';
-  const bkArgs = since ? [since] : [];
+
+  const evConds: string[] = [];
+  const evArgs: unknown[] = [];
+  if (since) {
+    evConds.push('e.created_at >= ?');
+    evArgs.push(since);
+  }
+  if (filters.platform) {
+    evConds.push('e.platform = ?');
+    evArgs.push(filters.platform);
+  }
+  if (filters.country) {
+    evConds.push('UPPER(e.country) = ?');
+    evArgs.push(filters.country);
+  }
+  if (filters.region) {
+    evConds.push("LOWER(COALESCE(e.region, '')) = LOWER(?)");
+    evArgs.push(filters.region);
+  }
+  if (filters.golfId) {
+    evConds.push('e.golf_id = ?');
+    evArgs.push(filters.golfId);
+  }
+  if (typeof filters.authenticated === 'boolean') {
+    evConds.push('e.is_authenticated = ?');
+    evArgs.push(filters.authenticated);
+  }
+  const evSinceSql = evConds.length ? ` AND ${evConds.join(' AND ')}` : '';
+
+  const instBaseConds: string[] = [];
+  const instBaseArgs: unknown[] = [];
+  if (filters.platform) {
+    instBaseConds.push('i.platform = ?');
+    instBaseArgs.push(filters.platform);
+  }
+  if (filters.country) {
+    instBaseConds.push('UPPER(i.country) = ?');
+    instBaseArgs.push(filters.country);
+  }
+  if (filters.region) {
+    instBaseConds.push("LOWER(COALESCE(i.region, '')) = LOWER(?)");
+    instBaseArgs.push(filters.region);
+  }
+  const instBaseSql = instBaseConds.length ? ` AND ${instBaseConds.join(' AND ')}` : '';
+  const instSinceSql = `${instBaseSql}${since ? ' AND i.first_seen_at >= ?' : ''}`;
+  const instArgs = since ? [...instBaseArgs, since] : [...instBaseArgs];
+
+  const bkConds: string[] = [];
+  const bkArgs: unknown[] = [];
+  if (since) {
+    bkConds.push('b.created_at >= ?');
+    bkArgs.push(since);
+  }
+  if (filters.platform) {
+    bkConds.push('b.platform = ?');
+    bkArgs.push(filters.platform);
+  }
+  if (filters.golfId) {
+    bkConds.push('b.golf_id = ?');
+    bkArgs.push(filters.golfId);
+  }
+  if (filters.partner) {
+    bkConds.push('b.channel = ?');
+    bkArgs.push(filters.partner);
+  }
+  if (typeof filters.authenticated === 'boolean') {
+    bkConds.push(filters.authenticated ? 'b.user_id IS NOT NULL' : 'b.user_id IS NULL');
+  }
+  const bkSinceSql = bkConds.length ? ` AND ${bkConds.join(' AND ')}` : '';
+
+  const ocConds: string[] = [];
+  const ocArgs: unknown[] = [];
+  if (since) {
+    ocConds.push('o.created_at >= ?');
+    ocArgs.push(since);
+  }
+  if (filters.platform) {
+    ocConds.push('o.platform = ?');
+    ocArgs.push(filters.platform);
+  }
+  if (filters.country) {
+    ocConds.push('UPPER(o.country) = ?');
+    ocArgs.push(filters.country);
+  }
+  if (filters.region) {
+    ocConds.push("LOWER(COALESCE(o.region, '')) = LOWER(?)");
+    ocArgs.push(filters.region);
+  }
+  if (filters.golfId) {
+    ocConds.push('o.golf_id = ?');
+    ocArgs.push(filters.golfId);
+  }
+  if (filters.partner) {
+    ocConds.push('o.partner = ?');
+    ocArgs.push(filters.partner);
+  }
+  if (typeof filters.authenticated === 'boolean') {
+    ocConds.push('o.is_authenticated = ?');
+    ocArgs.push(filters.authenticated);
+  }
+  const ocSinceSql = ocConds.length ? ` AND ${ocConds.join(' AND ')}` : '';
+
   const userSinceSql = since ? ' WHERE created_at >= ?' : '';
   const userArgs = since ? [since] : [];
 
@@ -599,9 +776,9 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90, zon
               COALESCE(SUM(CASE WHEN i.last_seen_at >= ? THEN 1 ELSE 0 END), 0)::int AS "active30d",
               ${since ? 'COALESCE(SUM(CASE WHEN i.last_seen_at >= ? THEN 1 ELSE 0 END), 0)::int' : 'COUNT(*)::int'} AS "activeInWindow"
        FROM analytics_installs i
-       WHERE i.install_id NOT IN (${EXCLUDED_INSTALLS})
+       WHERE i.install_id NOT IN (${EXCLUDED_INSTALLS})${instBaseSql}
        GROUP BY 1, 2`,
-      ...(since ? [since, since, since, since, since7d, since30d, since] : [since7d, since30d]),
+      ...(since ? [since, since, since, since, since7d, since30d, since, ...instBaseArgs] : [since7d, since30d, ...instBaseArgs]),
     ),
     db.all<{ day: string; total: number; ios: number; android: number; web: number }>(
       `SELECT to_char(i.first_seen_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
@@ -796,6 +973,83 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90, zon
     ),
   ]);
 
+  // Lot 3 (P1) : audience enrichie (connecté oui/non, acquisition UTM/référent, comparateur, 0 résultat) + clics sortants côté serveur
+  const [audienceSummaryRow, acqUtmRows, acqRefRows, outboundAggRows] = await Promise.all([
+    db.get<{
+      authenticatedEvents: number;
+      guestEvents: number;
+      unknownEvents: number;
+      authenticatedSessions: number;
+      guestSessions: number;
+      priceCompareOpens: number;
+      searchNoResultEv: number;
+      searchZeroMeta: number;
+    }>(
+      `SELECT COALESCE(SUM(CASE WHEN e.is_authenticated = true THEN 1 ELSE 0 END), 0)::int AS "authenticatedEvents",
+              COALESCE(SUM(CASE WHEN e.is_authenticated = false THEN 1 ELSE 0 END), 0)::int AS "guestEvents",
+              COALESCE(SUM(CASE WHEN e.is_authenticated IS NULL THEN 1 ELSE 0 END), 0)::int AS "unknownEvents",
+              COUNT(DISTINCT CASE WHEN e.is_authenticated = true THEN e.session_id END)::int AS "authenticatedSessions",
+              COUNT(DISTINCT CASE WHEN e.is_authenticated = false THEN e.session_id END)::int AS "guestSessions",
+              COALESCE(SUM(CASE WHEN e.event_type = 'price_compare_open' THEN 1 ELSE 0 END), 0)::int AS "priceCompareOpens",
+              COALESCE(SUM(CASE WHEN e.event_type = 'search_no_result' THEN 1 ELSE 0 END), 0)::int AS "searchNoResultEv",
+              COALESCE(SUM(CASE WHEN e.event_type = 'search' AND COALESCE(e.meta->>'results', '') = '0' THEN 1 ELSE 0 END), 0)::int AS "searchZeroMeta"
+       FROM analytics_events e
+       WHERE e.install_id NOT IN (${EXCLUDED_INSTALLS})${evSinceSql}`,
+      ...evArgs,
+    ),
+    db.all<{ source: string; medium: string | null; campaign: string | null; sessions: number; installs: number }>(
+      `SELECT e.utm_source AS source,
+              e.utm_medium AS medium,
+              e.utm_campaign AS campaign,
+              COUNT(DISTINCT e.session_id)::int AS sessions,
+              COUNT(DISTINCT e.install_id)::int AS installs
+       FROM analytics_events e
+       WHERE e.install_id NOT IN (${EXCLUDED_INSTALLS})
+         AND e.event_type = 'session_start'
+         AND e.utm_source IS NOT NULL${evSinceSql}
+       GROUP BY e.utm_source, e.utm_medium, e.utm_campaign
+       ORDER BY sessions DESC, installs DESC
+       LIMIT 25`,
+      ...evArgs,
+    ),
+    db.all<{ domain: string; sessions: number; installs: number }>(
+      `SELECT e.referrer_domain AS domain,
+              COUNT(DISTINCT e.session_id)::int AS sessions,
+              COUNT(DISTINCT e.install_id)::int AS installs
+       FROM analytics_events e
+       WHERE e.install_id NOT IN (${EXCLUDED_INSTALLS})
+         AND e.event_type = 'session_start'
+         AND e.referrer_domain IS NOT NULL${evSinceSql}
+       GROUP BY e.referrer_domain
+       ORDER BY sessions DESC, installs DESC
+       LIMIT 25`,
+      ...evArgs,
+    ),
+    db.all<{
+      golfId: string;
+      fallbackName: string;
+      partner: string;
+      channel: string;
+      platform: string;
+      qualified: boolean;
+      disqualifyReason: string | null;
+      cnt: number;
+    }>(
+      `SELECT o.golf_id AS "golfId",
+              MAX(COALESCE(o.golf_name, o.golf_id)) AS "fallbackName",
+              o.partner,
+              o.channel,
+              o.platform,
+              o.qualified,
+              o.disqualify_reason AS "disqualifyReason",
+              COUNT(*)::int AS cnt
+       FROM outbound_clicks o
+       WHERE ${NOT_OWNER_OUTBOUND}${ocSinceSql}
+       GROUP BY o.golf_id, o.partner, o.channel, o.platform, o.qualified, o.disqualify_reason`,
+      ...ocArgs,
+    ),
+  ]);
+
   // ── 1. Agrégation unifiée des golfs (par pays, par zone et totaux mondiaux issus du même catalogue) ──
   const zoneMap = new Map(
     MARKETING_ZONES.map((z) => [
@@ -819,6 +1073,7 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90, zon
           shares: 0,
           favoriteClicks: 0,
         },
+        outboundClicks: { total: 0, qualified: 0 },
         bookings: { attempts: 0, confirmed: 0 },
         favorites: { totalActive: 0, uniqueGolfs: 0 },
       },
@@ -1067,6 +1322,73 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90, zon
   const bookingsByChannel = [...channelMap.values()].sort((a, b) => b.attempts - a.attempts || a.channel.localeCompare(b.channel));
   const bookingsByPlatform = [...platformMap.values()].sort((a, b) => b.attempts - a.attempts || a.platform.localeCompare(b.platform));
 
+  // ── 4b. Clics sortants côté serveur (/go/:offer) agrégés atomiquement ──
+  let ocTotal = 0;
+  let ocQualified = 0;
+  let ocDisqualified = 0;
+  const ocByReason = { bot: 0, duplicate_30m: 0, rate_burst: 0 };
+  const ocPartnerMap = new Map<string, { partner: string; total: number; qualified: number }>();
+  const ocChannelMap = new Map<string, { channel: string; total: number; qualified: number }>();
+  const ocPlatformMap = new Map<string, { platform: string; total: number; qualified: number }>();
+  const ocGolfMap = new Map<string, { golfId: string; golfName: string; country: string | null; total: number; qualified: number }>();
+
+  for (const r of outboundAggRows) {
+    const qCnt = r.qualified ? r.cnt : 0;
+    ocTotal += r.cnt;
+    ocQualified += qCnt;
+    if (!r.qualified) {
+      ocDisqualified += r.cnt;
+      if (r.disqualifyReason === 'bot') ocByReason.bot += r.cnt;
+      else if (r.disqualifyReason === 'duplicate_30m') ocByReason.duplicate_30m += r.cnt;
+      else if (r.disqualifyReason === 'rate_burst') ocByReason.rate_burst += r.cnt;
+    }
+
+    let pm = ocPartnerMap.get(r.partner);
+    if (!pm) {
+      pm = { partner: r.partner, total: 0, qualified: 0 };
+      ocPartnerMap.set(r.partner, pm);
+    }
+    pm.total += r.cnt;
+    pm.qualified += qCnt;
+
+    let cm = ocChannelMap.get(r.channel);
+    if (!cm) {
+      cm = { channel: r.channel, total: 0, qualified: 0 };
+      ocChannelMap.set(r.channel, cm);
+    }
+    cm.total += r.cnt;
+    cm.qualified += qCnt;
+
+    let plm = ocPlatformMap.get(r.platform);
+    if (!plm) {
+      plm = { platform: r.platform, total: 0, qualified: 0 };
+      ocPlatformMap.set(r.platform, plm);
+    }
+    plm.total += r.cnt;
+    plm.qualified += qCnt;
+
+    const meta = resolveCourseMeta(r.golfId, r.fallbackName);
+    let gm = ocGolfMap.get(meta.canonicalId);
+    if (!gm) {
+      gm = { golfId: meta.canonicalId, golfName: meta.golfName, country: meta.country, total: 0, qualified: 0 };
+      ocGolfMap.set(meta.canonicalId, gm);
+    }
+    gm.total += r.cnt;
+    gm.qualified += qCnt;
+
+    for (const zid of meta.zones) {
+      const z = zoneMap.get(zid)!;
+      z.outboundClicks.total += r.cnt;
+      z.outboundClicks.qualified += qCnt;
+    }
+  }
+
+  const outboundByPartner = [...ocPartnerMap.values()].sort((a, b) => b.qualified - a.qualified || b.total - a.total || a.partner.localeCompare(b.partner));
+  const outboundByChannel = [...ocChannelMap.values()].sort((a, b) => b.qualified - a.qualified || b.total - a.total || a.channel.localeCompare(b.channel));
+  const outboundByPlatform = [...ocPlatformMap.values()].sort((a, b) => b.qualified - a.qualified || b.total - a.total || a.platform.localeCompare(b.platform));
+  const outboundTopGolfs = [...ocGolfMap.values()].sort((a, b) => b.qualified - a.qualified || b.total - a.total || a.golfName.localeCompare(b.golfName)).slice(0, 100);
+  const zeroResultSearches = Math.max(audienceSummaryRow?.searchNoResultEv ?? 0, audienceSummaryRow?.searchZeroMeta ?? 0);
+
   const topGolfs = [...golfMap.values()]
     .sort((a, b) => {
       const score = (x: typeof a) => x.bookingClicks * 3 + x.views + x.websiteClicks + x.callClicks + x.directionsClicks + x.favoriteClicks;
@@ -1133,6 +1455,7 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90, zon
     generatedAt,
     windowDays,
     ...(zoneFilter ? { zoneFilter } : {}),
+    ...(Object.keys(activeFilters).length ? { filters: activeFilters } : {}),
     privacy: 'Aggregated anonymous metrics only. Owner/test devices excluded. No emails, names, IPs, device IDs, or message contents.',
     byZone: allZones,
     golfs: {
@@ -1165,6 +1488,34 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90, zon
       byCountry: installsByCountry,
     },
     activeUsers: { ...worldZone.activeUsers },
+    audience: {
+      authenticatedSplit: {
+        authenticatedEvents: audienceSummaryRow?.authenticatedEvents ?? 0,
+        guestEvents: audienceSummaryRow?.guestEvents ?? 0,
+        unknownEvents: audienceSummaryRow?.unknownEvents ?? 0,
+        authenticatedSessions: audienceSummaryRow?.authenticatedSessions ?? 0,
+        guestSessions: audienceSummaryRow?.guestSessions ?? 0,
+      },
+      priceCompareOpens: audienceSummaryRow?.priceCompareOpens ?? 0,
+      zeroResultSearches,
+      acquisition: {
+        byUtmSource: acqUtmRows,
+        byReferrerDomain: acqRefRows,
+      },
+    },
+    outboundClicks: {
+      totals: {
+        total: ocTotal,
+        qualified: ocQualified,
+        disqualified: ocDisqualified,
+        byReason: ocByReason,
+      },
+      byPartner: outboundByPartner,
+      byChannel: outboundByChannel,
+      byPlatform: outboundByPlatform,
+      byZone: allZones.map((z) => ({ id: z.id, total: z.outboundClicks.total, qualified: z.outboundClicks.qualified })),
+      topGolfs: outboundTopGolfs,
+    },
     activity: {
       byCountry: activityByCountry,
       byDay: [...activityDayMap.values()].sort((a, b) => a.day.localeCompare(b.day)),
@@ -1211,14 +1562,19 @@ export async function buildMarketingSnapshot(windowDays: number | null = 90, zon
 }
 
 /** Version compacte optimisée pour ChatGPT (MCP `getMarketingSummary` et `/api/admin/marketing-snapshot/summary`). */
-export async function buildMarketingSnapshotSummary(windowDays: number | null = 90, zoneFilter: MarketingZoneId | null = null) {
-  const full = await buildMarketingSnapshot(windowDays, zoneFilter);
+export async function buildMarketingSnapshotSummary(
+  windowDays: number | null = 90,
+  zoneFilter: MarketingZoneId | null = null,
+  rawFilters?: MarketingSnapshotFilters,
+) {
+  const full = await buildMarketingSnapshot(windowDays, zoneFilter, rawFilters);
   const summary = {
     schemaVersion: full.schemaVersion,
     mode: 'summary' as const,
     generatedAt: full.generatedAt,
     windowDays: full.windowDays,
     ...(zoneFilter ? { zoneFilter } : {}),
+    ...('filters' in full && full.filters ? { filters: full.filters } : {}),
     privacy: full.privacy,
     byZone: full.byZone,
     golfs: {
@@ -1232,6 +1588,17 @@ export async function buildMarketingSnapshotSummary(windowDays: number | null = 
       topCountries: full.installs.byCountry.slice(0, 15),
     },
     activeUsers: full.activeUsers,
+    audience: {
+      ...full.audience,
+      acquisition: {
+        byUtmSource: full.audience.acquisition.byUtmSource.slice(0, 15),
+        byReferrerDomain: full.audience.acquisition.byReferrerDomain.slice(0, 15),
+      },
+    },
+    outboundClicks: {
+      ...full.outboundClicks,
+      topGolfs: full.outboundClicks.topGolfs.slice(0, 20),
+    },
     bookings: full.bookings,
     favorites: {
       totalActive: full.favorites.totalActive,
@@ -1262,13 +1629,56 @@ export function buildMarketingOpenApiSpec(origin = 'https://www.golfissa.com') {
     description: 'Filtrer byZone sur une zone précise : marbella, costa-del-sol, espagne ou monde. Omis = les 4 zones (emboîtées, ne pas additionner).',
     schema: { type: 'string', enum: ['marbella', 'costa-del-sol', 'espagne', 'monde'] },
   };
+  const countryParam = {
+    name: 'country',
+    in: 'query',
+    required: false,
+    description: 'Filtrer l’audience, les installations et les clics sortants par code pays ISO-2 (ex. ES, FR, CH, DE, NL).',
+    schema: { type: 'string', pattern: '^[A-Z]{2}$' },
+  };
+  const regionParam = {
+    name: 'region',
+    in: 'query',
+    required: false,
+    description: 'Filtrer l’audience, les installations et les clics sortants par région (ex. Andalusia, Geneva).',
+    schema: { type: 'string' },
+  };
+  const golfIdParam = {
+    name: 'golfId',
+    in: 'query',
+    required: false,
+    description: 'Filtrer l’activité, les réservations et les clics sortants sur un club précis (ex. osm-r3299800).',
+    schema: { type: 'string' },
+  };
+  const partnerParam = {
+    name: 'partner',
+    in: 'query',
+    required: false,
+    description: 'Filtrer les clics sortants par partenaire ou moteur (ex. golfmanager, teeone, greenfee365, leadingcourses, club_direct, club_website).',
+    schema: { type: 'string' },
+  };
+  const platformParam = {
+    name: 'platform',
+    in: 'query',
+    required: false,
+    description: 'Filtrer par plateforme : web, ios ou android.',
+    schema: { type: 'string', enum: ['web', 'ios', 'android'] },
+  };
+  const authenticatedParam = {
+    name: 'authenticated',
+    in: 'query',
+    required: false,
+    description: 'Filtrer par état de connexion anonyme : yes (connecté) ou no (sans compte).',
+    schema: { type: 'string', enum: ['yes', 'no'] },
+  };
+  const allParams = [daysParam, zoneParam, countryParam, regionParam, golfIdParam, partnerParam, platformParam, authenticatedParam];
   return {
     openapi: '3.1.0',
     info: {
       title: 'GolFissa Marketing Analytics API (Read-Only)',
-      version: '1.2.0',
+      version: '1.3.0',
       description:
-        'API strictement en lecture seule (GET uniquement) exposant des indicateurs marketing agrégés et anonymes de GolFissa issus du catalogue unifié et dédoublonné pour Marbella ⊂ Costa del Sol ⊂ Espagne ⊂ Monde (zones emboîtées : ne jamais les additionner). Aucune donnée personnelle.',
+        'API strictement en lecture seule (GET uniquement) exposant des indicateurs marketing agrégés et anonymes de GolFissa issus du catalogue unifié et dédoublonné pour Marbella ⊂ Costa del Sol ⊂ Espagne ⊂ Monde (zones emboîtées : ne jamais les additionner), incluant les clics sortants qualifiés côté serveur (/go/), la source d’acquisition (UTM / domaine), les ouvertures comparateur, les recherches sans résultat et la répartition connecté / sans compte. Aucune donnée personnelle.',
     },
     servers: [{ url: cleanOrigin, description: 'Production GolFissa' }],
     security: [{ bearerAuth: [] }],
@@ -1279,8 +1689,8 @@ export function buildMarketingOpenApiSpec(origin = 'https://www.golfissa.com') {
           'x-openai-isConsequential': false,
           summary: 'Résumé marketing compact par zone (recommandé pour ChatGPT)',
           description:
-            'Renvoie les indicateurs agrégés et anonymes pour Marbella, la Costa del Sol, l’Espagne et le monde (golfs recensés, joignables, sites, réservation directe, disponibilités temps réel, tarifs publiés, fiches vérifiées, confirmés club, installations, utilisateurs actifs, recherches, clics, réservations, favoris, comptes et portail club), plus le top 20 pays.',
-          parameters: [daysParam, zoneParam],
+            'Renvoie les indicateurs agrégés et anonymes pour Marbella, la Costa del Sol, l’Espagne et le monde, plus les clics sortants prouvés côté serveur (/go/, qualifiés vs filtrés), l’acquisition UTM/domaine, les comparaisons tarifaires, les recherches sans résultat et le top 20 pays.',
+          parameters: allParams,
           responses: {
             '200': {
               description: 'Résumé marketing agrégé et anonyme',
@@ -1301,8 +1711,8 @@ export function buildMarketingOpenApiSpec(origin = 'https://www.golfissa.com') {
           'x-openai-isConsequential': false,
           summary: 'Snapshot marketing complet (tous pays, séries quotidiennes, top 100 golfs)',
           description:
-            'Renvoie le snapshot complet incluant byZone, tous les pays (golfs.byCountry), les séries par jour (installs.byDay, activity.byDay) et le top 100 parcours (activity.byGolf, favorites.byGolf). Préférer /summary pour les synthèses rapides.',
-          parameters: [daysParam, zoneParam],
+            'Renvoie le snapshot complet incluant byZone, tous les pays (golfs.byCountry), l’audience enrichie, les clics sortants prouvés côté serveur, les séries par jour (installs.byDay, activity.byDay) et le top 100 parcours. Préférer /summary pour les synthèses rapides.',
+          parameters: allParams,
           responses: {
             '200': {
               description: 'Snapshot marketing complet agrégé et anonyme',

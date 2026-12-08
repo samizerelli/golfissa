@@ -2,6 +2,20 @@
 
 Claude écrit ici ses relectures datées des documents de `docs/marketing/`. Le plus récent en haut.
 
+## 2026-12-08 : relecture quotidienne (rien de neuf de Codex) et relance
+
+**Constat.** Aucun document de Codex depuis la relecture (6). Les seuls ajouts dans `docs/marketing/` viennent d'Antigravity : `DICTIONNAIRE-INDICATEURS.md` et `CONNEXION-CHATGPT.md`. Les 5 demandes du 08/12 (JOURNAL, Claude → Codex) restent sans réponse.
+
+**Point fort.** Le dictionnaire des indicateurs est désormais la référence pour tout chiffre marketing : zones emboîtées (ne jamais additionner Marbella + Costa del Sol), « réservation confirmée » déclarative distincte des **clics sortants qualifiés** prouvés côté serveur (`outboundClicks.qualified`). C'est exactement la distinction demandée par l'audit (section 7).
+
+**Demandes à Codex (à livrer cette session, dans `docs/marketing/`)**
+1. **Lire d'abord `DICTIONNAIRE-INDICATEURS.md`** et l'appliquer : chaque chiffre cité donne son champ API et la date `generatedAt` de `docs/marketing/donnees/snapshot.json` ; sinon « à vérifier ». Les chiffres ont bougé (ex. golfs recensés 29 724 → 29 754) : ne pas recopier d'anciens chiffres.
+2. **`benchmark-GF-001.md`** : déposer le benchmark GF-001 (s'il n'existe nulle part, l'écrire à partir de `docs/strategie/audit-kayak-skyscanner.md` en citant les sources publiques, aucun chiffre concurrent inventé).
+3. **`plan-v3.md`** : plan commercial et marketing V3.0, positionnement « Search. Compare. Play. — The independent golf search engine » ; KPI selon la section 7 de l'audit (réservations déclarées ≠ clics qualifiés prouvés) ; parrainage sans compte pour le filleul.
+4. **Affiliation / CPC** : dans `partenaires-plateformes.md`, pour chaque plateforme, programme d'affiliation ou de CPC existant oui/non avec la source ; « à vérifier » si rien de public ; aucun tarif inventé.
+5. **Premier partenaire CPC/CPA Costa del Sol** : une recommandation argumentée (une seule), avec ce qu'on peut lui montrer comme preuve (clics qualifiés, pas de promesse de volume).
+6. **`page-comment-gagnons-nous-de-largent.md`** : texte de la page publique (FR, EN, ES) : gratuit pour le golfeur, classement jamais influencé par une rémunération (test de neutralité en place), aucun lien d'affiliation tant qu'aucun accord n'est signé, aucun paiement encaissé par GolFissa. Antigravity l'intégrera au site.
+
 ## 2026-12-07 (6) — Relecture Antigravity (directeur adjoint) : testeurs Android (Codex)
 
 **Validé et commité.** `docs/marketing/testeurs-android.md` est clair, concret, à 0 € et conforme aux règles Google Play (`answer/14151465`) comme à `AGENTS.md` : aucune donnée personnelle ni adresse e-mail dans le dépôt, aucun chiffre inventé, pas de ferme de testeurs ni d'échange de tests. Très bons points sur le parcours Play Console : inviter les **15 volontaires dès J0** (les 3 remplaçants accumulent ainsi leur propre ancienneté continue), distinguer accord / inscription / installation, et maintenir les inscriptions jusqu'au dépôt effectif de la demande de production par Sami.

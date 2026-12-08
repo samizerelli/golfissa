@@ -269,7 +269,43 @@ export const auth = {
   signInGoogleNative: nativeGoogleSignIn,
   signInPassword: (email: string, password: string) =>
     isNative() ? nativeSignIn(email, password) : authPost('callback/credentials', { email, password, callbackUrl: location.origin + '/profil' }),
-  sendMagicLink: (email: string, callbackUrl: string) => authPost('signin/email', { email, callbackUrl }),
+  sendMagicLink: async (email: string, callbackUrl: string, opts?: { lang?: string; next?: 'profil' | 'password' }) => {
+    if (isNative()) {
+      try {
+        const res = await fetch(`${BASE}/mobile/magic-link`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-GF-CSRF': '1' },
+          body: JSON.stringify({ email, lang: opts?.lang ?? 'fr', next: opts?.next ?? 'profil' }),
+        });
+        if (!res.ok) {
+          const body = (await res.json().catch(() => ({}))) as { error?: string };
+          return { ok: false, error: res.status === 429 ? 'rate_limited' : (body.error ?? 'generic'), url: undefined };
+        }
+        return { ok: true, error: null, url: undefined };
+      } catch {
+        return { ok: false, error: 'network', url: undefined };
+      }
+    }
+    return authPost('signin/email', { email, callbackUrl });
+  },
+  verifyMobileMagicLink: async (token: string): Promise<{ ok: boolean; error: string | null; next?: string }> => {
+    try {
+      const res = await fetch(`${BASE}/mobile/magic-link/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-GF-CSRF': '1' },
+        body: JSON.stringify({ token }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        return { ok: false, error: res.status === 429 ? 'rate_limited' : (body.error ?? 'Verification') };
+      }
+      const data = (await res.json()) as { token: string; next?: string };
+      await tokenStore.set(data.token);
+      return { ok: true, error: null, next: data.next ?? '/profil' };
+    } catch {
+      return { ok: false, error: 'network' };
+    }
+  },
   signOut: async () => {
     if (isNative()) {
       // Cet appareil ne doit plus recevoir les notifications du compte qui se déconnecte
@@ -455,6 +491,16 @@ export interface AdminBookingStats {
 
 export type StatsPeriod = '1' | '7' | '30' | '90' | 'all';
 export type StatsPlatform = 'all' | 'web' | 'ios' | 'android';
+export type StatsAuthFilter = 'all' | 'yes' | 'no';
+
+export interface AdminStatsQueryFilters {
+  country?: string;
+  region?: string;
+  golfId?: string;
+  partner?: string;
+  authenticated?: StatsAuthFilter;
+}
+
 export type SeriesMetric =
   | 'iosInstalls'
   | 'androidInstalls'
@@ -464,6 +510,7 @@ export type SeriesMetric =
   | 'events'
   | 'searches'
   | 'golfClicks'
+  | 'outboundClicks'
   | 'bookings'
   | 'newVisitors'
   | 'returningVisitors';
@@ -506,6 +553,15 @@ export interface AdminAnalyticsOverview {
     newUsers: number;
     pushDevices: number;
     searches: number;
+    zeroResultSearches?: number;
+    priceCompareOpens?: number;
+    authenticatedEvents?: number;
+    guestEvents?: number;
+    authenticatedSessions?: number;
+    guestSessions?: number;
+    outboundClicksTotal?: number;
+    outboundClicksQualified?: number;
+    outboundClicksDisqualified?: number;
     golfViews: number;
     golfClicks: number;
     bookingAttempts: number;
@@ -526,10 +582,50 @@ export interface AdminAnalyticsOverview {
     golfClicks: number;
     bookingAttempts: number;
     bookingConfirmed: number;
+    outboundTotal?: number;
+    outboundQualified?: number;
   }[];
   byCountry: { country: string; installs: number; sessions: number; events: number; searches: number }[];
   byRegion: { country: string; region: string; city: string; installs: number; sessions: number; events: number }[];
   topDestinations: { searchLabel: string; searches: number; uniqueInstalls: number; avgRadius: number }[];
+  zeroResultTop?: { searchLabel: string; count: number }[];
+  acquisition?: {
+    bySource: { source: string; medium: string | null; campaign: string | null; sessions: number; installs: number }[];
+    byReferrer: { domain: string; sessions: number; installs: number }[];
+  };
+  outbound?: {
+    total: number;
+    qualified: number;
+    disqualified: number;
+    byReason: { reason: string; count: number }[];
+    byPartner: { partner: string; total: number; qualified: number }[];
+    byChannel: { channel: string; total: number; qualified: number }[];
+    byPlatform: { platform: string; total: number; qualified: number }[];
+    byGolf: { golfId: string; golfName: string; total: number; qualified: number }[];
+    recent: {
+      id: string;
+      createdAt: string;
+      golfId: string;
+      golfName: string | null;
+      partner: string;
+      channel: string;
+      platform: 'web' | 'ios' | 'android';
+      country: string | null;
+      region: string | null;
+      city: string | null;
+      displayedPrice: number | null;
+      currency: string | null;
+      isAuthenticated: boolean | null;
+      qualified: boolean;
+      disqualifyReason: string | null;
+    }[];
+  };
+  filterOptions?: {
+    countries: string[];
+    regions: string[];
+    partners: string[];
+    clubs: { golfId: string; golfName: string }[];
+  };
   topGolfs: {
     golfId: string;
     golfName: string;
@@ -559,6 +655,9 @@ export interface AdminAnalyticsOverview {
     searchLabel: string | null;
     radiusKm: number | null;
     meta: Record<string, unknown> | null;
+    isAuthenticated?: boolean | null;
+    utmSource?: string | null;
+    referrerDomain?: string | null;
     userName: string | null;
     userEmail: string | null;
   }[];
@@ -666,11 +765,11 @@ export const api = {
   myBookings: () => request<BookingEvent[]>('/me/bookings'),
 
   me: () => request<{ user: Me | null }>('/me'),
-  // App iOS : e-mail + mot de passe + Apple natif. App Android : e-mail + mot de passe + Google via navigateur système (Apple masqué).
+  // Apps mobiles (iOS & Android) : e-mail + mot de passe, lien magique (retour in-app) et Google (navigateur système).
+  // Apple natif reste géré séparément sur iOS (bouton Apple web masqué sur mobile).
   authProviders: async () => {
     const p = await request<{ credentials: boolean; email: boolean; google: boolean; apple: boolean }>('/auth-providers');
-    if (isAndroid()) return { ...p, email: false, apple: false };
-    if (isIOS()) return { ...p, email: false, google: false, apple: false };
+    if (isAndroid() || isIOS()) return { ...p, apple: false };
     return p;
   },
   register: async (body: { email: string; password: string; name: string; lang: string; terms: true }) => {
@@ -830,16 +929,62 @@ export const api = {
       request<{ ok: true }>(`/admin/extractions/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) }),
     validateHours: (value: string) =>
       request<{ valid: boolean }>('/admin/validate-hours', { method: 'POST', body: JSON.stringify({ value }) }),
-    series: (metric: SeriesMetric, range: SeriesRange, platform: StatsPlatform = 'all') =>
-      request<AdminSeries>(`/admin/stats/series?${q({ metric, ...(range !== 'all' ? { days: range } : {}), ...(platform !== 'all' ? { platform } : {}) })}`),
+    series: (metric: SeriesMetric, range: SeriesRange, platform: StatsPlatform = 'all', extra?: AdminStatsQueryFilters) =>
+      request<AdminSeries>(
+        `/admin/stats/series?${q({
+          metric,
+          ...(range !== 'all' ? { days: range } : {}),
+          ...(platform !== 'all' ? { platform } : {}),
+          ...(extra?.country ? { country: extra.country } : {}),
+          ...(extra?.region ? { region: extra.region } : {}),
+          ...(extra?.golfId ? { golfId: extra.golfId } : {}),
+          ...(extra?.partner ? { partner: extra.partner } : {}),
+          ...(extra?.authenticated && extra.authenticated !== 'all' ? { authenticated: extra.authenticated } : {}),
+        })}`,
+      ),
     loyalty: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
       request<AdminLoyalty>(`/admin/stats/loyalty?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`),
-    analyticsOverview: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
-      request<AdminAnalyticsOverview>(`/admin/stats/overview?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`),
-    activityCsvUrl: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
-      `${BASE}/admin/stats/events.csv?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`,
-    bookingStats: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
-      request<AdminBookingStats>(`/admin/stats/bookings?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`),
+    analyticsOverview: (days: StatsPeriod = '30', platform: StatsPlatform = 'all', extra?: AdminStatsQueryFilters) =>
+      request<AdminAnalyticsOverview>(
+        `/admin/stats/overview?${q({
+          days,
+          ...(platform !== 'all' ? { platform } : {}),
+          ...(extra?.country ? { country: extra.country } : {}),
+          ...(extra?.region ? { region: extra.region } : {}),
+          ...(extra?.golfId ? { golfId: extra.golfId } : {}),
+          ...(extra?.partner ? { partner: extra.partner } : {}),
+          ...(extra?.authenticated && extra.authenticated !== 'all' ? { authenticated: extra.authenticated } : {}),
+        })}`,
+      ),
+    activityCsvUrl: (days: StatsPeriod = '30', platform: StatsPlatform = 'all', extra?: AdminStatsQueryFilters) =>
+      `${BASE}/admin/stats/events.csv?${q({
+        days,
+        ...(platform !== 'all' ? { platform } : {}),
+        ...(extra?.country ? { country: extra.country } : {}),
+        ...(extra?.region ? { region: extra.region } : {}),
+        ...(extra?.golfId ? { golfId: extra.golfId } : {}),
+        ...(extra?.authenticated && extra.authenticated !== 'all' ? { authenticated: extra.authenticated } : {}),
+      })}`,
+    outboundCsvUrl: (days: StatsPeriod = '30', platform: StatsPlatform = 'all', extra?: AdminStatsQueryFilters) =>
+      `${BASE}/admin/stats/outbound.csv?${q({
+        days,
+        ...(platform !== 'all' ? { platform } : {}),
+        ...(extra?.country ? { country: extra.country } : {}),
+        ...(extra?.region ? { region: extra.region } : {}),
+        ...(extra?.golfId ? { golfId: extra.golfId } : {}),
+        ...(extra?.partner ? { partner: extra.partner } : {}),
+        ...(extra?.authenticated && extra.authenticated !== 'all' ? { authenticated: extra.authenticated } : {}),
+      })}`,
+    bookingStats: (days: StatsPeriod = '30', platform: StatsPlatform = 'all', extra?: AdminStatsQueryFilters) =>
+      request<AdminBookingStats>(
+        `/admin/stats/bookings?${q({
+          days,
+          ...(platform !== 'all' ? { platform } : {}),
+          ...(extra?.golfId ? { golfId: extra.golfId } : {}),
+          ...(extra?.partner ? { partner: extra.partner } : {}),
+          ...(extra?.authenticated && extra.authenticated !== 'all' ? { authenticated: extra.authenticated } : {}),
+        })}`,
+      ),
     coverage: () => request<AdminCoverage>('/admin/stats/coverage'),
     syncWorldChunk: (offset: number, limit = 4000) =>
       request<{
@@ -858,7 +1003,13 @@ export const api = {
     excludeDevice: (installId: string, bookingSessionId?: string | null, label?: string | null) =>
       request<{ ok: boolean }>('/admin/stats/exclude', { method: 'POST', body: JSON.stringify({ installId, bookingSessionId: bookingSessionId ?? null, label: label ?? null }) }),
     includeDevice: (installId: string) => request<{ ok: boolean }>(`/admin/stats/exclude/${encodeURIComponent(installId)}`, { method: 'DELETE' }),
-    bookingStatsCsvUrl: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
-      `${BASE}/admin/stats/bookings.csv?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`,
+    bookingStatsCsvUrl: (days: StatsPeriod = '30', platform: StatsPlatform = 'all', extra?: AdminStatsQueryFilters) =>
+      `${BASE}/admin/stats/bookings.csv?${q({
+        days,
+        ...(platform !== 'all' ? { platform } : {}),
+        ...(extra?.golfId ? { golfId: extra.golfId } : {}),
+        ...(extra?.partner ? { partner: extra.partner } : {}),
+        ...(extra?.authenticated && extra.authenticated !== 'all' ? { authenticated: extra.authenticated } : {}),
+      })}`,
   },
 };

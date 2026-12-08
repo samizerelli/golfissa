@@ -88,7 +88,16 @@ export const authConfig: ExpressAuthConfig = {
           }),
         ]
       : []),
-    ...(config.google ? [Google({ clientId: config.google.id, clientSecret: config.google.secret, allowDangerousEmailAccountLinking: true })] : []),
+    ...(config.google
+      ? [
+          Google({
+            clientId: config.google.id,
+            clientSecret: config.google.secret,
+            allowDangerousEmailAccountLinking: true,
+            authorization: { params: { scope: 'openid email profile' } },
+          }),
+        ]
+      : []),
     ...(config.appleWebId && appleWebSecret ? [Apple({ clientId: config.appleWebId, clientSecret: appleWebSecret, allowDangerousEmailAccountLinking: true })] : []),
   ],
   callbacks: {

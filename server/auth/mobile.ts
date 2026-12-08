@@ -21,6 +21,8 @@ import { clean } from '../lib/moderation.ts';
 import { parse } from '../lib/http-helpers.ts';
 import { exchangeAppleCode, verifyAppleIdentity } from './apple.ts';
 import { authConfig, checkCredentials } from './config.ts';
+import { magicLinkEmail } from './emails.ts';
+import { sendMail } from './mailer.ts';
 
 // ⚠️ Identifiant technique hérité de l'ancien nom GolfUs : NE PAS renommer (sinon tous les membres de l'app iOS seraient déconnectés).
 const AUDIENCE = 'golfus-ios';
@@ -256,6 +258,94 @@ mobileRouter.post('/mobile/oauth/exchange', dbRateLimit('mobile_oauth_exchange',
   );
   if (!consumed) return res.status(410).json({ error: 'ticket_used' });
   await issue(res, consumed.user_id, 'google');
+});
+
+// ───────── Lien de connexion par e-mail pour les apps mobiles (iOS & Android) ─────────
+// Contrairement au site web (cookie Auth.js), l'app mobile s'authentifie par jeton Bearer.
+// L'e-mail contient https://www.golfissa.com/connexion?mobile_magic=<token> (intercepté par
+// Universal Link iOS / App Link Android). Le jeton n'est jamais consommé sur GET (protection
+// contre les scanners anti-spam des boîtes mail) : l'app appelle POST /mobile/magic-link/verify.
+
+const MOBILE_MAGIC_TTL_MS = 30 * 60_000;
+const MOBILE_MAGIC_RE = /^[A-Za-z0-9_-]{24,100}$/;
+
+const MobileMagicSendBody = z.object({
+  email: z.string().trim().email().max(254),
+  lang: z.enum(['fr', 'en', 'es', 'de', 'nl']).default('fr'),
+  next: z.enum(['profil', 'password']).default('profil'),
+});
+
+mobileRouter.post('/mobile/magic-link', dbRateLimit('mobile_magic_send', 8, 15 * 60_000), async (req, res) => {
+  if (req.get('x-gf-csrf') !== '1') return res.status(403).json({ error: 'csrf' });
+  if (!config.emailServer && config.isProd) return res.status(503).json({ error: 'email_not_configured' });
+  const b = parse(MobileMagicSendBody, req.body ?? {}, res);
+  if (!b) return;
+
+  const email = b.email.toLowerCase();
+  const rawToken = randomBytes(32).toString('base64url');
+  const cacheKey = `mob_magic:${sha256Hex(rawToken)}`;
+  const expiresAt = Date.now() + MOBILE_MAGIC_TTL_MS;
+
+  await db.run(
+    'INSERT INTO api_cache (key, value, expires_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, expires_at = excluded.expires_at',
+    cacheKey,
+    JSON.stringify({ email, lang: b.lang, next: b.next }),
+    expiresAt,
+  );
+
+  const u = await db.get<{ lang: string }>('SELECT lang FROM users WHERE lower(email) = ?', email);
+  const url = `${config.appUrl}/connexion?mobile_magic=${encodeURIComponent(rawToken)}`;
+  const msg = magicLinkEmail(u?.lang ?? b.lang, url);
+  await sendMail(email, msg.subject, msg.text, msg.html, url);
+  res.set('Cache-Control', 'no-store').json({ ok: true });
+});
+
+const MobileMagicVerifyBody = z.object({
+  token: z.string().regex(MOBILE_MAGIC_RE),
+});
+
+mobileRouter.post('/mobile/magic-link/verify', dbRateLimit('mobile_magic_verify', 20, 15 * 60_000), async (req, res) => {
+  if (req.get('x-gf-csrf') !== '1') return res.status(403).json({ error: 'csrf' });
+  const b = parse(MobileMagicVerifyBody, req.body ?? {}, res);
+  if (!b) return;
+  res.set('Cache-Control', 'no-store');
+
+  const cacheKey = `mob_magic:${sha256Hex(b.token)}`;
+  const consumed = await db.get<{ value: string }>(
+    'DELETE FROM api_cache WHERE key = ? AND expires_at > ? RETURNING value',
+    cacheKey,
+    Date.now(),
+  );
+  if (!consumed) return res.status(410).json({ error: 'Verification' });
+
+  let payload: { email?: string; lang?: string; next?: string };
+  try {
+    payload = JSON.parse(consumed.value) as { email?: string; lang?: string; next?: string };
+  } catch {
+    return res.status(410).json({ error: 'Verification' });
+  }
+  const email = (payload.email ?? '').trim().toLowerCase();
+  if (!email) return res.status(410).json({ error: 'Verification' });
+
+  let uid = (await db.get<{ id: string }>('SELECT id FROM users WHERE lower(email) = ?', email))?.id;
+  if (!uid) {
+    uid = randomUUID();
+    const userLang = ['fr', 'en', 'es', 'de', 'nl'].includes(payload.lang ?? '') ? payload.lang! : 'fr';
+    await db.run(
+      'INSERT INTO users (id, email, email_verified, lang, terms_accepted_at) VALUES (?, ?, now(), ?, now())',
+      uid,
+      email,
+      userLang,
+    );
+    await (await import('../routes/social.ts')).linkInvitesForNewMember(uid, email, null);
+  } else {
+    await db.run('UPDATE users SET email_verified = COALESCE(email_verified, now()) WHERE id = ?', uid);
+  }
+
+  const row = await db.get<{ session_version: number }>('UPDATE users SET last_login_at = now() WHERE id = ? RETURNING session_version', uid);
+  const token = await signMobileToken({ uid, sv: row?.session_version ?? 0, method: 'email', authAt: Date.now() });
+  const next = payload.next === 'password' ? '/profil?motdepasse=1' : '/profil';
+  res.json({ token, next });
 });
 
 // ───────── Export des données depuis l'app ─────────

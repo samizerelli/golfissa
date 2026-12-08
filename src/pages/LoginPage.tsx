@@ -11,7 +11,7 @@ import type { DictKey } from '../i18n/fr';
 import { api, ApiError, auth } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { clearJoinCode, pendingJoinCode, rememberJoinCode } from '../lib/joinCode';
-import { isAndroid, isIOS, isNative } from '../lib/platform';
+import { isAndroid, isIOS, isNative, PUBLIC_ORIGIN } from '../lib/platform';
 
 type Mode = 'login' | 'register' | 'forgot';
 const input = 'frost mt-1.5 h-12 w-full rounded-[16px] px-4 text-base text-ink placeholder:text-muted';
@@ -43,18 +43,48 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(params.get('error'));
   const [sent, setSent] = useState(params.get('envoye') === '1');
 
-  // Flux OAuth Google mobile exécuté dans le navigateur système (Chrome Custom Tabs)
+  // Flux OAuth Google mobile exécuté dans le navigateur système (Safari intégré / Chrome Custom Tabs)
   const mobileGoogle = !isNative() ? params.get('mobile_google') : null;
   const mobileDone = !isNative() ? params.get('mobile_done') : null;
+  const mobileMagic = params.get('mobile_magic');
   const mobileStarted = useRef(false);
+  const magicConsumed = useRef(false);
 
   // Après connexion : retour à la page d'origine (ex. lien d'invitation), sinon à l'accueil
   const retour = params.get('retour');
   // Chemin interne uniquement : « /… » sans « // », sans antislash ni caractère de contrôle (redirection ouverte)
   const after = retour && /^\/(?![/\\])[^\\\s]*$/.test(retour) ? retour : '/';
   useEffect(() => {
-    if (user && !mobileGoogle && !mobileDone) navigate(after, { replace: true });
-  }, [user, navigate, after, mobileGoogle, mobileDone]);
+    if (user && !mobileGoogle && !mobileDone && !mobileMagic) navigate(after, { replace: true });
+  }, [user, navigate, after, mobileGoogle, mobileDone, mobileMagic]);
+
+  // Lien magique mobile ouvert dans l'app iOS / Android (Universal Link / App Link) : échange du jeton
+  useEffect(() => {
+    if (!mobileMagic || !isNative() || magicConsumed.current) return;
+    magicConsumed.current = true;
+    setBusy(true);
+    setError(null);
+    void auth
+      .verifyMobileMagicLink(mobileMagic)
+      .then(async (r) => {
+        if (!r.ok) {
+          setError(r.error ?? 'Verification');
+          setBusy(false);
+          return;
+        }
+        await refresh();
+        const pending = pendingJoinCode();
+        if (pending) {
+          clearJoinCode();
+          await api.joinByCode(pending).catch(() => undefined);
+        }
+        navigate(r.next ?? '/profil', { replace: true });
+      })
+      .catch(() => {
+        setError('generic');
+        setBusy(false);
+      });
+  }, [mobileMagic, navigate, refresh]);
 
   // Navigateur système ouvert depuis l'app Android : préparer le cookie anti-CSRF puis lancer Google OAuth
   useEffect(() => {
@@ -84,7 +114,7 @@ export function LoginPage() {
     setError(null);
     try {
       if (mode === 'forgot') {
-        const r = await auth.sendMagicLink(email, `${location.origin}/profil?motdepasse=1`);
+        const r = await auth.sendMagicLink(email, `${PUBLIC_ORIGIN}/profil?motdepasse=1`, { lang, next: 'password' });
         if (!r.ok) setError(r.error ?? 'generic');
         else setSent(true);
         return;
@@ -114,7 +144,7 @@ export function LoginPage() {
   const magic = async () => {
     if (!email) return setError('emailRequired');
     setBusy(true);
-    const r = await auth.sendMagicLink(email, `${location.origin}/profil`);
+    const r = await auth.sendMagicLink(email, `${PUBLIC_ORIGIN}/profil`, { lang, next: 'profil' });
     setBusy(false);
     if (!r.ok) setError(r.error ?? 'generic');
     else setSent(true);
@@ -122,7 +152,46 @@ export function LoginPage() {
 
   const p = providers.data;
 
-  // Écran intermédiaire dans Chrome Custom Tabs pendant la connexion Google de l'app mobile
+  // Lien magique mobile ouvert (dans l'app : échange automatique ; hors app : invite à ouvrir l'app sans brûler le jeton)
+  if (mobileMagic) {
+    return (
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-md space-y-4 px-4 pt-[max(2rem,var(--gf-safe-top))] pb-24">
+          <header className="flex items-center gap-3">
+            <Logo className="size-11" />
+            <h1 className="text-[26px] leading-tight">{t('auth.title')}</h1>
+          </header>
+          <GlassCard className="space-y-4 p-6 text-center">
+            {error ? (
+              <>
+                <Notice tone="error">{errText(error)}</Notice>
+                <Link to="/connexion" className="inline-block text-sm font-medium text-link underline">
+                  {t('auth.tabLogin')}
+                </Link>
+              </>
+            ) : isNative() ? (
+              <div className="flex flex-col items-center gap-3 py-4">
+                <Loader2 className="size-7 animate-spin text-fairway-700 dark:text-fairway-300" aria-hidden />
+                <p className="text-sm font-medium">{t('auth.mobileRedirect')}</p>
+              </div>
+            ) : (
+              <>
+                <p className="text-sm text-muted">{t('auth.mobileDoneBody')}</p>
+                <a
+                  href={`${PUBLIC_ORIGIN}/connexion?mobile_magic=${encodeURIComponent(mobileMagic)}`}
+                  className="inline-flex h-11 items-center justify-center rounded-full bg-fairway-700 px-5 text-sm font-semibold text-white dark:bg-fairway-300 dark:text-fairway-950"
+                >
+                  {t('auth.title')}
+                </a>
+              </>
+            )}
+          </GlassCard>
+        </div>
+      </div>
+    );
+  }
+
+  // Écran intermédiaire dans Chrome Custom Tabs / Safari intégré pendant la connexion Google de l'app mobile
   if (mobileGoogle || mobileDone) {
     const failed = mobileDone === 'error' || !!error;
     return (
@@ -318,7 +387,9 @@ export function LoginPage() {
           )}
           {mode !== 'forgot' && !sent && (p?.email || p?.google || (p?.apple && !isAndroid())) && (
             <div className="space-y-2">
-              <p className="flex items-center gap-3 text-xs text-muted before:h-px before:flex-1 before:bg-[var(--line)] after:h-px after:flex-1 after:bg-[var(--line)]">{t('auth.or')}</p>
+              {!isIOS() && (
+                <p className="flex items-center gap-3 text-xs text-muted before:h-px before:flex-1 before:bg-[var(--line)] after:h-px after:flex-1 after:bg-[var(--line)]">{t('auth.or')}</p>
+              )}
               {p.email && (
                 <GlassButton className="w-full" onClick={magic} disabled={busy}>
                   <Mail className="size-4" aria-hidden /> {t('auth.magic')}

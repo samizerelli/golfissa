@@ -74,7 +74,15 @@ export function appleAppSiteAssociation(_req: import('express').Request, res: im
       details: [
         {
           appIDs: [`${config.apns.teamId}.${config.apns.bundleId}`],
-          components: [{ '/': '/invitation/*' }, { '/': '/golf/*' }, { '/': '/golfs/*' }, { '/': '/rejoindre/*' }],
+          components: [
+            { '/': '/invitation/*' },
+            { '/': '/golf/*' },
+            { '/': '/golfs/*' },
+            { '/': '/rejoindre/*' },
+            // Retour OAuth Google et lien de connexion e-mail dans l'app iOS (sans intercepter /connexion?mobile_google=…)
+            { '/': '/connexion', '?': { mobile_done: '?*' } },
+            { '/': '/connexion', '?': { mobile_magic: '?*' } },
+          ],
         },
       ],
     },

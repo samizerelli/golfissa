@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.golfissa.app",
+      "sha256_cert_fingerprints": [
+        "FE:08:44:0B:82:19:6E:E4:6C:AA:17:A9:77:FE:13:A2:BD:19:52:88:39:71:EC:F9:91:D5:E6:38:F3:12:7D:54"
+      ]
+    }
+  }
+]

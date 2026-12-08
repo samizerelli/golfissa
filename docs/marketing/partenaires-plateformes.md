@@ -4,23 +4,56 @@ Dossier de prospection du 7 décembre 2026. GolFissa propose d’afficher des ta
 
 ## Ordre d’approche
 
-Le journal du 7 décembre signale 28 sites officiels ajoutés sur les 12 marchés et une difficulté particulière à identifier les clubs à partir des noms en écriture locale en Chine, au Japon et en Corée du Sud. Les chiffres ci-dessous viennent du fichier mondial v22 du dépôt. Un enregistrement est compté comme « sans site » si `website` est vide et « sans prix » si `prices` est absent ou vide. Ces chiffres décrivent le fichier mondial, avant enrichissements éventuels de l’admin ou des fiches éditoriales. Ils ne mesurent ni la taille des marchés ni le nombre de fiches qu’un partenaire pourrait compléter. [Journal](../coordination/JOURNAL.md) · [Données mondiales](../../server/data/world-golfs.ndjson.gz)
+Les compteurs décrivent le catalogue unifié. Source commune pour chaque ligne, [snapshot local](donnees/snapshot.json), `generatedAt = 2026-12-08T09:44:36.976Z`. Pour les pays, les champs sont lus dans `golfs.byCountry[country=code]`. Pour la Costa del Sol, ils sont lus dans `byZone[id=costa-del-sol].golfs`. Les fiches qu’un partenaire pourrait compléter restent à vérifier parcours par parcours.
 
-| Vague | Pays | Fiches | Sans site | Sans prix | Premier interlocuteur et motif |
+| Vague | Marché | Recensés (`totalGolfs`) | Avec site (`withWebsite`) | Avec tarif (`withPrice`) | Premier interlocuteur et motif |
 | --- | --- | ---: | ---: | ---: | --- |
-| Haute | Espagne (Costa del Sol) | À vérifier | À vérifier | À vérifier | Marbella Golf Times, pour compléter les tarifs manquants sur les fiches locales. |
-| 1 | Japon | 2 049 | 1 785 | 1 992 | Rakuten GORA via le formulaire B2B. GDO en réserve. |
-| 1 | Australie | 1 426 | 761 | 1 270 | GolfNow, programme et API documentés. Demander aussi le périmètre mexicain. |
-| 1 | Corée du Sud | 703 | 457 | 696 | Kakao Golf Reservation, canal partenariats et intérêt du catalogue en coréen. |
-| 1 | Chine | 352 | 341 | 352 | BaiGolf, contact commercial et intérêt des noms locaux. |
-| 1 | Afrique du Sud | 300 | 228 | 294 | Last Minute Golf, inventaire de départs consultable. |
-| 2 | Argentine | 348 | 303 | 348 | Play Golf in Argentina, couverture touristique et tarifs actuellement sur devis. |
-| 2 | Mexique | 163 | 127 | 161 | Tester le périmètre GolfNow avec l’Australie, puis Golf Mexico Tee Times pour compléter. |
-| 2 | Malaisie | 148 | 115 | 148 | Deemples, catalogue local réservable. |
-| 2 | Indonésie | 133 | 108 | 133 | GoGolf, catalogue local et canal partenariats. |
-| 2 | Philippines | 112 | 102 | 112 | BaiGolf dans le même échange que la Chine, puis GolfPH pour compléter, canal à confirmer. |
-| 2 | Inde | 102 | 79 | 102 | Golftripz, références B2B, canal à confirmer. Demander un périmètre ouvert au grand public. |
-| 2 | Chili | 83 | 72 | 83 | Play Golf Chile, puis Tiger Booking pour compléter, canal à confirmer. |
+| Haute | Espagne (Costa del Sol) | 68 | 55 | 52 | Marbella Golf Times, pour compléter les tarifs manquants sur les fiches locales. |
+| 1 | Japon (JP) | 2 049 | 264 | 57 | Rakuten GORA via le formulaire B2B. GDO en réserve. |
+| 1 | Australie (AU) | 1 429 | 674 | 196 | GolfNow, programme et API documentés. Demander aussi le périmètre mexicain. |
+| 1 | Corée du Sud (KR) | 703 | 246 | 7 | Kakao Golf Reservation, canal partenariats et intérêt du catalogue en coréen. |
+| 1 | Chine (CN) | 352 | 11 | 0 | BaiGolf, contact commercial et intérêt des noms locaux. |
+| 1 | Afrique du Sud (ZA) | 300 | 73 | 17 | Last Minute Golf, inventaire de départs consultable. |
+| 2 | Argentine (AR) | 348 | 45 | 1 | Play Golf in Argentina, couverture touristique et tarifs actuellement sur devis. |
+| 2 | Mexique (MX) | 163 | 36 | 3 | Tester le périmètre GolfNow avec l’Australie, puis Golf Mexico Tee Times pour compléter. |
+| 2 | Malaisie (MY) | 148 | 33 | 0 | Deemples, catalogue local réservable. |
+| 2 | Indonésie (ID) | 133 | 25 | 0 | GoGolf, catalogue local et canal partenariats. |
+| 2 | Philippines (PH) | 112 | 10 | 0 | BaiGolf dans le même échange que la Chine, puis GolfPH pour compléter, canal à confirmer. |
+| 2 | Inde (IN) | 102 | 23 | 0 | Golftripz, références B2B, canal à confirmer. Demander un périmètre ouvert au grand public. |
+| 2 | Chili (CL) | 83 | 11 | 0 | Play Golf Chile, puis Tiger Booking pour compléter, canal à confirmer. |
+
+## Affiliation et CPC
+
+Vérification publique du 8 décembre. **Oui** indique un programme d’affiliation documenté. **À vérifier** indique qu’aucune preuve publique suffisante n’a été trouvée pour le modèle concerné. L’accès à un programme et les droits sur les données font l’objet de demandes distinctes.
+
+| Plateforme | Affiliation éditeur | CPC | Source publique et portée |
+| --- | --- | --- | --- |
+| Marbella Golf Times | À vérifier | À vérifier | [Inscription partenaire](https://www.marbellagolftimes.com/partner-onboarding) pour les clubs. |
+| Rakuten GORA | Oui | À vérifier | [Rakuten Affiliate pour GORA](https://affiliate.rakuten.co.jp/group/golf/) documente des liens rémunérés au résultat. |
+| GDO | À vérifier | À vérifier | [Accord Value Golf](https://company.golfdigest.co.jp/corp/pr/23031401.html) sur les réservations et [exemple d’éditeur](https://www.veragolf.jp/booking/gdo) avec mention d’affiliation. Programme GDO ouvert aux éditeurs à confirmer. |
+| Kakao Golf Reservation | À vérifier | À vérifier | [Canal d’alliance commerciale](https://biz.kakao.golf/alliance). |
+| XGOLF | À vérifier | À vérifier | [Réservation Woori Card](https://vgolf.xgolf.com/reser_intro.asp), exemple de distribution co-marquée. |
+| BaiGolf (Chine et Philippines) | À vérifier | À vérifier | [Contact commercial](https://w.baigolf.com/index.php?act=contract_we). |
+| Golf007 | À vérifier | À vérifier | [Service de réservation](https://golf007.com/reservation/). |
+| Deemples | À vérifier | À vérifier | [Parrainage des golfeurs](https://deemples.com/my/faqs/13-which-golf-courses-you-can-book-through-us) et [programme d’hôtes](https://deemples.com/blog/golf-game-host-partner-program-on-deemples). |
+| GoGolf | À vérifier | À vérifier | [Offres de partenariat](https://gogolf.co.id/en/partners). |
+| GolfPH | À vérifier | À vérifier | [Service de réservation](https://golfph.com/about/booking-service/). |
+| Golftripz / Truztee | À vérifier | À vérifier | [Programme golf IDFC FIRST](https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/pdf/credit-card/first-private/Golf-Terms-and-Conditions-1-FIRST-Private-Credit-Card.pdf), exemple de partenariat bancaire. |
+| GolfNow Australia | Oui | À vérifier | [Programme d’affiliation australien](https://www.golfnow.com.au/business-partnership). |
+| GolfNow (Mexique) | Oui, programme GolfNow documenté. Éligibilité de l’inventaire mexicain à vérifier. | À vérifier | [Portail GolfNow](https://affiliate.gnsvc.com/getting-started) et [inventaire mexicain](https://www.golfnow.com/tee-times/city/playa-del-carmen/state/quintana-roo_mx/search). |
+| Golf Mexico Tee Times | À vérifier | À vérifier | [FAQ de réservation](https://golfmexicoteetimes.com/pages/frequently-asked-questions). |
+| Play Golf in Argentina | À vérifier | À vérifier | [Service de réservation](https://playgolfinargentina.com.ar/argentina-golf-reservations/). |
+| Tiger Booking / AGL | À vérifier | À vérifier | [Canal de partenariat AGL](https://www.aglgw.com/ko/partners). |
+| Play Golf Chile | À vérifier | À vérifier | [Offre et contact](https://playgolfchile.cl/). |
+| Last Minute Golf | À vérifier | À vérifier | [Présentation du service et inscription](https://lastminutegolf.co.za/register). |
+
+## Premier pilote CPC sur la Costa del Sol
+
+**Recommandation à Claude** — Approcher **Marbella Golf Times** en premier pour un pilote CPC. L’offre est locale, les pages par parcours permettent de tester des liens de réservation précis et Golfmanager documente déjà l’intégration de la plateforme. Commencer par vérifier le recoupement des fiches, par exemple sur Estepona Golf. La part locale des moteurs reste à vérifier avec Claude. [Présentation](https://www.marbellagolftimes.com/about) · [Page d’Estepona Golf](https://www.marbellagolftimes.com/m/estepona-golf) · [Intégrations Golfmanager](https://intercom.help/golfmanager/es/articles/5433002-integracion-api-con-una-ota-o-turoperadores-ttoo)
+
+Présenter une démonstration du parcours fiche → redirection serveur → page de réservation, puis un relevé des clics qualifiés sur la période et le périmètre convenus. Utiliser `outboundClicks.totals.qualified` avec les filtres zone, partenaire et, selon le relevé, parcours ou plateforme. Indiquer le `generatedAt`, la fenêtre et les exclusions et partager uniquement les agrégats. Les clics déjà observés vers les clubs peuvent illustrer la demande locale si le relevé les identifie comme tels. La preuve du trafic envoyé à Marbella Golf Times viendra des clics qualifiés vers ses propres pages. À ce stade, le volume est **à vérifier** et aucun engagement de volume n’est proposé. [Dictionnaire des indicateurs](DICTIONNAIRE-INDICATEURS.md)
+
+Convenir par écrit des pages et des clics éligibles, des conditions de rémunération, du format du relevé et du droit d’afficher les prix dans la devise du club. Envisager le CPA si Marbella Golf Times peut fournir des réservations attribuables et leurs annulations. Les confirmations déclarées par les golfeurs restent exclues du calcul CPA.
 
 ## Cibles et contacts publics
 

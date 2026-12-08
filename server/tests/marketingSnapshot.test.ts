@@ -8,11 +8,23 @@ const { createApp } = await import('../app.ts');
 const { db } = await import('../db/index.ts');
 const {
   assertNoPiiInSnapshot,
+  assertSnapshotConsistency,
+  buildMarketingSnapshot,
+  buildMarketingSnapshotSummary,
   zonesForCourse,
   zonesForDestinationPath,
   zonesForSearchEvent,
   zonesForVisitorLocation,
 } = await import('../services/marketingSnapshot.ts');
+const {
+  addCourseToMetricsBucket,
+  buildUnifiedGolfCatalogFromRows,
+  emptyGolfMetricsBucket,
+  GREEN_FEE_CATEGORIES,
+} = await import('../lib/golfMetrics.ts');
+const { CURATED_GOLFS } = await import('../db/curatedData.ts');
+const { loadWorldDataset } = await import('../db/worldGolfs.ts');
+const { zoneOf } = await import('../services/coverage.ts');
 
 let root = '';
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
@@ -420,4 +432,213 @@ test('marketing-snapshot : /summary, filtre ?zone=, joignables/temps réel/résa
   assert.deepEqual(Object.keys(oa.paths['/api/admin/marketing-snapshot/summary'] ?? {}), ['get']);
   assert.deepEqual(Object.keys(oa.paths['/api/admin/marketing-snapshot'] ?? {}), ['get']);
   assert.equal(oa.components.securitySchemes.bearerAuth.scheme, 'bearer');
+});
+
+test('marketing-snapshot : catalogue unifié dédoublonné, égalité byZone[monde] === golfs.totals, summary === snapshot et filtrage faux prix', async () => {
+  process.env.MARKETING_READ_TOKEN = VALID_TOKEN;
+
+  // 1. Fiche curatée manuelle absente de world_golfs (ex. curated-*) avec tarif green fee (en Espagne / Marbella)
+  await db.run(
+    `INSERT INTO golfs (id, name, lat, lon, is_demo, website, booking_url, price_reliability) VALUES
+     ('curated-marbella-absent', 'Marbella Absent World Club', 36.52, -4.89, 0, 'https://absentmarbella.es', 'https://open.teeone.golf/es/absent/disponibilidad', 'verified')`,
+  );
+  await db.run(
+    `INSERT INTO prices (golf_id, category, season, day_type, amount, currency) VALUES
+     ('curated-marbella-absent', 'green_fee_18', 'all', 'all', 135, 'EUR')`,
+  );
+
+  // 2. Doublon interne curaté (ex. El Chaparral osm-w vs osm-r) : même nom à 200 m, doit compter UNE seule fois !
+  await db.run(
+    `INSERT INTO world_golfs (id, name, lat, lon, country, website, booking_url, prices) VALUES
+     ('osm-r99001', 'El Chaparral Dup Test', 36.5135, -4.6641, 'ES', 'https://chaparral-test.es', 'https://open.teeone.golf/es/chaparral-test', '[]')`,
+  );
+  await db.run(
+    `INSERT INTO golfs (id, name, lat, lon, is_demo, website, booking_url, price_reliability) VALUES
+     ('osm-r99001', 'El Chaparral Dup Test', 36.5135, -4.6641, 0, 'https://chaparral-test.es', 'https://open.teeone.golf/es/chaparral-test', 'indicative'),
+     ('osm-w99001', 'El Chaparral Dup Test', 36.5136, -4.6617, 0, 'https://chaparral-test.es', 'https://open.teeone.golf/es/chaparral-test', 'indicative')`,
+  );
+  await db.run(
+    `INSERT INTO prices (golf_id, category, season, day_type, amount, currency) VALUES
+     ('osm-r99001', 'green_fee_18', 'all', 'all', 90, 'EUR'),
+     ('osm-w99001', 'green_fee_18', 'all', 'all', 95, 'EUR')`,
+  );
+
+  // 3. Fiche curatée avec offre SANS montant (type Las Brisas) + fiche avec accessoires SEULS (type Paradis) -> ne doivent PAS compter comme curatedWithPrice/withPrice
+  await db.run(
+    `INSERT INTO world_golfs (id, name, lat, lon, country, website, prices) VALUES
+     ('osm-w99002', 'Las Brisas No Amount Test', 36.50, -4.97, 'ES', 'https://lasbrisas-test.es', '[]'),
+     ('osm-w99003', 'Paradis Buggy Only Test', -20.44, 57.32, 'MU', 'https://paradis-test.mu', '[]')`,
+  );
+  await db.run(
+    `INSERT INTO golfs (id, name, lat, lon, is_demo, website, offers, price_reliability) VALUES
+     ('osm-w99002', 'Las Brisas No Amount Test', 36.50, -4.97, 0, 'https://lasbrisas-test.es', '[{"platform":"leadingcourses","ref":"test-ref"}]', 'indicative'),
+     ('osm-w99003', 'Paradis Buggy Only Test', -20.44, 57.32, 0, 'https://paradis-test.mu', '[]', 'indicative')`,
+  );
+  await db.run(
+    `INSERT INTO prices (golf_id, category, season, day_type, amount, currency) VALUES
+     ('osm-w99003', 'buggy', 'all', 'all', 50, 'EUR'),
+     ('osm-w99003', 'range_balls', 'all', 'all', 4, 'EUR')`,
+  );
+
+  // 4. Session multi-villes (Marbella + Málaga) -> doit être dédoublonnée à 1 seule session en Costa del Sol / Espagne / Monde
+  await db.run(
+    `INSERT INTO analytics_events (event_type, install_id, session_id, platform, country, city, golf_id, golf_name) VALUES
+     ('golf_view', 'inst-real-ios-1', 'sess-multi-city-1', 'ios', 'ES', 'Marbella', 'curated-marbella-absent', 'Marbella Absent World Club'),
+     ('golf_view', 'inst-real-ios-1', 'sess-multi-city-1', 'ios', 'ES', 'Málaga', 'osm-w99001', 'El Chaparral Dup Test')`,
+  );
+  // Favori sur le golf curaté absent de world_golfs + sur l'alias du doublon El Chaparral -> doivent résoudre country = 'ES' et zone Marbella
+  await db.run(
+    `INSERT INTO user_favorites (user_id, golf_id, name, lat, lon, is_demo, added_at, removed_at) VALUES
+     ('u-mkt-1', 'curated-marbella-absent', 'Marbella Absent World Club', 36.52, -4.89, false, now(), NULL),
+     ('u-mkt-2', 'osm-w99001', 'El Chaparral Dup Test', 36.5136, -4.6617, false, now(), NULL)`,
+  );
+
+  const [full, summary] = await Promise.all([buildMarketingSnapshot(30, null), buildMarketingSnapshotSummary(30, null)]);
+
+  // Validation globale de tous les invariants
+  assertSnapshotConsistency(full);
+  assertSnapshotConsistency(summary);
+
+  // Égalité stricte entre Summary et Snapshot sur tous les blocs partagés
+  assert.deepEqual(summary.byZone, full.byZone);
+  assert.deepEqual(summary.golfs.totals, full.golfs.totals);
+  assert.deepEqual(summary.installs.totals, full.installs.totals);
+  assert.deepEqual(summary.installs.inWindow, full.installs.inWindow);
+  assert.deepEqual(summary.activeUsers, full.activeUsers);
+  assert.deepEqual(summary.bookings, full.bookings);
+  assert.equal(summary.favorites.totalActive, full.favorites.totalActive);
+  assert.equal(summary.favorites.uniqueGolfs, full.favorites.uniqueGolfs);
+  assert.deepEqual(summary.accounts, full.accounts);
+  assert.deepEqual(summary.clubPortal, full.clubPortal);
+
+  // Égalité stricte byZone[monde].golfs === golfs.totals (zéro écart sur curatedWithPrice !)
+  const monde = full.byZone.find((z) => z.id === 'monde')!;
+  assert.equal(monde.golfs.curatedWithPrice, full.golfs.totals.curatedWithPrice);
+  assert.equal(monde.golfs.curatedGolfs, full.golfs.totals.curatedGolfs);
+  assert.equal(monde.golfs.totalGolfs, full.golfs.totals.totalGolfs);
+  assert.equal(monde.golfs.totalGolfs, full.golfs.totals.worldGolfs);
+  assert.equal(monde.golfs.verifiedByClub, full.golfs.totals.verifiedByClub);
+  assert.equal(full.clubPortal.verifiedClubs, full.golfs.totals.verifiedByClub);
+
+  // Vérifications précises des cas limites :
+  // - curated-marbella-absent (ES, verified, green_fee_18) + osm-r99001/osm-w99001 fusionné en 1 seul -> curatedWithPrice = 2 (ni Las Brisas ni Paradis !)
+  assert.equal(full.golfs.totals.curatedWithPrice, 2);
+  assert.equal(full.golfs.totals.catalogSources.curatedInternalDuplicatesMerged, 1);
+  assert.equal(full.golfs.totals.catalogSources.curatedDistinctAdded, 1);
+  // Paradis (MU) ne doit pas être compté dans withPrice ni curatedWithPrice
+  const mu = full.golfs.byCountry.find((c) => c.country === 'MU');
+  assert.ok(mu);
+  assert.equal(mu.totalGolfs, 1);
+  assert.equal(mu.withPrice, 0);
+  assert.equal(mu.curatedWithPrice, 0);
+
+  // curated-marbella-absent et l'alias osm-w99001 résolvent bien country = 'ES' (jamais null) dans activity.byGolf et favorites.byGolf
+  const favAbsent = full.favorites.byGolf.find((f) => f.golfId === 'curated-marbella-absent');
+  assert.equal(favAbsent?.country, 'ES');
+  const favChap = full.favorites.byGolf.find((f) => f.golfId === 'osm-r99001');
+  assert.equal(favChap?.country, 'ES');
+  assert.equal(full.favorites.byGolf.some((f) => f.golfId === 'osm-w99001'), false);
+
+  // Le garde-fou détecte immédiatement une incohérence injectée (ex. écart de 50 sur curatedWithPrice)
+  const broken = structuredClone(full);
+  broken.golfs.totals.curatedWithPrice += 50;
+  assert.throws(() => assertSnapshotConsistency(broken), /curatedWithPrice/);
+
+  const brokenSubset = structuredClone(full);
+  brokenSubset.byZone[0].golfs.withLiveAvailability = brokenSubset.byZone[0].golfs.withDirectBooking + 1;
+  assert.throws(() => assertSnapshotConsistency(brokenSubset), /withLiveAvailability/);
+});
+
+test('marketing-snapshot : invariants de cohérence vérifiés sur le jeu de données réel complet (world-golfs + CURATED_GOLFS)', async () => {
+  const world = await loadWorldDataset();
+  const catalog = buildUnifiedGolfCatalogFromRows(
+    world.map((w) => ({
+      id: w.id,
+      name: w.name,
+      lat: w.lat,
+      lon: w.lon,
+      country: w.country,
+      phone: w.phone,
+      email: w.email,
+      website: w.website,
+      bookingUrl: w.bookingUrl ?? null,
+      pricesJson: w.prices?.length ? JSON.stringify(w.prices) : null,
+    })),
+    CURATED_GOLFS.map((c) => ({
+      id: c.id,
+      name: c.name,
+      lat: c.lat,
+      lon: c.lon,
+      phone: c.phone ?? null,
+      email: c.email ?? null,
+      website: c.website ?? null,
+      bookingUrl: c.bookingUrl ?? null,
+      offersJson: c.offers?.length ? JSON.stringify(c.offers) : null,
+      priceReliability: c.priceReliability ?? 'indicative',
+      hasGreenFeePrice: (c.prices ?? []).some((p) => GREEN_FEE_CATEGORIES.has(p.category) && p.amount > 0),
+    })),
+    (lat, lon) => zoneOf(lat, lon, null)?.country ?? null,
+  );
+
+  // Vérifie que les parcours d'un même complexe multi-parcours ne sont pas fusionnés entre eux
+  assert.ok(catalog.byId.get('curated-hi-wailea-gold')?.id !== catalog.byId.get('curated-hi-wailea-emerald')?.id);
+  assert.ok(catalog.byId.get('osm-w290619725')?.id !== catalog.byId.get('curated-fr-le-golf-national-l-aigle')?.id);
+  assert.ok(catalog.byId.get('osm-r17880819')?.id !== catalog.byId.get('curated-amendoeira-oconnor')?.id);
+  // Vérifie que le doublon réel El Chaparral (osm-w172432255 / osm-r22001041) est bien fusionné en 1 seul parcours canonique
+  assert.equal(catalog.byId.get('osm-w172432255')?.id, catalog.byId.get('osm-r22001041')?.id);
+  // Vérifie que Las Brisas (offre sans prix) et Paradis (accessoires seuls) ne sont pas comptés comme curatedWithPrice
+  assert.equal(catalog.byId.get('osm-w97671239')?.curatedWithPrice, false);
+  assert.equal(catalog.byId.get('osm-w126471836')?.curatedWithPrice, false);
+  // Vérifie que Golf Club de Genève et Bonmont résolvent bien country = 'CH'
+  assert.equal(catalog.byId.get('curated-golf-club-geneve')?.country, 'CH');
+  assert.equal(catalog.byId.get('curated-golf-bonmont')?.country, 'CH');
+
+  const zoneBuckets = {
+    marbella: emptyGolfMetricsBucket(),
+    'costa-del-sol': emptyGolfMetricsBucket(),
+    espagne: emptyGolfMetricsBucket(),
+    monde: emptyGolfMetricsBucket(),
+  };
+  const countryMap = new Map<string, ReturnType<typeof emptyGolfMetricsBucket>>();
+  for (const c of catalog.courses) {
+    let cb = countryMap.get(c.country);
+    if (!cb) {
+      cb = emptyGolfMetricsBucket();
+      countryMap.set(c.country, cb);
+    }
+    addCourseToMetricsBucket(cb, c);
+    for (const z of c.zones) addCourseToMetricsBucket(zoneBuckets[z], c);
+  }
+  const byCountry = [...countryMap.entries()].map(([country, b]) => ({ country, ...b }));
+  const knownCountries = byCountry.filter((c) => c.country !== 'UNKNOWN').length;
+
+  assertSnapshotConsistency({
+    generatedAt: new Date().toISOString(),
+    windowDays: 90,
+    byZone: (['marbella', 'costa-del-sol', 'espagne', 'monde'] as const).map((id) => ({
+      id,
+      golfs: zoneBuckets[id],
+      installs: { total: 0, ios: 0, android: 0, web: 0, inWindow: 0 },
+      activeUsers: { last7Days: 0, last30Days: 0, inWindow: 0, sessionsInWindow: 0 },
+      activity: { searches: 0, destinationPageViews: 0, golfViews: 0, bookingClicks: 0 },
+      bookings: { attempts: 0, confirmed: 0 },
+      favorites: { totalActive: 0, uniqueGolfs: 0 },
+    })),
+    golfs: {
+      totals: { ...zoneBuckets.monde, worldGolfs: zoneBuckets.monde.totalGolfs, countries: knownCountries },
+      byCountry,
+    },
+    installs: {
+      totals: { total: 0, ios: 0, android: 0, web: 0 },
+      inWindow: { total: 0, ios: 0, android: 0, web: 0 },
+    },
+    activeUsers: { last7Days: 0, last30Days: 0, inWindow: 0, sessionsInWindow: 0 },
+    bookings: {
+      totals: { attempts: 0, confirmed: 0, notBooked: 0, pending: 0 },
+      byChannel: [],
+      byPlatform: [],
+    },
+    favorites: { totalActive: 0, uniqueGolfs: 0 },
+    clubPortal: { verifiedClubs: zoneBuckets.monde.verifiedByClub },
+  });
 });

@@ -45,19 +45,22 @@ Guide permanent pour connecter **ChatGPT Plus**, **ChatGPT Work** (et tout clien
 
 ## 2. Indicateurs retournés par `getMarketingSummary`
 
-Pour chacune des 4 zones strictement emboîtées (**Marbella** ≤ 35 km ⊂ **Costa del Sol** ⊂ **Espagne** ⊂ **Monde**) :
+Référentiel complet et définitions officielles : **`docs/marketing/DICTIONNAIRE-INDICATEURS.md`**.
 
-- `golfs.totalGolfs` : golfs recensés dans le répertoire mondial (`world_golfs`).
+Pour chacune des 4 zones strictement emboîtées (**Marbella** ≤ 35 km ⊂ **Costa del Sol** ⊂ **Espagne** ⊂ **Monde** — **ne jamais additionner les zones**) :
+
+- `golfs.totalGolfs` : parcours physiques uniques recensés (catalogue unifié dédoublonné `world_golfs` ∪ `golfs` hors démo ; identique à `golfs.totals.totalGolfs` et `golfs.totals.worldGolfs` pour le monde).
 - `golfs.contactable` : golfs joignables (téléphone, e-mail, site officiel ou lien de réservation).
 - `golfs.withWebsite` : golfs avec site web officiel.
 - `golfs.withBookingUrl` : golfs ayant une URL de réservation renseignée.
-- `golfs.withDirectBooking` : golfs accessibles en réservation directe (hors simple accueil vitrine).
+- `golfs.withDirectBooking` : golfs accessibles en réservation directe (moteur temps réel ou page dédiée, hors simple accueil vitrine).
 - `golfs.withLiveAvailability` : golfs reliés en temps réel (Golfmanager live, TeeItUp, ClubV1).
-- `golfs.withPrice` : golfs affichant au moins un tarif (publié/relevé ou temps réel).
-- `golfs.curatedWithPrice` : fiches vérifiées/relevées avec green fee.
-- `golfs.verifiedByClub` : clubs ayant eux-mêmes confirmé leurs tarifs via le portail club.
+- `golfs.withPrice` : golfs affichant au moins un green fee (> 0) publié/relevé ou lu en temps réel.
+- `golfs.curatedGolfs` : parcours uniques disposant d’une fiche vérifiée (`golfs` hors démo).
+- `golfs.curatedWithPrice` : fiches vérifiées uniques contenant au moins un green fee (> 0) ou une offre tarifée (> 0) — strictement identique entre `byZone[monde]` et `golfs.totals`.
+- `golfs.verifiedByClub` : clubs ayant eux-mêmes confirmé leurs tarifs (`price_reliability = 'verified'`).
 - `installs` : `{ total, ios, android, web, inWindow }` (appareils propriétaire exclus).
-- `activeUsers` : `{ last7Days, last30Days, inWindow, sessionsInWindow }` (visiteurs/appareils distincts anonymes).
+- `activeUsers` : `{ last7Days, last30Days, inWindow, sessionsInWindow }` (visiteurs/appareils distincts anonymes et sessions dédoublonnées par zone).
 - `activity` (`searches`, `destinationPageViews`, `golfViews`, `mapClicks`, `bookingClicks`, `websiteClicks`, `callClicks`, `directionsClicks`, `shares`, `favoriteClicks`), `bookings` (`attempts`, `confirmed`, `conversionRatePct`, par canal/plateforme), `favorites`, `accounts` et `clubPortal`.
 
 ---

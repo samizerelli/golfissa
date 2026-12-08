@@ -5,6 +5,7 @@
  */
 import { db } from '../db/index.ts';
 import { haversineKm } from '../lib/geo.ts';
+import { hasGreenFeeInJson } from '../lib/golfMetrics.ts';
 import { priceGaps, type PriceGap } from '../lib/priceGaps.ts';
 import { worldSummary } from '../db/worldGolfs.ts';
 import { AUTO_KEY_PREFIX } from './golfs.ts';
@@ -318,7 +319,7 @@ export async function coverageReport(): Promise<CoverageReport> {
   const [golfs, worldEnriched, worldRows, world] = await Promise.all([
     db.all<{ id: string; lat: number | null; lon: number | null; booking_url: string | null; offers: string; price_updated_at: string | null; grid: number; world_country: string | null}>(
       `SELECT g.id, g.lat, g.lon, g.booking_url, g.offers, g.price_updated_at, w.country AS world_country,
-              (SELECT COUNT(*)::int FROM prices p WHERE p.golf_id = g.id AND p.category IN ('green_fee_18', 'green_fee_9', 'twilight')) AS grid
+              (SELECT COUNT(*)::int FROM prices p WHERE p.golf_id = g.id AND p.category IN ('green_fee_18', 'green_fee_9', 'twilight') AND p.amount > 0) AS grid
        FROM golfs g
        LEFT JOIN world_golfs w ON w.id = g.id
        WHERE g.is_demo = 0 AND g.lat IS NOT NULL AND g.lon IS NOT NULL`,
@@ -382,8 +383,8 @@ export async function coverageReport(): Promise<CoverageReport> {
     const r = byName.get(name) ?? empty(z);
     byName.set(name, r);
     const grid = e.hasGrid;
-    const online = e.offers.some((o) => o.platform === 'club_online' && o.amount != null);
-    const plat = e.offers.some((o) => o.platform !== 'club_online' && o.amount != null);
+    const online = e.offers.some((o) => o.platform === 'club_online' && o.amount != null && o.amount > 0);
+    const plat = e.offers.some((o) => o.platform !== 'club_online' && o.amount != null && o.amount > 0);
     const engine = engineOf(e.bookingUrl);
     const isLive = isLiveBookingUrl(e.bookingUrl);
     const hasPrice = grid || online || plat || isLive;
@@ -438,13 +439,7 @@ export async function coverageReport(): Promise<CoverageReport> {
     });
   }
   for (const w of worldEnriched) {
-    let parsedPrices: { category?: string }[] = [];
-    try {
-      parsedPrices = JSON.parse(w.prices || '[]');
-    } catch {
-      parsedPrices = [];
-    }
-    const hasGrid = parsedPrices.some((p) => p.category === 'green_fee_18' || p.category === 'green_fee_9' || p.category === 'twilight');
+    const hasGrid = hasGreenFeeInJson(w.prices);
     if (!hasGrid && !w.booking_url) continue;
     countEntry({
       id: w.id,

@@ -202,7 +202,7 @@ function buildMarketingMcpServer(): McpServer {
     {
       title: 'GolFissa Marketing Summary (Read-Only)',
       description:
-        'Retourne le résumé marketing agrégé et anonyme de GolFissa en lecture seule pour Marbella, la Costa del Sol, l’Espagne et le monde : golfs recensés, joignables, sites web, réservation directe, disponibilités en temps réel, green fees publiés/vérifiés/confirmés club, installations, utilisateurs actifs (7j/30j/sessions), recherches, clics, réservations, favoris, comptes et top 20 pays. Aucune donnée personnelle.',
+        'Retourne le résumé marketing agrégé et anonyme de GolFissa en lecture seule (catalogue unifié et dédoublonné, zones strictement emboîtées Marbella ⊂ Costa del Sol ⊂ Espagne ⊂ Monde — ne jamais les additionner) : golfs recensés, joignables, sites web, réservation directe, disponibilités temps réel, green fees publiés, fiches vérifiées (avec/sans tarif), confirmés club, installations, utilisateurs actifs (7j/30j/sessions dédoublonnées), recherches, clics, réservations, favoris, comptes et top 20 pays. Aucune donnée personnelle.',
       inputSchema: {
         days: daysSchema,
         zone: zoneSchema,
@@ -231,7 +231,7 @@ function buildMarketingMcpServer(): McpServer {
     {
       title: 'GolFissa Marketing Full Snapshot (Read-Only)',
       description:
-        'Retourne le snapshot marketing complet en lecture seule : byZone (Marbella, Costa del Sol, Espagne, Monde), tous les pays (~191), séries quotidiennes (installations et activité) et top 100 golfs. Préférer getMarketingSummary pour les synthèses rapides. Aucune donnée personnelle.',
+        'Retourne le snapshot marketing complet en lecture seule (catalogue unifié et dédoublonné, zones emboîtées Marbella ⊂ Costa del Sol ⊂ Espagne ⊂ Monde — ne jamais additionner les zones), tous les pays (~191), séries quotidiennes (installations et activité) et top 100 golfs. Préférer getMarketingSummary pour les synthèses rapides. Aucune donnée personnelle.',
       inputSchema: {
         days: daysSchema,
         zone: zoneSchema,

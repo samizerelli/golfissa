@@ -1,6 +1,8 @@
 # GolFissa, moteur de recherche indépendant du golf : audit et propositions
 
-*Claude (directeur), 08/12/2026. Réponse à la note stratégique « Évolution stratégique, accès utilisateurs et modèle économique Kayak–Skyscanner ». Document soumis à la validation de Sami : aucune modification structurelle ni dépense n'est engagée avant son accord.*
+*Claude (directeur), 08/12/2026. Réponse à la note stratégique « Évolution stratégique, accès utilisateurs et modèle économique Kayak–Skyscanner ».*
+
+> **Validé par Sami le 08/12/2026** : architecture (A à E) et calendrier P0 à P3. P0 et P1 peuvent démarrer. P2 attend le premier accord partenaire et le choix de la structure de facturation ; la publicité attend une décision séparée.
 
 ## En bref
 

@@ -82,19 +82,21 @@ test('MCP marketing : 401 avec WWW-Authenticate RFC 9728, découverte OAuth 2.1,
     token_endpoint: string;
     registration_endpoint: string;
     code_challenge_methods_supported: string[];
+    authorization_response_iss_parameter_supported: boolean;
     client_id_metadata_document_supported: boolean;
   };
   assert.ok(asm.authorization_endpoint.endsWith('/api/mcp/oauth/authorize'));
   assert.ok(asm.token_endpoint.endsWith('/api/mcp/oauth/token'));
   assert.ok(asm.registration_endpoint.endsWith('/api/mcp/oauth/register'));
   assert.deepEqual(asm.code_challenge_methods_supported, ['S256']);
+  assert.equal(asm.authorization_response_iss_parameter_supported, true);
   assert.equal(asm.client_id_metadata_document_supported, true);
 
   const oidcRes = await fetch(`${root}/.well-known/openid-configuration`);
   assert.equal(oidcRes.status, 200);
 });
 
-test('MCP marketing : parcours OAuth 2.1 complet (DCR + PKCE S256 + consentement + refresh) puis tools/list & getMarketingSummary', async () => {
+test('MCP marketing : OAuth 2.1 complet sans cookie (WebView/Safari ITP), double GET, CSP form-action, anti-CSRF cross-site, PKCE, refresh et révocation', async () => {
   process.env.MARKETING_READ_TOKEN = VALID_TOKEN;
 
   // 1. Dynamic Client Registration refuse un domaine tiers non autorisé
@@ -116,7 +118,7 @@ test('MCP marketing : parcours OAuth 2.1 complet (DCR + PKCE S256 + consentement
   const reg = (await regRes.json()) as { client_id: string };
   assert.ok(reg.client_id.startsWith('gfm_cli_'));
 
-  // 3. PKCE S256 + écran de consentement
+  // 3. PKCE S256 + double GET simultané (préchargement/double onglet ne doit PAS invalider le 1er formulaire)
   const verifier = crypto.randomBytes(32).toString('base64url');
   const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
   const state = 'chatgpt-state-12345';
@@ -130,62 +132,71 @@ test('MCP marketing : parcours OAuth 2.1 complet (DCR + PKCE S256 + consentement
   authUrl.searchParams.set('state', state);
   authUrl.searchParams.set('resource', `${root}/mcp`);
 
-  const consentRes = await fetch(authUrl);
-  assert.equal(consentRes.status, 200);
-  const consentHtml = await consentRes.text();
-  const csrfMatch = consentHtml.match(/name="csrf" value="([^"]+)"/);
-  assert.ok(csrfMatch?.[1], 'CSRF input missing in consent HTML');
-  const setCookie = consentRes.headers.get('set-cookie') ?? '';
-  const cookieHeader = setCookie.split(';')[0];
-  assert.ok(cookieHeader.startsWith('gf_mcp_csrf='));
+  const consentRes1 = await fetch(authUrl);
+  assert.equal(consentRes1.status, 200);
+  // CSP doit autoriser la redirection 302 post-POST vers https://chatgpt.com
+  const csp = consentRes1.headers.get('content-security-policy') ?? '';
+  assert.ok(csp.includes("form-action 'self' https://chatgpt.com"), `Unexpected CSP: ${csp}`);
+  const tx1 = (await consentRes1.text()).match(/name="tx" value="([^"]+)"/)?.[1] ?? '';
+  assert.ok(tx1.startsWith('gfm_tx_'));
 
-  // 4. Mauvais mot de passe refusé (401)
+  // Second GET simultané (simule préchargement ou 2e onglet)
+  const consentRes2 = await fetch(authUrl);
+  assert.equal(consentRes2.status, 200);
+  const tx2 = (await consentRes2.text()).match(/name="tx" value="([^"]+)"/)?.[1] ?? '';
+  assert.ok(tx2.startsWith('gfm_tx_') && tx2 !== tx1);
+
+  // 4. Protection CSRF : un POST cross-site (Origin tiers ou Sec-Fetch-Site: cross-site) est bloqué (403)
+  const crossOriginRes = await fetch(`${root}/api/mcp/oauth/authorize`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: 'https://evil.example' },
+    body: new URLSearchParams({ tx: tx1, decision: 'allow', secret: process.env.ADMIN_PASSWORD! }),
+  });
+  assert.equal(crossOriginRes.status, 403);
+
+  const crossSiteFetchRes = await fetch(`${root}/api/mcp/oauth/authorize`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Sec-Fetch-Site': 'cross-site' },
+    body: new URLSearchParams({ tx: tx1, decision: 'allow', secret: process.env.ADMIN_PASSWORD! }),
+  });
+  assert.equal(crossSiteFetchRes.status, 403);
+
+  // 5. Mauvais mot de passe (SANS AUCUN COOKIE) → 401, mais tx1 reste utilisable pour réessayer
   const badApprove = await fetch(`${root}/api/mcp/oauth/authorize`, {
     method: 'POST',
     redirect: 'manual',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: cookieHeader },
-    body: new URLSearchParams({
-      csrf: csrfMatch[1],
-      client_id: reg.client_id,
-      redirect_uri: redirectUri,
-      code_challenge: challenge,
-      code_challenge_method: 'S256',
-      state,
-      resource: `${root}/mcp`,
-      decision: 'allow',
-      secret: 'mauvais-mot-de-passe',
-    }),
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: root, 'Sec-Fetch-Site': 'same-origin' },
+    body: new URLSearchParams({ tx: tx1, decision: 'allow', secret: 'mauvais-mot-de-passe' }),
   });
   assert.equal(badApprove.status, 401);
-  const retryHtml = await badApprove.text();
-  const retryCsrf = retryHtml.match(/name="csrf" value="([^"]+)"/)?.[1] ?? '';
-  const retryCookie = (badApprove.headers.get('set-cookie') ?? '').split(';')[0];
 
-  // 5. Approbation avec mot de passe admin → redirection 302 avec code + state
+  // 6. Approbation SANS AUCUN COOKIE (simule WebView ChatGPT / Safari ITP) sur le 1er formulaire tx1 → 302 + code + state + iss
   const approveRes = await fetch(`${root}/api/mcp/oauth/authorize`, {
     method: 'POST',
     redirect: 'manual',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: retryCookie },
-    body: new URLSearchParams({
-      csrf: retryCsrf,
-      client_id: reg.client_id,
-      redirect_uri: redirectUri,
-      code_challenge: challenge,
-      code_challenge_method: 'S256',
-      state,
-      resource: `${root}/mcp`,
-      decision: 'allow',
-      secret: process.env.ADMIN_PASSWORD!,
-    }),
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: root, 'Sec-Fetch-Site': 'same-origin' },
+    body: new URLSearchParams({ tx: tx1, decision: 'allow', secret: process.env.ADMIN_PASSWORD! }),
   });
   assert.equal(approveRes.status, 302);
   const location = new URL(approveRes.headers.get('location') ?? '');
   assert.equal(`${location.origin}${location.pathname}`, redirectUri);
   assert.equal(location.searchParams.get('state'), state);
+  assert.equal(location.searchParams.get('iss'), root);
   const code = location.searchParams.get('code') ?? '';
   assert.ok(code.startsWith('gfm_code_'));
 
-  // 6. Mauvais PKCE code_verifier → 400 (et le code est consommé à usage unique)
+  // Rejeu de la même transaction tx1 après approbation → 403 (usage unique)
+  const replayTxRes = await fetch(`${root}/api/mcp/oauth/authorize`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: root, 'Sec-Fetch-Site': 'same-origin' },
+    body: new URLSearchParams({ tx: tx1, decision: 'allow', secret: process.env.ADMIN_PASSWORD! }),
+  });
+  assert.equal(replayTxRes.status, 403);
+
+  // 7. Mauvais PKCE code_verifier → 400 (et le code est consommé)
   const badTokRes = await fetch(`${root}/api/mcp/oauth/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -199,25 +210,12 @@ test('MCP marketing : parcours OAuth 2.1 complet (DCR + PKCE S256 + consentement
   });
   assert.equal(badTokRes.status, 400);
 
-  // Nouveau code pour l'échange valide (le précédent a été consommé par la tentative échouée)
-  const c2 = await fetch(authUrl);
-  const csrf2 = (await c2.text()).match(/name="csrf" value="([^"]+)"/)?.[1] ?? '';
-  const ck2 = (c2.headers.get('set-cookie') ?? '').split(';')[0];
+  // Approbation du 2e formulaire tx2 (avec MARKETING_READ_TOKEN, toujours sans cookie) → code2 valide
   const app2 = await fetch(`${root}/api/mcp/oauth/authorize`, {
     method: 'POST',
     redirect: 'manual',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Cookie: ck2 },
-    body: new URLSearchParams({
-      csrf: csrf2,
-      client_id: reg.client_id,
-      redirect_uri: redirectUri,
-      code_challenge: challenge,
-      code_challenge_method: 'S256',
-      state,
-      resource: `${root}/mcp`,
-      decision: 'allow',
-      secret: VALID_TOKEN,
-    }),
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: root, 'Sec-Fetch-Site': 'same-origin' },
+    body: new URLSearchParams({ tx: tx2, decision: 'allow', secret: VALID_TOKEN }),
   });
   assert.equal(app2.status, 302);
   const code2 = new URL(app2.headers.get('location') ?? '').searchParams.get('code') ?? '';
@@ -241,7 +239,7 @@ test('MCP marketing : parcours OAuth 2.1 complet (DCR + PKCE S256 + consentement
   assert.ok(tok.refresh_token.startsWith('gfm_rt_'));
 
   // Rejeu du même code → 400
-  const replayRes = await fetch(`${root}/api/mcp/oauth/token`, {
+  const replayCodeRes = await fetch(`${root}/api/mcp/oauth/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -252,23 +250,25 @@ test('MCP marketing : parcours OAuth 2.1 complet (DCR + PKCE S256 + consentement
       code_verifier: verifier,
     }),
   });
-  assert.equal(replayRes.status, 400);
+  assert.equal(replayCodeRes.status, 400);
 
-  // 7. Refresh token → nouveaux jetons valides
+  // 8. Refresh token (également testé avec Authorization: Basic client_id) → nouveaux jetons valides
   const refRes = await fetch(`${root}/api/mcp/oauth/token`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Authorization: `Basic ${Buffer.from(`${reg.client_id}:`).toString('base64')}`,
+    },
     body: new URLSearchParams({
       grant_type: 'refresh_token',
       refresh_token: tok.refresh_token,
-      client_id: reg.client_id,
     }),
   });
   assert.equal(refRes.status, 200);
   const refTok = (await refRes.json()) as { access_token: string };
   assert.ok(refTok.access_token.startsWith('gfm_at_'));
 
-  // 8. MCP initialize + tools/list + tools/call getMarketingSummary via OAuth access_token
+  // 9. MCP initialize + tools/list + tools/call getMarketingSummary via OAuth access_token
   const initRes = await fetch(`${root}/mcp`, {
     method: 'POST',
     headers: { ...MCP_HEADERS, Authorization: `Bearer ${refTok.access_token}` },
@@ -328,7 +328,7 @@ test('MCP marketing : parcours OAuth 2.1 complet (DCR + PKCE S256 + consentement
   assert.equal(payload.byZone[0].golfs.totalGolfs, 1);
   assert.equal(payload.byZone[0].golfs.withLiveAvailability, 1);
 
-  // 9. Bearer statique direct toujours accepté (Claude Code / Cursor / MCP Inspector)
+  // 10. Bearer statique direct toujours accepté (Claude Code / Cursor / MCP Inspector)
   const staticRes = await fetch(`${root}/mcp`, {
     method: 'POST',
     headers: { ...MCP_HEADERS, Authorization: `Bearer ${VALID_TOKEN}` },
@@ -336,7 +336,7 @@ test('MCP marketing : parcours OAuth 2.1 complet (DCR + PKCE S256 + consentement
   });
   assert.equal(staticRes.status, 200);
 
-  // 10. Rotation de MARKETING_READ_TOKEN révoque instantanément les jetons OAuth déjà émis
+  // 11. Rotation de MARKETING_READ_TOKEN révoque instantanément les jetons OAuth déjà émis
   process.env.MARKETING_READ_TOKEN = 'rotated_new_token_0123456789abcdef0123456789abcdef';
   const revokedRes = await fetch(`${root}/mcp`, {
     method: 'POST',

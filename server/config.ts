@@ -134,7 +134,15 @@ export const config = {
 
 export function assertAdminConfigured() {
   const weak = ['', 'change-moi'];
-  return !weak.includes(config.adminPassword) && config.adminSecret.length >= 16;
+  return !weak.includes(getAdminPassword()) && config.adminSecret.length >= 16;
+}
+
+/** Mot de passe admin lu dynamiquement (Netlify.env ou process.env). */
+export function getAdminPassword(): string {
+  const nf = (globalThis as { Netlify?: { env?: { get(k: string): string | undefined } } }).Netlify;
+  const fromNetlify = nf?.env?.get('ADMIN_PASSWORD');
+  if (typeof fromNetlify === 'string' && fromNetlify.length > 0) return fromNetlify;
+  return process.env.ADMIN_PASSWORD ?? config.adminPassword ?? '';
 }
 
 /** Jeton dédié lecture seule pour l'API et le serveur MCP marketing (jamais dans le code ni côté client). */

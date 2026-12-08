@@ -2,13 +2,19 @@
  * Couche OAuth 2.1 (PKCE S256 + Dynamic Client Registration + CIMD + Protected Resource Metadata)
  * dédiée exclusivement au serveur MCP marketing lecture seule (`https://www.golfissa.com/mcp`).
  *
- * Permet à ChatGPT Plus et ChatGPT Work (Plugins / Connecteurs MCP) de s'authentifier proprement
- * sans jamais stocker ni exposer le jeton statique `MARKETING_READ_TOKEN` ni le mot de passe admin.
+ * Persistance multi-instances Netlify Functions :
+ * - Clients DCR (`mcp:client:<id>`), transactions de consentement (`mcp:tx:<sha256>`) et codes d'autorisation
+ *   à usage unique (`mcp:code:<sha256>`) sont tous stockés dans Postgres (`api_cache`), partagé par toutes
+ *   les instances des Netlify Functions.
+ * - La validation du consentement ne dépend PAS d'un cookie fragile (qui casse dans les popups OAuth
+ *   ChatGPT, Safari ITP, WebViews ou en cas de préchargement/double ouverture) : elle combine un jeton
+ *   de transaction 256 bits immuable stocké en Postgres, le contrôle strict `Origin` / `Sec-Fetch-Site`,
+ *   et la vérification du secret propriétaire (`ADMIN_PASSWORD` ou `MARKETING_READ_TOKEN`).
  */
 import crypto from 'node:crypto';
 import express, { type Request, type Response, Router } from 'express';
 import { isAdmin } from '../auth.ts';
-import { assertAdminConfigured, config, getMarketingReadToken } from '../config.ts';
+import { assertAdminConfigured, config, getAdminPassword, getMarketingReadToken } from '../config.ts';
 import { db } from '../db/index.ts';
 import { rateLimit } from '../lib/rateLimit.ts';
 import {
@@ -20,14 +26,25 @@ import {
   verifyMcpRefreshToken,
 } from '../services/marketingMcp.ts';
 
-const CSRF_COOKIE = 'gf_mcp_csrf';
+const ADMIN_CSRF_COOKIE = 'gf_mcp_csrf';
 const CLIENT_TTL_MS = 365 * 24 * 3600_000;
+const TX_TTL_MS = 15 * 60_000;
 const CODE_TTL_MS = 5 * 60_000;
 
 interface RegisteredClient {
   clientId: string;
   clientName: string;
   redirectUris: string[];
+}
+
+interface StoredAuthTx {
+  clientId: string;
+  clientName: string;
+  redirectUri: string;
+  codeChallenge: string;
+  state: string;
+  resource: string;
+  scope: string;
 }
 
 interface StoredAuthCode {
@@ -71,11 +88,45 @@ function readCookie(req: Request, name: string): string | null {
   return null;
 }
 
+function sha256Hex(raw: string): string {
+  return crypto.createHash('sha256').update(raw).digest('hex');
+}
+
 function safeEqualSha256(a: string, b: string): boolean {
   if (!a || !b) return false;
   const ha = crypto.createHash('sha256').update(a).digest();
   const hb = crypto.createHash('sha256').update(b).digest();
   return crypto.timingSafeEqual(ha, hb);
+}
+
+/** Refuse toute soumission cross-site (CSRF) basée sur les en-têtes Fetch Metadata / Origin du navigateur. */
+function isSameOriginPost(req: Request): boolean {
+  const secFetchSite = (req.get('sec-fetch-site') ?? '').trim().toLowerCase();
+  if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
+    return false;
+  }
+  const originHeader = (req.get('origin') ?? '').trim();
+  if (originHeader && originHeader !== 'null') {
+    let originHost = '';
+    try {
+      originHost = new URL(originHeader).host.toLowerCase();
+    } catch {
+      return false;
+    }
+    const allowedHosts = new Set(
+      [req.get('host'), req.get('x-forwarded-host'), new URL(originOf(req)).host]
+        .filter((h): h is string => Boolean(h))
+        .map((h) => h.toLowerCase()),
+    );
+    if (!allowedHosts.has(originHost)) return false;
+  }
+  return true;
+}
+
+function consentCsp(redirectUri: string): string {
+  // Chrome/Safari appliquent form-action aussi à la redirection 302 post-POST vers le callback OAuth.
+  const redirectOrigin = new URL(redirectUri).origin;
+  return `default-src 'none'; style-src 'unsafe-inline'; form-action 'self' ${redirectOrigin}; frame-ancestors 'none'`;
 }
 
 async function loadRegisteredClient(clientId: string): Promise<RegisteredClient | null> {
@@ -106,24 +157,59 @@ async function resolveClientForAuth(clientId: string, redirectUri: string): Prom
   return null;
 }
 
-function verifyOwnerSecret(req: Request, secret: string): boolean {
-  if (isAdmin(req)) return true;
+async function loadAuthTx(txId: string): Promise<StoredAuthTx | null> {
+  if (!txId || !txId.startsWith('gfm_tx_')) return null;
+  const row = await db.get<{ value: string; expires_at: number }>(
+    'SELECT value, expires_at FROM api_cache WHERE key = ?',
+    `mcp:tx:${sha256Hex(txId)}`,
+  );
+  if (!row || Number(row.expires_at) <= Date.now()) return null;
+  try {
+    return JSON.parse(row.value) as StoredAuthTx;
+  } catch {
+    return null;
+  }
+}
+
+async function consumeAuthTx(txId: string): Promise<StoredAuthTx | null> {
+  if (!txId || !txId.startsWith('gfm_tx_')) return null;
+  const row = await db.get<{ value: string; expires_at: number }>(
+    'DELETE FROM api_cache WHERE key = ? RETURNING value, expires_at',
+    `mcp:tx:${sha256Hex(txId)}`,
+  );
+  if (!row || Number(row.expires_at) <= Date.now()) return null;
+  try {
+    return JSON.parse(row.value) as StoredAuthTx;
+  } catch {
+    return null;
+  }
+}
+
+function verifyExplicitSecret(secret: string): boolean {
   const trimmed = secret.trim();
   if (!trimmed) return false;
-  if (assertAdminConfigured() && safeEqualSha256(trimmed, config.adminPassword)) return true;
+  if (assertAdminConfigured() && safeEqualSha256(trimmed, getAdminPassword())) return true;
   const mkt = getMarketingReadToken();
   if (mkt.length >= 24 && safeEqualSha256(trimmed, mkt)) return true;
   return false;
 }
 
+function parseBasicClientId(authHeader: string | undefined): string {
+  const m = (authHeader ?? '').match(/^Basic\s+([A-Za-z0-9+/=]+)$/i);
+  if (!m) return '';
+  try {
+    const decoded = Buffer.from(m[1], 'base64').toString('utf8');
+    const colon = decoded.indexOf(':');
+    return (colon >= 0 ? decoded.slice(0, colon) : decoded).trim();
+  } catch {
+    return '';
+  }
+}
+
 function renderConsentPage(params: {
+  txId: string;
   clientName: string;
-  clientId: string;
   redirectUri: string;
-  codeChallenge: string;
-  state: string;
-  resource: string;
-  csrf: string;
   alreadyAdmin: boolean;
   error?: string;
 }): string {
@@ -160,13 +246,7 @@ function renderConsentPage(params: {
     </ul>
     ${params.error ? `<div class="err">${escapeHtml(params.error)}</div>` : ''}
     <form method="POST" action="/api/mcp/oauth/authorize">
-      <input type="hidden" name="csrf" value="${escapeHtml(params.csrf)}" />
-      <input type="hidden" name="client_id" value="${escapeHtml(params.clientId)}" />
-      <input type="hidden" name="redirect_uri" value="${escapeHtml(params.redirectUri)}" />
-      <input type="hidden" name="code_challenge" value="${escapeHtml(params.codeChallenge)}" />
-      <input type="hidden" name="code_challenge_method" value="S256" />
-      <input type="hidden" name="state" value="${escapeHtml(params.state)}" />
-      <input type="hidden" name="resource" value="${escapeHtml(params.resource)}" />
+      <input type="hidden" name="tx" value="${escapeHtml(params.txId)}" />
       ${
         params.alreadyAdmin
           ? '<p><em>Session administrateur GolFissa reconnue.</em></p>'
@@ -211,8 +291,9 @@ export function mcpAuthServerMetadata(req: Request, res: Response) {
     response_modes_supported: ['query'],
     grant_types_supported: ['authorization_code', 'refresh_token'],
     code_challenge_methods_supported: ['S256'],
-    token_endpoint_auth_methods_supported: ['none', 'client_secret_post'],
+    token_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'],
     scopes_supported: [MCP_SCOPE],
+    authorization_response_iss_parameter_supported: true,
     client_id_metadata_document_supported: true,
   });
 }
@@ -297,28 +378,47 @@ mcpOAuthRouter.get('/authorize', rateLimit(30, 60_000), async (req, res) => {
     return res.status(400).type('text/plain').send('PKCE with code_challenge_method=S256 is required.');
   }
 
-  const csrf = crypto.randomBytes(24).toString('base64url');
-  res.cookie(CSRF_COOKIE, csrf, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: config.isProd,
-    maxAge: 15 * 60_000,
-    path: '/api/mcp/oauth',
-  });
+  // Transaction OAuth 256 bits persistée en Postgres (partagée entre toutes les instances Netlify Functions)
+  const txId = `gfm_tx_${crypto.randomBytes(32).toString('base64url')}`;
+  const tx: StoredAuthTx = {
+    clientId,
+    clientName: client.clientName,
+    redirectUri,
+    codeChallenge,
+    state,
+    resource,
+    scope: MCP_SCOPE,
+  };
+  await db.run(
+    `INSERT INTO api_cache (key, value, expires_at) VALUES (?, ?, ?)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, expires_at = EXCLUDED.expires_at`,
+    `mcp:tx:${sha256Hex(txId)}`,
+    JSON.stringify(tx),
+    Date.now() + TX_TTL_MS,
+  );
+
+  // Cookie CSRF facultatif lié à la session admin (uniquement requis si l'approbation repose sur le cookie gf_admin sans mot de passe)
+  const alreadyAdmin = isAdmin(req);
+  if (alreadyAdmin) {
+    res.cookie(ADMIN_CSRF_COOKIE, sha256Hex(txId), {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: config.isProd,
+      maxAge: TX_TTL_MS,
+      path: '/api/mcp/oauth',
+    });
+  }
+
   res
     .set('Cache-Control', 'no-store')
-    .set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
+    .set('Content-Security-Policy', consentCsp(redirectUri))
     .type('html')
     .send(
       renderConsentPage({
+        txId,
         clientName: client.clientName,
-        clientId,
         redirectUri,
-        codeChallenge,
-        state,
-        resource,
-        csrf,
-        alreadyAdmin: isAdmin(req),
+        alreadyAdmin,
       }),
     );
 });
@@ -328,78 +428,88 @@ mcpOAuthRouter.post('/authorize', rateLimit(15, 15 * 60_000), async (req, res) =
   if (getMarketingReadToken().length < 24) {
     return res.status(503).type('text/plain').send('Marketing MCP OAuth not configured.');
   }
+  if (!isSameOriginPost(req)) {
+    return res.status(403).type('text/plain').send('Cross-site authorization request blocked.');
+  }
+
   const body = (req.body ?? {}) as Record<string, unknown>;
-  const csrf = String(body.csrf ?? '');
-  const csrfCookie = readCookie(req, CSRF_COOKIE) ?? '';
-  const clientId = String(body.client_id ?? '').trim();
-  const redirectUri = String(body.redirect_uri ?? '').trim();
-  const codeChallenge = String(body.code_challenge ?? '').trim();
-  const codeChallengeMethod = String(body.code_challenge_method ?? '');
-  const state = String(body.state ?? '');
-  const resource = String(body.resource ?? `${originOf(req)}/mcp`).trim();
+  const txId = String(body.tx ?? '').trim();
   const decision = String(body.decision ?? 'deny');
   const secret = String(body.secret ?? '');
 
-  const client = await resolveClientForAuth(clientId, redirectUri);
-  if (!client || !codeChallenge || codeChallengeMethod !== 'S256') {
-    return res.status(400).type('text/plain').send('Invalid authorization request.');
-  }
-  if (!csrf || !csrfCookie || !safeEqualSha256(csrf, csrfCookie)) {
-    return res.status(403).type('text/plain').send('Session expired. Please restart authorization from ChatGPT.');
+  const tx = await loadAuthTx(txId);
+  if (!tx) {
+    return res.status(403).type('text/plain').send('Authorization request expired or already used. Please restart from ChatGPT.');
   }
 
-  const target = new URL(redirectUri);
+  const origin = originOf(req);
+  const target = new URL(tx.redirectUri);
+
   if (decision !== 'allow') {
+    await consumeAuthTx(txId);
+    res.clearCookie(ADMIN_CSRF_COOKIE, { path: '/api/mcp/oauth' });
     target.searchParams.set('error', 'access_denied');
-    if (state) target.searchParams.set('state', state);
-    res.clearCookie(CSRF_COOKIE, { path: '/api/mcp/oauth' });
+    if (tx.state) target.searchParams.set('state', tx.state);
+    target.searchParams.set('iss', origin);
     return res.redirect(302, target.toString());
   }
 
-  if (!verifyOwnerSecret(req, secret)) {
-    const nextCsrf = crypto.randomBytes(24).toString('base64url');
-    res.cookie(CSRF_COOKIE, nextCsrf, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: config.isProd,
-      maxAge: 15 * 60_000,
-      path: '/api/mcp/oauth',
-    });
+  // Validation propriétaire :
+  // 1) Secret saisi (mot de passe admin ou MARKETING_READ_TOKEN) → aucun cookie requis (fonctionne dans tous les WebViews/popups)
+  // 2) Ou session admin par cookie (gf_admin) + cookie CSRF correspondant à txId
+  const explicitOk = verifyExplicitSecret(secret);
+  const adminCookieOk =
+    !explicitOk &&
+    !secret.trim() &&
+    isAdmin(req) &&
+    safeEqualSha256(readCookie(req, ADMIN_CSRF_COOKIE) ?? '', sha256Hex(txId));
+
+  if (!explicitOk && !adminCookieOk) {
     return res
       .status(401)
       .set('Cache-Control', 'no-store')
-      .set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
+      .set('Content-Security-Policy', consentCsp(tx.redirectUri))
       .type('html')
       .send(
         renderConsentPage({
-          clientName: client.clientName,
-          clientId,
-          redirectUri,
-          codeChallenge,
-          state,
-          resource,
-          csrf: nextCsrf,
+          txId,
+          clientName: tx.clientName,
+          redirectUri: tx.redirectUri,
           alreadyAdmin: false,
-          error: 'Mot de passe administrateur (ou jeton MARKETING_READ_TOKEN) incorrect.',
+          error: secret.trim()
+            ? 'Mot de passe administrateur (ou jeton MARKETING_READ_TOKEN) incorrect.'
+            : 'Merci de saisir votre mot de passe administrateur GolFissa pour confirmer.',
         }),
       );
   }
 
+  // Consommation atomique de la transaction (usage unique garanti entre toutes les instances Netlify)
+  const consumed = await consumeAuthTx(txId);
+  if (!consumed) {
+    return res.status(403).type('text/plain').send('Authorization request expired or already used. Please restart from ChatGPT.');
+  }
+
   const code = `gfm_code_${crypto.randomBytes(24).toString('base64url')}`;
-  const codeHash = crypto.createHash('sha256').update(code).digest('hex');
-  const stored: StoredAuthCode = { clientId, redirectUri, codeChallenge, resource, scope: MCP_SCOPE };
+  const stored: StoredAuthCode = {
+    clientId: consumed.clientId,
+    redirectUri: consumed.redirectUri,
+    codeChallenge: consumed.codeChallenge,
+    resource: consumed.resource,
+    scope: consumed.scope,
+  };
 
   await db.run(
     `INSERT INTO api_cache (key, value, expires_at) VALUES (?, ?, ?)
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, expires_at = EXCLUDED.expires_at`,
-    `mcp:code:${codeHash}`,
+    `mcp:code:${sha256Hex(code)}`,
     JSON.stringify(stored),
     Date.now() + CODE_TTL_MS,
   );
 
-  res.clearCookie(CSRF_COOKIE, { path: '/api/mcp/oauth' });
+  res.clearCookie(ADMIN_CSRF_COOKIE, { path: '/api/mcp/oauth' });
   target.searchParams.set('code', code);
-  if (state) target.searchParams.set('state', state);
+  if (consumed.state) target.searchParams.set('state', consumed.state);
+  target.searchParams.set('iss', origin);
   return res.redirect(302, target.toString());
 });
 
@@ -411,10 +521,11 @@ mcpOAuthRouter.post('/token', rateLimit(30, 60_000), async (req, res) => {
   }
   const body = (req.body ?? {}) as Record<string, unknown>;
   const grantType = String(body.grant_type ?? '');
+  const basicClientId = parseBasicClientId(req.get('authorization'));
+  const clientId = String(body.client_id ?? '').trim() || basicClientId;
 
   if (grantType === 'authorization_code') {
     const code = String(body.code ?? '').trim();
-    const clientId = String(body.client_id ?? '').trim();
     const redirectUri = String(body.redirect_uri ?? '').trim();
     const codeVerifier = String(body.code_verifier ?? '').trim();
 
@@ -422,10 +533,9 @@ mcpOAuthRouter.post('/token', rateLimit(30, 60_000), async (req, res) => {
       return res.status(400).json({ error: 'invalid_request', error_description: 'Missing required token parameters.' });
     }
 
-    const codeHash = crypto.createHash('sha256').update(code).digest('hex');
     const row = await db.get<{ value: string; expires_at: number }>(
       'DELETE FROM api_cache WHERE key = ? RETURNING value, expires_at',
-      `mcp:code:${codeHash}`,
+      `mcp:code:${sha256Hex(code)}`,
     );
     if (!row || Number(row.expires_at) <= Date.now()) {
       return res.status(400).json({ error: 'invalid_grant', error_description: 'Invalid or expired authorization code.' });
@@ -454,7 +564,6 @@ mcpOAuthRouter.post('/token', rateLimit(30, 60_000), async (req, res) => {
 
   if (grantType === 'refresh_token') {
     const refreshToken = String(body.refresh_token ?? '').trim();
-    const clientId = String(body.client_id ?? '').trim();
     const verified = verifyMcpRefreshToken(refreshToken);
     if (!verified || (clientId && verified.clientId !== clientId)) {
       return res.status(400).json({ error: 'invalid_grant', error_description: 'Invalid or expired refresh token.' });

@@ -41,6 +41,7 @@ const ALLOWED_REDIRECT_HOSTS = new Set([
   'chatgpt.com',
   'chat.openai.com',
   'platform.openai.com',
+  'openai.com',
   'claude.ai',
 ]);
 

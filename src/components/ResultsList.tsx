@@ -1,6 +1,7 @@
 import { CalendarClock, Car, ChevronRight, CircleHelp, Compass, Heart, Lock, Mail, MapPin, MessageCircle, Phone, PhoneCall, Search, ShieldCheck, Star, X } from 'lucide-react';
 import { Fragment, forwardRef, useRef, useState, type CSSProperties, type MouseEvent, type MutableRefObject } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { isNative } from '../lib/platform';
 import { computeDimReasons, resolveRatingAttribution, type DimReasonCode } from '../../shared/golfDisplay';
 import { RADII_KM, type Availability, type CommunityPrice, type Currency, type GolfSummary, type RadiusKm, type TravelInfo } from '../../shared/types';
 import { useI18n } from '../i18n';
@@ -586,7 +587,7 @@ const ResultCard = forwardRef<
 export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRefObject<Map<string, HTMLElement>>; compact?: boolean }) {
   const { t, tp, locale } = useI18n();
   const navigate = useNavigate();
-  const { criteria: c, setCriteria, origin, radius, setRadius, selectedId, setSelectedId, hoverId, setHoverId, sort, setSort } = useSearch();
+  const { criteria: c, setCriteria, origin, setOrigin, radius, setRadius, selectedId, setSelectedId, hoverId, setHoverId, sort, setSort } = useSearch();
   const { golfsQ, all, visible: listed, matches, travel, avail, availLoading, availKnown, confirmed, confirmedCount, hiddenFull, refreshing } = useResults();
   // Recherche d'un parcours par son nom (loupe) : parmi tous les golfs du rayon, sans les autres filtres
   const [searchOpen, setSearchOpen] = useState(false);
@@ -731,6 +732,43 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
         </p>
       )}
 
+      {!origin && (
+        <div className="frost space-y-4 rounded-[24px] p-5">
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-ink">{t('s2.welcomePitch')}</p>
+            <p className="text-xs text-muted">{t('s2.pickPlaceBody')}</p>
+          </div>
+          <div className="space-y-2">
+            <p className="text-xs font-semibold tracking-wide text-muted uppercase">{t('s2.quickCities')}</p>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { label: 'Marbella', lat: 36.51, lon: -4.88 },
+                { label: 'Paris', lat: 48.8566, lon: 2.3522 },
+                { label: 'Algarve', lat: 37.08, lon: -8.12 },
+                { label: 'Genève', lat: 46.2044, lon: 6.1432 },
+                { label: 'Londres', lat: 51.5072, lon: -0.1276 },
+                { label: 'Lisbonne', lat: 38.7223, lon: -9.1393 },
+                { label: 'Dubaï', lat: 25.2048, lon: 55.2708 },
+                { label: 'Belek', lat: 36.8628, lon: 31.0556 },
+              ].map((city) => (
+                <button
+                  key={city.label}
+                  type="button"
+                  onClick={() => {
+                    haptic();
+                    setOrigin({ lat: city.lat, lon: city.lon, label: city.label, source: 'search' });
+                  }}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-white px-3.5 text-sm font-semibold text-ink shadow-xs transition-colors hover:border-fairway-600/40 hover:bg-fairway-50 dark:bg-white/10"
+                >
+                  <MapPin className="size-3.5 text-fairway-700 dark:text-fairway-300" aria-hidden />
+                  {city.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {golfsQ.isFetching && !golfsQ.data && (
         <ul className="space-y-2" aria-busy="true">
           {[0, 1, 2].map((i) => (
@@ -813,7 +851,17 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
       </ul>
       <footer className="space-y-1 pt-3 pb-2 text-center text-[11px] leading-snug text-muted">
         {all.length > 0 && <p>{t('footer.osm')}</p>}
-        <p className="font-medium">{t('footer.copyright')}</p>
+        <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 font-medium">
+          <span>{t('footer.copyright')}</span>
+          {!isNative() && (
+            <>
+              <span aria-hidden>·</span>
+              <Link to="/golfs" className="underline-offset-2 hover:text-ink hover:underline">
+                {t('s2.quickCities')}
+              </Link>
+            </>
+          )}
+        </p>
       </footer>
     </div>
   );

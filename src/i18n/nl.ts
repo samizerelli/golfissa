@@ -785,4 +785,11 @@ export const nl: Dict = {
   'auth.err.google': 'Inloggen met Google is niet gelukt. Probeer het opnieuw of gebruik je e-mail.',
   'auth.resetTitle': 'Nieuw wachtwoord',
   'auth.resetDone': 'Wachtwoord opgeslagen! Je kunt nu inloggen in de app of op de website.',
+  'auth.unifiedTitle': 'Inloggen of registreren',
+  'auth.unifiedSubtitle': 'Log in op je account of maak er gratis één aan in enkele seconden.',
+  'auth.continue': 'Doorgaan',
+  'auth.changeEmail': 'Wijzigen',
+  'auth.newAccountIntro': 'Nieuw bij GolFissa? Vul deze gegevens in om je gratis account aan te maken.',
+  'auth.welcomeBack': 'Welkom terug! Vul je wachtwoord in.',
+  'auth.socialOnlyHint': 'Dit account is aangemaakt met Apple, Google of een e-maillink (zonder wachtwoord). Log hieronder in.',
 };

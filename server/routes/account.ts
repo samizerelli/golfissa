@@ -38,6 +38,22 @@ export const accountRouter = Router();
 
 accountRouter.get('/auth-providers', (_req, res) => res.json(authProviders()));
 
+/**
+ * Parcours unifié « Continuer » (façon Airbnb / ChatGPT) : indique si l'adresse e-mail correspond déjà
+ * à un compte GolFissa, s'il dispose d'un mot de passe et quels fournisseurs (Google/Apple) y sont liés.
+ * Limité en débit pour empêcher l'énumération massive d'adresses.
+ */
+accountRouter.post('/account/check-email', dbRateLimit('check_email', 25, 15 * 60_000), async (req, res) => {
+  const b = parse(z.object({ email: z.string().trim().toLowerCase().email().max(200) }), req.body, res);
+  if (!b) return;
+  res.set('Cache-Control', 'no-store');
+  const u = await db.get<{ id: string; password_hash: string | null }>('SELECT id, password_hash FROM users WHERE lower(email) = ?', b.email);
+  if (!u) return res.json({ exists: false, hasPassword: false, providers: [] });
+  const rows = await db.all<{ provider: string }>('SELECT provider FROM accounts WHERE user_id = ?', u.id);
+  const providers = Array.from(new Set(rows.map((r) => r.provider).filter((p) => p === 'google' || p === 'apple')));
+  res.json({ exists: true, hasPassword: !!u.password_hash, providers });
+});
+
 /** Inscription e-mail + mot de passe (la connexion elle-même passe par Auth.js). */
 accountRouter.post('/account/register', dbRateLimit('register', 10, 3600_000), async (req, res) => {
   const b = parse(

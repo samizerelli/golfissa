@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType, type CSSProperties } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { GlassFx } from './components/glass';
 import { RailProvider, useRail } from './components/ActionRail';
@@ -54,11 +54,97 @@ function NativeBridge() {
   return null;
 }
 
+/** Aperçu local iPhone (développement uniquement — absent du build de production). */
+function DevIosPreviewBar({
+  onSelectScreen,
+  onExit,
+}: {
+  onSelectScreen: (screen: 'intro' | 'list' | 'map' | 'filters' | 'auth') => void;
+  onExit: () => void;
+}) {
+  const { pathname, search } = useLocation();
+  const [active, setActive] = useState<'intro' | 'list' | 'map' | 'filters' | 'auth'>(() => {
+    const sp = new URLSearchParams(search);
+    const sc = sp.get('screen');
+    if (pathname === '/connexion') return 'auth';
+    if (sc === 'list' || sc === 'map' || sc === 'filters' || sc === 'intro') return sc;
+    return 'intro';
+  });
+  const pick = (s: 'intro' | 'list' | 'map' | 'filters' | 'auth') => {
+    setActive(s);
+    onSelectScreen(s);
+  };
+  const items: { id: 'intro' | 'list' | 'map' | 'filters' | 'auth'; label: string }[] = [
+    { id: 'intro', label: '1. Ouverture' },
+    { id: 'list', label: '2. Liste' },
+    { id: 'map', label: '3. Carte' },
+    { id: 'filters', label: '4. Filtres' },
+    { id: 'auth', label: '5. Compte' },
+  ];
+  return (
+    <nav
+      aria-label="Aperçu écrans iPhone"
+      className="fixed inset-x-0 top-0 z-[4000] flex h-11 items-center gap-1 overflow-x-auto bg-[#0f2920] px-2 text-xs text-white shadow-md"
+    >
+      <span className="shrink-0 font-bold text-[#daaf58]">iPhone :</span>
+      {items.map((it) => (
+        <button
+          key={it.id}
+          type="button"
+          onClick={() => pick(it.id)}
+          className={`shrink-0 rounded-full px-2.5 py-1 font-semibold transition-colors ${
+            active === it.id ? 'bg-white text-[#0f2920]' : 'bg-white/12 text-white/90 hover:bg-white/25'
+          }`}
+        >
+          {it.label}
+        </button>
+      ))}
+      <button
+        type="button"
+        onClick={onExit}
+        className="ml-auto shrink-0 rounded-full border border-white/25 px-2 py-1 text-[11px] text-white/80 hover:bg-white/15"
+      >
+        ✕
+      </button>
+    </nav>
+  );
+}
+
 export default function App() {
   const { t } = useI18n();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
   const { user, loading } = useAuth();
   const { lang } = useI18n();
+  const [devPreviewIos, setDevPreviewIos] = useState(() => {
+    if (!import.meta.env.DEV) return false;
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get('preview_ios') === '1') {
+        sessionStorage.setItem('gf.devPreviewIos', '1');
+        return true;
+      }
+      if (sp.get('preview_ios') === '0') {
+        sessionStorage.removeItem('gf.devPreviewIos');
+        return false;
+      }
+      return sessionStorage.getItem('gf.devPreviewIos') === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const sp = new URLSearchParams(search);
+    if (sp.get('preview_ios') === '1') {
+      try {
+        sessionStorage.setItem('gf.devPreviewIos', '1');
+      } catch {
+        /* ignore */
+      }
+      setDevPreviewIos(true);
+    }
+  }, [search]);
   useEffect(() => {
     initAnalytics();
   }, []);
@@ -70,12 +156,21 @@ export default function App() {
     if (user && user.lang !== lang) api.updateMe({ lang }).catch(() => undefined);
   }, [user, lang]);
   // Intro « I wanna play » : visiteur non connecté, à l'arrivée sur l'accueil, une fois par session
-  const [introOpen, setIntroOpen] = useState(() => !introSeen());
+  const [introOpen, setIntroOpen] = useState(() => {
+    if (import.meta.env.DEV) {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get('preview_ios') === '1') {
+        const sc = sp.get('screen');
+        return !sc || sc === 'intro';
+      }
+    }
+    return !introSeen();
+  });
   // Site web : écran de démarrage uniquement sur l'accueil « / » (jamais sur un lien partagé, une fiche golf ou /admin)
-  const [splashOpen, setSplashOpen] = useState(() => !isNative() && pathname === '/' && !splashSeen());
+  const [splashOpen, setSplashOpen] = useState(() => !isNative() && !devPreviewIos && pathname === '/' && !splashSeen());
   const closeSplash = useCallback(() => setSplashOpen(false), []);
-  // Intro « I wanna play » : affichée dans l'app iOS native ; sur le web, accès immédiat à la carte et aux parcours
-  const showIntro = isNative() && introOpen && !user && pathname === '/' && !(loading && hadAccount());
+  // Intro « I wanna play » : affichée dans l'app iOS native (ou en aperçu local iPhone) ; sur le web, accès immédiat
+  const showIntro = (isNative() || (import.meta.env.DEV && devPreviewIos)) && introOpen && !user && pathname === '/' && !(loading && hadAccount());
   // Le visiteur part sur une autre page : l'intro ne doit plus surgir par-dessus en revenant.
   // (Elle ne dépend plus de la position, détectée automatiquement pendant qu'elle est affichée.)
   useEffect(() => {
@@ -84,11 +179,41 @@ export default function App() {
       setIntroOpen(false);
     }
   }, [pathname, introOpen]);
+  const handleDevScreen = useCallback(
+    (screen: 'intro' | 'list' | 'map' | 'filters' | 'auth') => {
+      if (screen === 'intro') {
+        setIntroOpen(true);
+        navigate('/');
+        window.dispatchEvent(new CustomEvent('gf-dev-screen', { detail: 'list' }));
+      } else if (screen === 'auth') {
+        setIntroOpen(false);
+        navigate('/connexion');
+      } else {
+        setIntroOpen(false);
+        if (pathname !== '/') navigate('/');
+        setTimeout(() => window.dispatchEvent(new CustomEvent('gf-dev-screen', { detail: screen })), 30);
+      }
+    },
+    [navigate, pathname],
+  );
+  const exitDevPreview = useCallback(() => {
+    try {
+      sessionStorage.removeItem('gf.devPreviewIos');
+    } catch {
+      /* ignore */
+    }
+    setDevPreviewIos(false);
+    setIntroOpen(false);
+  }, []);
   return (
     <RailProvider>
     {isNative() && <NativeBridge />}
     <BookingReturnPrompt />
-    <div className="flex h-dvh flex-col">
+    {import.meta.env.DEV && devPreviewIos && <DevIosPreviewBar onSelectScreen={handleDevScreen} onExit={exitDevPreview} />}
+    <div
+      className={`flex h-dvh flex-col ${import.meta.env.DEV && devPreviewIos ? 'mx-auto w-full max-w-[412px] border-x border-black/15 shadow-2xl' : ''}`}
+      style={import.meta.env.DEV && devPreviewIos ? ({ '--gf-safe-top': '52px' } as CSSProperties) : undefined}
+    >
       <GlassFx />
       <OfflineBanner />
       {showIntro && <Intro onClose={() => setIntroOpen(false)} />}

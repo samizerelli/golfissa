@@ -785,4 +785,11 @@ export const de: Dict = {
   'auth.err.google': 'Die Anmeldung mit Google wurde nicht abgeschlossen. Versuchen Sie es erneut oder nutzen Sie Ihre E-Mail.',
   'auth.resetTitle': 'Neues Passwort',
   'auth.resetDone': 'Passwort gespeichert! Sie können sich jetzt in der App oder auf der Website anmelden.',
+  'auth.unifiedTitle': 'Anmelden oder registrieren',
+  'auth.unifiedSubtitle': 'Melden Sie sich an oder erstellen Sie in Sekunden ein kostenloses Konto.',
+  'auth.continue': 'Weiter',
+  'auth.changeEmail': 'Ändern',
+  'auth.newAccountIntro': 'Neu bei GolFissa? Ergänzen Sie diese Angaben für Ihr kostenloses Konto.',
+  'auth.welcomeBack': 'Willkommen zurück! Geben Sie Ihr Passwort ein.',
+  'auth.socialOnlyHint': 'Dieses Konto wurde mit Apple, Google oder E-Mail-Link erstellt (ohne Passwort). Melden Sie sich unten an.',
 };

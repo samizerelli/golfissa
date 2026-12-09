@@ -244,6 +244,8 @@ export function useLocate() {
         else {
           setAutoFailed(true);
           setMapHint(DEFAULT_MAP_CENTER);
+          // Jamais d'écran blanc : si le GPS est bloqué à l'ouverture, on affiche aussitôt les golfs de Marbella
+          setOrigin({ lat: DEFAULT_MAP_CENTER.lat, lon: DEFAULT_MAP_CENTER.lon, label: 'Marbella', source: 'search' });
         }
       } else setError(typeof e === 'string' ? (e as GeoErrorCode) : 'unavailable');
     } finally {
@@ -277,6 +279,7 @@ export function useLocate() {
       const r = await api.geoip();
       haptic(12);
       setOrigin({ lat: r.lat, lon: r.lon, label: r.city ?? r.country ?? null, source: 'ip' });
+      setAutoFailed(false);
       setError(null);
     } catch {
       setError('ipFailed');
@@ -285,7 +288,17 @@ export function useLocate() {
     }
   };
 
-  return { locate, refreshIfMoved, locateByIp, busy, ipBusy, error, autoFailed, clearError: () => setError(null) };
+  return {
+    locate,
+    refreshIfMoved,
+    locateByIp,
+    busy,
+    ipBusy,
+    error,
+    autoFailed,
+    clearError: () => setError(null),
+    clearAutoFailed: () => setAutoFailed(false),
+  };
 }
 
 /** Bouton « Me localiser » intégré à la barre de recherche */

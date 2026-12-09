@@ -785,4 +785,11 @@ export const en: Dict = {
   'auth.err.google': 'Sign in with Google did not complete. Please try again or use your email.',
   'auth.resetTitle': 'New password',
   'auth.resetDone': 'Password saved! You can now sign in on the app or website.',
+  'auth.unifiedTitle': 'Sign in or sign up',
+  'auth.unifiedSubtitle': 'Access your account or create a free one in seconds.',
+  'auth.continue': 'Continue',
+  'auth.changeEmail': 'Change',
+  'auth.newAccountIntro': 'New to GolFissa? Complete these details to create your free account.',
+  'auth.welcomeBack': 'Welcome back! Enter your password.',
+  'auth.socialOnlyHint': 'This account was created with Apple, Google or an email link (no password set). Sign in below.',
 };

@@ -85,7 +85,6 @@ export function GolfBall() {
 export function Intro({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const navigate = useNavigate();
-  const returning = hadAccount();
 
   useEffect(() => {
     document.documentElement.classList.add('intro-open');
@@ -100,11 +99,11 @@ export function Intro({ onClose }: { onClose: () => void }) {
     };
   }, [onClose]);
 
-  const goToAuth = (mode: 'login' | 'register') => {
+  const goToAuth = () => {
     haptic(12);
     markSeen();
     onClose();
-    navigate(`/connexion?mode=${mode}`);
+    navigate('/connexion');
   };
 
   const exploreGuest = () => {
@@ -116,7 +115,7 @@ export function Intro({ onClose }: { onClose: () => void }) {
   const primaryBtn =
     'flex h-[54px] w-full items-center justify-center rounded-2xl bg-white px-5 text-base font-bold text-[#0f3d2e] shadow-[0_10px_28px_rgba(0,0,0,0.28)] transition-transform active:scale-[0.98]';
   const secondaryBtn =
-    'flex h-[52px] w-full items-center justify-center rounded-2xl border-2 border-white/80 bg-white/10 px-5 text-base font-semibold text-white transition-colors hover:bg-white/18 active:scale-[0.98]';
+    'flex h-[52px] w-full items-center justify-center gap-1.5 rounded-2xl border-2 border-white/80 bg-white/10 px-5 text-base font-semibold text-white transition-colors hover:bg-white/18 active:scale-[0.98]';
 
   return (
     <div
@@ -164,33 +163,13 @@ export function Intro({ onClose }: { onClose: () => void }) {
           </p>
         </div>
 
-        {/* 3 choix explicites et immédiats : Créer un compte / Se connecter / Sans compte */}
+        {/* 2 choix limpides : Se connecter ou créer un compte / Explorer sans compte */}
         <div className="w-full space-y-3 pt-2">
-          {returning ? (
-            <>
-              <button type="button" onClick={() => goToAuth('login')} className={primaryBtn}>
-                {t('auth.tabLogin')}
-              </button>
-              <button type="button" onClick={() => goToAuth('register')} className={secondaryBtn}>
-                {t('auth.tabRegister')}
-              </button>
-            </>
-          ) : (
-            <>
-              <button type="button" onClick={() => goToAuth('register')} className={primaryBtn}>
-                {t('auth.tabRegister')}
-              </button>
-              <button type="button" onClick={() => goToAuth('login')} className={secondaryBtn}>
-                {t('auth.tabLogin')}
-              </button>
-            </>
-          )}
+          <button type="button" onClick={goToAuth} className={primaryBtn}>
+            {t('auth.cta')}
+          </button>
 
-          <button
-            type="button"
-            onClick={exploreGuest}
-            className="mt-1 flex h-12 w-full items-center justify-center gap-1.5 rounded-2xl px-4 text-[15px] font-semibold text-white/95 underline decoration-white/45 underline-offset-4 transition-colors hover:bg-white/10"
-          >
+          <button type="button" onClick={exploreGuest} className={secondaryBtn}>
             <span>{t('intro.guestCta')}</span>
             <ArrowRight className="size-4 shrink-0" aria-hidden />
           </button>

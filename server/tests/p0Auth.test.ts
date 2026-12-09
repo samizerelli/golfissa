@@ -224,3 +224,51 @@ test('Mot de passe oublié mobile ouvert dans le navigateur (Safari/Gmail) : ré
   });
   assert.equal(replay.status, 410);
 });
+
+test('Parcours unifié Option B (POST /api/account/check-email) : distingue nouveau compte, mot de passe et compte OAuth seul', async () => {
+  // 1. Adresse inconnue
+  const rNew = await fetch(`${base}/account/check-email`, {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({ email: 'nouveau-golfeur@example.com' }),
+  });
+  assert.equal(rNew.status, 200);
+  assert.deepEqual(await rNew.json(), { exists: false, hasPassword: false, providers: [] });
+
+  // 2. Compte existant avec mot de passe
+  const pwdEmail = 'optionb-pwd@example.com';
+  const reg = await fetch(`${base}/account/register`, {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({ email: pwdEmail, password: 'Fairway2026', name: 'Léo', lang: 'fr', terms: true }),
+  });
+  assert.equal(reg.status, 201);
+  const rPwd = await fetch(`${base}/account/check-email`, {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({ email: '  OPTIONB-PWD@EXAMPLE.COM  ' }),
+  });
+  assert.equal(rPwd.status, 200);
+  assert.deepEqual(await rPwd.json(), { exists: true, hasPassword: true, providers: [] });
+
+  // 3. Compte OAuth seul (ex. Google, sans mot de passe)
+  const oauthEmail = 'optionb-google@example.com';
+  const uid = '00000000-0000-4000-8000-0000000000b1';
+  await db.run('INSERT INTO users (id, email, email_verified, name, lang) VALUES (?, ?, now(), ?, ?)', uid, oauthEmail, 'Nina', 'fr');
+  await db.run("INSERT INTO accounts (user_id, type, provider, provider_account_id) VALUES (?, 'oidc', 'google', 'google-sub-b1')", uid);
+  const rOauth = await fetch(`${base}/account/check-email`, {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({ email: oauthEmail }),
+  });
+  assert.equal(rOauth.status, 200);
+  assert.deepEqual(await rOauth.json(), { exists: true, hasPassword: false, providers: ['google'] });
+
+  // 4. Adresse invalide → 400
+  const rBad = await fetch(`${base}/account/check-email`, {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({ email: 'pas-un-email' }),
+  });
+  assert.equal(rBad.status, 400);
+});

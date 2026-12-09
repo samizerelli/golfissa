@@ -785,4 +785,11 @@ export const es: Dict = {
   'auth.err.google': 'El inicio de sesión con Google no se completó. Inténtalo de nuevo o usa tu correo.',
   'auth.resetTitle': 'Nueva contraseña',
   'auth.resetDone': '¡Contraseña guardada! Ya puedes iniciar sesión en la app o en la web.',
+  'auth.unifiedTitle': 'Iniciar sesión o registrarse',
+  'auth.unifiedSubtitle': 'Accede a tu cuenta o crea una gratis en segundos.',
+  'auth.continue': 'Continuar',
+  'auth.changeEmail': 'Cambiar',
+  'auth.newAccountIntro': '¿Nuevo en GolFissa? Completa estos datos para crear tu cuenta gratuita.',
+  'auth.welcomeBack': '¡Bienvenido de nuevo! Introduce tu contraseña.',
+  'auth.socialOnlyHint': 'Esta cuenta se creó con Apple, Google o enlace por correo (sin contraseña). Inicia sesión abajo.',
 };

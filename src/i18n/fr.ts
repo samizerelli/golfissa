@@ -783,6 +783,13 @@ export const fr = {
   'auth.err.google': 'La connexion avec Google n’a pas abouti. Réessayez ou utilisez votre e-mail.',
   'auth.resetTitle': 'Nouveau mot de passe',
   'auth.resetDone': 'Mot de passe enregistré ! Vous pouvez maintenant vous connecter dans l’app ou sur le site.',
+  'auth.unifiedTitle': 'Connexion ou inscription',
+  'auth.unifiedSubtitle': 'Accédez à votre compte ou créez-en un en quelques secondes.',
+  'auth.continue': 'Continuer',
+  'auth.changeEmail': 'Modifier',
+  'auth.newAccountIntro': 'Nouveau sur GolFissa ? Complétez ces informations pour créer votre compte gratuit.',
+  'auth.welcomeBack': 'Ravi de vous revoir ! Saisissez votre mot de passe.',
+  'auth.socialOnlyHint': 'Ce compte a été créé avec Apple, Google ou un lien par e-mail (sans mot de passe). Connectez-vous ci-dessous.',
 } as const;
 
 export type DictKey = keyof typeof fr;

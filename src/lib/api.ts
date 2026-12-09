@@ -791,6 +791,11 @@ export const api = {
     if (isAndroid() || isIOS()) return { ...p, apple: false };
     return p;
   },
+  checkEmail: (email: string) =>
+    request<{ exists: boolean; hasPassword: boolean; providers: ('google' | 'apple')[] }>('/account/check-email', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
   register: async (body: { email: string; password: string; name: string; lang: string; terms: true }) => {
     const res = await request<{ ok: true }>('/account/register', { method: 'POST', body: JSON.stringify(body) });
     trackEvent({ type: 'signup', meta: { lang: body.lang } });

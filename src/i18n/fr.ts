@@ -762,6 +762,21 @@ export const fr = {
   'clubPortal.errSaveHours': 'Format d’horaires invalide (ex. Mo-Su 08:00-19:00).',
   'clubPortal.errSavePrice': 'Vérifiez vos montants (un tarif semble hors limite).',
   'clubPortal.errSaveUrl': 'Vérifiez le format des liens (ils doivent commencer par https://).',
+  'intro.tagline': 'Trouvez, comparez et réservez vos parcours de golf',
+  'intro.guestCta': 'Explorer les golfs sans compte',
+  'auth.loginSubtitle': 'Retrouvez vos favoris, vos amis et vos parties.',
+  'auth.registerSubtitle': 'Compte gratuit en quelques secondes, avec Google, Apple ou votre e-mail.',
+  'auth.orEmail': 'ou avec votre adresse e-mail',
+  'auth.noAccount': 'Pas encore de compte ?',
+  'auth.haveInviteCode': 'J’ai un code d’invitation',
+  'home.tabList': 'Liste',
+  'home.tabMap': 'Carte',
+  'home.showResults_one': 'Voir {n} golf',
+  'home.showResults_other': 'Voir les {n} golfs',
+  'home.showResultsZero': 'Appliquer les filtres',
+  'home.openGolf': 'Voir le golf',
+  'home.tapPinHint': 'Touchez un tarif sur la carte pour voir le golf',
+  'home.signUpShort': 'S’inscrire',
 } as const;
 
 export type DictKey = keyof typeof fr;

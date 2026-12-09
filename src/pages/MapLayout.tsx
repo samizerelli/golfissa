@@ -1,29 +1,32 @@
 import { useQuery } from '@tanstack/react-query';
+import { ChevronRight, List, Map as MapIcon, MapPin, SlidersHorizontal, User, X } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import { Link, Outlet, useMatch, useOutletContext, useSearchParams } from 'react-router-dom';
-import type { Currency, GolfSummary } from '../../shared/types';
-import { ActionRail } from '../components/ActionRail';
+import { Link, Outlet, useMatch, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
+import type { Currency, GolfSummary, RadiusKm } from '../../shared/types';
+import { RADII_KM } from '../../shared/types';
+import { HOME_SEO_COPY, localizedPath } from '../../shared/seoLocales';
+import { ActionRail, useRail } from '../components/ActionRail';
 import { SectionBoundary } from '../components/ErrorBoundary';
-import { BottomSheet, SHEET_LIST_RATIO, SHEET_PEEK, SHEET_UNDER_FILTERS_RATIO, type Snap } from '../components/BottomSheet';
+import { FiltersModal } from '../components/FiltersModal';
 import { InviteForm } from '../components/InviteScreen';
 import { Logo } from '../components/Logo';
 import { MapView } from '../components/MapView';
-import { MobileSearchBar } from '../components/MobileSearchBar';
-import { ResultsList } from '../components/ResultsList';
-import { SearchForm } from '../components/SearchForm';
-import { haptic } from '../components/ui';
+import { RatingBadge, ResultsList } from '../components/ResultsList';
+import { LocateInline, LocationSearch, useLocate } from '../components/SearchControls';
+import { useAutoLocate } from '../components/SearchForm';
+import { Button, cx, haptic } from '../components/ui';
 import { useI18n } from '../i18n';
-import { api } from '../lib/api';
 import { trackEvent } from '../lib/analytics';
+import { api } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { pricePerPerson } from '../lib/criteria';
 import { isNative, PUBLIC_ORIGIN, registerBackHandler } from '../lib/platform';
 import { cheapestGreenFee, isOutsideDatedPrices } from '../lib/prices';
 import { useSeo, useSeoLocale } from '../lib/seo';
-import { HOME_SEO_COPY, localizedPath } from '../../shared/seoLocales';
 import { useSettings } from '../lib/settings';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { useResults } from '../lib/useResults';
-import { useSearch } from '../state/search';
+import { todayStr, useSearch } from '../state/search';
 
 interface Ctx {
   cardRefs: MutableRefObject<Map<string, HTMLElement>>;
@@ -31,6 +34,8 @@ interface Ctx {
   inviteGolf: GolfSummary | null;
 }
 const useLayout = () => useOutletContext<Ctx>();
+
+type MobileView = 'list' | 'map';
 
 /** Fait défiler uniquement la liste (scrollIntoView déplacerait aussi la carte). */
 function scrollListTo(el: HTMLElement | undefined) {
@@ -40,8 +45,7 @@ function scrollListTo(el: HTMLElement | undefined) {
 }
 
 /**
- * Filtres recopiés dans l'adresse (?holes=&players=&radius=) ; la date et l'horaire restent calculés en direct
- * (lever du soleil + heure actuelle) pour qu'un rechargement ne restaure jamais un ancien créneau.
+ * Filtres recopiés dans l'adresse (?holes=&players=&radius=) ; la date et l'horaire restent calculés en direct.
  */
 function useFiltersInUrl() {
   const { criteria: c, radius } = useSearch();
@@ -55,9 +59,9 @@ function useFiltersInUrl() {
   }, [c.holes, c.minRating, c.onlyFavorites, c.onlineBookingOnly, c.players, radius, setParams]);
 }
 
-/** Écran d'arrivée (route « / » ou « /:lang ») : filtres et golfs disponibles. Sur ordinateur, la liste est dans un panneau à droite. */
+/** Écran d'accueil (route « / » ou « /:lang ») : liste claire et lisible des golfs disponibles. */
 export function HomeScreen() {
-  const { cardRefs, desktop } = useLayout();
+  const { cardRefs } = useLayout();
   const seoLocale = useSeoLocale();
   const seo = HOME_SEO_COPY[seoLocale];
   const canonicalPath = localizedPath(seoLocale, '/');
@@ -81,89 +85,113 @@ export function HomeScreen() {
   });
   useFiltersInUrl();
   return (
-    <div className="animate-rise flex min-h-full flex-col">
-      {desktop ? <SearchForm /> : <ResultsList cardRefs={cardRefs} compact />}
+    <div className="flex min-h-full flex-col">
+      <ResultsList cardRefs={cardRefs} />
     </div>
   );
 }
 
-/** Écran 3 (route « /inviter/:id ») */
+/** Écran d'invitation (route « /inviter/:id ») */
 export function InviteRoute() {
   const { inviteGolf } = useLayout();
   return (
-    <div className="animate-rise flex min-h-full flex-col">
+    <div className="flex min-h-full flex-col">
       <InviteForm golf={inviteGolf} />
     </div>
   );
 }
 
 /**
- * Mise en page commune aux 3 écrans : carte plein écran toujours visible en fond,
- * panneau de verre à gauche (tiroir à 3 crans sur mobile), menu d'actions à droite.
+ * Mise en page 100 % statique et simple (aucun tiroir glissable, aucune poignée à redimensionner) :
+ * - Mobile : en-tête fixe avec Connexion / S'inscrire + recherche + bouton Filtres + 2 gros onglets Liste | Carte.
+ * - Ordinateur : barre supérieure fixe + 2 colonnes fixes 50 % Liste à gauche / 50 % Carte dégagée à droite.
  */
 export function MapLayout() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const { user } = useAuth();
+  const { setOpen: setRailOpen } = useRail();
+  const navigate = useNavigate();
   const desktop = useMediaQuery('(min-width: 1024px)');
-  // Grands écrans : liste plus large pour afficher le nom complet des clubs sur une ligne
-  const wide = useMediaQuery('(min-width: 1440px)');
-  const mid = useMediaQuery('(min-width: 1280px)');
   const invite = useMatch('/inviter/:id');
   const inviteId = invite?.params.id ? decodeURIComponent(invite.params.id) : null;
-  const { origin, radius, criteria, fitTrigger, viewport, setViewport, selectedId, setSelectedId, hoverId, mapHint } = useSearch();
-  const { visible, all, avail } = useResults();
+
+  const {
+    origin,
+    radius,
+    setRadius,
+    criteria,
+    draft,
+    setCriteria,
+    fitTrigger,
+    viewport,
+    setViewport,
+    selectedId,
+    setSelectedId,
+    hoverId,
+    mapHint,
+  } = useSearch();
+  const { visible, all, avail, golfsQ } = useResults();
   const { money, convert } = useSettings();
+  const loc = useLocate();
+  useAutoLocate(loc);
+
   const cardRefs = useRef(new Map<string, HTMLElement>());
-  const [snap, setSnap] = useState<Snap>('half');
-  const [sheetScroll, setSheetScroll] = useState(0);
-  // Mobile : filtres tout en haut, carte au milieu, liste en bas (hauteur des filtres mesurée en direct)
-  const topBarRef = useRef<HTMLDivElement>(null);
-  const [topBarH, setTopBarH] = useState(0);
-  const filtersOnTop = !desktop && !inviteId;
-  useEffect(() => {
-    const el = topBarRef.current;
-    if (!filtersOnTop || !el) {
-      setTopBarH(0);
-      return;
-    }
-    const ro = new ResizeObserver(() => setTopBarH(Math.round(el.getBoundingClientRect().height)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [filtersOnTop]);
+  const [mobileView, setMobileView] = useState<MobileView>('list');
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const fromList = inviteId ? (all.find((g) => g.id === inviteId) ?? null) : null;
-  const detail = useQuery({ queryKey: ['golf', inviteId], queryFn: () => api.golf(inviteId!), enabled: !!inviteId && !fromList, staleTime: 10 * 60_000 });
+  const detail = useQuery({
+    queryKey: ['golf', inviteId],
+    queryFn: () => api.golf(inviteId!),
+    enabled: !!inviteId && !fromList,
+    staleTime: 10 * 60_000,
+  });
   const inviteGolf = fromList ?? detail.data ?? null;
 
-  // Chaque changement d'écran repart du haut du panneau ; sur mobile, le tiroir reprend sa hauteur par défaut
+  // Nombre de filtres personnalisés actifs (badge clair sur le bouton « Filtres »)
+  const activeFilterCount = useMemo(() => {
+    let n = 0;
+    if (draft.holes !== 'any') n += 1;
+    if (draft.minRating > 0) n += 1;
+    if (draft.onlyFavorites) n += 1;
+    if (draft.onlineBookingOnly) n += 1;
+    if (draft.players !== 2) n += 1;
+    if (draft.date !== todayStr()) n += 1;
+    if (radius !== 25) n += 1;
+    return n;
+  }, [draft.holes, draft.minRating, draft.onlyFavorites, draft.onlineBookingOnly, draft.players, draft.date, radius]);
+
+  // Changement de route : retour en haut du panneau
   useEffect(() => {
     document.querySelectorAll<HTMLElement>('[data-scroll]').forEach((el) => el.scrollTo({ top: 0 }));
-    // Recherche : la liste d'abord, avec une bande de carte au-dessus ; invitation : plein écran
-    if (!desktop) setSnap(inviteId ? 'full' : 'half');
   }, [inviteId, desktop]);
 
-  // Bouton retour Android : si le tiroir liste est en plein écran sur l'accueil, le ramener à mi-hauteur avant de quitter
+  // Bouton retour Android sur la vue Carte mobile : fermer la fiche sélectionnée puis revenir à la Liste
   useEffect(() => {
-    if (desktop || inviteId || snap !== 'full') return;
+    if (desktop || inviteId || filtersOpen || mobileView !== 'map') return;
     return registerBackHandler(() => {
-      setSnap('half');
+      if (selectedId) {
+        setSelectedId(null);
+        return true;
+      }
+      setMobileView('list');
       return true;
     });
-  }, [desktop, inviteId, snap]);
+  }, [desktop, inviteId, filtersOpen, mobileView, selectedId, setSelectedId]);
 
   const golfsOnMap = useMemo(() => (inviteId ? (inviteGolf ? [inviteGolf] : []) : visible), [inviteId, inviteGolf, visible]);
+
+  const selectedMapGolf = useMemo(
+    () => (!desktop && mobileView === 'map' && selectedId ? (golfsOnMap.find((g) => g.id === selectedId) ?? null) : null),
+    [desktop, mobileView, selectedId, golfsOnMap],
+  );
+
   const insets = useMemo(
     () =>
       desktop
-        ? { top: 0, bottom: 0, left: !inviteId ? (wide ? 952 : mid ? 892 : 872) : 460, right: inviteId ? 440 : 90 }
-        : filtersOnTop
-          ? {
-              top: topBarH,
-              bottom: snap === 'peek' ? SHEET_PEEK : Math.round((window.innerHeight - topBarH - 8) * (snap === 'half' ? SHEET_UNDER_FILTERS_RATIO : 1)),
-              left: 0,
-              right: 0,
-            }
-          : { top: 48, bottom: snap === 'peek' ? SHEET_PEEK : Math.round(window.innerHeight * SHEET_LIST_RATIO), left: 0, right: 0 },
-    [desktop, wide, mid, inviteId, snap, filtersOnTop, topBarH],
+        ? { top: 16, bottom: 16, left: 16, right: 80 }
+        : { top: 12, bottom: selectedMapGolf ? 156 : 16, left: 12, right: 12 },
+    [desktop, selectedMapGolf],
   );
 
   const labelFor = useCallback(
@@ -195,7 +223,6 @@ export function MapLayout() {
     [money, convert, avail, criteria],
   );
 
-  // Clic sur un marqueur : la carte correspondante de la liste est mise en surbrillance et amenée à l'écran
   const selectFromMap = useCallback(
     (id: string) => {
       if (inviteId) return;
@@ -203,93 +230,357 @@ export function MapLayout() {
       const clicked = golfsOnMap.find((g) => g.id === id);
       trackEvent({ type: 'golf_map_click', golfId: id, golfName: clicked?.name ?? null });
       setSelectedId(id);
-      if (!desktop) setSnap((s) => (s === 'peek' ? 'half' : s));
-      setTimeout(() => scrollListTo(cardRefs.current.get(id)), 350);
+      if (desktop) setTimeout(() => scrollListTo(cardRefs.current.get(id)), 150);
     },
     [desktop, golfsOnMap, inviteId, setSelectedId],
   );
 
   const ctx: Ctx = { cardRefs, desktop, inviteGolf };
-  const content = (
+  const outlet = (
     <Suspense fallback={<div className="skeleton mt-2 h-40 w-full rounded-[24px]" aria-hidden />}>
       <Outlet context={ctx} />
     </Suspense>
   );
 
-  return (
-    <div className="relative min-h-0 flex-1 overflow-hidden">
-      <SectionBoundary resetKey={inviteId ?? 'search'}>
-      <MapView
-        origin={origin}
-        golfs={golfsOnMap}
-        radiusKm={radius}
-        fitTrigger={fitTrigger}
-        hasViewport={!!viewport}
-        selectedId={inviteId ?? selectedId}
-        onSelect={selectFromMap}
-        onViewportChange={setViewport}
-        unnamedLabel={t('card.unnamed')}
-        labelFor={labelFor}
-        insets={insets}
-        showRadius={!inviteId && !viewport}
-        focus={inviteId ? inviteGolf : null}
-        highlightId={inviteId ? null : hoverId}
-        hint={mapHint}
-      />
-      </SectionBoundary>
+  const filterButton = (
+    <button
+      type="button"
+      onClick={() => {
+        haptic();
+        setFiltersOpen(true);
+      }}
+      className={cx(
+        'inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors active:scale-[0.98]',
+        activeFilterCount > 0
+          ? 'border-fairway-700 bg-fairway-700/10 text-fairway-700 dark:border-fairway-300 dark:bg-fairway-300/15 dark:text-fairway-300'
+          : 'border-line bg-white text-ink hover:bg-black/[0.03] dark:bg-white/10 dark:hover:bg-white/15',
+      )}
+    >
+      <SlidersHorizontal className="size-4 shrink-0" aria-hidden />
+      <span>{t('bar.filters')}</span>
+      {activeFilterCount > 0 && (
+        <span className="grid size-5 place-items-center rounded-full bg-fairway-700 text-[11px] font-bold text-white dark:bg-fairway-300 dark:text-fairway-950">
+          {activeFilterCount}
+        </span>
+      )}
+    </button>
+  );
 
-      {desktop ? (
-        <aside className="filters-surface glass glass-rounded absolute top-4 bottom-4 left-4 z-[1000] flex w-[420px] flex-col">
-          <div className="flex items-center gap-2.5 px-5 pt-4 pb-2">
+  const accountActions = user ? (
+    <button
+      type="button"
+      onClick={() => {
+        haptic();
+        setRailOpen('account');
+      }}
+      className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-black/[0.03] dark:bg-white/10"
+    >
+      <User className="size-4 text-fairway-700 dark:text-fairway-300" aria-hidden />
+      <span className="max-w-[110px] truncate">{user.name || t('rail.short.account')}</span>
+    </button>
+  ) : (
+    <div className="flex shrink-0 items-center gap-1.5">
+      <Link
+        to="/connexion"
+        className="inline-flex h-9 items-center justify-center rounded-full border border-line bg-white px-3 text-xs font-semibold text-ink hover:bg-black/[0.04] sm:text-sm dark:bg-white/10"
+      >
+        {t('auth.tabLogin')}
+      </Link>
+      <Link
+        to="/connexion?mode=register"
+        className="inline-flex h-9 items-center justify-center rounded-full bg-fairway-700 px-3 text-xs font-semibold text-white shadow-xs hover:bg-fairway-600 sm:text-sm dark:bg-fairway-300 dark:text-fairway-950"
+      >
+        {desktop ? t('auth.tabRegister') : t('home.signUpShort')}
+      </Link>
+    </div>
+  );
+
+  // ─────────────── ORDINATEUR : barre supérieure fixe + 2 colonnes fixes 50 % Liste / 50 % Carte ───────────────
+  if (desktop) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <header className="relative z-[1100] flex shrink-0 items-center gap-3 border-b border-line bg-white/95 px-5 py-2.5 backdrop-blur-md dark:bg-[#0d1f18]/95">
+          <Link to="/" className="flex shrink-0 items-center gap-2.5">
             <Logo className="size-9" />
-            <span className="text-lg font-semibold tracking-tight">
+            <span className="text-xl font-bold tracking-tight">
               Gol<span className="text-gold-ink">Fissa</span>
             </span>
-          </div>
-          <div data-scroll className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-4">
-            {content}
-          </div>
-          <footer className="flex items-center justify-center gap-2 border-t border-fairway-700/15 px-5 py-2.5 text-center text-[11px] font-medium text-muted dark:border-fairway-300/15">
-            <span>{t('footer.copyright')}</span>
-            {!isNative() && (
-              <>
-                <span aria-hidden>·</span>
-                <Link to="/golfs" className="underline-offset-2 hover:text-ink hover:underline">
-                  {t('s2.quickCities')}
-                </Link>
-              </>
-            )}
-          </footer>
-        </aside>
-      ) : (
-        <>
-          {filtersOnTop && (
-            <div
-              ref={topBarRef}
-              className="absolute inset-x-0 top-0 z-[1001] mx-auto max-w-[640px] px-3 pt-[max(0.5rem,var(--gf-safe-top))] pb-2"
+          </Link>
+
+          <div className="mx-auto flex min-w-0 flex-1 max-w-2xl items-center gap-2">
+            <LocationSearch compact className="min-w-0 flex-1" trailing={<LocateInline loc={loc} compact />} />
+            <select
+              aria-label={t('s1.radius')}
+              value={radius}
+              onChange={(e) => setRadius(Number(e.target.value) as RadiusKm)}
+              className="h-11 shrink-0 rounded-full border border-line bg-white px-3 text-sm font-semibold text-ink dark:bg-white/10"
             >
-              <MobileSearchBar scrollTop={sheetScroll} />
-            </div>
-          )}
-          <BottomSheet snap={snap} onSnap={setSnap} lightBody={!inviteId} onBodyScroll={setSheetScroll} topOffset={filtersOnTop ? topBarH : 0}>
-            {content}
-          </BottomSheet>
-        </>
-      )}
-
-      {/* Golfs disponibles selon les filtres, mis à jour en direct (ordinateur) — surface blanche distincte des filtres */}
-      {desktop && !inviteId && (
-        <aside
-          aria-label={t('results.list')}
-          className="courses-surface animate-rise absolute top-4 bottom-4 left-[452px] z-[1000] flex w-[404px] min-[1280px]:w-[424px] min-[1440px]:w-[484px] flex-col rounded-[28px] border border-white/85 shadow-[0_12px_36px_rgba(15,26,36,0.14)] backdrop-blur-xl"
-        >
-          <div data-scroll className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-5">
-            <ResultsList cardRefs={cardRefs} />
+              {RADII_KM.map((r) => (
+                <option key={r} value={r}>
+                  {r} km
+                </option>
+              ))}
+            </select>
+            <input
+              type="date"
+              aria-label={t('s1.date')}
+              min={todayStr()}
+              value={draft.date}
+              onChange={(e) => {
+                if (e.target.value) setCriteria({ date: e.target.value });
+              }}
+              className="h-11 shrink-0 rounded-full border border-line bg-white px-3 text-sm font-medium text-ink dark:bg-white/10"
+            />
+            {filterButton}
           </div>
-        </aside>
-      )}
 
+          <div className="flex shrink-0 items-center gap-3">
+            {!isNative() && (
+              <Link to="/golfs" className="hidden text-sm font-medium text-muted underline-offset-2 hover:text-ink hover:underline xl:inline">
+                {t('s2.quickCities')}
+              </Link>
+            )}
+            {accountActions}
+          </div>
+        </header>
+
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <aside
+            aria-label={t('results.list')}
+            className="courses-surface flex w-[48%] max-w-[600px] min-w-[420px] shrink-0 flex-col border-r border-line"
+          >
+            <div data-scroll className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-6">
+              {outlet}
+            </div>
+            <footer className="flex items-center justify-center gap-2 border-t border-fairway-700/15 px-4 py-2 text-center text-xs font-medium text-muted">
+              <span>{t('footer.copyright')}</span>
+              {!isNative() && (
+                <>
+                  <span aria-hidden>·</span>
+                  <Link to="/golfs" className="underline-offset-2 hover:text-ink hover:underline">
+                    {t('s2.quickCities')}
+                  </Link>
+                </>
+              )}
+            </footer>
+          </aside>
+
+          <div className="relative min-w-0 flex-1">
+            <SectionBoundary resetKey={inviteId ?? 'search-desktop'}>
+              <MapView
+                origin={origin}
+                golfs={golfsOnMap}
+                radiusKm={radius}
+                fitTrigger={fitTrigger}
+                hasViewport={!!viewport}
+                selectedId={inviteId ?? selectedId}
+                onSelect={selectFromMap}
+                onViewportChange={setViewport}
+                unnamedLabel={t('card.unnamed')}
+                labelFor={labelFor}
+                insets={insets}
+                showRadius={!inviteId && !viewport}
+                focus={inviteId ? inviteGolf : null}
+                highlightId={inviteId ? null : hoverId}
+                hint={mapHint}
+              />
+            </SectionBoundary>
+            <ActionRail />
+          </div>
+        </div>
+
+        <FiltersModal open={filtersOpen} onClose={() => setFiltersOpen(false)} resultCount={visible.length} loading={golfsQ.isFetching} loc={loc} />
+      </div>
+    );
+  }
+
+  // ─────────────── MOBILE : 100 % statique (En-tête + Recherche/Filtres + Onglets Liste | Carte + Barre bas) ───────────────
+  const selectedPrice = selectedMapGolf ? labelFor(selectedMapGolf) : null;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white dark:bg-[#0d1f18]">
+      {/* En-tête statique fixe */}
+      <header className="relative z-[1100] shrink-0 space-y-2 border-b border-line bg-white/98 px-3 pt-[max(0.5rem,var(--gf-safe-top))] pb-2.5 dark:bg-[#0d1f18]/98">
+        <div className="flex items-center justify-between gap-2">
+          <Link to="/" className="flex shrink-0 items-center gap-2">
+            <Logo className="size-8" />
+            <span className="text-lg font-bold tracking-tight">
+              Gol<span className="text-gold-ink">Fissa</span>
+            </span>
+          </Link>
+          {accountActions}
+        </div>
+
+        {!inviteId && (
+          <>
+            {/* Ligne 2 : Recherche lieu + bouton Filtres statique bien visible */}
+            <div className="flex items-center gap-2">
+              <LocationSearch compact className="min-w-0 flex-1" trailing={<LocateInline loc={loc} compact />} />
+              {filterButton}
+            </div>
+
+            {/* Ligne 3 : 2 gros onglets fixes Liste | Carte (zéro tiroir glissable) */}
+            <div
+              role="tablist"
+              aria-label={t('results.list')}
+              className="grid grid-cols-2 gap-1.5 rounded-2xl bg-black/[0.06] p-1 dark:bg-white/10"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileView === 'list'}
+                onClick={() => {
+                  haptic();
+                  setMobileView('list');
+                }}
+                className={cx(
+                  'flex h-10 items-center justify-center gap-2 rounded-xl text-[15px] font-semibold transition-colors',
+                  mobileView === 'list'
+                    ? 'bg-fairway-700 text-white shadow-sm dark:bg-fairway-300 dark:text-fairway-950'
+                    : 'text-ink/80 hover:bg-white/60 dark:hover:bg-white/10',
+                )}
+              >
+                <List className="size-4 shrink-0" aria-hidden />
+                <span>
+                  {t('home.tabList')}
+                  {origin && golfsQ.data ? ` (${visible.length})` : ''}
+                </span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileView === 'map'}
+                onClick={() => {
+                  haptic();
+                  setMobileView('map');
+                }}
+                className={cx(
+                  'flex h-10 items-center justify-center gap-2 rounded-xl text-[15px] font-semibold transition-colors',
+                  mobileView === 'map'
+                    ? 'bg-fairway-700 text-white shadow-sm dark:bg-fairway-300 dark:text-fairway-950'
+                    : 'text-ink/80 hover:bg-white/60 dark:hover:bg-white/10',
+                )}
+              >
+                <MapIcon className="size-4 shrink-0" aria-hidden />
+                <span>{t('home.tabMap')}</span>
+              </button>
+            </div>
+          </>
+        )}
+      </header>
+
+      {/* Corps principal statique : Liste plein écran OU Carte plein écran */}
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        {/* Liste (toujours montée sur l'accueil pour conserver SEO, filtres URL et position de défilement) */}
+        <div
+          data-scroll
+          className={cx(
+            'courses-surface h-full overflow-y-auto px-3 pt-3 pb-6',
+            !inviteId && mobileView === 'map' && 'hidden',
+          )}
+        >
+          {outlet}
+          {!inviteId && !isNative() && (
+            <footer className="mt-6 flex items-center justify-center gap-2 border-t border-fairway-700/15 py-4 text-center text-xs font-medium text-muted">
+              <span>{t('footer.copyright')}</span>
+              <span aria-hidden>·</span>
+              <Link to="/golfs" className="underline-offset-2 hover:text-ink hover:underline">
+                {t('s2.quickCities')}
+              </Link>
+            </footer>
+          )}
+        </div>
+
+        {/* Carte plein écran statique (affichée uniquement quand l'onglet Carte est actif) */}
+        {!inviteId && mobileView === 'map' && (
+          <div className="relative size-full">
+            <SectionBoundary resetKey="search-mobile-map">
+              <MapView
+                origin={origin}
+                golfs={golfsOnMap}
+                radiusKm={radius}
+                fitTrigger={fitTrigger}
+                hasViewport={!!viewport}
+                selectedId={selectedId}
+                onSelect={selectFromMap}
+                onViewportChange={setViewport}
+                unnamedLabel={t('card.unnamed')}
+                labelFor={labelFor}
+                insets={insets}
+                showRadius={!viewport}
+                focus={null}
+                highlightId={hoverId}
+                hint={mapHint}
+              />
+            </SectionBoundary>
+
+            {/* Aide discrète tant qu'aucun golf n'est sélectionné */}
+            {!selectedMapGolf && golfsOnMap.length > 0 && (
+              <div className="pointer-events-none absolute inset-x-3 top-3 z-[1040] flex justify-center">
+                <span className="rounded-full border border-black/10 bg-white/95 px-3.5 py-1.5 text-xs font-medium text-ink shadow-md">
+                  {t('home.tapPinHint')}
+                </span>
+              </div>
+            )}
+
+            {/* Fiche fixe unique en bas de la carte quand on touche un golf (aucun tiroir à glisser) */}
+            {selectedMapGolf && (
+              <div className="courses-surface absolute inset-x-3 bottom-3 z-[1050] rounded-2xl border border-black/10 bg-white p-3.5 shadow-[0_12px_32px_rgba(15,26,36,0.22)]">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <RatingBadge golf={selectedMapGolf} />
+                      <h3 className="truncate text-base font-bold text-ink">{selectedMapGolf.name || t('card.unnamed')}</h3>
+                    </div>
+                    <p className="mt-0.5 flex items-center gap-1 text-xs text-muted">
+                      <MapPin className="size-3.5 shrink-0" aria-hidden />
+                      <span className="truncate">
+                        {[
+                          selectedMapGolf.address,
+                          selectedMapGolf.distanceKm != null
+                            ? `${selectedMapGolf.distanceKm.toLocaleString(locale, { maximumFractionDigits: 1 })} km`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {selectedPrice && (
+                      <span className="text-base font-bold text-fairway-700 tabular-nums">{selectedPrice}</span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(null)}
+                      aria-label={t('common.close')}
+                      className="grid size-8 place-items-center rounded-full bg-black/[0.06] text-ink"
+                    >
+                      <X className="size-4" aria-hidden />
+                    </button>
+                  </div>
+                </div>
+                <Button
+                  variant="primary"
+                  className="mt-3 h-11 w-full rounded-xl text-sm font-semibold"
+                  onClick={() => {
+                    haptic();
+                    navigate(`/golf/${encodeURIComponent(selectedMapGolf.id)}`);
+                  }}
+                >
+                  <span>{t('home.openGolf')}</span>
+                  <ChevronRight className="size-4" aria-hidden />
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Barre de navigation fixe en bas (ne recouvre jamais la liste ni la carte) */}
       <ActionRail />
+
+      <FiltersModal open={filtersOpen} onClose={() => setFiltersOpen(false)} resultCount={visible.length} loading={golfsQ.isFetching} loc={loc} />
     </div>
   );
 }

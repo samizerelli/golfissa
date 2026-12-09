@@ -223,16 +223,15 @@ export function ActionRail() {
       <nav
         aria-label={t('rail.menu')}
         className={cx(
-          'glass glass-refract fixed z-[1250] flex rounded-full p-1.5',
           desktop
-            ? 'top-1/2 right-4 -translate-y-1/2 flex-col gap-1'
-            : 'rail-mobile bottom-[max(0.75rem,var(--gf-safe-bottom))] max-w-[calc(100vw-16px)] -translate-x-1/2 flex-row gap-0.5',
+            ? 'glass glass-refract fixed top-1/2 right-4 z-[1250] flex -translate-y-1/2 flex-col gap-1 rounded-full p-1.5'
+            : 'relative z-[1250] grid w-full shrink-0 grid-cols-6 border-t border-line bg-white/98 px-1 pt-1 pb-[max(0.45rem,var(--gf-safe-bottom))] dark:bg-[#0d1f18]/98',
         )}
       >
         {ITEMS.map(({ key, Icon, label, shortLabel }) => {
           const active = open === key;
           return (
-            <div key={key} className="group relative">
+            <div key={key} className="group relative flex justify-center">
               <button
                 type="button"
                 onClick={() => {
@@ -242,20 +241,26 @@ export function ActionRail() {
                 aria-pressed={active}
                 aria-label={t(label)}
                 className={cx(
-                  'relative transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95',
+                  'relative transition-[background-color,transform] duration-200 active:scale-95',
                   desktop
                     ? 'grid size-12 place-items-center rounded-full'
-                    : 'flex min-h-12 min-w-[46px] flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1',
-                  active ? 'bg-white/85 shadow-[0_4px_14px_rgba(31,70,110,0.18)] dark:bg-white/15' : 'hover:bg-white/40 dark:hover:bg-white/10',
+                    : 'flex min-h-[50px] w-full flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-1',
+                  active
+                    ? desktop
+                      ? 'bg-white/85 shadow-[0_4px_14px_rgba(31,70,110,0.18)] dark:bg-white/15'
+                      : 'bg-fairway-700/12 text-fairway-700 dark:bg-fairway-300/15 dark:text-fairway-300'
+                    : desktop
+                      ? 'hover:bg-white/40 dark:hover:bg-white/10'
+                      : 'text-ink/80 hover:bg-black/[0.04] dark:hover:bg-white/10',
                 )}
               >
-                <Icon className={desktop ? 'size-[21px]' : 'size-[19px]'} aria-hidden />
-                {!desktop && <span className="text-[10px] leading-none font-medium tracking-tight">{t(shortLabel)}</span>}
+                <Icon className={desktop ? 'size-[21px]' : 'size-5'} aria-hidden />
+                {!desktop && <span className="truncate text-[11px] leading-none font-medium">{t(shortLabel)}</span>}
                 {key === 'notifications' && unread > 0 && (
                   <span
                     className={cx(
                       'absolute grid h-[18px] min-w-[18px] place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white',
-                      desktop ? 'top-1 right-1' : 'top-0.5 right-1.5',
+                      desktop ? 'top-1 right-1' : 'top-0.5 right-2',
                     )}
                     aria-label={`${unread}`}
                   >

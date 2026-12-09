@@ -780,4 +780,9 @@ export const es: Dict = {
   'home.openGolf': 'Ver campo',
   'home.tapPinHint': 'Toca un precio en el mapa para ver el campo',
   'home.signUpShort': 'Registrarse',
+  'auth.err.network': 'No se pudo conectar con el servidor de GolFissa. Revisa tu conexión e inténtalo de nuevo.',
+  'auth.err.apple': 'El inicio de sesión con Apple no se completó. Inténtalo de nuevo o usa Google o tu correo.',
+  'auth.err.google': 'El inicio de sesión con Google no se completó. Inténtalo de nuevo o usa tu correo.',
+  'auth.resetTitle': 'Nueva contraseña',
+  'auth.resetDone': '¡Contraseña guardada! Ya puedes iniciar sesión en la app o en la web.',
 };

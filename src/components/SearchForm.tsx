@@ -113,13 +113,28 @@ export function Stepper({ value, onChange, min = 1, max = 8, label }: { value: n
 
 let autoLocateTried = false;
 
-/** Localisation automatique à l'ouverture (une seule fois par chargement de page), sans bouton */
+/** Localisation automatique à l'ouverture (une seule fois par chargement de page), après fermeture de l'intro éventuelle */
 export function useAutoLocate(loc: ReturnType<typeof useLocate>) {
   const { origin } = useSearch();
   useEffect(() => {
     if (origin || autoLocateTried) return;
-    autoLocateTried = true;
-    void loc.locate({ auto: true });
+    const run = () => {
+      if (autoLocateTried) return;
+      autoLocateTried = true;
+      void loc.locate({ auto: true });
+    };
+    if (!document.documentElement.classList.contains('intro-open')) {
+      run();
+      return;
+    }
+    const obs = new MutationObserver(() => {
+      if (!document.documentElement.classList.contains('intro-open')) {
+        obs.disconnect();
+        run();
+      }
+    });
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => obs.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }

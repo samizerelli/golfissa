@@ -21,6 +21,7 @@ import { clean } from '../lib/moderation.ts';
 import { parse } from '../lib/http-helpers.ts';
 import { exchangeAppleCode, verifyAppleIdentity } from './apple.ts';
 import { authConfig, checkCredentials } from './config.ts';
+import { hashPassword, passwordProblem } from './password.ts';
 import { magicLinkEmail } from './emails.ts';
 import { sendMail } from './mailer.ts';
 
@@ -101,19 +102,25 @@ mobileRouter.post('/mobile/apple', dbRateLimit('mobile_apple', 20, 15 * 60_000),
   if (!id) return res.status(401).json({ error: 'invalid_apple_token' });
 
   let uid = (await db.get<{ user_id: string }>("SELECT user_id FROM accounts WHERE provider = 'apple' AND provider_account_id = ?", id.sub))?.user_id;
-  if (!uid && id.email && id.emailVerified) uid = (await db.get<{ id: string }>('SELECT id FROM users WHERE lower(email) = ?', id.email))?.id;
+  let existingEmailOwner: { id: string } | undefined;
+  if (!uid && id.email) {
+    existingEmailOwner = await db.get<{ id: string }>('SELECT id FROM users WHERE lower(email) = ?', id.email);
+    if (existingEmailOwner && id.emailVerified) uid = existingEmailOwner.id;
+  }
   if (!uid) {
     uid = randomUUID();
+    // Si l'adresse e-mail existe déjà sans être vérifiée par Apple, on évite un crash UNIQUE en laissant email NULL
+    const safeEmail = existingEmailOwner ? null : id.email;
     await db.run(
       'INSERT INTO users (id, email, email_verified, name, lang, terms_accepted_at) VALUES (?, ?, ?, ?, ?, now())',
       uid,
-      id.email,
-      id.emailVerified ? new Date().toISOString() : null,
+      safeEmail,
+      safeEmail && id.emailVerified ? new Date().toISOString() : null,
       b.givenName || null,
       b.lang,
     );
     // Invité par un membre ? Il est prévenu, et la demande d'ami attend le nouveau membre
-    await (await import('../routes/social.ts')).linkInvitesForNewMember(uid, id.email, b.givenName || null);
+    await (await import('../routes/social.ts')).linkInvitesForNewMember(uid, safeEmail, b.givenName || null);
   }
   const refresh = b.authorizationCode ? await exchangeAppleCode(b.authorizationCode) : null;
   await db.run(
@@ -346,6 +353,66 @@ mobileRouter.post('/mobile/magic-link/verify', dbRateLimit('mobile_magic_verify'
   const token = await signMobileToken({ uid, sv: row?.session_version ?? 0, method: 'email', authAt: Date.now() });
   const next = payload.next === 'password' ? '/profil?motdepasse=1' : '/profil';
   res.json({ token, next });
+});
+
+const MobileMagicResetBody = z.object({
+  token: z.string().regex(MOBILE_MAGIC_RE),
+  password: z.string().max(200),
+});
+
+/**
+ * Repli navigateur (Safari / Gmail / ordinateur) pour un lien « Mot de passe oublié » demandé depuis l'app mobile :
+ * permet de définir directement le nouveau mot de passe via POST (jamais consommé sur GET) sans boucle d'ouverture d'app.
+ */
+mobileRouter.post('/mobile/magic-link/reset-password', dbRateLimit('mobile_magic_reset', 12, 15 * 60_000), async (req, res) => {
+  if (req.get('x-gf-csrf') !== '1') return res.status(403).json({ error: 'csrf' });
+  const b = parse(MobileMagicResetBody, req.body ?? {}, res);
+  if (!b) return;
+  res.set('Cache-Control', 'no-store');
+
+  // Valider la robustesse AVANT de consommer le jeton (l'utilisateur peut corriger sans redemander un e-mail)
+  const problem = passwordProblem(b.password);
+  if (problem) return res.status(400).json({ error: problem });
+
+  const cacheKey = `mob_magic:${sha256Hex(b.token)}`;
+  const consumed = await db.get<{ value: string }>(
+    'DELETE FROM api_cache WHERE key = ? AND expires_at > ? RETURNING value',
+    cacheKey,
+    Date.now(),
+  );
+  if (!consumed) return res.status(410).json({ error: 'Verification' });
+
+  let payload: { email?: string; lang?: string };
+  try {
+    payload = JSON.parse(consumed.value) as { email?: string; lang?: string };
+  } catch {
+    return res.status(410).json({ error: 'Verification' });
+  }
+  const email = (payload.email ?? '').trim().toLowerCase();
+  if (!email) return res.status(410).json({ error: 'Verification' });
+
+  const pwdHash = await hashPassword(b.password);
+  const existing = await db.get<{ id: string }>('SELECT id FROM users WHERE lower(email) = ?', email);
+  if (existing) {
+    await db.run(
+      'UPDATE users SET password_hash = ?, email_verified = COALESCE(email_verified, now()), session_version = session_version + 1 WHERE id = ?',
+      pwdHash,
+      existing.id,
+    );
+  } else {
+    const uid = randomUUID();
+    const userLang = ['fr', 'en', 'es', 'de', 'nl'].includes(payload.lang ?? '') ? payload.lang! : 'fr';
+    await db.run(
+      'INSERT INTO users (id, email, email_verified, password_hash, lang, terms_accepted_at) VALUES (?, ?, now(), ?, ?, now())',
+      uid,
+      email,
+      pwdHash,
+      userLang,
+    );
+    await (await import('../routes/social.ts')).linkInvitesForNewMember(uid, email, null);
+  }
+
+  res.json({ ok: true });
 });
 
 // ───────── Export des données depuis l'app ─────────

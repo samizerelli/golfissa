@@ -780,4 +780,9 @@ export const en: Dict = {
   'home.openGolf': 'View course',
   'home.tapPinHint': 'Tap a price on the map to view the course',
   'home.signUpShort': 'Sign up',
+  'auth.err.network': 'Unable to reach the GolFissa server. Check your connection and try again.',
+  'auth.err.apple': 'Sign in with Apple did not complete. Please try again or use Google or your email.',
+  'auth.err.google': 'Sign in with Google did not complete. Please try again or use your email.',
+  'auth.resetTitle': 'New password',
+  'auth.resetDone': 'Password saved! You can now sign in on the app or website.',
 };

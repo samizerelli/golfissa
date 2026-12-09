@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, List, Map as MapIcon, MapPin, SlidersHorizontal, User, X } from 'lucide-react';
+import { ChevronRight, Globe2, List, Loader2, LocateFixed, Map as MapIcon, MapPin, SlidersHorizontal, User, X } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { Link, Outlet, useMatch, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import type { Currency, GolfSummary, RadiusKm } from '../../shared/types';
@@ -12,7 +12,7 @@ import { InviteForm } from '../components/InviteScreen';
 import { Logo } from '../components/Logo';
 import { MapView } from '../components/MapView';
 import { RatingBadge, ResultsList } from '../components/ResultsList';
-import { LocateInline, LocationSearch, useLocate } from '../components/SearchControls';
+import { LocateError, LocateInline, LocationSearch, useLocate } from '../components/SearchControls';
 import { useAutoLocate } from '../components/SearchForm';
 import { Button, cx, haptic } from '../components/ui';
 import { useI18n } from '../i18n';
@@ -295,6 +295,42 @@ export function MapLayout() {
     </div>
   );
 
+  const geoStatusBanner = !inviteId && (loc.error || (loc.busy && !origin) || (loc.autoFailed && !origin)) ? (
+    <div className="mb-3 space-y-2">
+      <LocateError loc={loc} />
+      {!loc.error && loc.busy && !origin && (
+        <div role="status" className="flex items-center gap-2 rounded-2xl border border-line bg-white/95 px-3.5 py-2.5 text-sm text-muted dark:bg-white/10">
+          <Loader2 className="size-4 shrink-0 animate-spin text-fairway-700 dark:text-fairway-300" aria-hidden />
+          <span>{t('search.locating')}</span>
+        </div>
+      )}
+      {!loc.error && !loc.busy && loc.autoFailed && !origin && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-white/95 px-3.5 py-2.5 text-sm dark:bg-white/10">
+          <span className="text-muted">{t('geo.autoFailed')}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={loc.locateByIp}
+              disabled={loc.ipBusy}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-fairway-700 px-3 text-xs font-semibold text-white dark:bg-fairway-300 dark:text-fairway-950"
+            >
+              {loc.ipBusy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Globe2 className="size-3.5" aria-hidden />}
+              {loc.ipBusy ? t('geo.ipLoading') : t('geo.useIp')}
+            </button>
+            <button
+              type="button"
+              onClick={() => loc.locate()}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-xs font-semibold text-ink dark:bg-white/10"
+            >
+              <LocateFixed className="size-3.5" aria-hidden />
+              {t('geo.retry')}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  ) : null;
+
   // ─────────────── ORDINATEUR : barre supérieure fixe + 2 colonnes fixes 50 % Liste / 50 % Carte ───────────────
   if (desktop) {
     return (
@@ -350,6 +386,7 @@ export function MapLayout() {
             className="courses-surface flex w-[48%] max-w-[600px] min-w-[420px] shrink-0 flex-col border-r border-line"
           >
             <div data-scroll className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-6">
+              {geoStatusBanner}
               {outlet}
             </div>
             <footer className="flex items-center justify-center gap-2 border-t border-fairway-700/15 px-4 py-2 text-center text-xs font-medium text-muted">
@@ -468,6 +505,9 @@ export function MapLayout() {
           </>
         )}
       </header>
+
+      {/* Bandeau géolocalisation visible sur Liste ET sur Carte */}
+      {geoStatusBanner && <div className="shrink-0 bg-white px-3 pt-2.5 dark:bg-[#0d1f18]">{geoStatusBanner}</div>}
 
       {/* Corps principal statique : Liste plein écran OU Carte plein écran */}
       <div className="relative min-h-0 flex-1 overflow-hidden">

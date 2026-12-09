@@ -24,6 +24,9 @@ const ERRORS: Record<string, DictKey> = {
   rate_limited: 'auth.err.rateLimited',
   inappropriate: 'error.inappropriate',
   Verification: 'auth.err.linkExpired',
+  network: 'auth.err.network',
+  apple: 'auth.err.apple',
+  google: 'auth.err.google',
 };
 
 export function LoginPage() {
@@ -43,6 +46,8 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(params.get('error'));
   const [sent, setSent] = useState(params.get('envoye') === '1');
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetDone, setResetDone] = useState(false);
 
   // Flux OAuth Google mobile exécuté dans le navigateur système (Safari intégré / Chrome Custom Tabs)
   const mobileGoogle = !isNative() ? params.get('mobile_google') : null;
@@ -204,41 +209,89 @@ export function LoginPage() {
   const p = providers.data;
   const showAppleNative = isIOS();
   const showAppleWeb = Boolean(p?.apple && !isAndroid() && !isIOS());
-  const showGoogle = Boolean(p?.google);
+  // Sur iOS/Android natif, Google est affiché immédiatement (masqué uniquement si le serveur répond explicitement google: false)
+  const showGoogle = p ? Boolean(p.google) : isNative();
   const hasSocial = showAppleNative || showAppleWeb || showGoogle;
+  const emailLinkEnabled = p ? Boolean(p.email) : true;
 
-  // Lien magique mobile ouvert
+  // Lien magique mobile ouvert (dans l'app via Universal Link, ou dans Safari/navigateur pour réinitialiser le mot de passe)
   if (mobileMagic) {
+    const submitWebReset = async (e: FormEvent) => {
+      e.preventDefault();
+      setBusy(true);
+      setError(null);
+      const r = await auth.resetMobileMagicPassword(mobileMagic, resetPassword);
+      setBusy(false);
+      if (!r.ok) setError(r.error ?? 'Verification');
+      else setResetDone(true);
+    };
     return (
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-md space-y-4 px-4 pt-[max(2rem,var(--gf-safe-top))] pb-24">
+          <BackLink />
           <header className="flex items-center gap-3">
             <Logo className="size-11" />
-            <h1 className="text-[26px] leading-tight">{t('auth.title')}</h1>
+            <h1 className="text-[26px] leading-tight font-bold">{isNative() ? t('auth.title') : t('auth.resetTitle')}</h1>
           </header>
-          <GlassCard className="space-y-4 p-6 text-center">
-            {error ? (
-              <>
-                <Notice tone="error">{errText(error)}</Notice>
-                <Link to="/connexion" className="inline-block text-sm font-medium text-link underline">
+          <GlassCard className="space-y-4 p-6">
+            {isNative() ? (
+              error ? (
+                <div className="space-y-3 text-center">
+                  <Notice tone="error">{errText(error)}</Notice>
+                  <Link to="/connexion" className="inline-block text-sm font-medium text-link underline">
+                    {t('auth.tabLogin')}
+                  </Link>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-3 py-4">
+                  <Loader2 className="size-7 animate-spin text-fairway-700 dark:text-fairway-300" aria-hidden />
+                  <p className="text-sm font-medium">{t('auth.mobileRedirect')}</p>
+                </div>
+              )
+            ) : resetDone ? (
+              <div className="space-y-4 text-center">
+                <span className="mx-auto grid size-12 place-items-center rounded-full bg-fairway-700 text-white dark:bg-fairway-300 dark:text-fairway-950">
+                  <Check className="size-6" aria-hidden />
+                </span>
+                <p className="text-sm font-medium">{t('auth.resetDone')}</p>
+                <Link
+                  to="/connexion"
+                  className="inline-flex h-12 w-full items-center justify-center rounded-2xl bg-fairway-700 px-5 text-base font-semibold text-white dark:bg-fairway-300 dark:text-fairway-950"
+                >
                   {t('auth.tabLogin')}
                 </Link>
-              </>
-            ) : isNative() ? (
-              <div className="flex flex-col items-center gap-3 py-4">
-                <Loader2 className="size-7 animate-spin text-fairway-700 dark:text-fairway-300" aria-hidden />
-                <p className="text-sm font-medium">{t('auth.mobileRedirect')}</p>
               </div>
             ) : (
-              <>
-                <p className="text-sm text-muted">{t('auth.mobileDoneBody')}</p>
-                <a
-                  href={`${PUBLIC_ORIGIN}/connexion?mobile_magic=${encodeURIComponent(mobileMagic)}`}
-                  className="inline-flex h-11 items-center justify-center rounded-full bg-fairway-700 px-5 text-sm font-semibold text-white dark:bg-fairway-300 dark:text-fairway-950"
-                >
-                  {t('auth.title')}
-                </a>
-              </>
+              <form onSubmit={submitWebReset} className="space-y-4">
+                <label className="block text-[15px] font-medium">
+                  {t('account.newPassword')}
+                  <span className="relative mt-1.5 block">
+                    <input
+                      className={input + ' mt-0 pr-12'}
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      value={resetPassword}
+                      onChange={(e) => setResetPassword(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? t('auth.hidePassword') : t('auth.showPassword')}
+                      className="absolute top-1/2 right-1 grid size-10 -translate-y-1/2 place-items-center rounded-full text-muted hover:text-ink"
+                    >
+                      {showPassword ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+                    </button>
+                  </span>
+                  <span className="mt-1 block text-xs font-normal text-muted">{t('auth.passwordHint')}</span>
+                </label>
+                {error && <Notice tone="error">{errText(error)}</Notice>}
+                <Button type="submit" variant="primary" disabled={busy} className="h-12 w-full rounded-2xl text-base font-semibold">
+                  {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
+                  {t('account.save')}
+                </Button>
+              </form>
             )}
           </GlassCard>
         </div>
@@ -478,9 +531,22 @@ export function LoginPage() {
                 </label>
               )}
 
-              {mode === 'forgot' && <p className="text-sm text-muted">{p?.email ? t('auth.forgotHelp') : t('auth.forgotNoEmail')}</p>}
+              {providers.isError && (
+                <Notice
+                  tone="error"
+                  action={
+                    <Button size="sm" onClick={() => void providers.refetch()}>
+                      {t('results.retry')}
+                    </Button>
+                  }
+                >
+                  {t('auth.err.network')}
+                </Notice>
+              )}
+
+              {mode === 'forgot' && <p className="text-sm text-muted">{emailLinkEnabled ? t('auth.forgotHelp') : t('auth.forgotNoEmail')}</p>}
               {error && <Notice tone="error">{error === 'emailRequired' ? t('auth.err.emailRequired') : errText(error)}</Notice>}
-              {(mode !== 'forgot' || p?.email) && (
+              {(mode !== 'forgot' || emailLinkEnabled) && (
                 <Button type="submit" variant="primary" disabled={busy} className="h-12 w-full rounded-2xl text-base font-semibold">
                   {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
                   {mode === 'login' ? t('auth.submitLogin') : mode === 'register' ? t('auth.submitRegister') : t('auth.magic')}
@@ -496,7 +562,7 @@ export function LoginPage() {
                   {t('auth.forgot')}
                 </button>
               </div>
-              {p?.email && (
+              {emailLinkEnabled && (
                 <GlassButton className="h-11 w-full rounded-2xl text-sm" onClick={magic} disabled={busy}>
                   <Mail className="size-4" aria-hidden /> {t('auth.magic')}
                 </GlassButton>

@@ -244,16 +244,24 @@ function PasswordDialog({ open, onClose, needsCurrent }: { open: boolean; onClos
     try {
       await api.changePassword({ current: needsCurrent ? current : undefined, next });
       setState('done');
-      await refresh();
     } catch (err) {
       setState(err instanceof ApiError ? err.code : 'error');
     }
   };
+  const closeDialog = () => {
+    if (state === 'done') void refresh();
+    onClose();
+  };
   const errKey = { wrong_password: 'account.wrongPassword', password_too_short: 'auth.err.passwordShort', password_too_weak: 'auth.err.passwordWeak' } as const;
   return (
-    <Dialog open={open} onClose={onClose} title={t('account.changePassword')}>
+    <Dialog open={open} onClose={closeDialog} title={t('account.changePassword')}>
       {state === 'done' ? (
-        <Notice>{t('account.passwordChanged')}</Notice>
+        <div className="space-y-3 pb-2">
+          <Notice>{t('account.passwordChanged')}</Notice>
+          <Button variant="primary" className="w-full" onClick={closeDialog}>
+            {t('auth.tabLogin')}
+          </Button>
+        </div>
       ) : (
         <form onSubmit={submit} className="space-y-3 pb-2">
           {needsCurrent && (

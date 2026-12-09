@@ -165,3 +165,62 @@ test('P0 lien de connexion par e-mail mobile (iOS & Android) : envoi, lien HTTPS
   assert.equal(meNew.user?.email, freshEmail);
   assert.equal(meNew.user?.lang, 'en');
 });
+
+test('Mot de passe oublié mobile ouvert dans le navigateur (Safari/Gmail) : réinitialisation directe, mot de passe faible non destructif et usage unique', async () => {
+  await db.run('DELETE FROM dev_outbox');
+  const email = 'forgot-browser-fallback@example.com';
+  const reg = await fetch(`${base}/account/register`, {
+    method: 'POST',
+    headers: { ...json, Origin: 'capacitor://localhost' },
+    body: JSON.stringify({ email, password: 'OldPassword1', name: 'Sami', lang: 'fr', terms: true }),
+  });
+  assert.equal(reg.status, 201);
+
+  const sendRes = await fetch(`${base}/mobile/magic-link`, {
+    method: 'POST',
+    headers: { ...json, Origin: 'capacitor://localhost' },
+    body: JSON.stringify({ email, lang: 'fr', next: 'password' }),
+  });
+  assert.equal(sendRes.status, 200);
+  const mail = await db.get<{ url: string }>('SELECT url FROM dev_outbox WHERE lower(to_email) = ? ORDER BY id DESC LIMIT 1', email);
+  const token = new URL(mail!.url).searchParams.get('mobile_magic')!;
+
+  // 1. Mot de passe trop court → 400 sans consommer le jeton
+  const weakRes = await fetch(`${base}/mobile/magic-link/reset-password`, {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({ token, password: 'short' }),
+  });
+  assert.equal(weakRes.status, 400);
+  assert.equal(((await weakRes.json()) as { error: string }).error, 'password_too_short');
+
+  // 2. Mot de passe valide → 200, ancien mot de passe refusé, nouveau mot de passe accepté
+  const okRes = await fetch(`${base}/mobile/magic-link/reset-password`, {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({ token, password: 'NewEagle2026' }),
+  });
+  assert.equal(okRes.status, 200);
+
+  const oldLogin = await fetch(`${base}/mobile/login`, {
+    method: 'POST',
+    headers: { ...json, Origin: 'capacitor://localhost' },
+    body: JSON.stringify({ email, password: 'OldPassword1' }),
+  });
+  assert.equal(oldLogin.status, 401);
+
+  const newLogin = await fetch(`${base}/mobile/login`, {
+    method: 'POST',
+    headers: { ...json, Origin: 'capacitor://localhost' },
+    body: JSON.stringify({ email, password: 'NewEagle2026' }),
+  });
+  assert.equal(newLogin.status, 200);
+
+  // 3. Rejeu strictement refusé (410 Verification)
+  const replay = await fetch(`${base}/mobile/magic-link/reset-password`, {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({ token, password: 'AnotherPass99' }),
+  });
+  assert.equal(replay.status, 410);
+});

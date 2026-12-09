@@ -34,7 +34,8 @@ export async function verifyAppleIdentity(identityToken: string, rawNonce: strin
     if (payload.nonce !== sha256(rawNonce)) return null;
     const email = typeof payload.email === 'string' ? payload.email.toLowerCase() : null;
     return { sub: payload.sub, email, emailVerified: payload.email_verified === true || payload.email_verified === 'true' };
-  } catch {
+  } catch (e) {
+    console.error('[apple] verify failed:', (e as Error).message);
     return null;
   }
 }
@@ -69,7 +70,8 @@ export async function exchangeAppleCode(code: string): Promise<string | null> {
     const res = await appleForm('/auth/token', { grant_type: 'authorization_code', code });
     if (!res.ok) return null;
     return ((await res.json()) as { refresh_token?: string }).refresh_token ?? null;
-  } catch {
+  } catch (e) {
+    console.error('[apple] exchange failed:', (e as Error).message);
     return null;
   }
 }

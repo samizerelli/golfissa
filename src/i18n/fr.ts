@@ -778,6 +778,11 @@ export const fr = {
   'home.openGolf': 'Voir le golf',
   'home.tapPinHint': 'Touchez un tarif sur la carte pour voir le golf',
   'home.signUpShort': 'S’inscrire',
+  'auth.err.network': 'Impossible de joindre le serveur GolFissa. Vérifiez votre connexion et réessayez.',
+  'auth.err.apple': 'La connexion avec Apple n’a pas abouti. Réessayez ou utilisez Google ou votre e-mail.',
+  'auth.err.google': 'La connexion avec Google n’a pas abouti. Réessayez ou utilisez votre e-mail.',
+  'auth.resetTitle': 'Nouveau mot de passe',
+  'auth.resetDone': 'Mot de passe enregistré ! Vous pouvez maintenant vous connecter dans l’app ou sur le site.',
 } as const;
 
 export type DictKey = keyof typeof fr;

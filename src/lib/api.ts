@@ -130,7 +130,7 @@ async function nativeSignIn(email: string, password: string) {
       headers: { 'Content-Type': 'application/json', 'X-GF-CSRF': '1' },
       body: JSON.stringify({ email, password }),
     });
-    if (!res.ok) return { ok: false, error: res.status === 401 ? 'CredentialsSignin' : res.status === 429 ? 'rate_limited' : 'network', url: undefined };
+    if (!res.ok) return { ok: false, error: res.status === 401 ? 'CredentialsSignin' : res.status === 429 ? 'rate_limited' : res.status >= 500 ? 'network' : 'generic', url: undefined };
     const { token } = (await res.json()) as { token: string };
     await tokenStore.set(token);
     return { ok: true, error: null, url: undefined };
@@ -153,12 +153,15 @@ async function nativeAppleSignIn(lang: string) {
       headers: { 'Content-Type': 'application/json', 'X-GF-CSRF': '1' },
       body: JSON.stringify({ identityToken: r.identityToken, authorizationCode: r.authorizationCode || undefined, nonce: raw, givenName: r.givenName || undefined, lang }),
     });
-    if (!res.ok) return { ok: false, error: res.status === 429 ? 'rate_limited' : 'apple', url: undefined };
+    if (!res.ok) return { ok: false, error: res.status === 429 ? 'rate_limited' : res.status >= 500 ? 'network' : 'apple', url: undefined };
     await tokenStore.set(((await res.json()) as { token: string }).token);
     return { ok: true, error: null, url: undefined };
   } catch (e) {
     // Feuille Apple fermée par l'utilisateur : pas d'erreur à afficher
-    return { ok: false, error: /cancel|1001/i.test(String((e as Error)?.message ?? e)) ? 'cancelled' : 'apple', url: undefined };
+    const msg = String((e as Error)?.message ?? e);
+    if (/cancel|1001/i.test(msg)) return { ok: false, error: 'cancelled', url: undefined };
+    if (/failed to fetch|networkerror|load failed|network request failed/i.test(msg)) return { ok: false, error: 'network', url: undefined };
+    return { ok: false, error: 'apple', url: undefined };
   }
 }
 
@@ -302,6 +305,22 @@ export const auth = {
       const data = (await res.json()) as { token: string; next?: string };
       await tokenStore.set(data.token);
       return { ok: true, error: null, next: data.next ?? '/profil' };
+    } catch {
+      return { ok: false, error: 'network' };
+    }
+  },
+  resetMobileMagicPassword: async (token: string, password: string): Promise<{ ok: boolean; error: string | null }> => {
+    try {
+      const res = await fetch(`${BASE}/mobile/magic-link/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-GF-CSRF': '1' },
+        body: JSON.stringify({ token, password }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        return { ok: false, error: res.status === 429 ? 'rate_limited' : res.status >= 500 ? 'network' : (body.error ?? 'Verification') };
+      }
+      return { ok: true, error: null };
     } catch {
       return { ok: false, error: 'network' };
     }

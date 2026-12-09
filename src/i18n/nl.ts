@@ -780,4 +780,9 @@ export const nl: Dict = {
   'home.openGolf': 'Bekijk baan',
   'home.tapPinHint': 'Tik op een prijs op de kaart voor details',
   'home.signUpShort': 'Registreren',
+  'auth.err.network': 'Kan de GolFissa-server niet bereiken. Controleer je verbinding en probeer het opnieuw.',
+  'auth.err.apple': 'Inloggen met Apple is niet gelukt. Probeer het opnieuw of gebruik Google of je e-mail.',
+  'auth.err.google': 'Inloggen met Google is niet gelukt. Probeer het opnieuw of gebruik je e-mail.',
+  'auth.resetTitle': 'Nieuw wachtwoord',
+  'auth.resetDone': 'Wachtwoord opgeslagen! Je kunt nu inloggen in de app of op de website.',
 };

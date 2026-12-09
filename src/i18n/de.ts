@@ -780,4 +780,9 @@ export const de: Dict = {
   'home.openGolf': 'Platz ansehen',
   'home.tapPinHint': 'Tippe auf einen Preis auf der Karte für Details',
   'home.signUpShort': 'Registrieren',
+  'auth.err.network': 'Der GolFissa-Server ist momentan nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.',
+  'auth.err.apple': 'Die Anmeldung mit Apple wurde nicht abgeschlossen. Versuchen Sie es erneut oder nutzen Sie Google oder E-Mail.',
+  'auth.err.google': 'Die Anmeldung mit Google wurde nicht abgeschlossen. Versuchen Sie es erneut oder nutzen Sie Ihre E-Mail.',
+  'auth.resetTitle': 'Neues Passwort',
+  'auth.resetDone': 'Passwort gespeichert! Sie können sich jetzt in der App oder auf der Website anmelden.',
 };

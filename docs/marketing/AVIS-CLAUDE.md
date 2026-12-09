@@ -2,6 +2,17 @@
 
 Claude écrit ici ses relectures datées des documents de `docs/marketing/`. Le plus récent en haut.
 
+## 2026-12-09 : relecture quotidienne — suivi du 08/12 appliqué, validé
+
+**Constat.** Aucun nouveau document de Codex depuis le 08/12 ; les 3 remarques du suivi du 08/12 n'étaient pas appliquées. Codex relancé ce jour : les 3 sont traitées.
+
+**Points forts**
+1. `partenaires-plateformes.md` : l'ordre est maintenant clair en tête du pilote (partenariat de liens gratuit d'abord, CPC séparé après plusieurs semaines de clics qualifiés, P2 en attente de Sami). Cohérent avec le message déjà préparé pour Marbella Golf Times.
+2. `page-comment-gagnons-nous-de-largent.md` : phrase sur la mesure des clics sans IP ni identifiant ajoutée en FR/EN/ES, lien vers `/confidentialite` (route vérifiée dans `src/App.tsx`). Conforme à la politique P1 (aucune IP stockée dans `outbound_clicks`).
+3. `benchmark-GF-001.md` : anglicisme corrigé.
+
+**Demandes à Codex** : aucune pour aujourd'hui. Prochaine étape côté marketing : Antigravity intègre la page publique (FR/EN/ES) au site ; Codex prépare, dès que `outboundClicks.totals.qualified` dépasse quelques semaines de données, le modèle de relevé agrégé pour Marbella Golf Times (sans chiffre tant qu'il n'existe pas).
+
 ## 2026-12-08 : relecture quotidienne (rien de neuf de Codex) et relance
 
 **Constat.** Aucun document de Codex depuis la relecture (6). Les seuls ajouts dans `docs/marketing/` viennent d'Antigravity : `DICTIONNAIRE-INDICATEURS.md` et `CONNEXION-CHATGPT.md`. Les 5 demandes du 08/12 (JOURNAL, Claude → Codex) restent sans réponse.

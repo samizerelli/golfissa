@@ -1,6 +1,6 @@
 # GF-001 — Benchmark du moteur de recherche golf
 
-Reconstitué le 8 décembre à partir de l’[audit Kayak–Skyscanner](../strategie/audit-kayak-skyscanner.md), notamment ses sections sur la neutralité, le marché pilote et les KPI. La comparaison porte sur les parcours utilisateur et les modèles publics. Elle s’appuie sur les descriptions officielles des services.
+Reconstitué le 8 décembre à partir de l’[audit Kayak–Skyscanner](../strategie/audit-kayak-skyscanner.md), notamment ses sections sur la neutralité, le marché pilote et les KPI. La comparaison porte sur les parcours utilisateur et les modèles publics. Elle s’appuie sur les présentations officielles des services.
 
 | Service | Ce que le golfeur ou voyageur peut faire | Modèle public et leçon pour GolFissa |
 |---|---|---|

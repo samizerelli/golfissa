@@ -405,6 +405,7 @@ export const en: Dict = {
   'auth.hidePassword': 'Hide password',
   'auth.appleNative': 'Sign in with Apple',
   'auth.appleTerms': 'By continuing with Apple, you accept the terms of use and the privacy policy.',
+  'auth.socialTerms': 'By continuing, you accept the terms of use and the privacy policy.',
   'auth.mobileRedirect': 'Redirecting to Google…',
   'auth.mobileDoneTitle': 'You’re signed in!',
   'auth.mobileDoneBody': 'You can close this tab to return to the GolFissa app.',

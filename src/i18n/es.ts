@@ -405,6 +405,7 @@ export const es: Dict = {
   'auth.hidePassword': 'Ocultar la contraseña',
   'auth.appleNative': 'Iniciar sesión con Apple',
   'auth.appleTerms': 'Al continuar con Apple, aceptas las condiciones de uso y la política de privacidad.',
+  'auth.socialTerms': 'Al continuar, aceptas las condiciones de uso y la política de privacidad.',
   'auth.mobileRedirect': 'Redirigiendo a Google…',
   'auth.mobileDoneTitle': '¡Sesión iniciada!',
   'auth.mobileDoneBody': 'Ya puedes cerrar esta pestaña para volver a la app GolFissa.',

@@ -551,10 +551,10 @@ const ResultCard = forwardRef<
               <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
             </span>
           </div>
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               <RatingBadge golf={golf} />
-              <p className="flex min-w-0 items-center gap-x-2 truncate text-xs text-muted tabular-nums">
+              <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted tabular-nums">
                 {golf.distanceKm !== undefined && (
                   <span className="inline-flex shrink-0 items-center gap-1">
                     <MapPin className="size-3.5" aria-hidden />

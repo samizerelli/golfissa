@@ -405,6 +405,7 @@ export const nl: Dict = {
   'auth.hidePassword': 'Wachtwoord verbergen',
   'auth.appleNative': 'Inloggen met Apple',
   'auth.appleTerms': 'Door verder te gaan met Apple ga je akkoord met de gebruiksvoorwaarden en het privacybeleid.',
+  'auth.socialTerms': 'Door verder te gaan ga je akkoord met de gebruiksvoorwaarden en het privacybeleid.',
   'auth.mobileRedirect': 'Doorsturen naar Google…',
   'auth.mobileDoneTitle': 'Je bent ingelogd!',
   'auth.mobileDoneBody': 'Je kunt dit tabblad sluiten om terug te keren naar de GolFissa-app.',

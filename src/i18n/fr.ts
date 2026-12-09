@@ -403,6 +403,7 @@ export const fr = {
   'auth.hidePassword': 'Masquer le mot de passe',
   'auth.appleNative': 'Se connecter avec Apple',
   'auth.appleTerms': 'En continuant avec Apple, vous acceptez les conditions d’utilisation et la politique de confidentialité.',
+  'auth.socialTerms': 'En continuant, vous acceptez les conditions d’utilisation et la politique de confidentialité.',
   'auth.mobileRedirect': 'Redirection vers Google…',
   'auth.mobileDoneTitle': 'Connexion réussie !',
   'auth.mobileDoneBody': 'Vous pouvez fermer cet onglet pour revenir dans l’app GolFissa.',

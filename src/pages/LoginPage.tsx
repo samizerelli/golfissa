@@ -319,7 +319,7 @@ export function LoginPage() {
                     aria-selected={active}
                     onClick={() => switchMode(tab)}
                     className={cx(
-                      'flex h-11 items-center justify-center rounded-xl px-3 text-[15px] font-semibold transition-colors',
+                      'flex min-h-[44px] items-center justify-center rounded-xl px-2 py-1.5 text-center text-[14px] leading-tight font-semibold transition-colors',
                       active
                         ? 'bg-fairway-700 text-white shadow-sm dark:bg-fairway-300 dark:text-fairway-950'
                         : 'text-ink/80 hover:bg-white/60 dark:hover:bg-white/10',
@@ -380,7 +380,7 @@ export function LoginPage() {
                 </button>
               )}
 
-              {mode === 'register' && <p className="text-center text-xs text-muted">{t('auth.appleTerms')}</p>}
+              {mode === 'register' && <p className="text-center text-xs text-muted">{t('auth.socialTerms')}</p>}
 
               <p className="flex items-center gap-3 pt-1 text-xs font-medium text-muted before:h-px before:flex-1 before:bg-[var(--line)] after:h-px after:flex-1 after:bg-[var(--line)]">
                 {t('auth.orEmail')}

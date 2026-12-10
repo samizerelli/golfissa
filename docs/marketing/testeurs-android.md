@@ -25,6 +25,12 @@ Dans les communautés de développeurs, adapter la première phrase pour inviter
 
 ## Consignes à transmettre à chaque testeur
 
+Envoyer la mention suivante dans la langue du testeur avant de lui demander son adresse Google.
+
+- **FR** — J’utiliserai ton adresse Google uniquement pour t’inviter au test fermé de GolFissa. Elle sera accessible à Sami et à Google via Play Console, et Sami la retirera de la liste des testeurs à la fin du test.
+- **EN** — I’ll use your Google email address solely to invite you to the GolFissa closed test. Sami and Google will have access to it through Play Console, and Sami will remove it from the tester list when the test ends.
+- **ES** — Usaré el correo de tu cuenta de Google solo para invitarte a la prueba cerrada de GolFissa. Sami y Google tendrán acceso a través de Play Console y Sami lo eliminará de la lista de testers al finalizar la prueba.
+
 1. Donne-moi en privé l’adresse du compte Google que tu utilises sur le Play Store de ton Android. Je l’ajoute à la liste et je t’envoie le lien d’invitation.
 2. Sur ton Android, ouvre le lien avec ce même compte, choisis « Devenir testeur », puis installe GolFissa depuis Google Play. Dis-moi quand tu as rejoint le test et installé l’app.
 3. Garde l’app installée et reste inscrit au moins **14 jours d’affilée**, jusqu’à mon message de fin.

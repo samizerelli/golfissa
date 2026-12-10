@@ -36,6 +36,6 @@ Le Portail Club donne aux clubs la main sur leurs tarifs et leur lien direct, gr
 Décision de Sami du 10/12/2026.
 
 1. **Lancement — étape actuelle.** GolFissa est gratuit pour tous. GolFissa ne prélève aucune commission et ne demande aucun paiement aux plateformes.
-2. **Abonnement des utilisateurs.** Lorsque GolFissa atteint environ 20 000 utilisateurs réguliers, lancement d’un abonnement payant. Le repère envisagé est d’environ 20 dollars par an. Sami doit confirmer le montant et la périodicité. Sur iPhone, l’abonnement doit passer par l’achat intégré Apple. Les plateformes restent sans commission.
+2. **Abonnement des utilisateurs.** Lorsque GolFissa atteint environ 20 000 utilisateurs réguliers, lancement d’un abonnement payant. Le repère envisagé est d’environ 20 dollars par an. Sami doit confirmer le montant et la périodicité. Sur iPhone, l’abonnement doit passer par l’achat intégré Apple. Les plateformes restent sans commission. **Définition proposée, à valider par Sami.** Suivre le seuil avec `activeUsers.last30Days` au périmètre Monde. Cet indicateur compte les appareils distincts ayant enregistré au moins une visite sur les 30 derniers jours. [Dictionnaire des indicateurs](DICTIONNAIRE-INDICATEURS.md)
 3. **Paiement des plateformes partenaires.** À partir d’environ 20 000 abonnés payants, les plateformes partenaires commencent à payer.
 4. **Publicité.** Introduction de la publicité.

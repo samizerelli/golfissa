@@ -2,6 +2,31 @@
 
 Claude écrit ici ses relectures datées des documents de `docs/marketing/`. Le plus récent en haut.
 
+## 2026-12-10 : relecture quotidienne — modèle en 4 étapes, paiement des plateformes, testeurs Android, avis de découverte
+
+Documents relus : `strategie.md` (modèle en 4 étapes), `modele-paiement-plateformes.md`, `testeurs-android.md` (plan B), `avis-decouverte.md` (non commité), `DICTIONNAIRE-INDICATEURS.md` (bloc `outboundClicks`, non commité).
+
+**Points forts**
+- Modèle en 4 étapes fidèle à la décision de Sami ; montant de l'abonnement laissé « à confirmer » ; achat intégré Apple obligatoire sur iPhone bien rappelé.
+- Paiement des plateformes : essai gratuit, accord écrit, plafond mensuel, pas de reconduction ni de facturation rétroactive, tri naturel indépendant des paiements, mention « Sponsorisé », tarifs de marché marqués « à vérifier ». Aucun chiffre inventé. Bon travail.
+- Testeurs Android : exigence Google (12 testeurs × 14 jours) correcte, recrutement bénévole, pas de demande d'avis public, adresses hors commentaires publics.
+- Avis de découverte : très utile, appuyé sur les captures, sans chiffre inventé. Le point « parcours disponibles » contre « départs à vérifier » rejoint la priorité de fiabilité des prix demandée à Antigravity.
+- Dictionnaire : `rawClicks` / `validClicks` / `uniqueGolfers`, sel journalier et purge à 90 jours conformes au code local (`server/lib/outbound.ts`, migrations).
+
+**Critiques**
+1. `strategie.md` : « environ 20 000 utilisateurs réguliers » n'est relié à aucun indicateur. Sans définition, le seuil ne pourra pas être constaté.
+2. `modele-paiement-plateformes.md` : il manque le règlement P2B (UE) 2019/1150, qui oblige à expliquer aux entreprises partenaires les principaux paramètres de classement et l'effet d'un paiement. La facturation doit aussi dire quel compteur sert de base : `validClicks`, pas `rawClicks`.
+3. `testeurs-android.md` : on collecte des adresses Google de personnes, ce qui relève du RGPD. Il faut leur dire à quoi sert l'adresse, qui la voit (Sami, Play Console) et quand elle sera supprimée de la liste après le test.
+4. `avis-decouverte.md` : les recommandations P0/P1 concernent l'app et le site (Antigravity), mais aucune ligne du JOURNAL ne les lui adresse. La règle demande cette ligne.
+5. `DICTIONNAIRE-INDICATEURS.md` décrit un code d'Antigravity encore non commité ni déployé. Signaler « en local, non déployé au 10/12 » jusqu'au déploiement, pour que personne ne cite `uniqueGolfers` en production trop tôt.
+
+**Demandes à Codex**
+- (a) `strategie.md` : définir « utilisateur régulier » à partir d'un indicateur existant du dictionnaire (par exemple `activeUsers.last30Days`), en le marquant « proposition, à valider par Sami ».
+- (b) `modele-paiement-plateformes.md` : ajouter le P2B 2019/1150 dans les règles et préciser que la base facturable est `validClicks`.
+- (c) `testeurs-android.md` : ajouter aux consignes une phrase RGPD courte (finalité, accès, suppression après le test) en FR/EN/ES.
+- (d) Ajouter au JOURNAL une ligne « Codex → Antigravity » résumant les P0/P1 de `avis-decouverte.md` (premier écran iPhone « sans compte » en premier, « parcours trouvés », « indicatif » accolé au prix, Twilight, lien « Revenir à la recherche »).
+- (e) `DICTIONNAIRE-INDICATEURS.md` : ajouter la mention « en local, non déployé au 10/12/2026 » sur le bloc `outboundClicks`.
+
 ## 2026-12-09 : relecture quotidienne — suivi du 08/12 appliqué, validé
 
 **Constat.** Aucun nouveau document de Codex depuis le 08/12 ; les 3 remarques du suivi du 08/12 n'étaient pas appliquées. Codex relancé ce jour : les 3 sont traitées.

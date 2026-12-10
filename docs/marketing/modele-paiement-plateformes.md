@@ -1,6 +1,6 @@
 # Étape 3 — Paiement des plateformes partenaires
 
-**Pour Sami · 10 décembre 2026.** À partir d’environ **20 000 abonnés payants**, proposer à une première plateforme un essai gratuit, puis un **coût par clic sortant qualifié (CPC)** avec plafond mensuel. GolFissa mesure déjà ces clics côté serveur et peut donc chiffrer le trafic apporté avant de négocier.
+**Pour Sami · 10 décembre 2026.** À partir d’environ **20 000 abonnés payants**, proposer à une première plateforme un essai gratuit, puis un **coût par clic sortant qualifié (CPC)** avec plafond mensuel. Une fois le compteur de clics valides déployé, GolFissa pourra chiffrer le trafic apporté avant de négocier.
 
 ## Ce que font les métamoteurs
 
@@ -12,13 +12,14 @@
 ## Pilote GolFissa
 
 1. **Essai gratuit.** Maintenir les conditions annoncées au lancement et à l’étape 2, sans frais ni commission pour les plateformes. À l’étape 3, proposer un essai gratuit d’un mois avec relevé des clics. Le passage au CPC exige un accord écrit distinct sur le tarif, le plafond et la date de départ, sans reconduction payante automatique ni facturation rétroactive.
-2. **Clics.** Réutiliser le suivi anonyme existant côté serveur. Compter par partenaire les clics sortants qualifiés après exclusion des robots, doublons et cadences anormales. Utiliser les totaux agrégés du suivi existant. [Dictionnaire des indicateurs](DICTIONNAIRE-INDICATEURS.md)
+2. **Clics.** Utiliser le suivi agrégé côté serveur par partenaire. Le compteur `validClicks` exclut les robots, les doublons et les cadences anormales. [Dictionnaire des indicateurs](DICTIONNAIRE-INDICATEURS.md)
 3. **Réservations.** Demander au partenaire, après accord, un relevé mensuel agrégé des réservations confirmées attribuées à un code campagne commun aux liens GolFissa, avec les annulations et la fenêtre d’attribution convenues. Les confirmations déclarées dans GolFissa restent un indicateur séparé. Envisager le CPA une fois ces relevés fiables et rapprochables.
-4. **Facture mensuelle.** Envoyer le relevé des clics facturables, le tarif unitaire et le total. Fixer un plafond par partenaire et par mois. Au plafond, suspendre le compteur facturable jusqu’au mois suivant et laisser les liens accessibles.
+4. **Facture mensuelle.** Calculer la facture à partir de `validClicks` pour le partenaire sur la période couverte par l’accord, dans la limite du plafond convenu. Réserver `rawClicks` au suivi du volume brut. Envoyer le relevé des clics facturables, le tarif unitaire et le total. Fixer un plafond par partenaire et par mois. Au plafond, suspendre le compteur facturable jusqu’au mois suivant et laisser les liens accessibles.
 
 ## Règles à respecter
 
 - **Classement.** Garder le tri naturel indépendant des paiements. Si une mise en avant est proposée plus tard, afficher **« Sponsorisé »** directement sur chaque emplacement payé, de façon visible. Rendre les principaux critères de classement et leur importance relative facilement accessibles depuis les résultats. Les règles européennes exigent de signaler clairement la publicité payante et les paiements qui améliorent le rang dans les résultats. [Directive (UE) 2019/2161, art. 3](https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX%3A32019L2161)
+- **Transparence envers les partenaires.** L’article 5 du règlement P2B (UE) 2019/1150 prévoit que les principaux paramètres de classement et leur importance relative soient expliqués aux entreprises concernées. Pour un moteur de recherche en ligne, la description doit être publique et facilement accessible. Si une rémunération directe ou indirecte peut influer sur le classement, expliquer les possibilités offertes et leurs effets. Pour GolFissa, préciser que le CPC prévu rémunère le trafic et que le tri naturel reste indépendant des paiements. [Règlement P2B (UE) 2019/1150, art. 5](https://eur-lex.europa.eu/legal-content/FR/TXT/?uri=CELEX%3A32019R1150)
 - **Prix et confidentialité.** Afficher les prix dans la devise du club, sans conversion. Partager uniquement des statistiques agrégées avec les partenaires, sans donnée personnelle ni identifiant individuel.
 
 ## Comparatif

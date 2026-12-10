@@ -47,15 +47,15 @@ Vérification publique du 8 décembre. **Oui** indique un programme d’affiliat
 | Play Golf Chile | À vérifier | À vérifier | [Offre et contact](https://playgolfchile.cl/). |
 | Last Minute Golf | À vérifier | À vérifier | [Présentation du service et inscription](https://lastminutegolf.co.za/register). |
 
-## Premier pilote CPC sur la Costa del Sol
+## Pilote de liens sur la Costa del Sol
 
-Proposer d’abord à **Marbella Golf Times** un partenariat de liens gratuit, sans frais ni commission. Une fois les clics qualifiés mesurés sur plusieurs semaines, lui présenter une proposition CPC séparée. La facturation (P2) reste en attente de la décision de Sami sur la structure de facturation.
+Pendant le lancement, proposer à **Marbella Golf Times** un partenariat de liens sans frais, sans commission et sans contrepartie. Une proposition de rémunération ne pourra être envisagée qu’à l’étape 3 du [modèle économique](strategie.md#modèle-économique-en-4-étapes).
 
-**Recommandation à Claude** — Marbella Golf Times est le premier partenaire envisagé pour le pilote CPC. L’offre est locale, les pages par parcours permettent de tester des liens de réservation précis et Golfmanager documente déjà l’intégration de la plateforme. Commencer par vérifier le recoupement des fiches, par exemple sur Estepona Golf. La part locale des moteurs reste à vérifier avec Claude. [Présentation](https://www.marbellagolftimes.com/about) · [Page d’Estepona Golf](https://www.marbellagolftimes.com/m/estepona-golf) · [Intégrations Golfmanager](https://intercom.help/golfmanager/es/articles/5433002-integracion-api-con-una-ota-o-turoperadores-ttoo)
+**Recommandation à Claude** — Marbella Golf Times est le premier partenaire envisagé pour le pilote de liens. L’offre est locale, les pages par parcours permettent de tester des liens de réservation précis et Golfmanager documente déjà l’intégration de la plateforme. Commencer par vérifier le recoupement des fiches, par exemple sur Estepona Golf. La part locale des moteurs reste à vérifier avec Claude. [Présentation](https://www.marbellagolftimes.com/about) · [Page d’Estepona Golf](https://www.marbellagolftimes.com/m/estepona-golf) · [Intégrations Golfmanager](https://intercom.help/golfmanager/es/articles/5433002-integracion-api-con-una-ota-o-turoperadores-ttoo)
 
 Présenter une démonstration du parcours fiche → redirection serveur → page de réservation, puis un relevé des clics qualifiés sur la période et le périmètre convenus. Utiliser `outboundClicks.totals.qualified` avec les filtres zone, partenaire et, selon le relevé, parcours ou plateforme. Indiquer le `generatedAt`, la fenêtre et les exclusions et partager uniquement les agrégats. Les clics déjà observés vers les clubs peuvent illustrer la demande locale si le relevé les identifie comme tels. La preuve du trafic envoyé à Marbella Golf Times viendra des clics qualifiés vers ses propres pages. À ce stade, le volume est **à vérifier** et aucun engagement de volume n’est proposé. [Dictionnaire des indicateurs](DICTIONNAIRE-INDICATEURS.md)
 
-Convenir par écrit des pages et des clics éligibles, des conditions de rémunération, du format du relevé et du droit d’afficher les prix dans la devise du club. Envisager le CPA si Marbella Golf Times peut fournir des réservations attribuables et leurs annulations. Les confirmations déclarées par les golfeurs restent exclues du calcul CPA.
+Convenir par écrit des pages et des clics éligibles, du format du relevé et du droit d’afficher les prix dans la devise du club. À l’étape 3, le CPC pourra être étudié. Le CPA pourra aussi être envisagé si Marbella Golf Times peut fournir des réservations attribuables et leurs annulations. Les confirmations déclarées par les golfeurs restent exclues du calcul CPA.
 
 ## Cibles et contacts publics
 
@@ -81,7 +81,7 @@ Convenir par écrit des pages et des clics éligibles, des conditions de rémun�
 >
 > With your permission, we’d display your visitor rates in the currency charged by the club, credit Marbella Golf Times and add a booking link to each participating course page. Golfers would follow those links to book on your site.
 >
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
+> During our launch phase, GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is currently free for golfers and is designed to send golfers to your booking pages.
 >
 > Could you share a small sample of rates and course-specific booking links via CSV or API? We’d also like to agree on how often the rates would be updated, how long they can be shown and the terms for storing and displaying the data.
 >
@@ -99,7 +99,7 @@ Convenir par écrit des pages et des clics éligibles, des conditions de rémun�
 >
 > Con vuestro permiso, mostraríamos las tarifas para visitantes en la moneda que cobra el club, citaríamos a Marbella Golf Times como fuente y añadiríamos un enlace de reserva en la ficha de cada campo del piloto. Los jugadores seguirían ese enlace para reservar en vuestra web.
 >
-> GolFissa no os pide ningún pago ni nada a cambio, no cobra comisiones ni recibe pagos de nadie. La app es gratuita para los golfistas y está pensada para dirigir a los golfistas a vuestras páginas de reserva.
+> Durante nuestra fase de lanzamiento, GolFissa no os pide ningún pago ni nada a cambio, no cobra comisiones ni recibe pagos de nadie. La app es hoy gratuita para los golfistas y está pensada para dirigir a los golfistas a vuestras páginas de reserva.
 >
 > ¿Podríais compartir una pequeña muestra de tarifas y enlaces de reserva por campo, mediante CSV o API? También nos gustaría acordar la frecuencia de actualización, el plazo durante el que se pueden mostrar las tarifas y las condiciones para guardar y publicar los datos.
 >
@@ -174,7 +174,7 @@ Utiliser le modèle anglais avec la phrase du pays concerné, ou une version loc
 >
 > I’m Sami from GolFissa (www.golfissa.com). We help golfers find courses and decide where to play. Would you be open to a small data pilot in [market]? GolFissa would display approved visitor green fees in the currency charged by the club, credit [platform], and send golfers to your booking page to complete their reservation.
 >
-> GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is free for golfers and is designed to send golfers to your booking pages.
+> During our launch phase, GolFissa asks for nothing in return, charges your platform no fees, takes no commission and collects no money from anyone. The app is currently free for golfers and is designed to send golfers to your booking pages.
 >
 > [Insert the market-specific sentence below.]
 >
@@ -206,7 +206,7 @@ Utiliser le modèle anglais avec la phrase du pays concerné, ou une version loc
 >
 > ゴルフ場検索サービス GolFissa（www.golfissa.com）の Sami と申します。日本のゴルフ場を対象に、少数のコースでデータ連携を試験的に実施できないか、ご相談させてください。掲載許可をいただいたビジター向け料金を、ゴルフ場が請求する通貨で表示し、貴社のサービス名を出典として明記し、予約をご希望の方は貴社の予約ページへご案内します。
 >
-> GolFissaは貴社に費用や見返りを求めず、手数料も取らず、どなたからも代金を受け取りません。ゴルファーはアプリを無料で利用でき、このアプリはゴルファーを貴社の予約ページに案内するためのものです。
+> サービスの立ち上げ段階では、GolFissaは貴社に費用や見返りを求めず、手数料も取らず、どなたからも代金を受け取りません。ゴルファーは現在アプリを無料で利用でき、このアプリはゴルファーを貴社の予約ページに案内するためのものです。
 >
 > コースの日本語名、識別 ID、公式サイト（情報がある場合）、料金、コースごとの予約リンクを API または CSV でご共有いただけるか、掲載条件とあわせてご教示いただけますでしょうか。
 >
@@ -220,7 +220,7 @@ Utiliser le modèle anglais avec la phrase du pays concerné, ou une version loc
 >
 > 국내 일부 골프장을 대상으로 데이터 제휴를 시범적으로 진행하고 싶습니다. GolFissa에 게시를 허용해 주신 비회원 그린피를 골프장이 청구하는 통화로 표시하고 귀사 서비스명을 출처로 명시하겠습니다. 예약을 원하는 골퍼는 귀사의 해당 골프장 예약 페이지로 연결하겠습니다.
 >
-> GolFissa는 귀사에 비용이나 대가를 요구하지 않으며, 수수료를 받거나 누구에게서도 결제 대금을 받지 않습니다. 골퍼는 앱을 무료로 이용하며, 이 앱은 골퍼를 귀사의 예약 페이지로 안내하도록 설계되었습니다.
+> 현재 출시 단계에서 GolFissa는 귀사에 비용이나 대가를 요구하지 않으며, 수수료를 받거나 누구에게서도 결제 대금을 받지 않습니다. 골퍼는 현재 앱을 무료로 이용할 수 있으며, 이 앱은 골퍼를 귀사의 예약 페이지로 안내하도록 설계되었습니다.
 >
 > 골프장 한글명과 ID, 공식 웹사이트(확인 가능한 경우), 요금, 예약 링크를 API 또는 CSV로 제공할 수 있는지, 그리고 요금 게시 조건은 무엇인지 알려 주실 수 있을까요?
 >
@@ -232,7 +232,7 @@ Utiliser le modèle anglais avec la phrase du pays concerné, ou une version loc
 
 > 您好，我是 GolFissa（www.golfissa.com）的 Sami。我们想就中国大陆的少量球场开展数据合作试点。GolFissa 将按球场实际收费币种展示获准公开的访客果岭费，注明贵平台的名称作为数据来源，并把有预订需求的球友引导至贵平台完成预订。
 >
-> GolFissa 不向贵方收取费用或要求任何回报，不抽佣，也不收取任何人的款项。球友可免费使用这款应用，这款应用旨在引导球友前往贵方的预订页面。
+> 在目前的上线初期，GolFissa 不向贵方收取费用或要求任何回报，不抽佣，也不收取任何人的款项。球友目前可免费使用这款应用，这款应用旨在引导球友前往贵方的预订页面。
 >
 > 请问能否通过 API 或 CSV 提供球场中文名称、球场标识、官方网站（如有）、费用及球场预订链接？也想请您说明果岭费是否包含球童和球车费用，以及报价的展示条件。若贵平台覆盖菲律宾，也欢迎一并告知可供合作的范围。
 >
@@ -246,7 +246,7 @@ Pour Golf007, retirer la dernière phrase si la demande porte uniquement sur la 
 
 > Halo tim GoGolf, saya Sami dari GolFissa (www.golfissa.com). Kami ingin mengusulkan kerja sama uji coba untuk beberapa lapangan di Jakarta. GolFissa akan menampilkan green fee untuk pengunjung yang telah disetujui, dalam mata uang yang ditagihkan oleh klub, mencantumkan GoGolf sebagai sumber, dan mengarahkan pemain untuk memesan melalui GoGolf.
 >
-> GolFissa tidak meminta pembayaran atau imbalan apa pun dari GoGolf, tidak mengambil komisi, dan tidak menerima pembayaran dari siapa pun. Aplikasi ini gratis bagi pegolf dan dirancang untuk mengarahkan pegolf ke halaman pemesanan GoGolf.
+> Pada tahap peluncuran ini, GolFissa tidak meminta pembayaran atau imbalan apa pun dari GoGolf, tidak mengambil komisi, dan tidak menerima pembayaran dari siapa pun. Saat ini, aplikasi ini gratis bagi pegolf dan dirancang untuk mengarahkan pegolf ke halaman pemesanan GoGolf.
 >
 > Apakah tim kemitraan dapat berbagi tautan pemesanan per lapangan, situs resmi klub jika tersedia, tarif, dan ketentuan penayangannya melalui API atau CSV?
 >
@@ -258,7 +258,7 @@ Pour Golf007, retirer la dernière phrase si la demande porte uniquement sur la 
 
 > Salam pasukan Deemples, saya Sami daripada GolFissa (www.golfissa.com). Kami ingin mencadangkan kerjasama rintis melibatkan beberapa padang golf di Malaysia. GolFissa akan memaparkan yuran bermain (green fee) pelawat yang diluluskan dalam mata wang yang dicaj oleh kelab, menyatakan Deemples sebagai sumber dan mengarahkan pemain ke laman tempahan Deemples.
 >
-> GolFissa tidak meminta bayaran atau sebarang balasan daripada Deemples, tidak mengambil komisen dan tidak menerima bayaran daripada sesiapa. Aplikasi ini percuma untuk pemain golf dan direka untuk mengarahkan pemain golf ke halaman tempahan Deemples.
+> Dalam fasa pelancaran ini, GolFissa tidak meminta bayaran atau sebarang balasan daripada Deemples, tidak mengambil komisen dan tidak menerima bayaran daripada sesiapa. Buat masa ini, aplikasi ini percuma untuk pemain golf dan direka untuk mengarahkan pemain golf ke halaman tempahan Deemples.
 >
 > Bolehkah pasukan perkongsian berkongsi pautan tempahan setiap padang, laman rasmi kelab jika ada, kadar dan syarat paparan melalui API atau CSV?
 >
@@ -272,7 +272,7 @@ Pour Golf007, retirer la dernière phrase si la demande porte uniquement sur la 
 >
 > Soy Sami, de GolFissa (www.golfissa.com). Ayudamos a golfistas a encontrar campos donde jugar. ¿Les interesaría un piloto con algunos campos de [zona]? En GolFissa publicaríamos los green fees para visitantes que nos autoricen a mostrar, en la moneda que cobra el club, citando a [plataforma] como fuente. Enviaríamos a los jugadores a su página para reservar o solicitar un horario de salida.
 >
-> GolFissa no les pide ningún pago ni nada a cambio, no cobra comisiones ni recibe pagos de nadie. La app es gratuita para los golfistas y está pensada para dirigir a los golfistas a sus páginas de reserva.
+> Durante nuestra fase de lanzamiento, GolFissa no les pide ningún pago ni nada a cambio, no cobra comisiones ni recibe pagos de nadie. La app es hoy gratuita para los golfistas y está pensada para dirigir a los golfistas a sus páginas de reserva.
 >
 > ¿Podrían compartir por API o CSV los enlaces de reserva, los sitios oficiales de los clubes cuando estén disponibles y las tarifas con sus condiciones de publicación? Si cotizan cada reserva, podemos empezar con los enlaces de consulta e incorporar tarifas cuando estén disponibles.
 >

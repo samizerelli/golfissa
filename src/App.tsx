@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-
 import { GlassFx } from './components/glass';
 import { RailProvider, useRail } from './components/ActionRail';
 import { BookingReturnPrompt } from './components/BookingReturnPrompt';
-import { hadAccount, Intro, introSeen, markSeen, splashSeen, WebSplash } from './components/Intro';
+import { Intro, introSeen, markSeen, splashSeen, WebSplash, type IntroMode } from './components/Intro';
 import { api } from './lib/api';
 import { useAuth } from './lib/auth';
 import { useI18n } from './i18n';
@@ -59,23 +59,24 @@ function DevIosPreviewBar({
   onSelectScreen,
   onExit,
 }: {
-  onSelectScreen: (screen: 'intro' | 'list' | 'map' | 'filters' | 'auth') => void;
+  onSelectScreen: (screen: 'intro' | 'splash' | 'list' | 'map' | 'filters' | 'auth') => void;
   onExit: () => void;
 }) {
   const { pathname, search } = useLocation();
-  const [active, setActive] = useState<'intro' | 'list' | 'map' | 'filters' | 'auth'>(() => {
+  const [active, setActive] = useState<'intro' | 'splash' | 'list' | 'map' | 'filters' | 'auth'>(() => {
     const sp = new URLSearchParams(search);
     const sc = sp.get('screen');
     if (pathname === '/connexion') return 'auth';
-    if (sc === 'list' || sc === 'map' || sc === 'filters' || sc === 'intro') return sc;
+    if (sc === 'list' || sc === 'map' || sc === 'filters' || sc === 'intro' || sc === 'splash') return sc;
     return 'intro';
   });
-  const pick = (s: 'intro' | 'list' | 'map' | 'filters' | 'auth') => {
+  const pick = (s: 'intro' | 'splash' | 'list' | 'map' | 'filters' | 'auth') => {
     setActive(s);
     onSelectScreen(s);
   };
-  const items: { id: 'intro' | 'list' | 'map' | 'filters' | 'auth'; label: string }[] = [
-    { id: 'intro', label: '1. Ouverture' },
+  const items: { id: 'intro' | 'splash' | 'list' | 'map' | 'filters' | 'auth'; label: string }[] = [
+    { id: 'intro', label: '1. Invité' },
+    { id: 'splash', label: '1b. Connecté 3s' },
     { id: 'list', label: '2. Liste' },
     { id: 'map', label: '3. Carte' },
     { id: 'filters', label: '4. Filtres' },
@@ -155,33 +156,52 @@ export default function App() {
   useEffect(() => {
     if (user && user.lang !== lang) api.updateMe({ lang }).catch(() => undefined);
   }, [user, lang]);
-  // Intro « I wanna play » : visiteur non connecté, à l'arrivée sur l'accueil, une fois par session
+  // Premier écran d'ouverture sur « / » (1 fois par session) :
+  // - Utilisateur connecté : splash animé de 3 s (balle qui rebondit et disparaît) pendant que la géolocalisation tourne en arrière-plan.
+  // - Nouvel utilisateur sans compte (app mobile) : même animation + 3 encadrés blancs qui restent ouverts jusqu'à son choix.
   const [introOpen, setIntroOpen] = useState(() => {
     if (import.meta.env.DEV) {
       const sp = new URLSearchParams(window.location.search);
       if (sp.get('preview_ios') === '1') {
         const sc = sp.get('screen');
-        return !sc || sc === 'intro';
+        return !sc || sc === 'intro' || sc === 'splash';
       }
     }
     return !introSeen();
   });
-  // Site web : écran de démarrage uniquement sur l'accueil « / » (jamais sur un lien partagé, une fiche golf ou /admin)
+  const [devIntroMode, setDevIntroMode] = useState<'onboarding' | 'splash'>(() => {
+    if (import.meta.env.DEV) {
+      const sp = new URLSearchParams(window.location.search);
+      if (sp.get('screen') === 'splash') return 'splash';
+    }
+    return 'onboarding';
+  });
+  // Site web : écran de démarrage animé 3 s sur l'accueil « / » (jamais sur un lien partagé, une fiche golf ou /admin)
   const [splashOpen, setSplashOpen] = useState(() => !isNative() && !devPreviewIos && pathname === '/' && !splashSeen());
+  const closeIntro = useCallback(() => setIntroOpen(false), []);
   const closeSplash = useCallback(() => setSplashOpen(false), []);
-  // Intro « I wanna play » : affichée dans l'app iOS native (ou en aperçu local iPhone) ; sur le web, accès immédiat
-  const showIntro = (isNative() || (import.meta.env.DEV && devPreviewIos)) && introOpen && !user && pathname === '/' && !(loading && hadAccount());
+  const showIntro = (isNative() || (import.meta.env.DEV && devPreviewIos)) && introOpen && pathname === '/';
+  const introMode: IntroMode =
+    import.meta.env.DEV && devPreviewIos
+      ? devIntroMode
+      : user
+        ? 'splash'
+        : loading
+          ? 'resolving'
+          : 'onboarding';
   // Le visiteur part sur une autre page : l'intro ne doit plus surgir par-dessus en revenant.
-  // (Elle ne dépend plus de la position, détectée automatiquement pendant qu'elle est affichée.)
   useEffect(() => {
     if (introOpen && pathname !== '/') {
       markSeen();
       setIntroOpen(false);
     }
   }, [pathname, introOpen]);
+  const [devIntroKey, setDevIntroKey] = useState(0);
   const handleDevScreen = useCallback(
-    (screen: 'intro' | 'list' | 'map' | 'filters' | 'auth') => {
-      if (screen === 'intro') {
+    (screen: 'intro' | 'splash' | 'list' | 'map' | 'filters' | 'auth') => {
+      if (screen === 'intro' || screen === 'splash') {
+        setDevIntroMode(screen === 'splash' ? 'splash' : 'onboarding');
+        setDevIntroKey((k) => k + 1);
         setIntroOpen(true);
         navigate('/');
         window.dispatchEvent(new CustomEvent('gf-dev-screen', { detail: 'list' }));
@@ -216,7 +236,7 @@ export default function App() {
     >
       <GlassFx />
       <OfflineBanner />
-      {showIntro && <Intro onClose={() => setIntroOpen(false)} />}
+      {showIntro && <Intro key={import.meta.env.DEV ? devIntroKey : 0} mode={introMode} onClose={closeIntro} />}
       {splashOpen && pathname === '/' && <WebSplash onDone={closeSplash} />}
       <a
         href="#main"

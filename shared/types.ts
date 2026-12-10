@@ -91,6 +91,11 @@ export interface BookingOffer {
   amount: number | null;
   currency: Currency;
   observedFor: string | null;
+  /** Période de validité connue dans l'année (MM-JJ, bornes incluses), si l'offre couvre une période datée */
+  fromDate?: string | null;
+  toDate?: string | null;
+  /** Marqué explicitement comme indicatif (non vérifié pour un créneau précis) */
+  indicative?: boolean;
   note?: string | null;
 }
 

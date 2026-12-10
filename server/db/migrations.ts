@@ -654,6 +654,23 @@ CREATE INDEX IF NOT EXISTS google_tasks_audit_created ON google_tasks_audit_log 
 CREATE INDEX IF NOT EXISTS google_tasks_audit_task ON google_tasks_audit_log (task_id, created_at DESC) WHERE task_id IS NOT NULL;
 `,
   },
+  {
+    id: 31,
+    name: 'clics sortants « B protégé » : empreinte HMAC-SHA256 avec sel journalier éphémère, suppression définitive de session_id/install_id bruts',
+    sql: `
+CREATE TABLE IF NOT EXISTS outbound_daily_salts (
+  day TEXT PRIMARY KEY,
+  salt TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE outbound_clicks ADD COLUMN IF NOT EXISTS visitor_hash TEXT;
+CREATE INDEX IF NOT EXISTS outbound_clicks_visitor_dedup ON outbound_clicks (visitor_hash, golf_id, partner, created_at DESC) WHERE visitor_hash IS NOT NULL;
+CREATE INDEX IF NOT EXISTS outbound_clicks_visitor_created ON outbound_clicks (visitor_hash, created_at DESC) WHERE visitor_hash IS NOT NULL;
+DROP INDEX IF EXISTS outbound_clicks_dedup;
+ALTER TABLE outbound_clicks DROP COLUMN IF EXISTS session_id;
+ALTER TABLE outbound_clicks DROP COLUMN IF EXISTS install_id;
+`,
+  },
 ];
 
 interface MigDriver {

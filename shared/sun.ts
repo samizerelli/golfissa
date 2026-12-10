@@ -1,21 +1,18 @@
 /**
- * Calcul astronomique du lever du soleil (algorithme NOAA, précision ±1 min, sans appel réseau).
- * Sert à positionner le premier créneau du matin après le lever du jour (arrondi à la demi-heure suivante)
- * tout en laissant le curseur libre dès 06:00 pour les jours futurs (parcours éclairés).
+ * Calcul astronomique du lever et du coucher du soleil (algorithme NOAA, précision ±1 min, sans appel réseau).
+ * - Lever du soleil : positionne le premier créneau du matin après le lever du jour (arrondi à la demi-heure suivante).
+ * - Coucher du soleil : calcule automatiquement la plage horaire Twilight (3 h avant le coucher du soleil, selon lieu et saison).
  */
 
 const RAD = Math.PI / 180;
 const DEG = 180 / Math.PI;
 
-/**
- * Heure locale du lever du soleil en minutes depuis minuit (0..1439), ou null aux latitudes polaires sans lever.
- * @param dateStr Date au format AAAA-MM-JJ
- * @param lat Latitude en degrés (-90..90)
- * @param lon Longitude en degrés (-180..180)
- * @param tzOffsetMin Décalage horaire explicite en minutes par rapport à UTC (ex. +60 pour CET, +120 pour CEST) ;
- *                    si omis, utilise le fuseau local de l'appareil pour cette date (avec repli solaire si autre continent).
- */
-export function sunriseMinutes(dateStr: string, lat: number, lon: number, tzOffsetMin?: number): number | null {
+function sunEventsMinutes(
+  dateStr: string,
+  lat: number,
+  lon: number,
+  tzOffsetMin?: number,
+): { sunrise: number; sunset: number } | null {
   const [y, m, d] = dateStr.split('-').map(Number);
   if (!y || !m || !d) return null;
 
@@ -53,13 +50,14 @@ export function sunriseMinutes(dateStr: string, lat: number, lon: number, tzOffs
       0.5 * y2 * y2 * Math.sin(4 * l0 * RAD) -
       1.25 * ecc * ecc * Math.sin(2 * anom * RAD));
 
-  // Angle horaire au lever du soleil (zénith 90,833° : disque solaire + réfraction atmosphérique)
+  // Angle horaire au lever / coucher du soleil (zénith 90,833° : disque solaire + réfraction atmosphérique)
   const latRad = lat * RAD;
   const cosHa = Math.cos(90.833 * RAD) / (Math.cos(latRad) * Math.cos(decl)) - Math.tan(latRad) * Math.tan(decl);
   if (cosHa < -1 || cosHa > 1) return null;
   const haDeg = Math.acos(cosHa) * DEG;
 
   const sunriseUtc = 720 - 4 * lon - eqTime - 4 * haDeg;
+  const sunsetUtc = 720 - 4 * lon - eqTime + 4 * haDeg;
 
   let offsetMin: number;
   if (tzOffsetMin !== undefined) {
@@ -71,7 +69,24 @@ export function sunriseMinutes(dateStr: string, lat: number, lon: number, tzOffs
     offsetMin = Math.abs(deviceTz - solarTz) <= 120 ? deviceTz : solarTz;
   }
 
-  return ((Math.round(sunriseUtc + offsetMin) % 1440) + 1440) % 1440;
+  return {
+    sunrise: ((Math.round(sunriseUtc + offsetMin) % 1440) + 1440) % 1440,
+    sunset: ((Math.round(sunsetUtc + offsetMin) % 1440) + 1440) % 1440,
+  };
+}
+
+/**
+ * Heure locale du lever du soleil en minutes depuis minuit (0..1439), ou null aux latitudes polaires sans lever.
+ */
+export function sunriseMinutes(dateStr: string, lat: number, lon: number, tzOffsetMin?: number): number | null {
+  return sunEventsMinutes(dateStr, lat, lon, tzOffsetMin)?.sunrise ?? null;
+}
+
+/**
+ * Heure locale du coucher du soleil en minutes depuis minuit (0..1439), ou null aux latitudes polaires sans coucher.
+ */
+export function sunsetMinutes(dateStr: string, lat: number, lon: number, tzOffsetMin?: number): number | null {
+  return sunEventsMinutes(dateStr, lat, lon, tzOffsetMin)?.sunset ?? null;
 }
 
 /**
@@ -90,4 +105,24 @@ export function firstMorningSlotMin(
   if (sr == null) return 8 * 60;
   const ceiled = Math.ceil(sr / 30) * 30;
   return Math.max(minSlot, Math.min(12 * 60, ceiled));
+}
+
+/**
+ * Plage horaire Twilight (fin d'après-midi) adaptée au lieu et à la saison :
+ * 3 heures avant le coucher du soleil jusqu'au coucher du soleil arrondi à la demi-heure (borné dans [12:00, 21:00]).
+ * Exemples : Marbella déc. → 15:00–18:00 ; Marbella juil. → 18:00–21:00 ; Genève déc. → 14:00–17:00.
+ * Sans coordonnées connues, repli standard 15:00–18:00.
+ */
+export function twilightSlotMin(
+  dateStr: string,
+  coords?: { lat: number; lon: number } | null,
+  tzOffsetMin?: number,
+  maxSlot = 21 * 60,
+): { from: number; to: number } {
+  if (!coords) return { from: 15 * 60, to: 18 * 60 };
+  const ss = sunsetMinutes(dateStr, coords.lat, coords.lon, tzOffsetMin);
+  if (ss == null) return { from: 15 * 60, to: 18 * 60 };
+  const to = Math.min(maxSlot, Math.max(15 * 60, Math.round(ss / 30) * 30));
+  const from = Math.max(12 * 60, to - 3 * 60);
+  return { from, to };
 }

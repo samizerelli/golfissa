@@ -5,6 +5,7 @@ import { db } from '../db/index.ts';
 import { assertAdminConfigured, getMarketingReadToken } from '../config.ts';
 import { isAdmin, login, logout, requireAdmin } from '../auth.ts';
 import { rateLimit } from '../lib/rateLimit.ts';
+import { OUTBOUND_CLICKS_RETENTION_DAYS, OUTBOUND_DUPLICATE_WINDOW_MINUTES } from '../lib/outbound.ts';
 import { isValidOpeningHours, sanitizeGolf } from '../lib/validate.ts';
 import { realBookingUrl } from '../../shared/engines.ts';
 import { AUTO_KEY_PREFIX, deleteGolf, deleteReview, getEditable, getGolf, getReviews, listCurated, saveGolf, selectAutoPrices } from '../services/golfs.ts';
@@ -543,9 +544,9 @@ adminRouter.post('/validate-hours', (req, res) => {
 
 // ───── Statistiques & Traçabilité complète (Web & iOS) ─────
 
-function statsSince(daysParam: unknown): string | null {
+function statsDays(daysParam: unknown): 1 | 7 | 30 | 90 | null {
   const n = Number(daysParam);
-  if (n === 1 || n === 7 || n === 30 || n === 90) return new Date(Date.now() - n * 86_400_000).toISOString();
+  if (n === 1 || n === 7 || n === 30 || n === 90) return n;
   return null;
 }
 
@@ -554,6 +555,7 @@ function statsPlatform(p: unknown): 'web' | 'ios' | 'android' | null {
 }
 
 interface StatsFilters {
+  days: 1 | 7 | 30 | 90 | null;
   since: string | null;
   platform: 'web' | 'ios' | 'android' | null;
   country: string | null;
@@ -575,8 +577,10 @@ function parseStatsFilters(q: Record<string, unknown>): StatsFilters {
   const partner = /^[a-z0-9_-]{2,40}$/.test(rawPartner) ? rawPartner : null;
   const rawAuth = str(q.authenticated).toLowerCase();
   const authenticated = rawAuth === 'yes' || rawAuth === 'true' || rawAuth === '1' ? true : rawAuth === 'no' || rawAuth === 'false' || rawAuth === '0' ? false : null;
+  const days = statsDays(q.days);
   return {
-    since: statsSince(q.days),
+    days,
+    since: days ? new Date(Date.now() - days * 86_400_000).toISOString() : null,
     platform: statsPlatform(q.platform),
     country,
     region,
@@ -589,6 +593,7 @@ function parseStatsFilters(q: Record<string, unknown>): StatsFilters {
 /**
  * Appareils du propriétaire, retirés de tous les rapports (y compris leur historique) :
  * visites par identifiant d'installation, réservations par session de réservation et par le compte qui les a faites.
+ * Pour `outbound_clicks` (modèle « B protégé » sans `session_id` ni `install_id`), l'exclusion propriétaire est marquée à l'écriture (`disqualify_reason = 'owner'`).
  */
 const EXCLUDED_INSTALLS = 'SELECT install_id FROM analytics_excluded_devices';
 const EXCLUDED_BOOKING_SESSIONS = 'SELECT booking_session_id FROM analytics_excluded_devices WHERE booking_session_id IS NOT NULL';
@@ -598,7 +603,7 @@ function excludeOwner(alias: string) {
     return `NOT (b.session_id IN (${EXCLUDED_BOOKING_SESSIONS}) OR (b.user_id IS NOT NULL AND b.user_id IN (SELECT x.user_id FROM booking_events x WHERE x.user_id IS NOT NULL AND x.session_id IN (${EXCLUDED_BOOKING_SESSIONS}))))`;
   }
   if (alias === 'o') {
-    return `(o.disqualify_reason IS NULL OR o.disqualify_reason <> 'owner') AND (o.install_id IS NULL OR o.install_id NOT IN (${EXCLUDED_INSTALLS})) AND (o.session_id IS NULL OR o.session_id NOT IN (${EXCLUDED_BOOKING_SESSIONS}))`;
+    return `(o.disqualify_reason IS NULL OR o.disqualify_reason <> 'owner')`;
   }
   return `${alias}.install_id NOT IN (${EXCLUDED_INSTALLS})`;
 }
@@ -823,7 +828,10 @@ adminRouter.get('/stats/overview', async (req, res) => {
       db.get<{ count: number }>('SELECT COUNT(*)::int AS count FROM push_devices'),
     ]),
     Promise.all([
-      db.get<{ count: number }>(`SELECT COUNT(*)::int AS count FROM friendships WHERE status = 'accepted'`),
+      db.get<{ count: number }>(
+        `SELECT COUNT(*)::int AS count FROM friendships WHERE status = 'accepted'${since ? ' AND created_at >= ?' : ''}`,
+        ...userNewArgs,
+      ),
       db.get<{ count: number }>(`SELECT COUNT(*)::int AS count FROM outings ${userNewWhere}`, ...userNewArgs),
       db.get<{ count: number }>(`SELECT COUNT(*)::int AS count FROM reviews ${userNewWhere}`, ...userNewArgs),
     ]),
@@ -968,7 +976,7 @@ adminRouter.get('/stats/overview', async (req, res) => {
     ),
   ]);
 
-  // Lot 2 (P1) : acquisition UTM/référent, recherches 0 résultat, clics sortants côté serveur et options de filtres
+  // Lot 2 (P1 + B protégé) : acquisition UTM/référent, recherches 0 résultat, clics sortants côté serveur, dates de début et options de filtres
   const [
     acqBySource,
     acqByReferrer,
@@ -985,6 +993,10 @@ adminRouter.get('/stats/overview', async (req, res) => {
     optRegions,
     optPartners,
     optClubs,
+    firstEventRow,
+    firstInstallRow,
+    firstOutboundRow,
+    firstBookingRow,
   ] = await Promise.all([
     db.all<{ source: string; medium: string | null; campaign: string | null; sessions: number; installs: number }>(
       `SELECT e.utm_source AS source,
@@ -1023,10 +1035,11 @@ adminRouter.get('/stats/overview', async (req, res) => {
        LIMIT 25`,
       ...evF.args,
     ),
-    db.get<{ total: number; qualified: number; disqualified: number }>(
+    db.get<{ total: number; qualified: number; disqualified: number; uniqueGolfers: number }>(
       `SELECT COUNT(*)::int AS total,
               COALESCE(SUM(CASE WHEN o.qualified THEN 1 ELSE 0 END), 0)::int AS qualified,
-              COALESCE(SUM(CASE WHEN NOT o.qualified THEN 1 ELSE 0 END), 0)::int AS disqualified
+              COALESCE(SUM(CASE WHEN NOT o.qualified THEN 1 ELSE 0 END), 0)::int AS disqualified,
+              COUNT(DISTINCT CASE WHEN o.qualified THEN COALESCE(o.visitor_hash, o.id) END)::int AS "uniqueGolfers"
        FROM outbound_clicks o ${ocF.where}`,
       ...ocF.args,
     ),
@@ -1038,49 +1051,54 @@ adminRouter.get('/stats/overview', async (req, res) => {
        ORDER BY count DESC`,
       ...ocF.args,
     ),
-    db.all<{ partner: string; total: number; qualified: number }>(
+    db.all<{ partner: string; total: number; qualified: number; uniqueGolfers: number }>(
       `SELECT o.partner,
               COUNT(*)::int AS total,
-              COALESCE(SUM(CASE WHEN o.qualified THEN 1 ELSE 0 END), 0)::int AS qualified
+              COALESCE(SUM(CASE WHEN o.qualified THEN 1 ELSE 0 END), 0)::int AS qualified,
+              COUNT(DISTINCT CASE WHEN o.qualified THEN COALESCE(o.visitor_hash, o.id) END)::int AS "uniqueGolfers"
        FROM outbound_clicks o ${ocF.where}
        GROUP BY o.partner
        ORDER BY qualified DESC, total DESC
        LIMIT 30`,
       ...ocF.args,
     ),
-    db.all<{ channel: string; total: number; qualified: number }>(
+    db.all<{ channel: string; total: number; qualified: number; uniqueGolfers: number }>(
       `SELECT o.channel,
               COUNT(*)::int AS total,
-              COALESCE(SUM(CASE WHEN o.qualified THEN 1 ELSE 0 END), 0)::int AS qualified
+              COALESCE(SUM(CASE WHEN o.qualified THEN 1 ELSE 0 END), 0)::int AS qualified,
+              COUNT(DISTINCT CASE WHEN o.qualified THEN COALESCE(o.visitor_hash, o.id) END)::int AS "uniqueGolfers"
        FROM outbound_clicks o ${ocF.where}
        GROUP BY o.channel
        ORDER BY qualified DESC, total DESC`,
       ...ocF.args,
     ),
-    db.all<{ platform: string; total: number; qualified: number }>(
+    db.all<{ platform: string; total: number; qualified: number; uniqueGolfers: number }>(
       `SELECT o.platform,
               COUNT(*)::int AS total,
-              COALESCE(SUM(CASE WHEN o.qualified THEN 1 ELSE 0 END), 0)::int AS qualified
+              COALESCE(SUM(CASE WHEN o.qualified THEN 1 ELSE 0 END), 0)::int AS qualified,
+              COUNT(DISTINCT CASE WHEN o.qualified THEN COALESCE(o.visitor_hash, o.id) END)::int AS "uniqueGolfers"
        FROM outbound_clicks o ${ocF.where}
        GROUP BY o.platform
        ORDER BY qualified DESC, total DESC`,
       ...ocF.args,
     ),
-    db.all<{ golfId: string; golfName: string; total: number; qualified: number }>(
+    db.all<{ golfId: string; golfName: string; total: number; qualified: number; uniqueGolfers: number }>(
       `SELECT o.golf_id AS "golfId",
               MAX(COALESCE(o.golf_name, o.golf_id)) AS "golfName",
               COUNT(*)::int AS total,
-              COALESCE(SUM(CASE WHEN o.qualified THEN 1 ELSE 0 END), 0)::int AS qualified
+              COALESCE(SUM(CASE WHEN o.qualified THEN 1 ELSE 0 END), 0)::int AS qualified,
+              COUNT(DISTINCT CASE WHEN o.qualified THEN COALESCE(o.visitor_hash, o.id) END)::int AS "uniqueGolfers"
        FROM outbound_clicks o ${ocF.where}
        GROUP BY o.golf_id
        ORDER BY qualified DESC, total DESC
        LIMIT 30`,
       ...ocF.args,
     ),
-    db.all<{ day: string; total: number; qualified: number }>(
+    db.all<{ day: string; total: number; qualified: number; uniqueGolfers: number }>(
       `SELECT to_char(o.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
               COUNT(*)::int AS total,
-              COALESCE(SUM(CASE WHEN o.qualified THEN 1 ELSE 0 END), 0)::int AS qualified
+              COALESCE(SUM(CASE WHEN o.qualified THEN 1 ELSE 0 END), 0)::int AS qualified,
+              COUNT(DISTINCT CASE WHEN o.qualified THEN COALESCE(o.visitor_hash, o.id) END)::int AS "uniqueGolfers"
        FROM outbound_clicks o ${ocF.where}
        GROUP BY day
        ORDER BY day ASC`,
@@ -1143,6 +1161,10 @@ adminRouter.get('/stats/overview', async (req, res) => {
       ...optEvF.args,
       ...optOcF.args,
     ),
+    db.get<{ firstAt: string | null }>(`SELECT MIN(e.created_at) AS "firstAt" FROM analytics_events e WHERE ${excludeOwner('e')}`),
+    db.get<{ firstAt: string | null }>(`SELECT MIN(i.first_seen_at) AS "firstAt" FROM analytics_installs i WHERE ${excludeOwner('i')}`),
+    db.get<{ firstAt: string | null }>(`SELECT MIN(o.created_at) AS "firstAt" FROM outbound_clicks o WHERE ${excludeOwner('o')}`),
+    db.get<{ firstAt: string | null }>(`SELECT MIN(b.created_at) AS "firstAt" FROM booking_events b WHERE ${excludeOwner('b')}`),
   ]);
 
   // Fusionne la série quotidienne (événements + nouvelles installations + réservations + clics sortants)
@@ -1160,6 +1182,7 @@ adminRouter.get('/stats/overview', async (req, res) => {
       bookingConfirmed: number;
       outboundTotal: number;
       outboundQualified: number;
+      outboundUniqueGolfers: number;
     }
   >();
   const ensureDay = (day: string) => {
@@ -1177,6 +1200,7 @@ adminRouter.get('/stats/overview', async (req, res) => {
         bookingConfirmed: 0,
         outboundTotal: 0,
         outboundQualified: 0,
+        outboundUniqueGolfers: 0,
       };
       dayMap.set(day, row);
     }
@@ -1200,6 +1224,7 @@ adminRouter.get('/stats/overview', async (req, res) => {
     const d = ensureDay(r.day);
     d.outboundTotal = r.total;
     d.outboundQualified = r.qualified;
+    d.outboundUniqueGolfers = r.uniqueGolfers;
   }
   const byDay = [...dayMap.values()].sort((a, b) => a.day.localeCompare(b.day));
 
@@ -1266,6 +1291,14 @@ adminRouter.get('/stats/overview', async (req, res) => {
   const zeroResultSearches = Math.max(eventSummary?.searchNoResultEv ?? 0, eventSummary?.searchZeroMeta ?? 0);
 
   res.set('Cache-Control', 'no-store').json({
+    dataRange: {
+      periodDays: f.days,
+      periodSince: since,
+      firstEventAt: firstEventRow?.firstAt ?? null,
+      firstInstallAt: firstInstallRow?.firstAt ?? null,
+      firstOutboundAt: firstOutboundRow?.firstAt ?? null,
+      firstBookingAt: firstBookingRow?.firstAt ?? null,
+    },
     kpis: {
       totalInstalls: installAll?.total ?? 0,
       iosInstalls: installAll?.ios ?? 0,
@@ -1292,6 +1325,7 @@ adminRouter.get('/stats/overview', async (req, res) => {
       outboundClicksTotal: outboundSummary?.total ?? 0,
       outboundClicksQualified: outboundSummary?.qualified ?? 0,
       outboundClicksDisqualified: outboundSummary?.disqualified ?? 0,
+      outboundUniqueGolfers: outboundSummary?.uniqueGolfers ?? 0,
       golfViews: eventSummary?.golfViews ?? 0,
       golfClicks: eventSummary?.golfClicks ?? 0,
       bookingAttempts: bkAttempts,
@@ -1315,7 +1349,11 @@ adminRouter.get('/stats/overview', async (req, res) => {
       total: outboundSummary?.total ?? 0,
       qualified: outboundSummary?.qualified ?? 0,
       disqualified: outboundSummary?.disqualified ?? 0,
+      uniqueGolfers: outboundSummary?.uniqueGolfers ?? 0,
+      duplicateWindowMinutes: OUTBOUND_DUPLICATE_WINDOW_MINUTES,
+      retentionDays: OUTBOUND_CLICKS_RETENTION_DAYS,
       byReason: outboundByReason,
+      byDay: outboundByDay,
       byPartner: outboundByPartner,
       byChannel: outboundByChannel,
       byPlatform: outboundByPlatform,
@@ -1348,17 +1386,23 @@ adminRouter.get('/stats/series', async (req, res) => {
   const metric = String(req.query.metric) as SeriesMetric;
   if (!SERIES_METRICS.includes(metric)) return res.status(400).json({ error: 'metric invalide' });
   const n = Number(req.query.days);
-  const days = [7, 30, 90, 180, 365].includes(n) ? n : null;
+  const days = [1, 7, 30, 90, 180, 365].includes(n) ? n : null;
   const f = parseStatsFilters(req.query as Record<string, unknown>);
   const platform = f.platform;
   const dayExpr = (col: string) => `to_char(${col} AT TIME ZONE 'UTC', 'YYYY-MM-DD')`;
   const cumulative = metric === 'iosInstalls' || metric === 'androidInstalls' || metric === 'webVisitors' || metric === 'accounts';
 
-  // Début de la série : la période choisie, ou le premier jour connu pour « Tout »
-  let rows: { day: string; value: number; value2?: number }[] = [];
+  // Début de la série : la période choisie (24 h exactes pour days=1, ou N jours civils UTC), ou le premier jour connu pour « Tout »
+  let rows: { day: string; value: number; value2?: number; value3?: number }[] = [];
   let base = 0;
   let firstDay: string | null = null;
-  const sinceIso = days ? new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10) : null;
+  const sinceFilter =
+    days === 1
+      ? new Date(Date.now() - 86_400_000).toISOString()
+      : days
+        ? `${new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10)}T00:00:00.000Z`
+        : null;
+  const sinceIso = sinceFilter ? sinceFilter.slice(0, 10) : null;
 
   if (metric === 'iosInstalls' || metric === 'androidInstalls' || metric === 'webVisitors') {
     const plat = metric === 'iosInstalls' ? 'ios' : metric === 'androidInstalls' ? 'android' : 'web';
@@ -1368,11 +1412,11 @@ adminRouter.get('/stats/series', async (req, res) => {
     rows = await db.all(`SELECT ${dayExpr('created_at')} AS day, COUNT(*)::int AS value FROM users GROUP BY day ORDER BY day`);
   } else if (metric === 'newVisitors') {
     // Appareils venus pour la première fois ce jour-là (site + apps, ou la plateforme choisie)
-    const bf = buildFilter('i', sinceIso, platform, 'first_seen_at', f);
+    const bf = buildFilter('i', sinceFilter, platform, 'first_seen_at', f);
     rows = await db.all(`SELECT ${dayExpr('i.first_seen_at')} AS day, COUNT(*)::int AS value FROM analytics_installs i ${bf.where} GROUP BY day ORDER BY day`, ...bf.args);
   } else if (metric === 'returningVisitors') {
     // Appareils actifs ce jour-là et déjà venus un jour précédent
-    const bf = buildFilter('e', sinceIso, platform, 'created_at', f);
+    const bf = buildFilter('e', sinceFilter, platform, 'created_at', f);
     rows = await db.all(
       `SELECT ${dayExpr('e.created_at')} AS day, COUNT(DISTINCT e.install_id)::int AS value
        FROM analytics_events e JOIN analytics_installs i ON i.install_id = e.install_id
@@ -1381,16 +1425,17 @@ adminRouter.get('/stats/series', async (req, res) => {
       ...bf.args,
     );
   } else if (metric === 'outboundClicks') {
-    const bf = buildFilter('o', sinceIso, platform, 'created_at', f);
+    const bf = buildFilter('o', sinceFilter, platform, 'created_at', f);
     rows = await db.all(
       `SELECT ${dayExpr('o.created_at')} AS day,
               COALESCE(SUM(CASE WHEN o.qualified THEN 1 ELSE 0 END), 0)::int AS value,
-              COUNT(*)::int AS value2
+              COUNT(*)::int AS value2,
+              COUNT(DISTINCT CASE WHEN o.qualified THEN COALESCE(o.visitor_hash, o.id) END)::int AS value3
        FROM outbound_clicks o ${bf.where} GROUP BY day ORDER BY day`,
       ...bf.args,
     );
   } else if (metric === 'bookings') {
-    const bf = buildFilter('b', sinceIso, platform, 'created_at', f);
+    const bf = buildFilter('b', sinceFilter, platform, 'created_at', f);
     rows = await db.all(
       `SELECT ${dayExpr('b.created_at')} AS day,
               COALESCE(SUM(CASE WHEN b.status = 'confirmed' THEN 1 ELSE 0 END), 0)::int AS value,
@@ -1399,7 +1444,7 @@ adminRouter.get('/stats/series', async (req, res) => {
       ...bf.args,
     );
   } else {
-    const bf = buildFilter('e', sinceIso, platform, 'created_at', f);
+    const bf = buildFilter('e', sinceFilter, platform, 'created_at', f);
     const expr =
       metric === 'sessions'
         ? 'COUNT(DISTINCT e.session_id)'
@@ -1419,7 +1464,7 @@ adminRouter.get('/stats/series', async (req, res) => {
 
   // Une valeur par jour, du premier jour à aujourd'hui (UTC)
   const byDay = new Map(rows.map((r) => [r.day, r]));
-  const points: { day: string; value: number; value2?: number }[] = [];
+  const points: { day: string; value: number; value2?: number; value3?: number }[] = [];
   let running = base;
   const end = new Date().toISOString().slice(0, 10);
   for (let d = new Date(`${firstDay}T00:00:00Z`); d.toISOString().slice(0, 10) <= end; d = new Date(d.getTime() + 86_400_000)) {
@@ -1428,8 +1473,12 @@ adminRouter.get('/stats/series', async (req, res) => {
     if (cumulative) {
       running += r?.value ?? 0;
       points.push({ day, value: running });
+    } else if (metric === 'outboundClicks') {
+      points.push({ day, value: r?.value ?? 0, value2: r?.value2 ?? 0, value3: r?.value3 ?? 0 });
+    } else if (metric === 'bookings') {
+      points.push({ day, value: r?.value ?? 0, value2: r?.value2 ?? 0 });
     } else {
-      points.push(metric === 'bookings' || metric === 'outboundClicks' ? { day, value: r?.value ?? 0, value2: r?.value2 ?? 0 } : { day, value: r?.value ?? 0 });
+      points.push({ day, value: r?.value ?? 0 });
     }
   }
   res.set('Cache-Control', 'no-store').json({ metric, kind: cumulative ? 'cumulative' : 'daily', base: cumulative ? base : 0, points });
@@ -1441,9 +1490,9 @@ adminRouter.get('/stats/series', async (req, res) => {
  * Appareils du propriétaire exclus ; un appareil = un navigateur ou une app installée (anonyme).
  */
 adminRouter.get('/stats/loyalty', async (req, res) => {
-  const since = statsSince(req.query.days);
-  const platform = statsPlatform(req.query.platform);
-  const evF = buildFilter('e', since, platform);
+  const flt = parseStatsFilters(req.query as Record<string, unknown>);
+  const { since, platform } = flt;
+  const evF = buildFilter('e', since, platform, 'created_at', flt);
   const isNew = since ? 'i.first_seen_at >= ?' : 'TRUE';
   const newArgs = since ? [since, since] : [];
   const r = await db.get<{ active: number; newCount: number; newReturned: number; v1: number; v2: number; v4: number; v10: number }>(
@@ -1502,7 +1551,7 @@ adminRouter.get('/stats/events.csv', async (req, res) => {
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const csv = '\uFEFF' + [cols.join(','), ...rows.map((r) => cols.map((c) => esc(r[c])).join(','))].join('\n');
-  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="golfissa-activity.csv"' }).send(csv);
+  res.set({ 'Cache-Control': 'no-store', 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="golfissa-activity.csv"' }).send(csv);
 });
 
 adminRouter.get('/stats/outbound.csv', async (req, res) => {
@@ -1512,20 +1561,20 @@ adminRouter.get('/stats/outbound.csv', async (req, res) => {
     `SELECT o.id, o.created_at AS "createdAt", o.golf_id AS "golfId", o.golf_name AS "golfName",
             o.partner, o.channel, o.platform, o.is_authenticated AS "isAuthenticated",
             o.country, o.region, o.city, o.displayed_price AS "displayedPrice", o.currency,
-            o.target_host AS "targetHost", o.qualified, o.disqualify_reason AS "disqualifyReason"
+            o.target_host AS "targetHost", o.qualified AS "validClick", o.disqualify_reason AS "disqualifyReason"
      FROM outbound_clicks o
      ${f.where}
      ORDER BY o.created_at DESC
      LIMIT 5000`,
     ...f.args,
   );
-  const cols = ['id', 'createdAt', 'golfId', 'golfName', 'partner', 'channel', 'platform', 'isAuthenticated', 'country', 'region', 'city', 'displayedPrice', 'currency', 'targetHost', 'qualified', 'disqualifyReason'];
+  const cols = ['id', 'createdAt', 'golfId', 'golfName', 'partner', 'channel', 'platform', 'isAuthenticated', 'country', 'region', 'city', 'displayedPrice', 'currency', 'targetHost', 'validClick', 'disqualifyReason'];
   const esc = (v: unknown) => {
     const s = v == null ? '' : String(v);
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const csv = '\uFEFF' + [cols.join(','), ...rows.map((r) => cols.map((c) => esc(r[c])).join(','))].join('\n');
-  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="golfissa-outbound-clicks.csv"' }).send(csv);
+  res.set({ 'Cache-Control': 'no-store', 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="golfissa-outbound-clicks.csv"' }).send(csv);
 });
 
 adminRouter.get('/stats/bookings', async (req, res) => {
@@ -1640,5 +1689,5 @@ adminRouter.get('/stats/bookings.csv', async (req, res) => {
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const csv = '\uFEFF' + [cols.join(','), ...rows.map((r) => cols.map((c) => esc(r[c])).join(','))].join('\n');
-  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="golfissa-bookings.csv"' }).send(csv);
+  res.set({ 'Cache-Control': 'no-store', 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="golfissa-bookings.csv"' }).send(csv);
 });

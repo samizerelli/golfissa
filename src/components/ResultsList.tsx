@@ -8,7 +8,7 @@ import { useI18n } from '../i18n';
 import type { ApiError } from '../lib/api';
 import { bookingChoices, cheaperElsewhere } from '../lib/booking';
 import { pricePerPerson, type GolfMatch } from '../lib/criteria';
-import { isOutsideDatedPrices, visitorClosureOn } from '../lib/prices';
+import { isOutsideDatedPrices, seasonFor, visitorClosureOn } from '../lib/prices';
 import { formatIntervals, intervalsOn, parseHours, useHoursLib } from '../lib/hours';
 import { telHref, whatsappMobile } from '../lib/links';
 import { useSettings } from '../lib/settings';
@@ -101,14 +101,24 @@ function lowestCardPrice(
   avail: Availability | undefined,
   convert: (amount: number, from: Currency) => number | null,
 ): { amount: number; currency: Currency; live: boolean; community?: CommunityPrice } | null {
-  const list: { amount: number; currency: Currency; live: boolean }[] = [];
+  const searchDate = new Date(`${criteria.date}T12:00:00`);
+  const dateValid: { amount: number; currency: Currency; live: boolean }[] = [];
+  const indicative: { amount: number; currency: Currency; live: boolean }[] = [];
   // Prix Rakuten GORA : repris via bookingChoices (ligne « Rakuten GORA »), jamais comme prix du club
-  if (avail?.status === 'available' && avail.source !== 'gora' && avail.minPrice != null) list.push({ amount: avail.minPrice, currency: avail.currency ?? 'EUR', live: true });
-  const p = pricePerPerson(golf, criteria);
-  if (p) list.push({ amount: p.amount, currency: p.currency, live: false });
-  for (const c of bookingChoices(golf, criteria, avail, convert)) {
-    if (c.amount != null) list.push({ amount: c.amount, currency: c.currency, live: c.live });
+  if (avail?.status === 'available' && avail.source !== 'gora' && avail.minPrice != null) {
+    dateValid.push({ amount: avail.minPrice, currency: avail.currency ?? 'EUR', live: true });
   }
+  const p = pricePerPerson(golf, criteria);
+  if (p) {
+    const valid = Boolean(p.fromDate || p.toDate || p.season === 'all' || seasonFor(golf.highSeasonMonths, searchDate) === p.season);
+    (valid ? dateValid : indicative).push({ amount: p.amount, currency: p.currency, live: false });
+  }
+  for (const c of bookingChoices(golf, criteria, avail, convert)) {
+    if (c.amount != null) {
+      (c.basis === 'date' ? dateValid : indicative).push({ amount: c.amount, currency: c.currency, live: c.live });
+    }
+  }
+  const list = dateValid.length ? dateValid : indicative;
   if (!list.length) {
     if (golf.communityPrice && (criteria.holes === 'any' || String(golf.communityPrice.holes) === criteria.holes)) {
       return { amount: golf.communityPrice.amount, currency: golf.communityPrice.currency, live: false, community: golf.communityPrice };
@@ -163,16 +173,18 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
           {v.text}
         </span>
         <span className="text-xs text-muted"> {t('s2.perPerson')}</span>
-        <span className={cx('block text-[10px] font-medium', best.live || verifiedClub ? 'text-fairway-700 dark:text-fairway-300' : 'text-muted')}>
+        <span className={cx('mt-0.5 block text-[11px] font-semibold', best.live || verifiedClub ? 'text-fairway-700 dark:text-fairway-300' : 'text-ink/70 dark:text-white/75')}>
           {best.live ? (
             t('price.liveShort')
           ) : verifiedClub ? (
             <span className="inline-flex items-center gap-0.5">
-              <ShieldCheck className="size-2.5" aria-hidden />
+              <ShieldCheck className="size-3" aria-hidden />
               {t('price.verifiedClubShort')}
             </span>
           ) : (
-            t('price.indicativeShort')
+            <span className="inline-block rounded-full bg-black/[0.05] px-1.5 py-0.5 text-[10.5px] leading-none dark:bg-white/10">
+              {t('price.indicativeTag')}
+            </span>
           )}
         </span>
       </span>
@@ -317,7 +329,7 @@ function CompactPrice({ golf, criteria, avail }: { golf: GolfSummary; criteria: 
       <span className="text-[10px] text-muted">{t('s2.from')} </span>
       <span className="text-[15px] font-semibold tracking-tight tabular-nums">{money(shown.amount, shown.currency).text}</span>
       <span className="text-[10px] text-muted"> {t('s2.perPerson')}</span>
-      <span className={cx('block text-[9px] font-medium', shown.live || verifiedClub ? 'text-fairway-700 dark:text-fairway-300' : 'text-muted')}>
+      <span className={cx('mt-0.5 block text-[10px] font-semibold', shown.live || verifiedClub ? 'text-fairway-700 dark:text-fairway-300' : 'text-ink/70 dark:text-white/75')}>
         {shown.live ? (
           t('price.liveShort')
         ) : verifiedClub ? (
@@ -326,7 +338,9 @@ function CompactPrice({ golf, criteria, avail }: { golf: GolfSummary; criteria: 
             {t('price.verifiedClubShort')}
           </span>
         ) : (
-          t('price.indicativeShort')
+          <span className="inline-block rounded-full bg-black/[0.05] px-1.5 py-0.5 text-[9.5px] leading-none dark:bg-white/10">
+            {t('price.indicativeTag')}
+          </span>
         )}
       </span>
     </span>
@@ -587,7 +601,7 @@ const ResultCard = forwardRef<
 export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRefObject<Map<string, HTMLElement>>; compact?: boolean }) {
   const { t, tp, locale } = useI18n();
   const navigate = useNavigate();
-  const { criteria: c, setCriteria, origin, setOrigin, radius, setRadius, selectedId, setSelectedId, hoverId, setHoverId, sort, setSort } = useSearch();
+  const { criteria: c, setCriteria, origin, setOrigin, radius, setRadius, viewport, selectedId, setSelectedId, hoverId, setHoverId, sort, setSort } = useSearch();
   const { golfsQ, all, visible: listed, matches, travel, avail, availLoading, availKnown, confirmed, confirmedCount, hiddenFull, refreshing } = useResults();
   // Recherche d'un parcours par son nom (loupe) : parmi tous les golfs du rayon, sans les autres filtres
   const [searchOpen, setSearchOpen] = useState(false);
@@ -667,7 +681,7 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
                   ? t('s2.availChecking')
                   : noneOnline
                     ? tp('s2.toConfirmTitle', visible.length)
-                    : tp('s2.count', confirmedCount)}
+                    : tp('s2.count', visible.length)}
         </h2>
         {sortGroup}
         {origin && golfsQ.data && all.length > 0 && (
@@ -706,6 +720,9 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
           </div>
         )}
       </div>
+      {viewport && origin && golfsQ.data && !searching && (
+        <p className="text-xs text-muted">{t('s2.inMapArea')}</p>
+      )}
       {noneOnline && unconfirmedSummary && (
         <p className="text-xs text-muted">{unconfirmedSummary}</p>
       )}

@@ -19,6 +19,7 @@ export function ClearFilters({ size = 'md', className }: { size?: 'sm' | 'md'; c
     c.players !== 2 ||
     !!c.onlyFavorites ||
     !!c.onlineBookingOnly ||
+    !!c.twilight ||
     !!c.hideUnknown ||
     radius !== DEFAULT_RADIUS_KM ||
     slotChanged;

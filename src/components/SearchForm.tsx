@@ -1,8 +1,8 @@
-import { Minus, Plus } from 'lucide-react';
+import { Minus, Plus, Sunset } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { RADII_KM, type RadiusKm } from '../../shared/types';
 import { useI18n } from '../i18n';
-import { minSlotForDate, todayStr, useSearch, type HolesFilter, type RatingFilter } from '../state/search';
+import { minSlotForDate, todayStr, twilightSlot, useSearch, type HolesFilter, type RatingFilter } from '../state/search';
 import { LocateError, LocateInline, LocationSearch, useLocate } from './SearchControls';
 import { ClearFilters } from './ClearFilters';
 import { cx, haptic, Segmented } from './ui';
@@ -113,7 +113,12 @@ export function Stepper({ value, onChange, min = 1, max = 8, label }: { value: n
 
 let autoLocateTried = false;
 
-/** Localisation automatique à l'ouverture (une seule fois par chargement de page), après fermeture de l'intro éventuelle */
+/**
+ * Localisation automatique à l'ouverture (une seule fois par chargement de page) :
+ * - Pendant le splash 3 s (utilisateur connecté ou web), elle démarre aussitôt en arrière-plan pour
+ *   que la position et les golfs proches soient déjà prêts à la fin de l'animation.
+ * - Elle ne patiente que si l'écran d'inscription/connexion (`intro-defer-geo`) est affiché à un nouvel utilisateur sans compte.
+ */
 export function useAutoLocate(loc: ReturnType<typeof useLocate>) {
   const { origin } = useSearch();
   useEffect(() => {
@@ -123,12 +128,12 @@ export function useAutoLocate(loc: ReturnType<typeof useLocate>) {
       autoLocateTried = true;
       void loc.locate({ auto: true });
     };
-    if (!document.documentElement.classList.contains('intro-open')) {
+    if (!document.documentElement.classList.contains('intro-defer-geo')) {
       run();
       return;
     }
     const obs = new MutationObserver(() => {
-      if (!document.documentElement.classList.contains('intro-open')) {
+      if (!document.documentElement.classList.contains('intro-defer-geo')) {
         obs.disconnect();
         run();
       }
@@ -200,6 +205,36 @@ export function SearchForm({ loc: externalLoc }: { loc?: ReturnType<typeof useLo
           min={minSlotForDate(c.date, origin)}
           onChange={(timeFrom, timeTo) => setCriteria({ timeFrom, timeTo })}
         />
+        {(() => {
+          const preview = twilightSlot(c.date, origin);
+          return (
+            <label
+              className={cx(
+                'mt-2 flex h-11 cursor-pointer items-center justify-between gap-2.5 rounded-[16px] border px-3.5 text-sm font-semibold transition-all select-none',
+                c.twilight
+                  ? 'border-fairway-700 bg-fairway-700/10 text-fairway-700 shadow-xs dark:border-fairway-300 dark:bg-fairway-300/15 dark:text-fairway-300'
+                  : 'frost text-ink hover:bg-card-2',
+              )}
+            >
+              <span className="inline-flex items-center gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={!!c.twilight}
+                  onChange={(e) => {
+                    haptic();
+                    setCriteria({ twilight: e.target.checked });
+                  }}
+                  className="size-4 cursor-pointer rounded accent-fairway-700 dark:accent-fairway-300"
+                />
+                <Sunset className="size-4 shrink-0 text-amber-600 dark:text-gold-400" aria-hidden />
+                <span>{t('filters.twilight')}</span>
+              </span>
+              <span className="text-xs font-medium text-muted tabular-nums">
+                {`${preview.timeFrom}–${preview.timeTo}`}
+              </span>
+            </label>
+          );
+        })()}
       </Field>
 
       <Field label={t('s1.holes')}>
@@ -235,7 +270,7 @@ export function SearchForm({ loc: externalLoc }: { loc?: ReturnType<typeof useLo
         </Field>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 pb-1">
       <label
         className={cx(
           'flex h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[16px] border px-3.5 text-sm font-semibold transition-all select-none',

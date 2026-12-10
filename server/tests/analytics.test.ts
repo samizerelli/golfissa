@@ -424,3 +424,122 @@ test('alerte nouvelle installation : 1 seule alerte par install_id (iOS/Android)
   assert.equal(pushCalled, 1);
   assert.equal(mailCalled, 1);
 });
+
+test('stats admin : filtrage strict période par période (24 h / 7 j / 30 j / 90 j / Tout) sur événements, réservations, clics sortants, installations, fidélité et courbes', async () => {
+  const { db } = await import('../db/index.ts');
+  const login = await fetch(`${base}/admin/login`, {
+    method: 'POST',
+    headers: json,
+    body: JSON.stringify({ password: process.env.ADMIN_PASSWORD }),
+  });
+  const cookie = login.headers.get('set-cookie')?.split(';')[0] ?? '';
+  const headers = { Cookie: cookie };
+
+  // Peuple 5 tranches temporelles isolées (pays = 'PT' + golfId = 'osm-w77001') :
+  // -2 h (24 h), -3 j (7 j), -15 j (30 j), -45 j (90 j), -120 j (Tout uniquement)
+  const now = Date.now();
+  const buckets = [
+    { key: '2h', ts: new Date(now - 2 * 3_600_000).toISOString() },
+    { key: '3d', ts: new Date(now - 3 * 86_400_000).toISOString() },
+    { key: '15d', ts: new Date(now - 15 * 86_400_000).toISOString() },
+    { key: '45d', ts: new Date(now - 45 * 86_400_000).toISOString() },
+    { key: '120d', ts: new Date(now - 120 * 86_400_000).toISOString() },
+  ];
+
+  for (const b of buckets) {
+    await db.run(
+      `INSERT INTO analytics_installs (install_id, platform, country, city, first_seen_at, last_seen_at, session_count)
+       VALUES (?, 'web', 'PT', 'Faro', ?, ?, 1) ON CONFLICT (install_id) DO NOTHING`,
+      `inst_period_${b.key}`,
+      b.ts,
+      b.ts,
+    );
+    await db.run(
+      `INSERT INTO analytics_events (event_type, install_id, session_id, platform, country, city, golf_id, golf_name, created_at)
+       VALUES ('golf_view', ?, ?, 'web', 'PT', 'Faro', 'osm-w77001', 'Algarve Period Test', ?)`,
+      `inst_period_${b.key}`,
+      `sess_period_${b.key}`,
+      b.ts,
+    );
+    await db.run(
+      `INSERT INTO booking_events (id, session_id, platform, golf_id, golf_name, channel, status, created_at)
+       VALUES (?, ?, 'web', 'osm-w77001', 'Algarve Period Test', 'club_online', 'confirmed', ?)`,
+      `bk_period_${b.key}`,
+      `sess_period_${b.key}`,
+      b.ts,
+    );
+    await db.run(
+      `INSERT INTO outbound_clicks (id, golf_id, golf_name, partner, channel, platform, visitor_hash, country, qualified, created_at)
+       VALUES (?, 'osm-w77001', 'Algarve Period Test', 'golfmanager', 'club_online', 'web', ?, 'PT', true, ?)`,
+      `oc_period_${b.key}`,
+      `vh_period_${b.key}`,
+      b.ts,
+    );
+  }
+
+  const expectedByPeriod: [string, number][] = [
+    ['1', 1],
+    ['7', 2],
+    ['30', 3],
+    ['90', 4],
+    ['all', 5],
+  ];
+
+  for (const [days, expected] of expectedByPeriod) {
+    const ov = (await (
+      await fetch(`${base}/admin/stats/overview?days=${days}&country=PT&golfId=osm-w77001`, { headers })
+    ).json()) as {
+      dataRange: { periodDays: number | null; periodSince: string | null; firstEventAt: string | null; firstOutboundAt: string | null };
+      kpis: {
+        newInstalls: number;
+        totalEvents: number;
+        sessions: number;
+        bookingAttempts: number;
+        bookingConfirmed: number;
+        outboundClicksTotal: number;
+        outboundClicksQualified: number;
+        outboundUniqueGolfers: number;
+      };
+      outbound: { total: number; qualified: number; uniqueGolfers: number };
+    };
+    assert.equal(ov.dataRange.periodDays, days === 'all' ? null : Number(days), `dataRange.periodDays pour days=${days}`);
+    assert.ok(ov.dataRange.firstEventAt, 'firstEventAt doit être renseigné');
+    assert.ok(ov.dataRange.firstOutboundAt, 'firstOutboundAt doit être renseigné');
+    assert.equal(ov.kpis.newInstalls, expected, `newInstalls pour days=${days}`);
+    assert.equal(ov.kpis.totalEvents, expected, `totalEvents pour days=${days}`);
+    assert.equal(ov.kpis.sessions, expected, `sessions pour days=${days}`);
+    assert.equal(ov.kpis.bookingAttempts, expected, `bookingAttempts pour days=${days}`);
+    assert.equal(ov.kpis.bookingConfirmed, expected, `bookingConfirmed pour days=${days}`);
+    assert.equal(ov.kpis.outboundClicksTotal, expected, `outboundClicksTotal pour days=${days}`);
+    assert.equal(ov.kpis.outboundClicksQualified, expected, `outboundClicksQualified pour days=${days}`);
+    assert.equal(ov.kpis.outboundUniqueGolfers, expected, `outboundUniqueGolfers pour days=${days}`);
+    assert.equal(ov.outbound.uniqueGolfers, expected, `outbound.uniqueGolfers pour days=${days}`);
+
+    // /stats/bookings doit appliquer exactement la même période
+    const bk = (await (
+      await fetch(`${base}/admin/stats/bookings?days=${days}&golfId=osm-w77001`, { headers })
+    ).json()) as { summary: { totalAttempts: number; confirmed: number } };
+    assert.equal(bk.summary.totalAttempts, expected, `/stats/bookings totalAttempts pour days=${days}`);
+    assert.equal(bk.summary.confirmed, expected, `/stats/bookings confirmed pour days=${days}`);
+
+    // /stats/loyalty doit appliquer la période ET le filtre pays/golf
+    const loy = (await (
+      await fetch(`${base}/admin/stats/loyalty?days=${days}&country=PT&golfId=osm-w77001`, { headers })
+    ).json()) as { active: number; newCount: number };
+    assert.equal(loy.active, expected, `/stats/loyalty active pour days=${days}`);
+    assert.equal(loy.newCount, expected, `/stats/loyalty newCount pour days=${days}`);
+
+    // /stats/series (y compris days=1 pour 24 h) doit appliquer exactement la même période
+    const ser = (await (
+      await fetch(`${base}/admin/stats/series?metric=outboundClicks${days !== 'all' ? `&days=${days}` : ''}&country=PT&golfId=osm-w77001`, {
+        headers,
+      })
+    ).json()) as { points: { value: number; value2?: number; value3?: number }[] };
+    const sumVal = ser.points.reduce((acc, p) => acc + p.value, 0);
+    const sumRaw = ser.points.reduce((acc, p) => acc + (p.value2 ?? 0), 0);
+    const sumUniq = ser.points.reduce((acc, p) => acc + (p.value3 ?? 0), 0);
+    assert.equal(sumVal, expected, `/stats/series outboundClicks valid pour days=${days}`);
+    assert.equal(sumRaw, expected, `/stats/series outboundClicks raw pour days=${days}`);
+    assert.equal(sumUniq, expected, `/stats/series outboundClicks uniqueGolfers pour days=${days}`);
+  }
+});

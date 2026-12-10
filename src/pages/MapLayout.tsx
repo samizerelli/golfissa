@@ -20,8 +20,9 @@ import { trackEvent } from '../lib/analytics';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { pricePerPerson } from '../lib/criteria';
+import { bookingChoices } from '../lib/booking';
 import { isNative, PUBLIC_ORIGIN, registerBackHandler } from '../lib/platform';
-import { cheapestGreenFee, isOutsideDatedPrices } from '../lib/prices';
+import { cheapestGreenFee, isOutsideDatedPrices, seasonFor } from '../lib/prices';
 import { useSeo, useSeoLocale } from '../lib/seo';
 import { useSettings } from '../lib/settings';
 import { useMediaQuery } from '../lib/useMediaQuery';
@@ -185,11 +186,12 @@ export function MapLayout() {
     if (draft.minRating > 0) n += 1;
     if (draft.onlyFavorites) n += 1;
     if (draft.onlineBookingOnly) n += 1;
+    if (draft.twilight) n += 1;
     if (draft.players !== 2) n += 1;
     if (draft.date !== todayStr()) n += 1;
     if (radius !== 25) n += 1;
     return n;
-  }, [draft.holes, draft.minRating, draft.onlyFavorites, draft.onlineBookingOnly, draft.players, draft.date, radius]);
+  }, [draft.holes, draft.minRating, draft.onlyFavorites, draft.onlineBookingOnly, draft.twilight, draft.players, draft.date, radius]);
 
   // Changement de route : retour en haut du panneau
   useEffect(() => {
@@ -224,34 +226,50 @@ export function MapLayout() {
     [desktop, selectedMapGolf],
   );
 
-  const labelFor = useCallback(
-    (g: GolfSummary) => {
-      const list: { amount: number; currency: Currency }[] = [];
+  const priceBadgeFor = useCallback(
+    (g: GolfSummary): { text: string; live: boolean; verified: boolean } | null => {
+      const searchDate = new Date(`${criteria.date}T12:00:00`);
+      const dateValid: { amount: number; currency: Currency; live: boolean }[] = [];
+      const fallback: { amount: number; currency: Currency; live: boolean }[] = [];
       const a = avail?.[g.id];
-      if (a?.status === 'available' && a.minPrice != null) list.push({ amount: a.minPrice, currency: a.currency ?? 'EUR' });
-      const outsideDated = isOutsideDatedPrices(g.prices, new Date(`${criteria.date}T12:00:00`));
-      const p = pricePerPerson(g, criteria) ?? (!outsideDated ? cheapestGreenFee(g, convert) : null);
-      if (p) list.push({ amount: p.amount, currency: p.currency });
-      for (const o of g.offers ?? []) {
-        if (o.amount != null) list.push({ amount: o.amount, currency: o.currency });
+      if (a?.status === 'available' && a.source !== 'gora' && a.minPrice != null) {
+        dateValid.push({ amount: a.minPrice, currency: a.currency ?? 'EUR', live: true });
       }
+      const outsideDated = isOutsideDatedPrices(g.prices, searchDate);
+      const p = pricePerPerson(g, criteria);
+      if (p) {
+        const valid = Boolean(p.fromDate || p.toDate || p.season === 'all' || seasonFor(g.highSeasonMonths, searchDate) === p.season);
+        (valid ? dateValid : fallback).push({ amount: p.amount, currency: p.currency, live: false });
+      } else if (!outsideDated) {
+        const cheap = cheapestGreenFee(g, convert);
+        if (cheap) fallback.push({ amount: cheap.amount, currency: cheap.currency, live: false });
+      }
+      for (const ch of bookingChoices(g, criteria, a, convert)) {
+        if (ch.amount != null) (ch.basis === 'date' ? dateValid : fallback).push({ amount: ch.amount, currency: ch.currency, live: ch.live });
+      }
+      const list = dateValid.length ? dateValid : fallback;
       if (!list.length) {
-        if (g.communityPrice) return money(g.communityPrice.amount, g.communityPrice.currency).text;
+        if (g.communityPrice) return { text: money(g.communityPrice.amount, g.communityPrice.currency).text, live: false, verified: false };
         return null;
       }
       let best = list[0];
       let bestVal = convert(best.amount, best.currency) ?? best.amount;
       for (let i = 1; i < list.length; i++) {
         const val = convert(list[i].amount, list[i].currency) ?? list[i].amount;
-        if (val < bestVal) {
+        if (val < bestVal || (val === bestVal && list[i].live && !best.live)) {
           best = list[i];
           bestVal = val;
         }
       }
-      return money(best.amount, best.currency).text;
+      return {
+        text: money(best.amount, best.currency).text,
+        live: best.live,
+        verified: !best.live && g.priceReliability === 'verified',
+      };
     },
     [money, convert, avail, criteria],
   );
+  const labelFor = useCallback((g: GolfSummary) => priceBadgeFor(g)?.text ?? null, [priceBadgeFor]);
 
   const selectFromMap = useCallback(
     (id: string) => {
@@ -279,12 +297,7 @@ export function MapLayout() {
         haptic();
         setFiltersOpen(true);
       }}
-      className={cx(
-        'inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition-colors active:scale-[0.98]',
-        activeFilterCount > 0
-          ? 'border-fairway-700 bg-fairway-700/10 text-fairway-700 dark:border-fairway-300 dark:bg-fairway-300/15 dark:text-fairway-300'
-          : 'border-line bg-white text-ink hover:bg-black/[0.03] dark:bg-white/10 dark:hover:bg-white/15',
-      )}
+      className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-fairway-700 bg-fairway-700/10 px-3.5 text-sm font-semibold text-fairway-700 transition-colors hover:bg-fairway-700/15 active:scale-[0.98] dark:border-fairway-300 dark:bg-fairway-300/15 dark:text-fairway-300 dark:hover:bg-fairway-300/20"
     >
       <SlidersHorizontal className="size-4 shrink-0" aria-hidden />
       <span>{t('bar.filters')}</span>
@@ -329,7 +342,9 @@ export function MapLayout() {
       )}
       {!loc.error && !loc.busy && loc.autoFailed && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-white/95 px-3.5 py-2 text-sm dark:bg-white/10">
-          <span className="text-muted">{t('geo.autoFailed')}</span>
+          <span className="text-muted">
+            {origin?.label ? t('geo.autoFailedWithPlace', { place: origin.label }) : t('geo.autoFailed')}
+          </span>
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
@@ -452,7 +467,7 @@ export function MapLayout() {
   }
 
   // ─────────────── MOBILE : 100 % statique (En-tête + Recherche/Filtres + Onglets Liste | Carte + Barre bas) ───────────────
-  const selectedPrice = selectedMapGolf ? labelFor(selectedMapGolf) : null;
+  const selectedPrice = selectedMapGolf ? priceBadgeFor(selectedMapGolf) : null;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white dark:bg-[#0d1f18]">
@@ -476,11 +491,11 @@ export function MapLayout() {
               {filterButton}
             </div>
 
-            {/* Ligne 3 : 2 gros onglets fixes Liste | Carte (zéro tiroir glissable) */}
+            {/* Ligne 3 : 2 gros boutons fixes Liste | Carte (encadré vert + fond vert clair quand inactif) */}
             <div
               role="tablist"
               aria-label={t('results.list')}
-              className="grid grid-cols-2 gap-1.5 rounded-2xl bg-black/[0.06] p-1 dark:bg-white/10"
+              className="grid grid-cols-2 gap-2"
             >
               <button
                 type="button"
@@ -491,10 +506,10 @@ export function MapLayout() {
                   setMobileView('list');
                 }}
                 className={cx(
-                  'flex h-10 items-center justify-center gap-2 rounded-xl text-[15px] font-semibold transition-colors',
+                  'flex h-11 items-center justify-center gap-2 rounded-full border text-[15px] font-semibold transition-colors active:scale-[0.98]',
                   mobileView === 'list'
-                    ? 'bg-fairway-700 text-white shadow-sm dark:bg-fairway-300 dark:text-fairway-950'
-                    : 'text-ink/80 hover:bg-white/60 dark:hover:bg-white/10',
+                    ? 'border-fairway-700 bg-fairway-700 text-white shadow-sm dark:border-fairway-300 dark:bg-fairway-300 dark:text-fairway-950'
+                    : 'border-fairway-700 bg-fairway-700/10 text-fairway-700 hover:bg-fairway-700/15 dark:border-fairway-300 dark:bg-fairway-300/15 dark:text-fairway-300 dark:hover:bg-fairway-300/20',
                 )}
               >
                 <List className="size-4 shrink-0" aria-hidden />
@@ -512,10 +527,10 @@ export function MapLayout() {
                   setMobileView('map');
                 }}
                 className={cx(
-                  'flex h-10 items-center justify-center gap-2 rounded-xl text-[15px] font-semibold transition-colors',
+                  'flex h-11 items-center justify-center gap-2 rounded-full border text-[15px] font-semibold transition-colors active:scale-[0.98]',
                   mobileView === 'map'
-                    ? 'bg-fairway-700 text-white shadow-sm dark:bg-fairway-300 dark:text-fairway-950'
-                    : 'text-ink/80 hover:bg-white/60 dark:hover:bg-white/10',
+                    ? 'border-fairway-700 bg-fairway-700 text-white shadow-sm dark:border-fairway-300 dark:bg-fairway-300 dark:text-fairway-950'
+                    : 'border-fairway-700 bg-fairway-700/10 text-fairway-700 hover:bg-fairway-700/15 dark:border-fairway-300 dark:bg-fairway-300/15 dark:text-fairway-300 dark:hover:bg-fairway-300/20',
                 )}
               >
                 <MapIcon className="size-4 shrink-0" aria-hidden />
@@ -599,7 +614,12 @@ export function MapLayout() {
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     {selectedPrice && (
-                      <span className="text-base font-bold text-fairway-700 tabular-nums">{selectedPrice}</span>
+                      <span className="text-right leading-tight">
+                        <span className="block text-base font-bold text-fairway-700 tabular-nums dark:text-fairway-300">{selectedPrice.text}</span>
+                        <span className={cx('block text-[10px] font-semibold', selectedPrice.live || selectedPrice.verified ? 'text-fairway-700 dark:text-fairway-300' : 'text-ink/70 dark:text-white/75')}>
+                          {selectedPrice.live ? t('price.liveShort') : selectedPrice.verified ? t('price.verifiedClubShort') : t('price.indicativeTag')}
+                        </span>
+                      </span>
                     )}
                     <button
                       type="button"

@@ -1,10 +1,10 @@
-import { CalendarDays, ChevronDown, ChevronUp } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronUp, Sunset } from 'lucide-react';
 import { useEffect, useState, type RefObject } from 'react';
 import { useI18n } from '../i18n';
-import { minSlotForDate, todayStr, useSearch, type HolesFilter } from '../state/search';
+import { minSlotForDate, todayStr, twilightSlot, useSearch, type HolesFilter } from '../state/search';
 import { useMediaQuery } from '../lib/useMediaQuery';
 import { Stepper, TimeRange } from './SearchForm';
-import { haptic, Segmented } from './ui';
+import { cx, haptic, Segmented } from './ui';
 
 /**
  * Filtres de la partie, toujours visibles en haut de la fiche d'un club : date, horaire, trous, joueurs.
@@ -86,6 +86,34 @@ export function SlotFiltersBar({ scrollRef }: { scrollRef?: RefObject<HTMLDivEle
               min={minSlotForDate(c.date, origin)}
               onChange={(timeFrom, timeTo) => setCriteria({ timeFrom, timeTo })}
             />
+            {(() => {
+              const preview = twilightSlot(c.date, origin);
+              return (
+                <label
+                  className={cx(
+                    'mt-1.5 flex h-9 cursor-pointer items-center justify-between gap-2 rounded-[12px] border px-3 text-xs font-semibold transition-all select-none',
+                    c.twilight
+                      ? 'border-fairway-700 bg-fairway-700/10 text-fairway-700 dark:border-fairway-300 dark:bg-fairway-300/15 dark:text-fairway-300'
+                      : 'frost text-ink hover:bg-card-2',
+                  )}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={!!c.twilight}
+                      onChange={(e) => {
+                        haptic();
+                        setCriteria({ twilight: e.target.checked });
+                      }}
+                      className="size-3.5 cursor-pointer rounded accent-fairway-700 dark:accent-fairway-300"
+                    />
+                    <Sunset className="size-3.5 shrink-0 text-amber-600 dark:text-gold-400" aria-hidden />
+                    <span>{t('filters.twilight')}</span>
+                  </span>
+                  <span className="font-medium text-muted tabular-nums">{`${preview.timeFrom}–${preview.timeTo}`}</span>
+                </label>
+              );
+            })()}
           </div>
           <div className="space-y-1">
             <span className="block text-[11px] font-semibold tracking-wide text-muted uppercase">{t('s1.holes')}</span>

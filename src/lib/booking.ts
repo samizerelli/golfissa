@@ -1,10 +1,11 @@
 import { PLATFORM_NAMES, platformUrl, prefilledBookingUrl, type BookingPrefill, type PrefilledLink } from '../../shared/bookingUrl';
 import { realBookingUrl } from '../../shared/engines';
 import { sortBookingChoices } from '../../shared/ranking';
-import type { Availability, Currency, GolfSummary } from '../../shared/types';
+import type { Availability, BookingOffer, Currency, GolfSummary } from '../../shared/types';
 import type { Criteria } from '../state/search';
 import { pricePerPerson } from './criteria';
-import { cheapestGreenFee, isOutsideDatedPrices } from './prices';
+import { extractObservedCourseLabel, translatePriceNote } from './priceNote';
+import { cheapestGreenFee, formatMonthDay, inDateRange, isOutsideDatedPrices, seasonFor } from './prices';
 
 export { PLATFORM_NAMES, platformUrl, prefilledBookingUrl, type BookingPrefill, type PrefilledLink };
 
@@ -19,28 +20,45 @@ export interface BookingChoice {
   url: string;
   amount: number | null;
   currency: Currency;
-  /** date = tarif officiel calculé pour la date choisie ; observed = prix relevé pour une autre date ; none = à consulter */
+  /**
+   * - `date` : tarif temps réel OU grille/offre dont la période de validité couvre la date choisie ;
+   * - `observed` : prix indicatif non vérifié pour ce créneau (relevé à une autre date ou sans période de validité) ;
+   * - `none` : prix à consulter sur le site.
+   */
   basis: 'date' | 'observed' | 'none';
   /** True uniquement quand le prix vient d'une lecture temps réel du moteur de réservation du club */
   live: boolean;
   /** True quand la grille tarifaire a été confirmée directement par le club */
   verified?: boolean;
   observedFor: string | null;
+  /** Période de validité connue (MM-JJ) sur la ligne de tarif ou l'offre */
+  fromDate?: string | null;
+  toDate?: string | null;
   note: string | null;
   /** Date, joueurs… repris par la page ouverte */
   prefilled: boolean;
   cheapest: boolean;
 }
 
+/** Une offre (plateforme ou club_online) est valable pour la date choisie uniquement si sa période de validité la couvre. */
+export function offerCoversDate(o: Pick<BookingOffer, 'amount' | 'fromDate' | 'toDate' | 'indicative'>, date: Date): boolean {
+  if (o.amount == null || o.indicative) return false;
+  if (o.fromDate || o.toDate) return inDateRange({ fromDate: o.fromDate, toDate: o.toDate }, date);
+  return false;
+}
+
 /**
- * Tous les moyens de réserver ce golf, du moins cher au plus cher : tarif temps réel (si disponible),
- * tarif officiel du club pour la date choisie (ou dernier tarif publié indicatif), et offres plateformes vérifiées.
- * Aucun tarif connu n'est masqué derrière « Voir le prix » : chaque montant relevé s'affiche d'emblée comme indicatif.
+ * Tous les moyens de réserver ce golf, triés de façon strictement neutre :
+ * 1. Tarifs valables pour la date choisie (temps réel, grille club couvrant la date, ou offre avec période valide),
+ *    du moins cher au plus cher (le badge « Le moins cher » n'est attribué qu'entre ces prix valables) ;
+ * 2. Tarifs indicatifs non vérifiés pour ce créneau ;
+ * 3. Canaux sans tarif connu.
  */
 /** Ramène un montant à une même unité pour comparer des devises différentes (l'affichage garde la devise d'origine) */
 export type ToBase = (amount: number, currency: Currency) => number | null;
 
 export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Availability, toBase?: ToBase): BookingChoice[] {
+  const searchDate = new Date(`${c.date}T12:00:00`);
   const prefill = { date: c.date, timeFrom: c.timeFrom, timeTo: c.timeTo, players: c.players };
   const bookingHref = realBookingUrl(golf.bookingUrl, golf.website);
   const club = bookingHref ? prefilledBookingUrl(bookingHref, prefill) : golf.website ? { url: golf.website, filled: { date: false, players: false, halfDay: false } } : null;
@@ -66,12 +84,19 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
       cheapest: false,
     });
   if (club) {
-    const outsideDated = isOutsideDatedPrices(golf.prices, new Date(`${c.date}T12:00:00`));
+    const outsideDated = isOutsideDatedPrices(golf.prices, searchDate);
     const p = pricePerPerson(golf, c);
     const fallback = !p && liveMin == null && !outsideDated ? cheapestGreenFee(golf, (a) => a) : null;
     const amount = liveMin ?? p?.amount ?? fallback?.amount ?? null;
     const currency: Currency = liveMin != null ? liveCurrency : (p?.currency ?? fallback?.currency ?? 'EUR');
-    const basis: BookingChoice['basis'] = liveMin != null || p ? 'date' : fallback ? 'observed' : 'none';
+    // Un tarif statique du club est « pour votre date » s'il couvre la date choisie (période datée, saison connue ou tarif annuel).
+    // Si la ligne est saisonnière mais que les mois de haute saison ne sont pas renseignés, elle reste indicative (`observed`).
+    const clubRowCoversDate =
+      p != null &&
+      (Boolean(p.fromDate || p.toDate) ||
+        p.season === 'all' ||
+        seasonFor(golf.highSeasonMonths, searchDate) === p.season);
+    const basis: BookingChoice['basis'] = liveMin != null || clubRowCoversDate ? 'date' : amount != null ? 'observed' : 'none';
     // Ligne « Voir le prix » seulement quand elle apporte quelque chose : jamais à côté d'un prix relevé sur le
     // moteur du club (doublon), ni pour un simple site vitrine sans tarif (le bouton « Site web » de la fiche suffit)
     const clubOnlinePriced = (golf.offers ?? []).some((o) => o.platform === 'club_online' && o.amount != null);
@@ -86,6 +111,8 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
       live: liveMin != null,
       verified: liveMin == null && golf.priceReliability === 'verified',
       observedFor: liveMin != null ? null : (golf.priceUpdatedAt ?? null),
+      fromDate: liveMin != null ? null : (p?.fromDate ?? fallback?.fromDate ?? null),
+      toDate: liveMin != null ? null : (p?.toDate ?? fallback?.toDate ?? null),
       note: p?.note ?? fallback?.note ?? null,
       prefilled: club.filled.date,
       cheapest: false,
@@ -93,6 +120,7 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
   }
   for (const [i, o] of (golf.offers ?? []).entries()) {
     const hasPrice = o.amount != null;
+    const coversDate = offerCoversDate(o, searchDate);
     if (o.platform === 'club_online') {
       if (!club || !hasPrice || liveMin != null) continue;
       list.push({
@@ -102,9 +130,11 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
         url: club.url,
         amount: o.amount,
         currency: o.currency,
-        basis: 'observed',
+        basis: coversDate ? 'date' : 'observed',
         live: false,
         observedFor: o.observedFor ?? null,
+        fromDate: o.fromDate ?? null,
+        toDate: o.toDate ?? null,
         note: o.note ?? null,
         prefilled: club.filled.date,
         cheapest: false,
@@ -120,58 +150,98 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
       url,
       amount: hasPrice ? o.amount : null,
       currency: o.currency,
-      basis: hasPrice ? 'observed' : 'none',
+      basis: hasPrice ? (coversDate ? 'date' : 'observed') : 'none',
       live: false,
       observedFor: hasPrice ? (o.observedFor ?? null) : null,
+      fromDate: hasPrice ? (o.fromDate ?? null) : null,
+      toDate: hasPrice ? (o.toDate ?? null) : null,
       note: hasPrice ? (o.note ?? null) : null,
       prefilled: true,
       cheapest: false,
     });
   }
-  // Tri neutre : prix connus croissants (comparés dans une même unité si les devises diffèrent), puis canaux à consulter
+  // Tri neutre : prix valables pour la date croissants, puis indicatifs, puis canaux à consulter
   return sortBookingChoices(list, toBase);
 }
 
-/** Offre la moins chère d'une plateforme (ou du club en ligne) si elle bat le tarif officiel du jour. */
+/** Offre valable pour la date choisie d'une plateforme (ou du club en ligne) qui bat le tarif officiel du jour. */
 export function cheaperElsewhere(golf: GolfSummary, c: Criteria, liveAvail?: Availability, toBase?: ToBase) {
   const choices = bookingChoices(golf, c, liveAvail, toBase);
-  const club = choices.find((x) => x.kind === 'club' && x.amount != null);
-  const best = choices.find((x) => x.kind !== 'club' && x.amount != null);
+  const club = choices.find((x) => x.kind === 'club' && x.amount != null && x.basis === 'date');
+  const best = choices.find((x) => x.kind !== 'club' && x.amount != null && x.basis === 'date');
   if (!best || best.amount == null) return null;
   const v = (x: BookingChoice) => toBase?.(x.amount!, x.currency) ?? x.amount!;
   if (club && v(best) >= v(club)) return null;
   return best;
 }
 
+export type ChoiceNoteKey =
+  | 'price.observed'
+  | 'price.indicative'
+  | 'price.liveShort'
+  | 'price.verified'
+  | 'price.verifiedOn'
+  | 'price.unverifiedSlot'
+  | 'price.nearestPeriod'
+  | 'price.forDatePeriod';
+
 /**
- * Ligne affichée sous un prix du comparatif :
- * - « En direct » quand le prix provient du moteur temps réel du club ;
- * - « Tarif indicatif · relevé le JJ/MM/AAAA » (ou « Tarif indicatif — à confirmer auprès du golf ») pour tout tarif
- *   relevé sur le site officiel, un PDF ou une plateforme (traduit en FR/EN/ES).
+ * Ligne affichée sous une option du comparatif :
+ * - « En direct » quand le prix provient du moteur temps réel ;
+ * - « Prix indicatif, non vérifié pour ce créneau — voir le prix exact sur le site » (précédé de sa période si
+ *   connue) dès qu'un prix ne couvre pas la date choisie (`basis === 'observed'`) ;
+ * - Note traduite + période / date de relevé ou « Tarif vérifié le … » pour un prix valable pour la date choisie.
  */
 export function choiceNote(
-  c: Pick<BookingChoice, 'amount' | 'live' | 'verified' | 'note' | 'observedFor'>,
-  _lang: string,
+  c: Pick<BookingChoice, 'amount' | 'live' | 'verified' | 'note' | 'observedFor'> &
+    Partial<Pick<BookingChoice, 'basis' | 'fromDate' | 'toDate'>>,
+  lang: string,
   locale: string,
-  t: (
-    k: 'price.observed' | 'price.indicative' | 'price.liveShort' | 'price.verified' | 'price.verifiedOn',
-    v?: { d?: string; date?: string },
-  ) => string,
+  t: (k: ChoiceNoteKey, v?: { d?: string; date?: string; from?: string; to?: string }) => string,
 ): string {
   if (c.amount == null) return '';
   if (c.live) return t('price.liveShort');
-  const note = (c.note ?? '').trim();
-  const m = note.match(/relevé le (\d{2}\/\d{2}\/\d{4})/);
-  if (m) {
-    const head = note.split(/ — |, relevé le /)[0].trim();
-    const extra = head && !head.startsWith('Prix') && !head.includes('relevé') ? `${head} · ` : '';
-    return c.verified ? `${extra}${t('price.verifiedOn', { date: m[1] })}` : `${extra}${t('price.observed', { d: m[1] })}`;
+
+  // Offre non vérifiée pour la date / le créneau choisi : libellé explicite, sans mélanger d'anciens montants
+  if (c.basis === 'observed') {
+    const parts: string[] = [];
+    const courseLabel = extractObservedCourseLabel(c.note, lang);
+    if (courseLabel) parts.push(courseLabel);
+    if (c.fromDate && c.toDate) {
+      parts.push(
+        t('price.nearestPeriod', {
+          from: formatMonthDay(c.fromDate, locale),
+          to: formatMonthDay(c.toDate, locale),
+        }),
+      );
+    }
+    parts.push(t('price.unverifiedSlot'));
+    return parts.join(' · ');
   }
-  const cleanNote = note && !note.startsWith('Prix ') && !note.includes('relevé') ? `${note} · ` : '';
+
+  const rawNote = (c.note ?? '').trim();
+  const periodPrefix =
+    c.fromDate && c.toDate
+      ? `${t('price.forDatePeriod', {
+          from: formatMonthDay(c.fromDate, locale),
+          to: formatMonthDay(c.toDate, locale),
+        })} · `
+      : '';
+  const m = rawNote.match(/relevé le (\d{2}\/\d{2}\/\d{4})/);
+  if (m) {
+    const head = rawNote.split(/ — |, relevé le /)[0].trim();
+    const translatedHead = head && !head.startsWith('Prix') && !head.includes('relevé') ? `${translatePriceNote(head, lang)} · ` : '';
+    return c.verified
+      ? `${translatedHead}${periodPrefix}${t('price.verifiedOn', { date: m[1] })}`
+      : `${translatedHead}${periodPrefix}${t('price.observed', { d: m[1] })}`;
+  }
+  const cleanNote = rawNote && !rawNote.startsWith('Prix ') && !rawNote.includes('relevé') ? `${translatePriceNote(rawNote, lang)} · ` : '';
   if (c.observedFor) {
     const d = new Date(`${c.observedFor.slice(0, 10)}T12:00:00`);
     const dateStr = Number.isNaN(d.getTime()) ? c.observedFor.slice(0, 10) : d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
-    return c.verified ? `${cleanNote}${t('price.verifiedOn', { date: dateStr })}` : `${cleanNote}${t('price.observed', { d: dateStr })}`;
+    return c.verified
+      ? `${cleanNote}${periodPrefix}${t('price.verifiedOn', { date: dateStr })}`
+      : `${cleanNote}${periodPrefix}${t('price.observed', { d: dateStr })}`;
   }
-  return c.verified ? `${cleanNote}${t('price.verified')}` : `${cleanNote}${t('price.indicative')}`;
+  return c.verified ? `${cleanNote}${periodPrefix}${t('price.verified')}` : `${cleanNote}${periodPrefix}${t('price.indicative')}`;
 }

@@ -109,8 +109,8 @@ export function FiltersModal({
           </div>
         </header>
 
-        {/* Corps scrollable calme et spacieux */}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+        {/* Corps scrollable calme et spacieux : marge basse généreuse pour que le dernier contrôle reste 100 % visible */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-10">
           <SearchForm loc={loc} />
         </div>
 

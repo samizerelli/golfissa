@@ -1,8 +1,8 @@
-import { ArrowRight } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { ArrowRight, LogIn, Mail } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
-import { registerBackHandler } from '../lib/platform';
+import { isNative, registerBackHandler } from '../lib/platform';
+import { AuthFormCard, SocialAuthButtons, type AuthStep } from './AuthFormCard';
 import { haptic } from './ui';
 
 const SEEN_KEY = 'gf.introSeen';
@@ -41,7 +41,7 @@ export function GolfBall() {
     }
   }
   return (
-    <svg viewBox="0 0 200 200" className="size-full drop-shadow-[0_24px_32px_rgba(0,0,0,0.42)]" aria-hidden="true">
+    <svg viewBox="0 0 200 200" className="size-full drop-shadow-[0_18px_28px_rgba(0,0,0,0.4)]" aria-hidden="true">
       <defs>
         <radialGradient id="ball-shade" cx="38%" cy="32%" r="75%">
           <stop offset="0" stopColor="#ffffff" />
@@ -77,34 +77,96 @@ export function GolfBall() {
   );
 }
 
+export type IntroMode = 'resolving' | 'splash' | 'onboarding';
+
+const SPLASH_DURATION_MS = 3000;
+const SPLASH_FADE_MS = 320;
+
 /**
- * Écran d'ouverture mobile (1re visite non connecté) :
- * - Balle GolFissa compacte + promesse claire
- * - 3 gros boutons explicites et contrastés : Créer un compte, Se connecter, Explorer sans compte.
+ * Premier écran d'ouverture unifié (zéro flash) :
+ * - `splash` (utilisateur connecté ou web) : balle qui rebondit en rapetissant puis disparaît + marque GolFissa
+ *   et slogan doré pendant exactement 3 s pendant que la géolocalisation travaille en arrière-plan.
+ * - `onboarding` (nouvel utilisateur sans compte dans l'app mobile) : même animation de balle qui rebondit et
+ *   disparaît, puis la page reste ouverte avec les 3 encadrés blancs (Se connecter, Créer un compte, Continuer
+ *   sans compte) jusqu'à ce que l'utilisateur choisisse comment sortir de cette page.
+ * - `resolving` (premier instant ~150 ms pendant la lecture de session) : affiche l'animation de marque seule
+ *   sans flasher les boutons de connexion.
  */
-export function Intro({ onClose }: { onClose: () => void }) {
+export function Intro({ onClose, mode = 'onboarding' }: { onClose: () => void; mode?: IntroMode }) {
   const { t } = useI18n();
-  const navigate = useNavigate();
+  const [view, setView] = useState<'welcome' | 'login' | 'register'>('welcome');
+  const [subStep, setSubStep] = useState<AuthStep>('login');
+  const [leaving, setLeaving] = useState(false);
+  const mountedAtRef = useRef(Date.now());
+  const [ballDone, setBallDone] = useState(
+    () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
+  );
 
   useEffect(() => {
-    document.documentElement.classList.add('intro-open');
+    if (ballDone) return;
+    const id = setTimeout(() => setBallDone(true), 2680);
+    return () => clearTimeout(id);
+  }, [ballDone]);
+
+  // Mode splash (utilisateur connecté / web) : reste exactement 3 s depuis l'ouverture pendant que la géolocalisation
+  // tourne en arrière-plan, puis s'efface en douceur.
+  useEffect(() => {
+    if (mode !== 'splash') {
+      setLeaving(false);
+      return;
+    }
+    const elapsed = Date.now() - mountedAtRef.current;
+    const remaining = Math.max(0, SPLASH_DURATION_MS - elapsed);
+    const fadeDelay = Math.max(0, remaining - SPLASH_FADE_MS);
+    const fadeTimer = setTimeout(() => setLeaving(true), fadeDelay);
+    const doneTimer = setTimeout(() => {
+      markSeen();
+      markSplashSeen();
+      onClose();
+    }, remaining);
+    return () => {
+      clearTimeout(fadeTimer);
+      clearTimeout(doneTimer);
+    };
+  }, [mode, onClose]);
+
+  // Synchrone avant les useEffect (donc avant useAutoLocate) :
+  // - `intro-open` : barre d'état blanche sur fond vert foncé (tous modes)
+  // - `intro-defer-geo` : diffère la géolocalisation UNIQUEMENT pour un nouvel utilisateur sans compte en onboarding,
+  //   jamais pour un utilisateur connecté ni pour le splash 3 s (où la géoloc travaille aussitôt en arrière-plan).
+  const deferGeo = mode === 'onboarding' || (mode === 'resolving' && isNative() && !hadAccount());
+  useLayoutEffect(() => {
+    const cl = document.documentElement.classList;
+    cl.add('intro-open');
+    if (deferGeo) cl.add('intro-defer-geo');
+    else cl.remove('intro-defer-geo');
+    return () => {
+      cl.remove('intro-open');
+      cl.remove('intro-defer-geo');
+    };
+  }, [deferGeo]);
+
+  useEffect(() => {
+    if (mode !== 'onboarding') return;
     const unregBack = registerBackHandler(() => {
+      if (view !== 'welcome') {
+        setView('welcome');
+        return true;
+      }
       markSeen();
       onClose();
       return true;
     });
     return () => {
       unregBack();
-      document.documentElement.classList.remove('intro-open');
     };
-  }, [onClose]);
+  }, [mode, onClose, view]);
 
-  const goToAuth = () => {
+  const finishAuth = useCallback(() => {
     haptic(12);
     markSeen();
     onClose();
-    navigate('/connexion');
-  };
+  }, [onClose]);
 
   const exploreGuest = () => {
     haptic(8);
@@ -112,81 +174,224 @@ export function Intro({ onClose }: { onClose: () => void }) {
     onClose();
   };
 
-  const primaryBtn =
-    'flex h-[54px] w-full items-center justify-center rounded-2xl bg-white px-5 text-base font-bold text-[#0f3d2e] shadow-[0_10px_28px_rgba(0,0,0,0.28)] transition-transform active:scale-[0.98]';
-  const secondaryBtn =
-    'flex h-[52px] w-full items-center justify-center gap-1.5 rounded-2xl border-2 border-white/80 bg-white/10 px-5 text-base font-semibold text-white transition-colors hover:bg-white/18 active:scale-[0.98]';
+  const handleStepChange = useCallback((step: AuthStep) => {
+    setSubStep(step);
+  }, []);
+
+  const whiteCard =
+    'w-full rounded-[18px] border border-white/70 bg-white/[0.98] px-3.5 py-2.5 text-ink shadow-[0_12px_30px_rgba(0,0,0,0.28)] dark:border-white/15 dark:bg-[#10221c]/95';
+
+  const taglineParts = t('intro.tagline').split(' — ');
+
+  const subHeading =
+    subStep === 'forgot'
+      ? t('auth.forgot')
+      : view === 'register'
+        ? t('auth.tabRegister')
+        : t('intro.loginBtn');
+  const subSubtitle =
+    subStep === 'forgot'
+      ? null
+      : view === 'register'
+        ? t('auth.newAccountIntro')
+        : t('auth.loginSubtitle');
+
+  const showOnboardingCards = mode === 'onboarding';
+  // En mode resolving sur un nouvel appareil iOS/Android sans compte connu, on réserve la place des 3 encadrés
+  // afin que le bloc marque GolFissa reste strictement immobile (aucun saut vertical à l'apparition des boutons).
+  const reserveOnboardingSpace = showOnboardingCards || (mode === 'resolving' && isNative() && !hadAccount());
 
   return (
     <div
-      className="intro fixed inset-0 z-[2500] flex flex-col items-center justify-between overflow-y-auto px-6 pt-[max(2.5rem,var(--gf-safe-top))] pb-[max(2rem,var(--gf-safe-bottom))] text-white"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="intro-title"
+      className={`intro fixed inset-0 z-[2500] flex flex-col items-center overflow-x-clip overflow-y-auto px-4 pt-[max(1.25rem,var(--gf-safe-top))] pb-[max(1.25rem,var(--gf-safe-bottom))] text-white transition-opacity duration-300 ${
+        leaving ? 'pointer-events-none opacity-0' : 'opacity-100'
+      }`}
+      role={showOnboardingCards ? 'dialog' : 'presentation'}
+      aria-modal={showOnboardingCards ? 'true' : undefined}
+      aria-labelledby={showOnboardingCards ? 'intro-title' : undefined}
     >
-      {/* Identité GolFissa + balle compacte */}
-      <div className="my-auto flex w-full max-w-[360px] flex-col items-center gap-6 py-4">
-        <div className="flex flex-col items-center gap-3">
-          <div className="size-[116px] sm:size-[132px]">
-            <GolfBall />
+      <div className="flex min-h-full w-full max-w-[380px] flex-col items-center sm:max-w-[600px]">
+        {view === 'welcome' || !showOnboardingCards ? (
+          <>
+            {/* Bloc marque 100 % stable (zéro saut vertical) : balle rebondissante non rognée (< 3 s) puis fondu propre */}
+            <header className="flex w-full flex-1 flex-col items-center justify-center px-2 pb-3 text-center">
+              <div
+                className="relative mb-1.5 flex h-[86px] w-full items-center justify-center overflow-visible sm:mb-2 sm:h-[112px]"
+                aria-hidden="true"
+              >
+                {!ballDone && (
+                  <>
+                    <div
+                      className="intro-ball-bounce size-[68px] sm:size-[88px]"
+                      onAnimationEnd={() => setBallDone(true)}
+                    >
+                      <GolfBall />
+                    </div>
+                    <div className="intro-shadow-bounce pointer-events-none absolute bottom-1.5 h-2.5 w-14 rounded-full bg-black/55 blur-[3px] sm:w-20" />
+                  </>
+                )}
+              </div>
+
+              <div>
+                <h1 id="intro-title" className="pb-6 text-[34px] leading-none font-bold tracking-tight sm:pb-8 sm:text-[54px]">
+                  <span className="relative inline-block text-white">
+                    Gol
+                    <svg
+                      viewBox="0 0 56 18"
+                      className="pointer-events-none absolute top-[calc(100%+10px)] right-1.5 h-3 w-8 sm:top-[calc(100%+13px)] sm:right-2 sm:h-4 sm:w-11"
+                      aria-hidden="true"
+                    >
+                      <defs>
+                        <linearGradient id="speed-w" x1="0%" y1="0%" x2="100%" y2="0%">
+                          <stop offset="0" stopColor="#ffffff" stopOpacity="0" />
+                          <stop offset="100%" stopColor="#f5f8f6" stopOpacity="0.92" />
+                        </linearGradient>
+                        <linearGradient id="speed-m" x1="0%" y1="0%" x2="100%" y2="0%">
+                          <stop offset="0" stopColor="#ffffff" stopOpacity="0" />
+                          <stop offset="100%" stopColor="#ece8d8" stopOpacity="0.85" />
+                        </linearGradient>
+                        <linearGradient id="speed-g" x1="0%" y1="0%" x2="100%" y2="0%">
+                          <stop offset="0" stopColor="#daaf58" stopOpacity="0" />
+                          <stop offset="100%" stopColor="#daaf58" stopOpacity="0.92" />
+                        </linearGradient>
+                      </defs>
+                      <polygon points="0,3 54,1.8 54,4.2" fill="url(#speed-w)" />
+                      <polygon points="10,9 54,7.9 54,10.1" fill="url(#speed-m)" />
+                      <polygon points="20,15 54,14 54,16" fill="url(#speed-g)" />
+                    </svg>
+                  </span>
+                  <span className="relative inline-block text-gold-400">
+                    Fissa
+                    <span className="pointer-events-none absolute top-[calc(100%+8px)] left-0 whitespace-nowrap text-[13px] font-light italic tracking-wide sm:top-[calc(100%+10px)] sm:text-[18px]">
+                      <span className="text-white/90">Fissa...</span>{' '}
+                      <span className="text-gold-400">Fissa...</span>
+                    </span>
+                  </span>
+                </h1>
+
+                {taglineParts.length === 2 ? (
+                  <p className="mt-2.5 max-w-[320px] leading-snug sm:mt-4 sm:max-w-[540px]">
+                    <span className="block text-[15px] font-bold tracking-wide text-gold-400 sm:text-[24px]">{taglineParts[0]}</span>
+                    <span className="mt-1 block text-[12.5px] font-medium text-white/90 sm:mt-2 sm:text-[17px]">{taglineParts[1]}</span>
+                  </p>
+                ) : (
+                  <p className="mt-2.5 max-w-[300px] text-[14px] font-semibold leading-snug text-gold-400 sm:mt-4 sm:max-w-[520px] sm:text-[21px]">
+                    {t('intro.tagline')}
+                  </p>
+                )}
+              </div>
+            </header>
+
+            {/* 3 encadrés blancs pour un nouvel utilisateur sans compte : action principale « Chercher un golf sans compte » en premier */}
+            {reserveOnboardingSpace && (
+              <div
+                aria-hidden={!showOnboardingCards || undefined}
+                className={`flex w-full max-w-[340px] shrink-0 flex-col gap-3.5 pb-2 transition-opacity duration-200 ${
+                  showOnboardingCards ? 'opacity-100' : 'pointer-events-none invisible opacity-0'
+                }`}
+              >
+                {/* ENCADRÉ 1 (action principale) — Chercher un golf sans compte */}
+                <section className={whiteCard} aria-label={t('intro.guestCta')}>
+                  <button
+                    type="button"
+                    onClick={exploreGuest}
+                    className="flex h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-fairway-700 px-4 text-[15px] font-bold text-white shadow-xs transition-colors hover:bg-fairway-600 active:scale-[0.99] dark:bg-fairway-300 dark:text-fairway-950"
+                  >
+                    <span>{t('intro.guestCta')}</span>
+                    <ArrowRight className="size-4 shrink-0" aria-hidden />
+                  </button>
+                  <p className="mt-1.5 text-center text-[10.5px] leading-snug text-muted">{t('auth.guestNote')}</p>
+                </section>
+
+                {/* ENCADRÉ 2 — Se connecter (utilisateur existant) */}
+                <section className={whiteCard} aria-label={t('intro.loginBtn')}>
+                  <p className="mb-1.5 text-center text-[11px] font-medium text-muted">{t('intro.alreadyAccount')}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptic(10);
+                      setView('login');
+                    }}
+                    className="flex h-[40px] w-full items-center justify-center gap-2 rounded-xl border border-fairway-700 bg-fairway-700/10 px-4 text-[14.5px] font-semibold text-fairway-700 transition-colors hover:bg-fairway-700/15 active:scale-[0.99] dark:border-fairway-300 dark:bg-fairway-300/15 dark:text-fairway-300"
+                  >
+                    <LogIn className="size-4 shrink-0" aria-hidden />
+                    <span>{t('intro.loginBtn')}</span>
+                  </button>
+                </section>
+
+                {/* ENCADRÉ 3 — Créer un compte (Apple, Google ou e-mail) */}
+                <section className={whiteCard} aria-label={t('auth.tabRegister')}>
+                  <div className="mb-2 text-center">
+                    <p className="text-[11px] font-medium text-muted">{t('intro.newAccount')}</p>
+                    <h2 className="text-[14.5px] leading-snug font-bold text-ink">{t('auth.tabRegister')}</h2>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <SocialAuthButtons onSuccess={finishAuth} compact appleLabel="continue" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        haptic(10);
+                        setView('register');
+                      }}
+                      className="flex h-[40px] w-full items-center justify-center gap-2 rounded-xl border border-fairway-700 bg-fairway-700/10 px-4 text-[14px] font-semibold text-fairway-700 transition-colors hover:bg-fairway-700/15 active:scale-[0.99] dark:border-fairway-300 dark:bg-fairway-300/15 dark:text-fairway-300"
+                    >
+                      <Mail className="size-4 shrink-0" aria-hidden />
+                      <span>{t('intro.signupEmail')}</span>
+                    </button>
+                  </div>
+
+                  <p className="mt-1.5 text-center text-[10px] leading-snug text-muted">{t('auth.socialTerms')}</p>
+                </section>
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="my-auto flex w-full flex-col items-center gap-4 py-2">
+            {/* Formulaire direct Se connecter ou Créer un compte */}
+            <div className="flex w-full items-center gap-3 px-1">
+              <div className="size-11 shrink-0">
+                <GolfBall />
+              </div>
+              <div className="min-w-0 text-left">
+                <h1 id="intro-title" className="text-[22px] leading-tight font-bold text-white">
+                  {subHeading}
+                </h1>
+                {subSubtitle && <p className="mt-0.5 text-xs leading-snug text-white/80">{subSubtitle}</p>}
+              </div>
+            </div>
+
+            <div className={`${whiteCard} p-4`}>
+              <AuthFormCard
+                key={view}
+                compact
+                directMode={view}
+                onBack={() => setView('welcome')}
+                onSuccess={finishAuth}
+                onStepChange={handleStepChange}
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={exploreGuest}
+              className={`${whiteCard} py-3 text-center transition-transform hover:bg-white active:scale-[0.99]`}
+            >
+              <span className="inline-flex items-center justify-center gap-1.5 text-[14.5px] font-bold text-fairway-700 dark:text-fairway-300">
+                <span>{t('intro.guestCta')}</span>
+                <ArrowRight className="size-4 shrink-0" aria-hidden />
+              </span>
+            </button>
           </div>
-          <h1 id="intro-title" className="text-center text-[36px] leading-none font-bold tracking-tight">
-            Gol<span className="text-gold-400">Fissa</span>
-          </h1>
-          <p className="inline-flex items-center gap-2 text-[15px] font-light italic tracking-wide">
-            <svg viewBox="0 0 56 18" className="h-3 w-9 shrink-0" aria-hidden="true">
-              <defs>
-                <linearGradient id="speed-w" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0" stopColor="#ffffff" stopOpacity="0" />
-                  <stop offset="100%" stopColor="#f5f8f6" stopOpacity="0.92" />
-                </linearGradient>
-                <linearGradient id="speed-m" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0" stopColor="#ffffff" stopOpacity="0" />
-                  <stop offset="100%" stopColor="#ece8d8" stopOpacity="0.85" />
-                </linearGradient>
-                <linearGradient id="speed-g" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0" stopColor="#daaf58" stopOpacity="0" />
-                  <stop offset="100%" stopColor="#daaf58" stopOpacity="0.92" />
-                </linearGradient>
-              </defs>
-              <polygon points="0,3 54,1.8 54,4.2" fill="url(#speed-w)" />
-              <polygon points="10,9 54,7.9 54,10.1" fill="url(#speed-m)" />
-              <polygon points="20,15 54,14 54,16" fill="url(#speed-g)" />
-            </svg>
-            <span>
-              <span className="text-white/95">Fissa...</span>{' '}
-              <span className="text-gold-400">Fissa...</span>
-            </span>
-          </p>
-          <p className="mt-1 max-w-[290px] text-center text-[16px] leading-snug text-white/90">
-            {t('intro.tagline')}
-          </p>
-        </div>
-
-        {/* 2 choix limpides : Se connecter ou créer un compte / Explorer sans compte */}
-        <div className="w-full space-y-3 pt-2">
-          <button type="button" onClick={goToAuth} className={primaryBtn}>
-            {t('auth.cta')}
-          </button>
-
-          <button type="button" onClick={exploreGuest} className={secondaryBtn}>
-            <span>{t('intro.guestCta')}</span>
-            <ArrowRight className="size-4 shrink-0" aria-hidden />
-          </button>
-        </div>
+        )}
       </div>
-
-      <p className="max-w-[320px] text-center text-xs leading-relaxed text-white/70">
-        {t('auth.guestNote')}
-      </p>
     </div>
   );
 }
 
 const SPLASH_KEY = 'gf.splashSeen';
-const SPLASH_MS = 1000;
 
-/** Écran de démarrage bref du site (1 s, 1 fois par session). */
+/** Écran de démarrage animé du site (3 s, 1 fois par session, avec géolocalisation immédiate en arrière-plan). */
 export function splashSeen() {
   try {
     return sessionStorage.getItem(SPLASH_KEY) === '1';
@@ -195,36 +400,14 @@ export function splashSeen() {
   }
 }
 
+export function markSplashSeen() {
+  try {
+    sessionStorage.setItem(SPLASH_KEY, '1');
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
 export function WebSplash({ onDone }: { onDone: () => void }) {
-  const [leaving, setLeaving] = useState(false);
-  useEffect(() => {
-    try {
-      sessionStorage.setItem(SPLASH_KEY, '1');
-    } catch {
-      /* stockage indisponible */
-    }
-    document.documentElement.classList.add('intro-open');
-    const fade = setTimeout(() => setLeaving(true), SPLASH_MS - 350);
-    const done = setTimeout(onDone, SPLASH_MS);
-    return () => {
-      clearTimeout(fade);
-      clearTimeout(done);
-      document.documentElement.classList.remove('intro-open');
-    };
-  }, [onDone]);
-  return (
-    <div
-      className={`web-splash fixed inset-0 z-[3000] flex flex-col items-center justify-center gap-5 px-6 text-white transition-opacity duration-350 ${leaving ? 'opacity-0' : 'opacity-100'}`}
-      role="presentation"
-      onClick={() => setLeaving(true)}
-      onTransitionEnd={() => leaving && onDone()}
-    >
-      <div className="size-[min(38vw,176px)]">
-        <GolfBall />
-      </div>
-      <p className="text-center text-[40px] leading-none font-semibold tracking-tight">
-        Gol<span className="text-gold-400">Fissa</span>
-      </p>
-    </div>
-  );
+  return <Intro mode="splash" onClose={onDone} />;
 }

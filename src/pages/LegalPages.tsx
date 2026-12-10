@@ -8,11 +8,13 @@ function Page({
   title,
   description,
   canonicalPath,
+  hideDefaultLangNotice = false,
   children,
 }: {
   title: string;
   description: string;
   canonicalPath: string;
+  hideDefaultLangNotice?: boolean;
   children: ReactNode;
 }) {
   const { t, lang } = useI18n();
@@ -24,7 +26,7 @@ function Page({
       </div>
       <article className="glass glass-rounded mx-auto mb-4 w-[calc(100%-1.5rem)] max-w-2xl space-y-4 p-5 pb-8 leading-relaxed sm:p-8 [&_h2]:mt-6 [&_h2]:text-xl [&_h2]:font-semibold [&_a]:underline [&_li]:ml-5 [&_li]:list-disc">
         <h1 className="text-[28px] leading-tight">{title}</h1>
-        {lang !== 'fr' && (
+        {lang !== 'fr' && !hideDefaultLangNotice && (
           <p lang={lang === 'de' || lang === 'nl' || lang === 'es' ? lang : 'en'} className="frost rounded-[20px] p-3 text-sm">
             {lang === 'de'
               ? 'Diese Seite wird auf Französisch bereitgestellt, was die maßgebliche Fassung ist. Kurz gesagt: Ihr Standort wird nur verwendet, um Golfplätze in Ihrer Nähe zu finden; er wird weder gespeichert noch mit Ihnen verknüpft. Favoriten bleiben auf Ihrem Gerät.'
@@ -152,13 +154,77 @@ export function TermsPage() {
 }
 
 export function PrivacyPage() {
+  const { lang } = useI18n();
+  const localizedOutboundSummary: Record<
+    'en' | 'es' | 'de' | 'nl',
+    { title: string; updated: string; bullets: string[]; footnote: string }
+  > = {
+    en: {
+      title: 'Privacy & outbound click counting (English summary)',
+      updated: 'Updated on 10 December 2026 — applies to www.golfissa.com and the GolFissa iOS & Android apps.',
+      bullets: [
+        'Your exact location is never stored or shared.',
+        'Outbound clicks (/go/…) to clubs and booking platforms are counted on our own server to measure traffic and filter out bots, rapid duplicates (< 30 min on the same offer) and abnormal click bursts.',
+        'Daily fingerprint only: we do NOT store any raw session or device identifier, user account ID or IP address in outbound click logs. Instead, our server computes a daily HMAC-SHA256 fingerprint using a random server-side salt rotated every day (UTC) and permanently deleted after that day — making tracking across days impossible.',
+        'Detailed outbound click logs are automatically deleted after 90 days. No third-party ad trackers, no data sales, and no affiliate tracking parameters unless a partner agreement exists.',
+      ],
+      footnote: 'The full French text below is the authoritative legal version.',
+    },
+    es: {
+      title: 'Privacidad y conteo de clics salientes (resumen en español)',
+      updated: 'Actualizado el 10 de diciembre de 2026 — aplicable a www.golfissa.com y a las apps GolFissa (iPhone y Android).',
+      bullets: [
+        'Tu ubicación exacta nunca se guarda ni se comparte.',
+        'Los clics salientes (/go/…) hacia clubes y plataformas de reserva se cuentan en nuestro propio servidor para medir el tráfico y descartar bots, duplicados rápidos (< 30 min en la misma oferta) y ráfagas anómalas.',
+        'Huella diaria únicamente: NO guardamos ningún identificador bruto de sesión o dispositivo, ningún identificador de cuenta ni ninguna dirección IP en el registro de clics salientes. El servidor calcula una huella criptográfica diaria HMAC-SHA256 con una sal aleatoria renovada cada día (UTC) y eliminada al finalizar el día — sin ningún seguimiento a lo largo del tiempo.',
+        'Los registros detallados de clics salientes se eliminan automáticamente a los 90 días. Sin rastreadores publicitarios de terceros, sin venta de datos y sin parámetros de afiliación salvo acuerdo con un socio.',
+      ],
+      footnote: 'El texto completo en francés a continuación es la versión legal oficial.',
+    },
+    de: {
+      title: 'Datenschutz & Zählung ausgehender Klicks (Zusammenfassung auf Deutsch)',
+      updated: 'Aktualisiert am 10. Dezember 2026 — gültig für www.golfissa.com sowie die GolFissa-Apps (iPhone und Android).',
+      bullets: [
+        'Ihr genauer Standort wird weder gespeichert noch weitergegeben.',
+        'Ausgehende Klicks (/go/…) zu Golfclubs und Buchungsplattformen werden auf unserem eigenen Server gezählt, um vermittelten Traffic verlässlich zu messen und Bots, schnelle Mehrfachklicks (< 30 Min. auf dasselbe Angebot) sowie ungewöhnliche Klickraten herauszufiltern.',
+        'Nur Tages-Fingerabdruck: In den Protokollen ausgehender Klicks werden weder rohe Sitzungs- oder Geräte-IDs noch Konto-IDs oder IP-Adressen gespeichert. Stattdessen berechnet unser Server einen täglichen HMAC-SHA256-Fingerabdruck mit einem zufälligen serverseitigen Salt, der jeden Tag (UTC) erneuert und danach dauerhaft gelöscht wird — eine Verfolgung über Tage hinweg ist technisch ausgeschlossen.',
+        'Detaillierte Klick-Einträge werden nach 90 Tagen automatisch gelöscht. Keine Drittanbieter-Werbetracker, kein Datenverkauf und keine Affiliate-Parameter ohne Partnervereinbarung.',
+      ],
+      footnote: 'Die nachfolgende vollständige französische Fassung ist rechtlich maßgeblich.',
+    },
+    nl: {
+      title: 'Privacy & telling van uitgaande kliks (Nederlandse samenvatting)',
+      updated: 'Bijgewerkt op 10 december 2026 — van toepassing op www.golfissa.com en de GolFissa-apps (iPhone en Android).',
+      bullets: [
+        'Je exacte locatie wordt nooit opgeslagen of gedeeld.',
+        'Uitgaande kliks (/go/…) naar golfclubs en boekingsplatforms worden op onze eigen server geteld om het doorgestuurde verkeer betrouwbaar te meten en bots, snelle dubbele kliks (< 30 min op hetzelfde aanbod) en abnormale kliksnelheden te filteren.',
+        'Alleen een dagafdruk: we slaan GEEN ruwe sessie- of apparaat-ID, geen account-ID en geen IP-adres op in het logboek voor uitgaande kliks. In plaats daarvan berekent onze server een dagelijkse HMAC-SHA256-afdruk met een willekeurige serversleutel (salt) die elke dag (UTC) wordt vernieuwd en daarna definitief wordt verwijderd — zonder enige tracking over meerdere dagen.',
+        'Gedetailleerde klikregels worden na 90 dagen automatisch verwijderd. Geen advertentietrackers van derden, geen verkoop van gegevens en geen affiliate-parameters zonder partnerovereenkomst.',
+      ],
+      footnote: 'De volledige Franse tekst hieronder is de gezaghebbende juridische versie.',
+    },
+  };
+  const loc = lang === 'en' || lang === 'es' || lang === 'de' || lang === 'nl' ? localizedOutboundSummary[lang] : null;
   return (
     <Page
       title="Politique de confidentialité"
       description="Comment GolFissa protège vos données personnelles, votre géolocalisation et vos préférences."
       canonicalPath="/confidentialite"
+      hideDefaultLangNotice
     >
-      <p className="text-sm text-muted">Mise à jour le 8 décembre 2026. S’applique au site www.golfissa.com et aux apps GolFissa (iPhone et Android).</p>
+      {loc && (
+        <section lang={lang} className="frost space-y-2 rounded-[20px] p-4 text-sm">
+          <h2 className="!mt-0 !text-base font-semibold">{loc.title}</h2>
+          <p className="text-xs text-muted">{loc.updated}</p>
+          <ul className="space-y-1.5">
+            {loc.bullets.map((b) => (
+              <li key={b}>{b}</li>
+            ))}
+          </ul>
+          <p className="text-xs text-muted">{loc.footnote}</p>
+        </section>
+      )}
+      <p className="text-sm text-muted">Mise à jour le 10 décembre 2026. S’applique au site www.golfissa.com et aux apps GolFissa (iPhone et Android).</p>
       <h2>En résumé</h2>
       <ul>
         <li>
@@ -247,11 +313,19 @@ export function PrivacyPage() {
         La réservation et le paiement se font toujours sur le site du golf ou de la plateforme choisie : GolFissa ne vend rien
         et n’encaisse aucun paiement. Les liens sortants vers un club, son moteur de réservation, ses tarifs officiels ou une
         plateforme passent par une redirection GolFissa (<code>/go/…</code>) afin de mesurer le trafic envoyé de manière fiable
-        et d’écarter les robots et clics anormaux (doublons en moins de 30 minutes, cadences automatisées). Ce journal de
-        redirection enregistre uniquement : le golf, le partenaire ou canal, la plateforme (web, iPhone, Android), un
-        identifiant anonyme de session/appareil, l’indicateur anonyme « connecté oui / non », la zone approximative (sans
-        adresse IP) et le prix affiché — sans aucun identifiant de compte et sans paramètre d’affiliation tant qu’aucun accord
-        partenaire n’existe. Ces journaux sont purgés automatiquement au bout de 13 mois.
+        (clics bruts, clics valides et golfeurs uniques par jour) et d’écarter les robots et clics anormaux (doublons en moins
+        de 30 minutes sur une même offre, cadences automatisées).
+      </p>
+      <p>
+        Pour ce comptage, GolFissa n’enregistre <strong>ni adresse IP, ni identifiant de compte, ni identifiant brut de session
+        ou d’appareil</strong> dans le journal des clics sortants : notre serveur calcule uniquement une{' '}
+        <strong>empreinte cryptographique du jour (HMAC-SHA256)</strong> à l’aide d’un sel aléatoire généré côté serveur,
+        renouvelé chaque jour (UTC) et <strong>détruit dès le lendemain</strong>. Ce mécanisme permet de filtrer les doublons
+        et de compter les golfeurs uniques sur la journée sans <strong>aucun suivi dans le temps</strong> d’un jour sur l’autre.
+        Le journal enregistre par ailleurs le golf, le partenaire ou canal, la plateforme (web, iPhone, Android), l’indicateur
+        anonyme « connecté oui / non », la zone approximative (pays/région/ville, sans IP) et le prix affiché — sans aucun
+        paramètre d’affiliation tant qu’aucun accord partenaire n’existe. Les lignes détaillées des clics sortants sont purgées
+        automatiquement au bout de <strong>90 jours</strong>, et chaque sel journalier est supprimé à l’issue de la journée.
       </p>
       <p>
         En complément, quand vous touchez « Réserver », GolFissa note localement votre tentative (golf, canal, date, heure,

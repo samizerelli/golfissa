@@ -115,6 +115,9 @@ export function sanitizeGolf(id: string, b: Record<string, unknown>): { golf?: G
           amount: num(o.amount, 0, 100000),
           currency: CURRENCIES.includes(o.currency) ? o.currency : 'EUR',
           observedFor: /^\d{4}-\d{2}-\d{2}$/.test(String(o.observedFor ?? '')) ? String(o.observedFor) : null,
+          fromDate: /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(String(o.fromDate ?? '')) ? String(o.fromDate) : null,
+          toDate: /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(String(o.toDate ?? '')) ? String(o.toDate) : null,
+          ...(o.indicative === true ? { indicative: true } : {}),
           note: str(o.note, 200),
         })),
       highSeasonMonths: (Array.isArray(b.highSeasonMonths) ? b.highSeasonMonths : [])

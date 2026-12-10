@@ -159,7 +159,7 @@ export function BookingButton({
             avail={avail}
             phone={golf.phone}
             onSelectChoice={(c) => {
-              track(choiceChannel(c), { estimatedPrice: c.amount, currency: c.currency });
+              track(choiceChannel(c), { estimatedPrice: c.basis === 'date' ? c.amount : null, currency: c.currency });
               setCompareOpen(false);
             }}
             onCall={() => {
@@ -183,7 +183,7 @@ export function BookingButton({
       timeFrom: criteria.timeFrom,
       timeTo: criteria.timeTo,
       players: criteria.players,
-      displayedPrice: primaryChoice?.amount ?? null,
+      displayedPrice: primaryChoice?.basis === 'date' ? primaryChoice.amount : null,
       currency: primaryChoice?.currency ?? null,
     });
     return (
@@ -194,7 +194,7 @@ export function BookingButton({
         onClick={(e: MouseEvent) => {
           e.stopPropagation();
           haptic();
-          track('club_online', { estimatedPrice: primaryChoice?.amount ?? null, currency: primaryChoice?.currency ?? null });
+          track('club_online', { estimatedPrice: primaryChoice?.basis === 'date' ? primaryChoice.amount : null, currency: primaryChoice?.currency ?? null });
         }}
         className={btnCls}
         title={link.filled.date ? t('book.prefilledFor', { date: when, n: criteria.players }) : t('book.onlineHint')}
@@ -213,7 +213,7 @@ export function BookingButton({
     const goSiteHref = buildOutboundHref({
       golfId: golf.id,
       channel: golf.pricingUrl ? 'pricing' : 'website',
-      displayedPrice: choices[0]?.amount ?? null,
+      displayedPrice: choices[0]?.basis === 'date' ? choices[0].amount : null,
       currency: choices[0]?.currency ?? null,
     });
     return (
@@ -224,7 +224,7 @@ export function BookingButton({
         onClick={(e: MouseEvent) => {
           e.stopPropagation();
           haptic();
-          track('website', { estimatedPrice: choices[0]?.amount ?? null, currency: choices[0]?.currency ?? null });
+          track('website', { estimatedPrice: choices[0]?.basis === 'date' ? choices[0].amount : null, currency: choices[0]?.currency ?? null });
         }}
         className={siteCls}
       >
@@ -424,6 +424,8 @@ function CompareList({
           return (
             <>
               {main.map((c) => {
+                const isDateValid = c.amount != null && c.basis === 'date';
+                const hasObservedPeriod = c.amount != null && c.basis === 'observed' && Boolean(c.fromDate && c.toDate);
                 const v = c.amount != null ? money(c.amount, c.currency) : null;
                 const sub = choiceNote(c, lang, locale, t);
                 return (
@@ -455,10 +457,18 @@ function CompareList({
                         )}
                       </span>
                       <span className="flex shrink-0 items-center gap-2">
-                        {v ? (
-                          <span className="text-lg font-semibold tabular-nums">{v.text}</span>
+                        {isDateValid && v ? (
+                          <span className="text-right leading-none">
+                            <span className={cx('block text-[11px]', c.cheapest ? 'opacity-80' : 'text-muted')}>{t('s2.from')}</span>
+                            <span className="text-lg font-semibold tabular-nums">{v.text}</span>
+                          </span>
+                        ) : hasObservedPeriod && v ? (
+                          <span className="text-right leading-none">
+                            <span className="block text-[11px] text-muted">{t('price.indicativeTag')}</span>
+                            <span className="text-base font-semibold whitespace-nowrap text-muted tabular-nums">≈ {v.text}</span>
+                          </span>
                         ) : (
-                          <span className="text-sm font-medium">{t('cmp.seePrice')}</span>
+                          <span className="text-sm font-medium text-muted">{t('cmp.seePrice')}</span>
                         )}
                         <ExternalLink className="size-4 opacity-70" aria-hidden />
                       </span>

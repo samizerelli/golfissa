@@ -1,13 +1,14 @@
 # Déclarations boutiques (Apple App Privacy & Google Play Sécurité des données) — Impact P0 + P1
 
-> **Date** : 8 décembre 2026 · **À destination de Claude & Sami** (ne rien soumettre automatiquement ; contrôle avant la prochaine mise à jour des fiches).
+> **Date** : 10 décembre 2026 (mise à jour « B protégé ») · **À destination de Claude & Sami** (ne rien soumettre automatiquement ; contrôle avant la prochaine mise à jour des fiches).
 
 ## Synthèse conformité
 
-- **Exemption CNIL préservée** : mesure d’audience 100 % propriétaire (aucun SDK tiers), zéro adresse IP enregistrée, zéro empreinte appareil (*fingerprinting*), zéro `user_id` dans `analytics_events` et `outbound_clicks` (uniquement le booléen anonyme `is_authenticated`), nom de domaine référent seul (jamais l’URL complète), purge automatique à 13 mois (`purgeExpiredAnalytics(13)` dans `netlify/functions/reminders.mts`).
+- **Exemption CNIL préservée** : mesure d’audience 100 % propriétaire (aucun SDK tiers), zéro adresse IP enregistrée, zéro empreinte appareil (*fingerprinting*), zéro `user_id` dans `analytics_events` et `outbound_clicks` (uniquement le booléen anonyme `is_authenticated`), nom de domaine référent seul (jamais l’URL complète), purge automatique à 13 mois pour l’audience (`analytics_events`) et **90 jours** pour les lignes détaillées `outbound_clicks` (`purgeExpiredAnalytics(13, 90)` dans `netlify/functions/reminders.mts`).
+- **Clics sortants « B protégé »** : plus aucun `session_id` ni `install_id` brut stocké dans `outbound_clicks` — uniquement une empreinte journalière `HMAC-SHA256` avec sel aléatoire détruit chaque jour (zéro corrélation inter-jours).
 - **Apple ATT (App Tracking Transparency) : NON requis**. GolFissa ne lit aucun IDFA, ne fait aucun pistage inter-apps/inter-sites, ne partage aucune donnée avec des régies publicitaires ou courtiers de données et n’affiche aucune publicité.
 - **Google Advertising ID : NON utilisé** (déclaration « Non » inchangée dans Play Console).
-- **Politique de confidentialité** : déjà mise à jour dans `src/pages/LegalPages.tsx` (version du 8 décembre 2026).
+- **Politique de confidentialité** : mise à jour dans `src/pages/LegalPages.tsx` (version du 10 décembre 2026, FR/EN/ES/DE/NL).
 
 ---
 

@@ -10,6 +10,13 @@ const { createApp } = await import('../app.ts');
 const { db } = await import('../db/index.ts');
 const { encodeOutboundContext } = await import('../../shared/bookingUrl.ts');
 const { purgeExpiredAnalytics, sanitizeReferrerDomain } = await import('../lib/analytics.ts');
+const {
+  computeDailyVisitorHash,
+  getOrCreateDailyOutboundSalt,
+  OUTBOUND_CLICKS_RETENTION_DAYS,
+  recordOutboundClick,
+  resolveOutboundTarget,
+} = await import('../lib/outbound.ts');
 const { assertNoPiiInSnapshot, assertSnapshotConsistency } = await import('../services/marketingSnapshot.ts');
 const { handleMarketingMcpRequest } = await import('../services/marketingMcp.ts');
 
@@ -92,13 +99,31 @@ test('P1 /go/:offer : redirection 302 sécurisée, pré-remplissage, zéro param
   });
   assert.equal(teeOneRes.status, 302);
   assert.equal(teeOneRes.headers.get('location'), 'https://open.teeone.golf/en/genevap1/disponibilidad?fecha=20261221&numJug=3&hora=m');
+
+  // Vérification schéma « B protégé » : aucune colonne session_id ni install_id dans outbound_clicks, uniquement visitor_hash HMAC-SHA256
+  const cols = await db.all<{ column_name: string }>(
+    `SELECT column_name FROM information_schema.columns WHERE table_name = 'outbound_clicks'`,
+  );
+  const colNames = new Set(cols.map((c) => c.column_name));
+  assert.ok(colNames.has('visitor_hash'), 'outbound_clicks doit contenir visitor_hash');
+  assert.ok(!colNames.has('session_id'), 'session_id brut ne doit plus exister dans outbound_clicks');
+  assert.ok(!colNames.has('install_id'), 'install_id brut ne doit plus exister dans outbound_clicks');
+
+  const todaySalt = await getOrCreateDailyOutboundSalt();
+  const expectedTeeOneHash = computeDailyVisitorHash({ installId: 'inst_go_0002', sessionId: 'sess_go_0002' }, todaySalt);
+  assert.ok(expectedTeeOneHash && /^[a-f0-9]{64}$/.test(expectedTeeOneHash));
+
   const teeOneRow = await db.get<{
     platform: string;
+    visitor_hash: string | null;
     is_authenticated: boolean | null;
     displayed_price: number | null;
     currency: string | null;
-  }>(`SELECT platform, is_authenticated, displayed_price, currency FROM outbound_clicks WHERE session_id = 'sess_go_0002' AND partner = 'teeone'`);
+  }>(`SELECT platform, visitor_hash, is_authenticated, displayed_price, currency FROM outbound_clicks WHERE visitor_hash = ? AND partner = 'teeone'`, expectedTeeOneHash);
   assert.equal(teeOneRow?.platform, 'android');
+  assert.equal(teeOneRow?.visitor_hash, expectedTeeOneHash);
+  assert.ok(!String(teeOneRow?.visitor_hash).includes('inst_go_0002'));
+  assert.ok(!String(teeOneRow?.visitor_hash).includes('sess_go_0002'));
   assert.equal(teeOneRow?.is_authenticated, false);
   assert.equal(teeOneRow?.displayed_price, 140);
   assert.equal(teeOneRow?.currency, 'CHF');
@@ -129,21 +154,24 @@ test('P1 /go/:offer : redirection 302 sécurisée, pré-remplissage, zéro param
   assert.equal(tamperRes.headers.get('location'), 'https://genevap1.ch/');
 });
 
-test('P1 anti-fraude /go/:offer : doublon < 30 min, robot, propriétaire exclu, cadence anormale', async () => {
-  // 1. Premier clic → qualifié
+test('B protégé anti-fraude /go/:offer : empreinte HMAC du jour, sel détruit J+1, doublon < 30 min, robot, propriétaire exclu, cadence anormale', async () => {
+  // 1. Premier clic → valide
   const r1 = await fetch(`${root}/go/osm-w99001~club_online?pl=web&sid=sess_af_dup_01&iid=inst_af_dup_01&a=0`, { redirect: 'manual' });
   assert.equal(r1.status, 302);
 
-  // 2. Même session + même golf + même partenaire < 30 min → duplicate_30m (qualified = false)
+  // 2. Même empreinte (même appareil/session du jour) + même golf + même partenaire < 30 min → duplicate_30m (qualified = false)
   const r2 = await fetch(`${root}/go/osm-w99001~club_online?pl=web&sid=sess_af_dup_01&iid=inst_af_dup_01&a=0`, { redirect: 'manual' });
   assert.equal(r2.status, 302);
 
-  // 3. Même session + même golf + AUTRE partenaire (greenfee365) → qualifié
+  // 3. Même empreinte + même golf + AUTRE partenaire (greenfee365) → valide (mais toujours 1 seul golfeur unique ce jour-là)
   const r3 = await fetch(`${root}/go/osm-w99001~greenfee365~0?pl=web&sid=sess_af_dup_01&iid=inst_af_dup_01&a=0`, { redirect: 'manual' });
   assert.equal(r3.status, 302);
 
+  const todaySalt = await getOrCreateDailyOutboundSalt();
+  const dupHash = computeDailyVisitorHash({ installId: 'inst_af_dup_01', sessionId: 'sess_af_dup_01' }, todaySalt)!;
   const dupRows = await db.all<{ partner: string; qualified: boolean; disqualify_reason: string | null }>(
-    `SELECT partner, qualified, disqualify_reason FROM outbound_clicks WHERE session_id = 'sess_af_dup_01' ORDER BY created_at ASC, id ASC`,
+    `SELECT partner, qualified, disqualify_reason FROM outbound_clicks WHERE visitor_hash = ? ORDER BY created_at ASC, id ASC`,
+    dupHash,
   );
   assert.equal(dupRows.length, 3);
   assert.equal(dupRows[0].qualified, true);
@@ -162,39 +190,90 @@ test('P1 anti-fraude /go/:offer : doublon < 30 min, robot, propriétaire exclu, 
     redirect: 'manual',
     headers: { 'Sec-Purpose': 'prefetch' },
   });
+  const botHash1 = computeDailyVisitorHash({ sessionId: 'sess_af_bot_01' }, todaySalt)!;
+  const botHash2 = computeDailyVisitorHash({ sessionId: 'sess_af_bot_02' }, todaySalt)!;
   const botRows = await db.all<{ qualified: boolean; disqualify_reason: string | null }>(
-    `SELECT qualified, disqualify_reason FROM outbound_clicks WHERE session_id IN ('sess_af_bot_01', 'sess_af_bot_02')`,
+    `SELECT qualified, disqualify_reason FROM outbound_clicks WHERE visitor_hash IN (?, ?)`,
+    botHash1,
+    botHash2,
   );
   assert.equal(botRows.length, 2);
   assert.ok(botRows.every((r) => r.qualified === false && r.disqualify_reason === 'bot'));
 
-  // 5. Propriétaire exclu → disqualified 'owner'
+  // 5. Propriétaire exclu → disqualified 'owner', visitor_hash NULL (aucun identifiant conservé)
   await db.run(
     `INSERT INTO analytics_excluded_devices (install_id, booking_session_id, label) VALUES ('inst_owner_p1', 'sess_owner_p1', 'Test Owner') ON CONFLICT DO NOTHING`,
   );
   await fetch(`${root}/go/osm-w99001~club_online?pl=ios&sid=sess_owner_p1&iid=inst_owner_p1`, { redirect: 'manual' });
-  const ownerClick = await db.get<{ qualified: boolean; disqualify_reason: string | null }>(
-    `SELECT qualified, disqualify_reason FROM outbound_clicks WHERE install_id = 'inst_owner_p1'`,
+  const ownerClick = await db.get<{ qualified: boolean; disqualify_reason: string | null; visitor_hash: string | null }>(
+    `SELECT qualified, disqualify_reason, visitor_hash FROM outbound_clicks WHERE disqualify_reason = 'owner' ORDER BY created_at DESC LIMIT 1`,
   );
   assert.equal(ownerClick?.qualified, false);
   assert.equal(ownerClick?.disqualify_reason, 'owner');
+  assert.equal(ownerClick?.visitor_hash, null);
 
-  // 6. Cadence anormale (≥ 10 clics en 5 min sur la même session → 11e clic marqué rate_burst)
+  // 6. Cadence anormale (≥ 10 clics en 5 min pour la même empreinte du jour → 11e clic marqué rate_burst)
+  const burstHash = computeDailyVisitorHash({ installId: 'inst_af_burst_01', sessionId: 'sess_af_burst_01' }, todaySalt)!;
   for (let i = 0; i < 10; i++) {
     await db.run(
-      `INSERT INTO outbound_clicks (id, golf_id, golf_name, partner, channel, platform, session_id, qualified)
-       VALUES (?, ?, 'Burst Golf', ?, 'club_online', 'web', 'sess_af_burst_01', true)`,
+      `INSERT INTO outbound_clicks (id, golf_id, golf_name, partner, channel, platform, visitor_hash, qualified)
+       VALUES (?, ?, 'Burst Golf', ?, 'club_online', 'web', ?, true)`,
       `oc_burst_seed_${i}`,
       `osm-w99${100 + i}`,
       `partner_${i}`,
+      burstHash,
     );
   }
   await fetch(`${root}/go/osm-w99002~club_online?pl=web&sid=sess_af_burst_01&iid=inst_af_burst_01`, { redirect: 'manual' });
   const burstClick = await db.get<{ qualified: boolean; disqualify_reason: string | null }>(
-    `SELECT qualified, disqualify_reason FROM outbound_clicks WHERE session_id = 'sess_af_burst_01' AND golf_id = 'osm-w99002'`,
+    `SELECT qualified, disqualify_reason FROM outbound_clicks WHERE visitor_hash = ? AND golf_id = 'osm-w99002'`,
+    burstHash,
   );
   assert.equal(burstClick?.qualified, false);
   assert.equal(burstClick?.disqualify_reason, 'rate_burst');
+
+  // 7. Rotation quotidienne du sel : le lendemain (J+1), l'ancien sel est détruit et le même joueur reçoit une empreinte totalement différente
+  const resolved = await resolveOutboundTarget({ golfId: 'osm-w99001', channel: 'club_online' });
+  assert.ok(resolved);
+  const day1 = new Date('2026-11-10T10:00:00.000Z');
+  const day2 = new Date('2026-11-11T10:00:00.000Z');
+  const cDay1 = await recordOutboundClick(
+    { headers: { 'user-agent': 'Mozilla/5.0 Safari/605.1.15' } },
+    {
+      resolved,
+      platform: 'web',
+      sessionId: 'sess_rollover_01',
+      installId: 'inst_rollover_01',
+      isAuthenticated: false,
+      displayedPrice: 120,
+      currency: 'EUR',
+      geo: { country: 'ES', region: 'Andalusia', city: 'Marbella' },
+      now: day1,
+    },
+  );
+  const cDay2 = await recordOutboundClick(
+    { headers: { 'user-agent': 'Mozilla/5.0 Safari/605.1.15' } },
+    {
+      resolved,
+      platform: 'web',
+      sessionId: 'sess_rollover_01',
+      installId: 'inst_rollover_01',
+      isAuthenticated: false,
+      displayedPrice: 120,
+      currency: 'EUR',
+      geo: { country: 'ES', region: 'Andalusia', city: 'Marbella' },
+      now: day2,
+    },
+  );
+  assert.equal(cDay1.qualified, true);
+  assert.equal(cDay2.qualified, true);
+  assert.ok(cDay1.visitorHash && cDay2.visitorHash);
+  assert.notEqual(cDay1.visitorHash, cDay2.visitorHash, 'même golfeur sur deux jours différents → empreintes non corrélables');
+  // Le sel de day1 (2026-11-10) a été immédiatement détruit lors de la rotation vers day2 (2026-11-11)
+  const day1SaltRow = await db.get<{ day: string }>(`SELECT day FROM outbound_daily_salts WHERE day = '2026-11-10'`);
+  assert.equal(day1SaltRow, undefined, 'le sel de la veille ne doit jamais être conservé');
+  // Nettoyage des 2 lignes historiques de novembre pour garder les assertions de fenêtre 30 j propres ensuite
+  await db.run(`DELETE FROM outbound_clicks WHERE id IN (?, ?)`, cDay1.id, cDay2.id);
 });
 
 test('P1 mesure d’audience enrichie (connecté oui/non, UTM/domaine seul, price_compare_open, 0 résultat, purge 13 mois) + Admin + API Marketing + MCP', async () => {
@@ -249,22 +328,27 @@ test('P1 mesure d’audience enrichie (connecté oui/non, UTM/domaine seul, pric
   const cmpEv = evRows.find((r) => r.event_type === 'price_compare_open');
   assert.equal(cmpEv?.utm_source, null, 'UTM enregistré uniquement sur session_start');
 
-  // Purge CNIL 13 mois : supprime uniquement les lignes > 13 mois
+  // Purge automatique : outbound_clicks > 90 j + sels des jours précédents + analytics_events > 13 mois
   await db.run(
     `INSERT INTO outbound_clicks (id, golf_id, golf_name, partner, channel, platform, qualified, created_at)
-     VALUES ('oc_old_14m', 'osm-w99001', 'Old Golf', 'golfmanager', 'club_online', 'web', true, now() - interval '14 months')`,
+     VALUES ('oc_old_100d', 'osm-w99001', 'Old Golf', 'golfmanager', 'club_online', 'web', true, now() - interval '100 days')`,
+  );
+  await db.run(
+    `INSERT INTO outbound_daily_salts (day, salt) VALUES ('2025-01-01', 'stale_salt_should_be_deleted') ON CONFLICT DO NOTHING`,
   );
   await db.run(
     `INSERT INTO analytics_events (event_type, install_id, session_id, platform, created_at)
      VALUES ('page_view', 'inst_old_14m', 'sess_old_14m', 'web', now() - interval '14 months')`,
   );
-  const purged = await purgeExpiredAnalytics(13);
+  const purged = await purgeExpiredAnalytics(13, OUTBOUND_CLICKS_RETENTION_DAYS);
   assert.ok(purged.outboundClicks >= 1);
+  assert.ok(purged.outboundSalts >= 1);
   assert.ok(purged.events >= 1);
-  assert.equal(await db.get("SELECT 1 FROM outbound_clicks WHERE id = 'oc_old_14m'"), undefined);
+  assert.equal(await db.get("SELECT 1 FROM outbound_clicks WHERE id = 'oc_old_100d'"), undefined);
+  assert.equal(await db.get("SELECT 1 FROM outbound_daily_salts WHERE day = '2025-01-01'"), undefined);
   assert.ok(await db.get("SELECT 1 FROM analytics_events WHERE install_id = 'inst_p1_auth_01'"));
 
-  // Admin stats overview + filtres (pays, partenaire, connecté) + CSV /outbound.csv
+  // Admin stats overview + filtres (pays, partenaire, connecté) + colonnes clics bruts/valides/golfeurs uniques + CSV /outbound.csv
   const login = await fetch(`${base}/admin/login`, {
     method: 'POST',
     headers: json,
@@ -278,22 +362,41 @@ test('P1 mesure d’audience enrichie (connecté oui/non, UTM/domaine seul, pric
   );
   assert.equal(ovRes.status, 200);
   const ov = (await ovRes.json()) as {
-    kpis: { priceCompareOpens: number; authenticatedEvents: number; outboundClicksQualified: number };
+    dataRange: { periodDays: number | null; firstEventAt: string | null; firstOutboundAt: string | null };
+    kpis: { priceCompareOpens: number; authenticatedEvents: number; outboundClicksQualified: number; outboundUniqueGolfers: number };
     acquisition: { bySource: { source: string }[]; byReferrer: { domain: string }[] };
-    outbound: { total: number; qualified: number; byPartner: { partner: string; qualified: number }[] };
+    outbound: {
+      total: number;
+      qualified: number;
+      uniqueGolfers: number;
+      byDay: { day: string; total: number; qualified: number; uniqueGolfers: number }[];
+      byPartner: { partner: string; total: number; qualified: number; uniqueGolfers: number }[];
+      byPlatform: { platform: string; total: number; qualified: number; uniqueGolfers: number }[];
+      byGolf: { golfId: string; total: number; qualified: number; uniqueGolfers: number }[];
+    };
   };
+  assert.equal(ov.dataRange.periodDays, 30);
+  assert.ok(ov.dataRange.firstEventAt);
+  assert.ok(ov.dataRange.firstOutboundAt);
   assert.ok(ov.kpis.priceCompareOpens >= 1);
   assert.ok(ov.kpis.authenticatedEvents >= 1);
+  assert.equal(ov.kpis.outboundUniqueGolfers, 1);
   assert.equal(ov.outbound.qualified, 1);
+  assert.equal(ov.outbound.uniqueGolfers, 1);
   assert.equal(ov.outbound.byPartner[0]?.partner, 'greenfee365');
+  assert.equal(ov.outbound.byPartner[0]?.uniqueGolfers, 1);
+  assert.equal(ov.outbound.byPlatform[0]?.uniqueGolfers, 1);
+  assert.equal(ov.outbound.byGolf[0]?.uniqueGolfers, 1);
+  assert.ok(ov.outbound.byDay.length >= 1 && ov.outbound.byDay[0].uniqueGolfers === 1);
 
   const csvOut = await fetch(`${base}/admin/stats/outbound.csv?days=30&partner=greenfee365`, { headers: { Cookie: cookie } });
   assert.equal(csvOut.status, 200);
   const csvText = await csvOut.text();
   assert.match(csvText, /greenfee365/);
   assert.doesNotMatch(csvText, /inst_owner_p1/, 'clics propriétaire absents du CSV');
+  assert.doesNotMatch(csvText, /visitor_hash/, 'aucune empreinte HMAC dans le CSV');
 
-  // API Marketing REST (/summary) + filtres + cohérence + 0 PII
+  // API Marketing REST (/summary) + filtres + cohérence (clics bruts, clics valides, golfeurs uniques par jour/golf/plateforme) + 0 PII
   const mktRes = await fetch(`${base}/admin/marketing-snapshot/summary?days=30`, {
     headers: { Authorization: `Bearer ${MKT_TOKEN}` },
   });
@@ -306,8 +409,20 @@ test('P1 mesure d’audience enrichie (connecté oui/non, UTM/domaine seul, pric
       acquisition: { byUtmSource: { source: string }[]; byReferrerDomain: { domain: string }[] };
     };
     outboundClicks: {
-      totals: { total: number; qualified: number; disqualified: number; byReason: { bot: number; duplicate_30m: number; rate_burst: number } };
-      byPartner: { partner: string; total: number; qualified: number }[];
+      totals: {
+        total: number;
+        rawClicks: number;
+        qualified: number;
+        validClicks: number;
+        uniqueGolfers: number;
+        disqualified: number;
+        countingModel: string;
+        byReason: { bot: number; duplicate_30m: number; rate_burst: number };
+      };
+      byDay: { day: string; rawClicks: number; validClicks: number; uniqueGolfers: number }[];
+      byPartner: { partner: string; total: number; qualified: number; uniqueGolfers: number }[];
+      byPlatform: { platform: string; rawClicks: number; validClicks: number; uniqueGolfers: number }[];
+      topGolfs: { golfId: string; rawClicks: number; validClicks: number; uniqueGolfers: number }[];
     };
   };
   assertNoPiiInSnapshot(mkt);
@@ -316,7 +431,14 @@ test('P1 mesure d’audience enrichie (connecté oui/non, UTM/domaine seul, pric
   assert.ok(mkt.audience.authenticatedSplit.authenticatedEvents >= 4);
   assert.ok(mkt.audience.acquisition.byUtmSource.some((u) => u.source === 'instagram'));
   assert.ok(mkt.audience.acquisition.byReferrerDomain.some((r) => r.domain === 'l.instagram.com'));
-  assert.ok(mkt.outboundClicks.totals.qualified >= 4);
+  assert.equal(mkt.outboundClicks.totals.countingModel, 'b_protected_daily_hmac_sha256');
+  assert.equal(mkt.outboundClicks.totals.rawClicks, mkt.outboundClicks.totals.total);
+  assert.equal(mkt.outboundClicks.totals.validClicks, mkt.outboundClicks.totals.qualified);
+  assert.ok(mkt.outboundClicks.totals.validClicks >= 4);
+  assert.ok(mkt.outboundClicks.totals.uniqueGolfers >= 1 && mkt.outboundClicks.totals.uniqueGolfers < mkt.outboundClicks.totals.validClicks, 'un même golfeur qui clique plusieurs offres compte pour 1');
+  assert.ok(mkt.outboundClicks.byDay.length >= 1);
+  assert.ok(mkt.outboundClicks.byPlatform.every((p) => p.uniqueGolfers <= p.validClicks && p.validClicks <= p.rawClicks));
+  assert.ok(mkt.outboundClicks.topGolfs.every((g) => g.uniqueGolfers <= g.validClicks && g.validClicks <= g.rawClicks));
   assert.ok(mkt.outboundClicks.totals.byReason.bot >= 2);
   assert.ok(mkt.outboundClicks.totals.byReason.duplicate_30m >= 1);
   assert.ok(mkt.outboundClicks.totals.byReason.rate_burst >= 1);
@@ -329,15 +451,17 @@ test('P1 mesure d’audience enrichie (connecté oui/non, UTM/domaine seul, pric
   assert.equal(mktFiltRes.status, 200);
   const mktFilt = (await mktFiltRes.json()) as {
     filters: Record<string, unknown>;
-    outboundClicks: { totals: { qualified: number }; byPartner: { partner: string }[] };
+    outboundClicks: { totals: { qualified: number; validClicks: number; uniqueGolfers: number }; byPartner: { partner: string }[] };
   };
   assertNoPiiInSnapshot(mktFilt);
   assert.equal(mktFilt.filters.partner, 'greenfee365');
   assert.equal(mktFilt.filters.authenticated, true);
   assert.equal(mktFilt.outboundClicks.totals.qualified, 1);
+  assert.equal(mktFilt.outboundClicks.totals.validClicks, 1);
+  assert.equal(mktFilt.outboundClicks.totals.uniqueGolfers, 1);
   assert.equal(mktFilt.outboundClicks.byPartner[0]?.partner, 'greenfee365');
 
-  // MCP `getMarketingSummary` avec filtres P1 + zéro PII + invariants
+  // MCP `getMarketingSummary` avec filtres P1 + B protégé (bruts/valides/golfeurs uniques par jour/golf/plateforme) + zéro PII + invariants
   const mcpReq = new Request(`${root}/mcp`, {
     method: 'POST',
     headers: {
@@ -361,5 +485,11 @@ test('P1 mesure d’audience enrichie (connecté oui/non, UTM/domaine seul, pric
   const payload = JSON.parse(rpc.result.content[0].text);
   assertNoPiiInSnapshot(payload);
   assertSnapshotConsistency(payload);
-  assert.equal(payload.outboundClicks.totals.qualified, 1);
+  assert.equal(payload.outboundClicks.totals.rawClicks, 1);
+  assert.equal(payload.outboundClicks.totals.validClicks, 1);
+  assert.equal(payload.outboundClicks.totals.uniqueGolfers, 1);
+  assert.equal(payload.outboundClicks.byDay.length, 1);
+  assert.equal(payload.outboundClicks.byDay[0].uniqueGolfers, 1);
+  assert.equal(payload.outboundClicks.byPlatform[0].uniqueGolfers, 1);
+  assert.equal(payload.outboundClicks.topGolfs[0].uniqueGolfers, 1);
 });

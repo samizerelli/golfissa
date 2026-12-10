@@ -1,13 +1,18 @@
 /**
  * Résolution sécurisée et journalisation côté serveur des clics sortants (`GET /go/:offer` → 302).
  *
- * Sécurité & conformité :
+ * Modèle « B protégé » (aligné sur Kayak / Skyscanner, zéro suivi dans le temps) :
  * - Aucune redirection ouverte : l'URL de destination est toujours résolue depuis la base de données
  *   (tables `golfs` / `world_golfs` / cache d'extraction officiel) ou sur une liste blanche stricte (GORA).
  * - Aucun paramètre d'affiliation n'est ajouté tant qu'aucun accord partenaire n'existe.
- * - Zéro donnée personnelle : aucune adresse IP, aucun `user_id` (uniquement booléen `is_authenticated`).
- * - Qualification anti-fraude serveur : `owner`, `bot`, `duplicate_30m` (même session + golf + partenaire < 30 min),
- *   `rate_burst` (≥ 10 clics sur 5 min pour la même session/appareil).
+ * - Zéro donnée personnelle ni identifiant brut conservé : aucune adresse IP, aucun `user_id`
+ *   (uniquement le booléen `is_authenticated`), aucun `session_id` ni `install_id` écrit dans `outbound_clicks`.
+ * - Déduplication et comptage « golfeurs uniques » par empreinte HMAC-SHA256(identifiant, sel du jour) :
+ *   le sel aléatoire 256 bits est généré côté serveur pour la journée UTC en cours et supprimé dès le lendemain
+ *   (jamais conservé au-delà de la journée → corrélation inter-jours mathématiquement impossible).
+ * - Qualification anti-fraude serveur (« clic valide ») : exclut `owner` (appareils du propriétaire vérifiés
+ *   en mémoire avant rejet de l'identifiant brut), `bot`, `duplicate_30m` (même empreinte + golf + partenaire
+ *   en moins de 30 min) et `rate_burst` (≥ 10 clics sur 5 min pour la même empreinte).
  */
 import crypto from 'node:crypto';
 import type { Request } from 'express';
@@ -204,24 +209,74 @@ export interface RecordOutboundClickInput {
   displayedPrice: number | null;
   currency: string | null;
   geo?: RequestGeo;
+  /** Horodatage explicite (réservé aux tests automatisés pour simuler un changement de journée). */
+  now?: Date;
 }
 
-const RATE_BURST_LIMIT = 10;
-const RATE_BURST_WINDOW_MINUTES = 5;
-const DUPLICATE_WINDOW_MINUTES = 30;
+export const OUTBOUND_RATE_BURST_LIMIT = 10;
+export const OUTBOUND_RATE_BURST_WINDOW_MINUTES = 5;
+export const OUTBOUND_DUPLICATE_WINDOW_MINUTES = 30;
+/** Durée de conservation des lignes détaillées `outbound_clicks` (purge automatique) : 90 jours. */
+export const OUTBOUND_CLICKS_RETENTION_DAYS = 90;
+
+/** Journée UTC au format `YYYY-MM-DD`. */
+export function utcDayString(date: Date = new Date()): string {
+  return date.toISOString().slice(0, 10);
+}
+
+/** Supprime définitivement tout sel journalier antérieur au jour UTC indiqué. */
+export async function purgeExpiredOutboundSalts(todayUtc: string = utcDayString()): Promise<number> {
+  const rows = await db.all<{ day: string }>(
+    'DELETE FROM outbound_daily_salts WHERE day < ? RETURNING day',
+    todayUtc,
+  );
+  return rows.length;
+}
 
 /**
- * Applique les règles anti-fraude côté serveur et enregistre le clic dans `outbound_clicks`.
- * Renvoie l'identifiant du clic, son statut `qualified` et la raison éventuelle de disqualification.
+ * Retourne le sel aléatoire 256 bits du jour UTC (partagé entre toutes les instances Netlify Functions)
+ * et détruit immédiatement tout sel des jours précédents.
+ */
+export async function getOrCreateDailyOutboundSalt(dayUtc: string = utcDayString()): Promise<string> {
+  await db.run('DELETE FROM outbound_daily_salts WHERE day < ?', dayUtc);
+  const fresh = crypto.randomBytes(32).toString('hex');
+  await db.run(
+    'INSERT INTO outbound_daily_salts (day, salt) VALUES (?, ?) ON CONFLICT (day) DO NOTHING',
+    dayUtc,
+    fresh,
+  );
+  const row = await db.get<{ salt: string }>('SELECT salt FROM outbound_daily_salts WHERE day = ?', dayUtc);
+  return row?.salt ?? fresh;
+}
+
+/**
+ * Calcule l'empreinte journalière HMAC-SHA256 à partir de l'identifiant anonyme client (`installId` prioritaire,
+ * sinon `sessionId`) et du sel du jour. N'utilise jamais l'adresse IP.
+ */
+export function computeDailyVisitorHash(
+  actor: { installId?: string | null; sessionId?: string | null },
+  dailySalt: string,
+): string | null {
+  const raw = actor.installId ? `iid:${actor.installId}` : actor.sessionId ? `sid:${actor.sessionId}` : null;
+  if (!raw) return null;
+  return crypto.createHmac('sha256', dailySalt).update(raw).digest('hex');
+}
+
+/**
+ * Applique les règles anti-fraude côté serveur (« B protégé ») et enregistre le clic dans `outbound_clicks`
+ * sans jamais conserver `session_id`, `install_id` ni adresse IP.
  */
 export async function recordOutboundClick(
   req: Pick<Request, 'headers'>,
   input: RecordOutboundClickInput,
-): Promise<{ id: string; qualified: boolean; disqualifyReason: DisqualifyReason | null }> {
+): Promise<{ id: string; qualified: boolean; disqualifyReason: DisqualifyReason | null; visitorHash: string | null }> {
+  const now = input.now ?? new Date();
+  const nowIso = now.toISOString();
+  const dayUtc = utcDayString(now);
   const geo = input.geo ?? extractRequestGeo(req as Request);
   let disqualifyReason: DisqualifyReason | null = null;
 
-  // 1. Appareil du propriétaire exclu des statistiques
+  // 1. Appareil du propriétaire exclu des statistiques (vérifié en mémoire puis identifiant brut aussitôt écarté)
   if (input.installId || input.sessionId) {
     const conds: string[] = [];
     const args: string[] = [];
@@ -245,33 +300,46 @@ export async function recordOutboundClick(
     disqualifyReason = 'bot';
   }
 
-  // 3. Doublon < 30 min (même session ou appareil, même golf, même partenaire)
-  const actorKey = input.sessionId ? 'session_id' : input.installId ? 'install_id' : null;
-  const actorVal = input.sessionId ?? input.installId;
-  if (!disqualifyReason && actorKey && actorVal) {
+  // 3. Empreinte HMAC-SHA256 du jour (jamais calculée à partir d'une IP ; sel détruit après la journée UTC)
+  let visitorHash: string | null = null;
+  if (disqualifyReason !== 'owner' && (input.installId || input.sessionId)) {
+    const dailySalt = await getOrCreateDailyOutboundSalt(dayUtc);
+    visitorHash = computeDailyVisitorHash({ installId: input.installId, sessionId: input.sessionId }, dailySalt);
+  }
+
+  // 4. Doublon < 30 min (même empreinte du jour, même golf, même partenaire)
+  if (!disqualifyReason && visitorHash) {
+    const dupSince = new Date(now.getTime() - OUTBOUND_DUPLICATE_WINDOW_MINUTES * 60_000).toISOString();
     const dup = await db.get<{ found: number }>(
       `SELECT 1 AS found FROM outbound_clicks
-       WHERE ${actorKey} = ?
+       WHERE visitor_hash = ?
          AND golf_id = ?
          AND partner = ?
-         AND created_at >= now() - interval '${DUPLICATE_WINDOW_MINUTES} minutes'
+         AND created_at >= ?
+         AND created_at <= ?
        LIMIT 1`,
-      actorVal,
+      visitorHash,
       input.resolved.golfId,
       input.resolved.partner,
+      dupSince,
+      nowIso,
     );
     if (dup) disqualifyReason = 'duplicate_30m';
   }
 
-  // 4. Cadence anormale (≥ 10 clics sortants en 5 minutes pour la même session / le même appareil)
-  if (!disqualifyReason && actorKey && actorVal) {
+  // 5. Cadence anormale (≥ 10 clics sortants en 5 minutes pour la même empreinte du jour)
+  if (!disqualifyReason && visitorHash) {
+    const burstSince = new Date(now.getTime() - OUTBOUND_RATE_BURST_WINDOW_MINUTES * 60_000).toISOString();
     const burst = await db.get<{ cnt: number }>(
       `SELECT COUNT(*)::int AS cnt FROM outbound_clicks
-       WHERE ${actorKey} = ?
-         AND created_at >= now() - interval '${RATE_BURST_WINDOW_MINUTES} minutes'`,
-      actorVal,
+       WHERE visitor_hash = ?
+         AND created_at >= ?
+         AND created_at <= ?`,
+      visitorHash,
+      burstSince,
+      nowIso,
     );
-    if ((burst?.cnt ?? 0) >= RATE_BURST_LIMIT) disqualifyReason = 'rate_burst';
+    if ((burst?.cnt ?? 0) >= OUTBOUND_RATE_BURST_LIMIT) disqualifyReason = 'rate_burst';
   }
 
   const qualified = disqualifyReason === null;
@@ -280,10 +348,10 @@ export async function recordOutboundClick(
   await db.run(
     `INSERT INTO outbound_clicks (
        id, golf_id, golf_name, partner, channel, platform,
-       session_id, install_id, is_authenticated,
+       visitor_hash, is_authenticated,
        country, region, city,
        displayed_price, currency, target_host, target_url,
-       qualified, disqualify_reason
+       qualified, disqualify_reason, created_at
      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     input.resolved.golfId,
@@ -291,8 +359,7 @@ export async function recordOutboundClick(
     input.resolved.partner,
     input.resolved.channel,
     input.platform,
-    input.sessionId,
-    input.installId,
+    visitorHash,
     input.isAuthenticated,
     geo.country,
     geo.region,
@@ -303,7 +370,8 @@ export async function recordOutboundClick(
     input.resolved.targetUrl,
     qualified,
     disqualifyReason,
+    nowIso,
   );
 
-  return { id, qualified, disqualifyReason };
+  return { id, qualified, disqualifyReason, visitorHash };
 }

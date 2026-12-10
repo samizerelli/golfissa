@@ -1,6 +1,7 @@
 /**
  * Route serveur `GET /go/:offer` : enregistre chaque clic sortant (golf, partenaire, canal, plateforme,
- * session, prix affiché, qualification anti-fraude) puis redirige en 302 vers le site du club ou de la plateforme.
+ * empreinte journalière HMAC-SHA256 à sel éphémère, prix affiché, qualification anti-fraude ; sans IP ni
+ * identifiant brut session/appareil) puis redirige en 302 vers le site du club ou de la plateforme.
  */
 import { Router } from 'express';
 import { decodeOutboundContext, parseOutboundOffer, type BookingPrefill, type OutboundClickContext } from '../../shared/bookingUrl.ts';

@@ -86,7 +86,7 @@ export function buildChoiceOutboundHref(
     timeFrom: criteria.timeFrom,
     timeTo: criteria.timeTo,
     players: criteria.players,
-    displayedPrice: choice.amount,
+    displayedPrice: choice.basis === 'date' ? choice.amount : null,
     currency: choice.currency,
     goraUrl,
   });

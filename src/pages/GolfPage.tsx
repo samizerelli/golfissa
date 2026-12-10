@@ -20,6 +20,7 @@ import { golfName, vtName } from '../lib/golf';
 import { directionsUrl, internationalDigits as whatsappNumber, telHref } from '../lib/links';
 import { buildChoiceOutboundHref, buildOutboundHref } from '../lib/outbound';
 import { formatMonthDay, formatObservedDate, isOutsideDatedPrices, nearestDatedPrice, visitorClosureOn, priceRowMatchesDate } from '../lib/prices';
+import { translatePriceNote } from '../lib/priceNote';
 import { golfSeoCopy, localizedPath } from '../../shared/seoLocales';
 import { useSeo, useSeoLocale } from '../lib/seo';
 import { useSettings } from '../lib/settings';
@@ -144,7 +145,7 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
           </p>
           <p className="text-xs text-muted">
             {t('price.visitorClosedPeriod', { from: md(closure.fromDate), to: md(closure.toDate) })}
-            {closure.note ? ` · ${closure.note}` : ''}
+            {closure.note ? ` · ${translatePriceNote(closure.note, lang)}` : ''}
           </p>
         </div>
       )}
@@ -159,6 +160,14 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
         // Complet sur le créneau : les offres ci-dessous sont des prix relevés, pas des places libres
         <p className="text-xs font-medium text-muted">{t('status.fullOffers')}</p>
       )}
+      {choices.length > 0 && liveAvail?.status !== 'available' && liveAvail?.status !== 'full' && (
+        <p className="text-xs text-muted">{t('book.liveSlotsHint')}</p>
+      )}
+      {choices.some((c) => c.amount != null && c.basis === 'date') && (
+        <p className="text-xs font-semibold tracking-wide text-fairway-700 uppercase dark:text-fairway-300">
+          {choices.some((c) => c.live) ? t('price.liveForDateTitle') : t('price.indicativeForDateTitle')}
+        </p>
+      )}
       {choices.length > 0 ? (
         <ul className="space-y-2">
           {(() => {
@@ -170,6 +179,8 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
             return (
               <>
                 {main.map((c) => {
+                  const isDateValid = c.amount != null && c.basis === 'date';
+                  const hasObservedPeriod = c.amount != null && c.basis === 'observed' && Boolean(c.fromDate && c.toDate);
                   const v = c.amount != null ? money(c.amount, c.currency) : null;
                   const approx = c.key === nearestKey && nearest ? nearest : null;
                   const approxHolesMismatch =
@@ -177,7 +188,7 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
                     ((criteria.holes === '9' && approx.category === 'green_fee_18') ||
                       (criteria.holes === '18' && approx.category === 'green_fee_9'));
                   const sub = approx
-                    ? `${t('price.nearestPeriod', { from: md(approx.fromDate), to: md(approx.toDate) })}${approxHolesMismatch ? ` · ${t(approx.category === 'green_fee_9' ? 'filters.holes9' : 'filters.holes18')}` : ''}`
+                    ? `${t('price.nearestPeriod', { from: md(approx.fromDate), to: md(approx.toDate) })}${approxHolesMismatch ? ` · ${t(approx.category === 'green_fee_9' ? 'filters.holes9' : 'filters.holes18')}` : ''} · ${t('price.unverifiedSlot')}`
                     : choiceNote(c, lang, locale, t);
                   return (
                     <li key={c.key}>
@@ -187,7 +198,7 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
                         rel="noopener noreferrer nofollow"
                         onClick={() => {
                           haptic();
-                          track(choiceChannel(c), c.amount, c.currency);
+                          track(choiceChannel(c), c.basis === 'date' ? c.amount : null, c.currency);
                         }}
                         className={cx(
                           'flex min-h-16 items-center justify-between gap-3 rounded-[20px] px-4 py-3 transition-transform active:scale-[0.98]',
@@ -210,10 +221,15 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
                           {sub && <span className="mt-0.5 block text-xs leading-snug text-muted">{sub}</span>}
                         </span>
                         <span className="flex shrink-0 items-center gap-2">
-                          {v ? (
+                          {isDateValid && v ? (
                             <span className="text-right leading-none">
                               <span className="block text-[11px] text-muted">{t('s2.from')}</span>
                               <span className={cx('text-xl font-semibold tabular-nums', c.cheapest && 'text-fairway-700 dark:text-fairway-300')}>{v.text}</span>
+                            </span>
+                          ) : hasObservedPeriod && v ? (
+                            <span className="text-right leading-none">
+                              <span className="block text-[11px] text-muted">{t('price.indicativeTag')}</span>
+                              <span className="text-lg font-semibold whitespace-nowrap text-muted tabular-nums">≈ {v.text}</span>
                             </span>
                           ) : approx ? (
                             <span className="text-right leading-none">
@@ -226,7 +242,7 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
                               </span>
                             </span>
                           ) : (
-                            <span className="text-sm font-medium">{t('cmp.seePrice')}</span>
+                            <span className="text-sm font-medium text-muted">{t('cmp.seePrice')}</span>
                           )}
                           <ExternalLink className="size-4 text-muted" aria-hidden />
                         </span>
@@ -317,7 +333,7 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
 
 /** Grille des tarifs publiés du club : affiche chaque ligne avec période/créneau, sa note complète et la date de relevé. */
 function PublishedPricesSection({ golf }: { golf: GolfDetail }) {
-  const { t, locale } = useI18n();
+  const { t, locale, lang } = useI18n();
   const { money } = useSettings();
   const { criteria } = useSearch();
   if (golf.access === 'members') return null;
@@ -338,7 +354,7 @@ function PublishedPricesSection({ golf }: { golf: GolfDetail }) {
     <GlassCard role="region" aria-labelledby="s-prices" className="space-y-3 p-4 sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
         <h2 id="s-prices" className="text-lg font-semibold">
-          {t('price.greenFees')}
+          {t('price.byPeriodTitle')}
         </h2>
         <span
           className={cx(
@@ -384,7 +400,7 @@ function PublishedPricesSection({ golf }: { golf: GolfDetail }) {
                   {active && <Badge tone="green">{t('price.forDate')}</Badge>}
                 </div>
                 {meta && <p className="text-xs text-muted">{meta}</p>}
-                {p.note?.trim() && <p className="text-xs leading-relaxed text-ink/85 dark:text-white/80">{p.note.trim()}</p>}
+                {p.note?.trim() && <p className="text-xs leading-relaxed text-ink/85 dark:text-white/80">{translatePriceNote(p.note, lang)}</p>}
               </div>
               <span className="shrink-0 text-right text-base font-semibold tabular-nums text-ink" title={v.original}>
                 {v.text}

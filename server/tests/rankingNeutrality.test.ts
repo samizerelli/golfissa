@@ -154,4 +154,14 @@ test('neutralité du comparateur : sortBookingChoices classe toujours par prix c
   assert.equal(rankedClub[0].partner, 'club_direct');
   assert.equal(rankedClub[0].amount, 80);
   assert.equal(rankedClub[0].cheapest, true);
+
+  // Un prix indicatif d'une autre date (basis='observed') ne bat jamais un prix valable pour la date, même avec CPC/sponsor élevé
+  const mixedBasis: TestOffer[] = [
+    { key: 'leadingcourses-0', partner: 'leadingcourses', amount: 112, currency: 'EUR', basis: 'observed', cheapest: false, cpc: 9.5, sponsored: true },
+    { key: 'club', partner: 'club_direct', amount: 139, currency: 'EUR', basis: 'date', cheapest: false, cpc: 0, sponsored: false },
+    { key: 'greenfee365-1', partner: 'greenfee365', amount: 177, currency: 'EUR', basis: 'observed', cheapest: false, cpc: 5.0, sponsored: true },
+  ];
+  const rankedMixed = sortBookingChoices(mixedBasis, (a) => a);
+  assert.equal(rankedMixed[0].partner, 'club_direct');
+  assert.ok(rankedMixed.every((c) => c.cheapest === false), 'Aucun badge cheapest quand un seul prix est valable pour la date');
 });

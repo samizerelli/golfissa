@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cx } from '../../components/ui';
 import { DailyBars } from './DailyBars';
-import { api, type AdminStatsQueryFilters, type SeriesMetric, type SeriesRange, type StatsPlatform } from '../../lib/api';
+import { api, type AdminStatsQueryFilters, type SeriesMetric, type SeriesRange, type StatsPeriod, type StatsPlatform } from '../../lib/api';
 
 /** Titres des cartes du rapport Fréquentation, repris tels quels au-dessus du graphique */
 export const TREND_TITLES: Record<SeriesMetric, string> = {
@@ -15,13 +15,14 @@ export const TREND_TITLES: Record<SeriesMetric, string> = {
   events: 'Actions des visiteurs',
   searches: 'Recherches golfs',
   golfClicks: 'Clics sur les clubs',
-  outboundClicks: 'Clics sortants qualifiés (/go/)',
+  outboundClicks: 'Clics sortants valides (/go/)',
   bookings: 'Réservations déclarées',
   newVisitors: 'Nouveaux visiteurs',
   returningVisitors: 'Visiteurs revenus',
 };
 
 const RANGES: { value: SeriesRange; label: string }[] = [
+  { value: '1', label: '24 h' },
   { value: '7', label: '7 j' },
   { value: '30', label: '1 mois' },
   { value: '90', label: '3 mois' },
@@ -52,16 +53,21 @@ function niceTicks(max: number): number[] {
  */
 export function KpiTrend({
   metric,
+  days,
   platform,
   filters,
   onClose,
 }: {
   metric: SeriesMetric;
+  days: StatsPeriod;
   platform: StatsPlatform;
   filters?: AdminStatsQueryFilters;
   onClose: () => void;
 }) {
-  const [range, setRange] = useState<SeriesRange>('30');
+  const [range, setRange] = useState<SeriesRange>(days);
+  useEffect(() => {
+    setRange(days);
+  }, [days]);
   const q = useQuery({
     queryKey: ['admin-series', metric, range, platform, filters],
     queryFn: () => api.admin.series(metric, range, platform, filters),
@@ -101,6 +107,7 @@ export function KpiTrend({
   const last = points[points.length - 1]?.value ?? 0;
   const total = points.reduce((s, p) => s + p.value, 0);
   const total2 = points.reduce((s, p) => s + (p.value2 ?? 0), 0);
+  const total3 = points.reduce((s, p) => s + (p.value3 ?? 0), 0);
   const delta = last - first;
   const deltaPct = first ? Math.round((delta / first) * 1000) / 10 : null;
 
@@ -134,7 +141,7 @@ export function KpiTrend({
                 {metric === 'bookings'
                   ? `déclarées sur ${nf(total2)} tentatives · `
                   : metric === 'outboundClicks'
-                    ? `qualifiés sur ${nf(total2)} clics sortants · `
+                    ? `valides sur ${nf(total2)} bruts · ${nf(total3)} golfeurs uniques · `
                     : 'sur la période · '}
                 {points.length ? `${(Math.round((total / points.length) * 10) / 10).toLocaleString('fr-FR')} par jour en moyenne` : ''}
               </span>
@@ -168,10 +175,10 @@ export function KpiTrend({
       {twoSeries && (
         <div className="flex gap-4 text-xs text-muted" aria-hidden>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-5 rounded bg-fairway-700 dark:bg-fairway-300" /> {metric === 'outboundClicks' ? 'Qualifiés' : 'Déclarées'}
+            <span className="h-0.5 w-5 rounded bg-fairway-700 dark:bg-fairway-300" /> {metric === 'outboundClicks' ? 'Clics valides' : 'Déclarées'}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-5 border-t-2 border-dashed border-current" /> {metric === 'outboundClicks' ? 'Total brut' : 'Tentatives'}
+            <span className="w-5 border-t-2 border-dashed border-current" /> {metric === 'outboundClicks' ? 'Clics bruts' : 'Tentatives'}
           </span>
         </div>
       )}
@@ -249,7 +256,7 @@ export function KpiTrend({
                   {metric === 'bookings'
                     ? ` déclarée${hp.value > 1 ? 's' : ''} / ${nf(hp.value2 ?? 0)} tentative${(hp.value2 ?? 0) > 1 ? 's' : ''}`
                     : metric === 'outboundClicks'
-                      ? ` qualifié${hp.value > 1 ? 's' : ''} / ${nf(hp.value2 ?? 0)} total`
+                      ? ` valide${hp.value > 1 ? 's' : ''} / ${nf(hp.value2 ?? 0)} brut${(hp.value2 ?? 0) > 1 ? 's' : ''} · ${nf(hp.value3 ?? 0)} golfeur${(hp.value3 ?? 0) > 1 ? 's' : ''}`
                       : cumulative
                         ? ' au total'
                         : ' ce jour-là'}

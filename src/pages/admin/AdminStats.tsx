@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, BarChart3, CalendarClock, Download, Globe, LineChart, Map as MapIcon, MapPin, Plug, RefreshCw, Search, Smartphone, Ticket, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -89,6 +89,35 @@ const PERIODS: { value: StatsPeriod; label: string }[] = [
   { value: '90', label: '90 j' },
   { value: 'all', label: 'Tout' },
 ];
+
+const PERIOD_SUB_LABEL: Record<StatsPeriod, string> = {
+  '1': 'sur 24 h',
+  '7': 'sur 7 j',
+  '30': 'sur 30 j',
+  '90': 'sur 90 j',
+  all: 'depuis le lancement',
+};
+
+const PERIOD_LONG_LABEL: Record<StatsPeriod, string> = {
+  '1': '24 dernières heures',
+  '7': '7 derniers jours',
+  '30': '30 derniers jours',
+  '90': '90 derniers jours',
+  all: 'depuis le lancement',
+};
+
+const PLATFORM_NAME: Record<string, string> = {
+  web: 'Site Web',
+  ios: 'App iOS',
+  android: 'App Android',
+};
+
+function fmtDateTimeFr(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
 
 const PLATFORMS: { value: StatsPlatform; label: string }[] = [
   { value: 'all', label: 'Tout' },
@@ -181,6 +210,7 @@ function Legend({ items }: { items: [string, string][] }) {
 }
 
 export function AdminStats() {
+  const qc = useQueryClient();
   const [days, setDays] = useState<StatsPeriod>('30');
   const [trend, setTrend] = useState<SeriesMetric | null>(null);
   const trendProps = (m: SeriesMetric) => ({ onClick: () => setTrend((cur) => (cur === m ? null : m)), active: trend === m });
@@ -294,6 +324,8 @@ export function AdminStats() {
                 onClick={() => {
                   void ovQ.refetch();
                   void bkQ.refetch();
+                  void qc.invalidateQueries({ queryKey: ['admin-loyalty'] });
+                  void qc.invalidateQueries({ queryKey: ['admin-series'] });
                 }}
                 disabled={refreshing}
               >
@@ -423,6 +455,42 @@ export function AdminStats() {
         </div>
       )}
 
+      {family === 'visiteurs' && ov?.dataRange && (() => {
+        const dr = ov.dataRange;
+        const firstEv = fmtDateTimeFr(dr.firstEventAt);
+        const firstOc = fmtDateTimeFr(dr.firstOutboundAt);
+        const sinceMs = dr.periodSince ? Date.parse(dr.periodSince) : null;
+        const firstEvMs = dr.firstEventAt ? Date.parse(dr.firstEventAt) : null;
+        const firstOcMs = dr.firstOutboundAt ? Date.parse(dr.firstOutboundAt) : null;
+        const allEventsInsideWindow = sinceMs != null && firstEvMs != null && firstEvMs >= sinceMs;
+        const allClicksInsideWindow = sinceMs != null && firstOcMs != null && firstOcMs >= sinceMs;
+        const showSamePeriodHint = tab === 'reservations' ? allClicksInsideWindow : allEventsInsideWindow;
+        const refDate = tab === 'reservations' ? firstOc : firstEv;
+        return (
+          <div className="frost flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[14px] px-3 py-1.5 text-[11px] text-muted">
+            <span>
+              Fenêtre active : <strong className="text-ink">{PERIOD_LONG_LABEL[days]}</strong>
+              {dr.periodSince ? ` (dès le ${fmtDateTimeFr(dr.periodSince)})` : ''}
+            </span>
+            {firstEv && (
+              <span>
+                Premier événement en base : <strong className="text-ink tabular-nums">{firstEv}</strong>
+              </span>
+            )}
+            {firstOc && (
+              <span>
+                Premier clic /go/ : <strong className="text-ink tabular-nums">{firstOc}</strong>
+              </span>
+            )}
+            {showSamePeriodHint && refDate && (
+              <span className="font-medium text-amber-700 dark:text-amber-300">
+                ℹ Toutes les données {tab === 'reservations' ? 'de clics /go/' : 'enregistrées'} datent d’après le {refDate} : les périodes plus longues affichent donc logiquement les mêmes totaux.
+              </span>
+            )}
+          </div>
+        );
+      })()}
+
       {family === 'golfs' && <AdminCoverage view={tab as CoverageView} />}
 
       {family === 'visiteurs' && (ovQ.isLoading || bkQ.isLoading) && <div className="skeleton h-48 w-full rounded-[24px]" aria-hidden />}
@@ -434,27 +502,27 @@ export function AdminStats() {
           <section className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-5 xl:grid-cols-10">
             <Kpi
               {...trendProps('iosInstalls')}
-              label="Installations app iPhone"
+              label="iPhone (cumul)"
               value={ov.kpis.iosInstalls}
-              sub={`+${ov.kpis.newIosInstalls} sur la période`}
+              sub={`+${ov.kpis.newIosInstalls} ${PERIOD_SUB_LABEL[days]}`}
             />
             <Kpi
               {...trendProps('androidInstalls')}
-              label="Installations app Android"
+              label="Android (cumul)"
               value={ov.kpis.androidInstalls ?? 0}
-              sub={`+${ov.kpis.newAndroidInstalls ?? 0} sur la période`}
+              sub={`+${ov.kpis.newAndroidInstalls ?? 0} ${PERIOD_SUB_LABEL[days]}`}
             />
             <Kpi
               {...trendProps('webVisitors')}
-              label="Visiteurs uniques Web"
+              label="Web uniques (cumul)"
               value={ov.kpis.webVisitors}
-              sub={`+${ov.kpis.newWebVisitors} nouveaux sur la période`}
+              sub={`+${ov.kpis.newWebVisitors} nouv. ${PERIOD_SUB_LABEL[days]}`}
             />
             <Kpi
               {...trendProps('accounts')}
-              label="Comptes créés"
+              label="Comptes (cumul)"
               value={ov.kpis.totalUsers}
-              sub={`+${ov.kpis.newUsers} inscrits · ${ov.kpis.pushDevices} push actifs`}
+              sub={`+${ov.kpis.newUsers} ${PERIOD_SUB_LABEL[days]} · ${ov.kpis.pushDevices} push`}
             />
             <Kpi
               {...trendProps('sessions')}
@@ -483,8 +551,8 @@ export function AdminStats() {
             <Kpi
               {...trendProps('outboundClicks')}
               label="Clics sortants (/go/)"
-              value={`${ov.kpis.outboundClicksQualified ?? 0} / ${ov.kpis.outboundClicksTotal ?? 0}`}
-              sub={`Qualifiés · ${ov.kpis.outboundClicksDisqualified ?? 0} filtrés`}
+              value={`${ov.kpis.outboundClicksQualified ?? 0} valides`}
+              sub={`${ov.kpis.outboundClicksTotal ?? 0} bruts · ${ov.kpis.outboundUniqueGolfers ?? 0} golfeurs uniq.`}
             />
             <Kpi
               {...trendProps('bookings')}
@@ -498,10 +566,10 @@ export function AdminStats() {
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-2 md:grid-cols-2 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
             <div className="min-w-0 space-y-2">
               {trend ? (
-                <KpiTrend metric={trend} platform={platform} filters={extraFilters} onClose={() => setTrend(null)} />
+                <KpiTrend metric={trend} days={days} platform={platform} filters={extraFilters} onClose={() => setTrend(null)} />
               ) : (
                 <section className="glass glass-rounded space-y-3 p-5">
-                  <h2 className="text-lg font-semibold">Jour par jour : visiteurs, recherches et réservations</h2>
+                  <h2 className="text-lg font-semibold">Jour par jour : visiteurs, recherches et clics sortants</h2>
                   {!ov.byDay.length ? (
                     <p className="text-sm text-muted">Aucune donnée quotidienne sur cette période.</p>
                   ) : (
@@ -514,7 +582,7 @@ export function AdminStats() {
                               <div
                                 className="w-full rounded-t-md bg-fairway-700/80 transition-colors group-hover:bg-fairway-700 dark:bg-fairway-300/80 dark:group-hover:bg-fairway-300"
                                 style={{ height: `${h}%` }}
-                                title={`${d.day} : ${d.events} évt · ${d.sessions} sessions · ${d.newInstalls} nouv. inst. · ${d.bookingConfirmed}/${d.bookingAttempts} résas`}
+                                title={`${d.day} : ${d.events} évt · ${d.sessions} sessions · ${d.outboundQualified ?? 0}/${d.outboundTotal ?? 0} clics /go/ (${d.outboundUniqueGolfers ?? 0} golfeurs) · ${d.bookingConfirmed}/${d.bookingAttempts} résas`}
                               />
                               <span className="text-[9px] text-muted tabular-nums">{d.day.slice(8)}</span>
                             </div>
@@ -526,12 +594,14 @@ export function AdminStats() {
                           <thead className="border-b border-line text-left text-muted">
                             <tr>
                               <th className="py-1.5 pr-3">Jour</th>
-                              <th className="px-2 py-1.5 text-right">Nouv. app/web</th>
+                              <th className="px-2 py-1.5 text-right">Nouv.</th>
                               <th className="px-2 py-1.5 text-right">Actifs</th>
                               <th className="px-2 py-1.5 text-right">Sessions</th>
                               <th className="px-2 py-1.5 text-right">Recherches</th>
-                              <th className="px-2 py-1.5 text-right">Clics clubs</th>
-                              <th className="px-2 py-1.5 text-right">Résas (conf/tent)</th>
+                              <th className="px-2 py-1.5 text-right">Clics bruts</th>
+                              <th className="px-2 py-1.5 text-right">Clics valides</th>
+                              <th className="px-2 py-1.5 text-right">Golfeurs uniq.</th>
+                              <th className="px-2 py-1.5 text-right">Résas</th>
                               <th className="py-1.5 pl-2 text-right">Total évt</th>
                             </tr>
                           </thead>
@@ -543,9 +613,11 @@ export function AdminStats() {
                                 <td className="px-2 py-1.5 text-right">{d.activeInstalls}</td>
                                 <td className="px-2 py-1.5 text-right">{d.sessions}</td>
                                 <td className="px-2 py-1.5 text-right">{d.searches}</td>
-                                <td className="px-2 py-1.5 text-right">{d.golfClicks}</td>
+                                <td className="px-2 py-1.5 text-right text-muted">{d.outboundTotal ?? 0}</td>
+                                <td className="px-2 py-1.5 text-right font-semibold text-fairway-700 dark:text-fairway-300">{d.outboundQualified ?? 0}</td>
+                                <td className="px-2 py-1.5 text-right font-medium">{d.outboundUniqueGolfers ?? 0}</td>
                                 <td className="px-2 py-1.5 text-right">
-                                  <strong>{d.bookingConfirmed}</strong> / {d.bookingAttempts}
+                                  <strong>{d.bookingConfirmed}</strong>/{d.bookingAttempts}
                                 </td>
                                 <td className="py-1.5 pl-2 text-right font-semibold">{d.events}</td>
                               </tr>
@@ -557,7 +629,7 @@ export function AdminStats() {
                   )}
                 </section>
               )}
-              <Loyalty days={days} platform={platform} trend={trend} onTrend={(m) => setTrend((cur) => (cur === m ? null : m))} />
+              <Loyalty days={days} platform={platform} filters={extraFilters} trend={trend} onTrend={(m) => setTrend((cur) => (cur === m ? null : m))} />
             </div>
             <div className="min-w-0 space-y-2">
               <section className="glass glass-rounded space-y-3 p-5">
@@ -675,6 +747,7 @@ export function AdminStats() {
               ['Actions des visiteurs', 'somme de tous les gestes enregistrés sur la période : pages vues, recherches, filtres, fiches ouvertes, clics, partages… C’est le chiffre le plus large.'],
               ['Recherches golfs', 'fois où un visiteur a cherché des golfs autour d’une ville, d’une adresse ou de sa position. C’est une partie des « Actions ».'],
               ['Clics sur les clubs', 'gestes sur un golf en particulier : ouvrir sa fiche, toucher son point sur la carte, Réserver, site du club, appeler, itinéraire, partager, favori. « Fiches détaillées vues » = fiches ouvertes seulement.'],
+              ['Clics sortants (/go/)', 'redirections côté serveur (modèle « B protégé ») : Clics bruts = total hors propriétaire ; Clics valides = hors robots, doublons < 30 min et cadences anormales ; Golfeurs uniques = empreintes journalières HMAC-SHA256 distinctes (sel détruit chaque jour, aucune IP, aucun suivi inter-jours).'],
               ['Réservations', 'confirmées / tentatives sur la période (détail dans l’onglet Réservations).'],
               ['Nouveaux / Revenus', 'parmi les appareils venus sur la période : venus pour la première fois sur la période, ou déjà venus avant. Avec « Tout », tous comptent comme nouveaux. Cliquez pour voir la courbe jour par jour.'],
               ['Taux de retour', 'part des nouveaux visiteurs de la période qui sont déjà revenus au moins une fois.'],
@@ -971,14 +1044,24 @@ export function AdminStats() {
       {/* ───────── RÉSERVATIONS & CLICS SORTANTS (/go/) ───────── */}
       {tab === 'reservations' && bk && (
         <div className="space-y-2">
-          {/* Bloc 1 : Clics sortants prouvés côté serveur (/go/:offer) */}
+          {/* Bloc 1 : Clics sortants prouvés côté serveur (/go/:offer, modèle « B protégé ») */}
           {ov?.outbound && (
             <div className="space-y-2">
-              <section className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5">
+              <section className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
                 <Kpi
-                  label="Clics sortants qualifiés"
+                  label="Clics bruts (/go/)"
+                  value={ov.outbound.total}
+                  sub="Total redirections hors propriétaire"
+                />
+                <Kpi
+                  label="Clics valides"
                   value={ov.outbound.qualified}
-                  sub={`sur ${ov.outbound.total} clics /go/ bruts`}
+                  sub={ov.outbound.total ? `${Math.round((ov.outbound.qualified / ov.outbound.total) * 100)} % des clics bruts` : 'Aucun clic'}
+                />
+                <Kpi
+                  label="Golfeurs uniques"
+                  value={ov.outbound.uniqueGolfers ?? 0}
+                  sub="Empreinte du jour (sans suivi inter-jours)"
                 />
                 <Kpi
                   label="Clics filtrés (anti-fraude)"
@@ -990,14 +1073,9 @@ export function AdminStats() {
                   }
                 />
                 <Kpi
-                  label="Partenaires / moteurs"
-                  value={ov.outbound.byPartner.length}
-                  sub={ov.outbound.byPartner[0] ? `1er : ${PARTNER_LABEL[ov.outbound.byPartner[0].partner] ?? ov.outbound.byPartner[0].partner} (${ov.outbound.byPartner[0].qualified})` : 'Aucun clic'}
-                />
-                <Kpi
-                  label="Clubs cliqués (/go/)"
-                  value={ov.outbound.byGolf.length}
-                  sub={ov.outbound.byGolf[0] ? `1er : ${ov.outbound.byGolf[0].golfName}` : 'Aucun club'}
+                  label="Partenaires / Clubs"
+                  value={`${ov.outbound.byPartner.length} / ${ov.outbound.byGolf.length}`}
+                  sub={ov.outbound.byPartner[0] ? `1er : ${PARTNER_LABEL[ov.outbound.byPartner[0].partner] ?? ov.outbound.byPartner[0].partner}` : 'Aucun clic'}
                 />
                 <Kpi
                   label="Comparateur ouvert"
@@ -1006,31 +1084,34 @@ export function AdminStats() {
                 />
               </section>
 
-              <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-2 md:grid-cols-2 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,2fr)]">
+              <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-2 md:grid-cols-2 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,0.95fr)_minmax(0,1.95fr)]">
                 <section className="glass glass-rounded space-y-3 p-5">
-                  <h2 className="text-lg font-semibold">Clics sortants prouvés par partenaire (/go/)</h2>
+                  <h2 className="text-lg font-semibold">Clics sortants par partenaire (/go/)</h2>
                   {!ov.outbound.byPartner.length ? (
                     <p className="text-sm text-muted">Aucun clic sortant enregistré sur cette période.</p>
                   ) : (
-                    <ul className="space-y-2">
-                      {ov.outbound.byPartner.slice(0, 12).map((p) => {
-                        const maxP = Math.max(1, ov.outbound!.byPartner[0]?.total ?? 1);
-                        const pct = Math.round((p.total / maxP) * 100);
-                        return (
-                          <li key={p.partner} className="space-y-1">
-                            <div className="flex items-center justify-between text-sm">
-                              <span className="font-medium">{PARTNER_LABEL[p.partner] ?? p.partner}</span>
-                              <span className="text-xs text-muted tabular-nums">
-                                <strong className="text-ink">{p.qualified}</strong> qual. / {p.total} bruts
-                              </span>
-                            </div>
-                            <div className="h-2 overflow-hidden rounded-full bg-card-2">
-                              <div className="h-full rounded-full bg-fairway-700 dark:bg-fairway-300" style={{ width: `${Math.max(pct, 4)}%` }} />
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                    <div className="overflow-x-auto">
+                      <SortTable className="w-full text-sm">
+                        <thead className="border-b border-line text-left text-xs text-muted">
+                          <tr>
+                            <th className="py-1.5 pr-3">Partenaire</th>
+                            <th className="px-2 py-1.5 text-right">Clics bruts</th>
+                            <th className="px-2 py-1.5 text-right">Clics valides</th>
+                            <th className="py-1.5 pl-2 text-right">Golfeurs uniques</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-line tabular-nums">
+                          {ov.outbound.byPartner.slice(0, 15).map((p) => (
+                            <tr key={p.partner}>
+                              <td className="py-2 pr-3 font-medium">{PARTNER_LABEL[p.partner] ?? p.partner}</td>
+                              <td className="px-2 py-2 text-right text-muted">{p.total}</td>
+                              <td className="px-2 py-2 text-right font-semibold text-fairway-700 dark:text-fairway-300">{p.qualified}</td>
+                              <td className="py-2 pl-2 text-right font-medium">{p.uniqueGolfers ?? 0}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </SortTable>
+                    </div>
                   )}
                 </section>
 
@@ -1039,18 +1120,32 @@ export function AdminStats() {
                   {!ov.outbound.byGolf.length ? (
                     <p className="text-sm text-muted">Aucun club cliqué sur cette période.</p>
                   ) : (
-                    <ul className="divide-y divide-line text-sm">
-                      {ov.outbound.byGolf.slice(0, 15).map((g) => (
-                        <li key={g.golfId} className="flex items-center justify-between gap-2 py-2">
-                          <Link to={`/golf/${encodeURIComponent(g.golfId)}`} className="min-w-0 flex-1 truncate font-medium hover:underline">
-                            {g.golfName}
-                          </Link>
-                          <span className="shrink-0 text-xs text-muted tabular-nums">
-                            <strong className="text-ink">{g.qualified}</strong> qual. / {g.total}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="overflow-x-auto">
+                      <SortTable className="w-full text-sm">
+                        <thead className="border-b border-line text-left text-xs text-muted">
+                          <tr>
+                            <th className="py-1.5 pr-3">Club</th>
+                            <th className="px-2 py-1.5 text-right">Clics bruts</th>
+                            <th className="px-2 py-1.5 text-right">Clics valides</th>
+                            <th className="py-1.5 pl-2 text-right">Golfeurs uniques</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-line tabular-nums">
+                          {ov.outbound.byGolf.slice(0, 15).map((g) => (
+                            <tr key={g.golfId}>
+                              <td className="py-2 pr-3 font-medium">
+                                <Link to={`/golf/${encodeURIComponent(g.golfId)}`} className="hover:underline">
+                                  {g.golfName}
+                                </Link>
+                              </td>
+                              <td className="px-2 py-2 text-right text-muted">{g.total}</td>
+                              <td className="px-2 py-2 text-right font-semibold text-fairway-700 dark:text-fairway-300">{g.qualified}</td>
+                              <td className="py-2 pl-2 text-right font-medium">{g.uniqueGolfers ?? 0}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </SortTable>
+                    </div>
                   )}
                 </section>
 
@@ -1060,34 +1155,96 @@ export function AdminStats() {
                     <p className="text-sm text-muted">Aucun clic sortant enregistré.</p>
                   ) : (
                     <div className="overflow-x-auto">
-                      <SortTable className="w-full text-sm">
-                        <thead className="border-b border-line text-left text-xs text-muted">
+                      <SortTable className="w-full text-xs">
+                        <thead className="border-b border-line text-left text-[11px] text-muted">
                           <tr>
-                            <th className="py-2 pr-3">Date</th>
-                            <th className="px-2 py-2">Club</th>
-                            <th className="px-2 py-2">Partenaire</th>
-                            <th className="px-2 py-2">App</th>
-                            <th className="px-2 py-2 text-right">Prix affiché</th>
-                            <th className="py-2 pl-2 text-right">Statut</th>
+                            <th className="py-2 pr-2">Date</th>
+                            <th className="px-1.5 py-2">Club</th>
+                            <th className="px-1.5 py-2">Partenaire</th>
+                            <th className="px-1.5 py-2">App</th>
+                            <th className="px-1.5 py-2 text-right">Prix</th>
+                            <th className="py-2 pl-1.5 text-right">Statut</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-line">
                           {ov.outbound.recent.slice(0, 30).map((r) => (
                             <tr key={r.id}>
-                              <td className="py-2 pr-3 text-xs whitespace-nowrap text-muted tabular-nums">
+                              <td className="py-2 pr-2 text-[11px] whitespace-nowrap text-muted tabular-nums">
                                 {new Date(r.createdAt).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
                               </td>
-                              <td className="px-2 py-2 font-medium">{r.golfName ?? r.golfId}</td>
-                              <td className="px-2 py-2 text-xs text-muted">{PARTNER_LABEL[r.partner] ?? r.partner}</td>
-                              <td className="px-2 py-2 text-xs uppercase text-muted">{r.platform}</td>
-                              <td className="px-2 py-2 text-right text-xs tabular-nums">
+                              <td className="max-w-[160px] truncate px-1.5 py-2 font-medium" title={r.golfName ?? r.golfId}>{r.golfName ?? r.golfId}</td>
+                              <td className="px-1.5 py-2 text-[11px] whitespace-nowrap text-muted">{PARTNER_LABEL[r.partner] ?? r.partner}</td>
+                              <td className="px-1.5 py-2 text-[11px] uppercase text-muted">{r.platform}</td>
+                              <td className="px-1.5 py-2 text-right text-[11px] whitespace-nowrap tabular-nums">
                                 {r.displayedPrice != null ? `${r.displayedPrice} ${r.currency ?? ''}`.trim() : '—'}
                               </td>
-                              <td className="py-2 pl-2 text-right">
+                              <td className="py-2 pl-1.5 text-right whitespace-nowrap">
                                 <Badge tone={r.qualified ? 'green' : 'neutral'}>
-                                  {r.qualified ? 'Qualifié' : (DISQUALIFY_LABEL[r.disqualifyReason ?? ''] ?? r.disqualifyReason ?? 'Filtré')}
+                                  {r.qualified ? 'Valide' : (DISQUALIFY_LABEL[r.disqualifyReason ?? ''] ?? r.disqualifyReason ?? 'Filtré')}
                                 </Badge>
                               </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </SortTable>
+                    </div>
+                  )}
+                </section>
+              </div>
+
+              <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-2 md:grid-cols-2">
+                <section className="glass glass-rounded space-y-3 p-5">
+                  <h2 className="text-lg font-semibold">Clics sortants par jour (/go/)</h2>
+                  {!(ov.outbound.byDay?.length) ? (
+                    <p className="text-sm text-muted">Aucun clic quotidien sur cette période.</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <SortTable className="w-full text-sm">
+                        <thead className="border-b border-line text-left text-xs text-muted">
+                          <tr>
+                            <th className="py-1.5 pr-3">Jour (UTC)</th>
+                            <th className="px-2 py-1.5 text-right">Clics bruts</th>
+                            <th className="px-2 py-1.5 text-right">Clics valides</th>
+                            <th className="py-1.5 pl-2 text-right">Golfeurs uniques</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-line tabular-nums">
+                          {[...ov.outbound.byDay].reverse().slice(0, 14).map((d) => (
+                            <tr key={d.day}>
+                              <td className="py-2 pr-3 font-medium">{d.day}</td>
+                              <td className="px-2 py-2 text-right text-muted">{d.total}</td>
+                              <td className="px-2 py-2 text-right font-semibold text-fairway-700 dark:text-fairway-300">{d.qualified}</td>
+                              <td className="py-2 pl-2 text-right font-medium">{d.uniqueGolfers ?? 0}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </SortTable>
+                    </div>
+                  )}
+                </section>
+
+                <section className="glass glass-rounded space-y-3 p-5">
+                  <h2 className="text-lg font-semibold">Clics sortants par plateforme (/go/)</h2>
+                  {!ov.outbound.byPlatform.length ? (
+                    <p className="text-sm text-muted">Aucun clic par plateforme sur cette période.</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <SortTable className="w-full text-sm">
+                        <thead className="border-b border-line text-left text-xs text-muted">
+                          <tr>
+                            <th className="py-1.5 pr-3">Plateforme</th>
+                            <th className="px-2 py-1.5 text-right">Clics bruts</th>
+                            <th className="px-2 py-1.5 text-right">Clics valides</th>
+                            <th className="py-1.5 pl-2 text-right">Golfeurs uniques</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-line tabular-nums">
+                          {ov.outbound.byPlatform.map((p) => (
+                            <tr key={p.platform}>
+                              <td className="py-2 pr-3 font-medium">{PLATFORM_NAME[p.platform] ?? p.platform}</td>
+                              <td className="px-2 py-2 text-right text-muted">{p.total}</td>
+                              <td className="px-2 py-2 text-right font-semibold text-fairway-700 dark:text-fairway-300">{p.qualified}</td>
+                              <td className="py-2 pl-2 text-right font-medium">{p.uniqueGolfers ?? 0}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -1206,9 +1363,12 @@ export function AdminStats() {
           </div>
           <Legend
             items={[
-              ['Tentatives', 'clics sur Réserver qui envoient le visiteur chez le club ou la plateforme. « En attente » : il n’a pas encore dit s’il a réservé.'],
-              ['Confirmées', 'le visiteur est revenu et a répondu « Oui, j’ai réservé ». C’est sa déclaration : le club ne nous envoie pas de confirmation. « Non réservées » : il a répondu non.'],
-              ['Conversion', 'sur 100 tentatives, combien sont confirmées.'],
+              ['Clics bruts (/go/)', 'toutes les redirections serveur vers un club ou une plateforme, appareils du propriétaire exclus.'],
+              ['Clics valides', 'clics bruts après filtrage anti-fraude : robots/préchargements, doublons (même empreinte du jour + même offre en moins de 30 min) et cadences anormales (≥ 10 clics / 5 min) écartés.'],
+              ['Golfeurs uniques', 'nombre d’empreintes journalières HMAC-SHA256 distinctes ayant généré au moins un clic valide. Le sel aléatoire est détruit chaque jour (zéro IP, zéro suivi dans le temps) ; sur plusieurs jours, il s’agit du cumul de golfeurs uniques par jour. Conservation des lignes détaillées : 90 jours.'],
+              ['Tentatives (déclaratif)', 'clics sur Réserver côté client. « En attente » : le visiteur n’a pas encore dit s’il a réservé.'],
+              ['Confirmées (déclaratif)', 'le visiteur est revenu et a répondu « Oui, j’ai réservé ». C’est sa déclaration : le club ne nous envoie pas de confirmation. « Non réservées » : il a répondu non.'],
+              ['Conversion', 'sur 100 tentatives déclaratives, combien sont confirmées par le golfeur.'],
               ['Invitations amis', 'réservations rattachées à une partie créée dans GolFissa pour inviter des amis.'],
               ['Web / iOS / Android', 'd’où le visiteur a cliqué sur Réserver : site, app iPhone, app Android.'],
             ]}

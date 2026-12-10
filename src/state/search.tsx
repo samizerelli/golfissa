@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
-import { firstMorningSlotMin } from '../../shared/sun';
+import { firstMorningSlotMin, twilightSlotMin } from '../../shared/sun';
 import type { RadiusKm } from '../../shared/types';
 
 export interface Origin {
@@ -42,6 +42,8 @@ export interface Criteria {
   onlyFavorites?: boolean;
   /** Afficher uniquement les parcours réservables en ligne */
   onlineBookingOnly?: boolean;
+  /** Créneau Twilight (fin d'après-midi adapté automatiquement au coucher du soleil du lieu et de la date) */
+  twilight?: boolean;
   /** Masquer les golfs dont une information filtrée (horaires, trous) est inconnue */
   hideUnknown: boolean;
 }
@@ -98,11 +100,36 @@ export function defaultSlot(
   return { date, timeFrom: hhmm(from), timeTo: hhmm(Math.min(NEXT_DAY_CUTOFF, from + SLOT_LEN)) };
 }
 
+/**
+ * Créneau Twilight adapté automatiquement à la date et au lieu (3 h avant le coucher du soleil).
+ * Si l'heure actuelle dépasse déjà le coucher du soleil aujourd'hui, bascule automatiquement sur demain.
+ */
+export function twilightSlot(
+  date: string,
+  coords?: { lat: number; lon: number } | null,
+  now = new Date(),
+  tzOffsetMin?: number,
+): Pick<Criteria, 'date' | 'timeFrom' | 'timeTo'> {
+  const { from, to } = twilightSlotMin(date, coords, tzOffsetMin, SLOT_MAX);
+  if (date === todayStr(now)) {
+    const minNow = minSlotForDate(date, coords, now);
+    if (minNow >= to) {
+      const d = new Date(now);
+      d.setDate(d.getDate() + 1);
+      const nextDate = todayStr(d);
+      const nextTw = twilightSlotMin(nextDate, coords, tzOffsetMin, SLOT_MAX);
+      return { date: nextDate, timeFrom: hhmm(nextTw.from), timeTo: hhmm(nextTw.to) };
+    }
+    return { date, timeFrom: hhmm(Math.max(from, minNow)), timeTo: hhmm(to) };
+  }
+  return { date, timeFrom: hhmm(from), timeTo: hhmm(to) };
+}
+
 // Parcours 18 trous par défaut (modifiable dans les filtres)
 /** Périmètre par défaut, au démarrage comme à chaque changement de ville */
 export const DEFAULT_RADIUS_KM: RadiusKm = 25;
 
-export const DEFAULT_CRITERIA = (now = new Date()): Criteria => ({ ...defaultSlot(now), holes: '18', minRating: 0, players: 2, onlyFavorites: false, onlineBookingOnly: false, hideUnknown: false });
+export const DEFAULT_CRITERIA = (now = new Date()): Criteria => ({ ...defaultSlot(now), holes: '18', minRating: 0, players: 2, onlyFavorites: false, onlineBookingOnly: false, twilight: false, hideUnknown: false });
 
 /** Filtres repris de l'adresse (?date=&from=&to=&holes=&players=&radius=&minRating=) ; valeurs invalides ou passées ignorées. */
 export function criteriaFromUrl(search: string, now = new Date()): { criteria: Criteria; radius: RadiusKm | null; hasExplicitSlot: boolean } {
@@ -130,6 +157,13 @@ export function criteriaFromUrl(search: string, now = new Date()): { criteria: C
   if (Number.isInteger(players) && players >= 1 && players <= 8) c.players = players;
   if (q.get('favorites') === '1') c.onlyFavorites = true;
   if (q.get('online') === '1') c.onlineBookingOnly = true;
+  if (q.get('twilight') === '1') {
+    c.twilight = true;
+    if (!hasExplicitSlot) {
+      Object.assign(c, twilightSlot(c.date, null, now));
+      hasExplicitSlot = true;
+    }
+  }
   const r = Number(q.get('radius'));
   return { criteria: c, radius: [10, 25, 50, 100].includes(r) ? (r as RadiusKm) : null, hasExplicitSlot };
 }
@@ -242,11 +276,41 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       draft,
       slotTouched,
       setCriteria: (c) => {
-        if (c.date !== undefined || c.timeFrom !== undefined || c.timeTo !== undefined) {
+        if (c.date !== undefined || c.timeFrom !== undefined || c.timeTo !== undefined || c.twilight !== undefined) {
           userTouchedSlotRef.current = true;
           setSlotTouched(true);
         }
-        const next = { ...draftRef.current, ...c };
+        const next: Criteria = { ...draftRef.current, ...c };
+        if (c.twilight === true) {
+          // Coche Twilight : adapte aussitôt la plage horaire au coucher du soleil du lieu et de la date
+          const tw = twilightSlot(next.date, origin);
+          next.date = tw.date;
+          next.timeFrom = tw.timeFrom;
+          next.timeTo = tw.timeTo;
+          next.twilight = true;
+        } else if (c.twilight === false) {
+          // Décoche Twilight : rétablit un créneau standard pour la date choisie
+          if (next.date === todayStr()) {
+            const def = defaultSlot(new Date(), origin);
+            next.date = def.date;
+            next.timeFrom = def.timeFrom;
+            next.timeTo = def.timeTo;
+          } else {
+            const morning = firstMorningSlotMin(next.date, origin, undefined, SLOT_MIN);
+            next.timeFrom = hhmm(morning);
+            next.timeTo = hhmm(Math.min(NEXT_DAY_CUTOFF, morning + SLOT_LEN));
+          }
+          next.twilight = false;
+        } else if (c.date !== undefined && next.twilight) {
+          // Changement de date avec Twilight coché : recalibre automatiquement sur le coucher du soleil de cette date
+          const tw = twilightSlot(next.date, origin);
+          next.date = tw.date;
+          next.timeFrom = tw.timeFrom;
+          next.timeTo = tw.timeTo;
+        } else if ((c.timeFrom !== undefined || c.timeTo !== undefined) && c.twilight === undefined) {
+          // Réglage manuel du curseur horaire : désactive la coche automatique Twilight
+          next.twilight = false;
+        }
         // Pour aujourd'hui, ne jamais proposer une heure de début avant le lever du soleil ou l'heure actuelle
         if (next.date === todayStr()) {
           const minNow = minSlotForDate(next.date, origin);
@@ -257,7 +321,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         }
         draftRef.current = next;
         setDraft(next);
-        // Changement discret (date, trous, joueurs) : appliqué immédiatement en live
+        // Changement discret (date, trous, joueurs, twilight) : appliqué immédiatement en live
         const onlyTime = Object.keys(c).every((k) => k === 'timeFrom' || k === 'timeTo');
         if (!onlyTime) setApplied(next);
       },
@@ -270,6 +334,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           players: 2,
           onlyFavorites: false,
           onlineBookingOnly: false,
+          twilight: false,
           hideUnknown: false,
         };
         userTouchedSlotRef.current = false;
@@ -295,8 +360,18 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         setViewportState(null);
         setFitTrigger((n) => n + 1);
         setSelectedId(null);
-        // Tant que l'utilisateur n'a pas réglé l'horaire à la main, recalibrer le matin sur le lever du soleil du lieu choisi
-        if (o && !userTouchedSlotRef.current) {
+        // Si Twilight est actif, recalibrer automatiquement la plage sur le coucher du soleil du nouveau lieu ;
+        // sinon, tant que l'utilisateur n'a pas réglé l'horaire à la main, recalibrer le matin sur le lever du soleil
+        if (o && draftRef.current.twilight) {
+          const cur = draftRef.current;
+          const tw = twilightSlot(cur.date, o);
+          if (tw.date !== cur.date || tw.timeFrom !== cur.timeFrom || tw.timeTo !== cur.timeTo) {
+            const next = { ...cur, ...tw };
+            draftRef.current = next;
+            setDraft(next);
+            setApplied(next);
+          }
+        } else if (o && !userTouchedSlotRef.current) {
           const slot = defaultSlot(new Date(), o);
           const cur = draftRef.current;
           if (slot.date !== cur.date || slot.timeFrom !== cur.timeFrom || slot.timeTo !== cur.timeTo) {

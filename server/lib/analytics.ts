@@ -289,19 +289,28 @@ export async function ingestAnalyticsBatch(batch: AnalyticsBatch, geo: RequestGe
 }
 
 /**
- * Purge automatique CNIL (conservation maximale 13 mois) sur la mesure d'audience anonyme
- * et les clics sortants (`analytics_events`, `outbound_clicks`, et appareils inactifs > 13 mois).
+ * Purge automatique :
+ * - Mesure d'audience anonyme (`analytics_events` et appareils inactifs `analytics_installs`) : conservation maximale 13 mois (CNIL).
+ * - Lignes détaillées des clics sortants (`outbound_clicks`) : conservation courte (90 jours par défaut, modèle « B protégé »).
+ * - Sels journaliers HMAC (`outbound_daily_salts`) : suppression immédiate de toute journée antérieure au jour UTC en cours.
  */
-export async function purgeExpiredAnalytics(retentionMonths = 13): Promise<{ events: number; outboundClicks: number; installs: number }> {
-  const cutoff = new Date(Date.now() - Math.max(1, retentionMonths) * 30.4375 * 86_400_000).toISOString();
-  const ev = await db.all<{ id: number }>('DELETE FROM analytics_events WHERE created_at < ? RETURNING id', cutoff);
-  const oc = await db.all<{ id: string }>('DELETE FROM outbound_clicks WHERE created_at < ? RETURNING id', cutoff);
+export async function purgeExpiredAnalytics(
+  retentionMonths = 13,
+  outboundRetentionDays = 90,
+): Promise<{ events: number; outboundClicks: number; outboundSalts: number; installs: number }> {
+  const now = Date.now();
+  const analyticsCutoff = new Date(now - Math.max(1, retentionMonths) * 30.4375 * 86_400_000).toISOString();
+  const outboundCutoff = new Date(now - Math.max(1, outboundRetentionDays) * 86_400_000).toISOString();
+  const todayUtc = new Date(now).toISOString().slice(0, 10);
+  const ev = await db.all<{ id: number }>('DELETE FROM analytics_events WHERE created_at < ? RETURNING id', analyticsCutoff);
+  const oc = await db.all<{ id: string }>('DELETE FROM outbound_clicks WHERE created_at < ? RETURNING id', outboundCutoff);
+  const salts = await db.all<{ day: string }>('DELETE FROM outbound_daily_salts WHERE day < ? RETURNING day', todayUtc);
   const inst = await db.all<{ install_id: string }>(
     `DELETE FROM analytics_installs
      WHERE last_seen_at < ?
        AND install_id NOT IN (SELECT install_id FROM analytics_excluded_devices)
      RETURNING install_id`,
-    cutoff,
+    analyticsCutoff,
   );
-  return { events: ev.length, outboundClicks: oc.length, installs: inst.length };
+  return { events: ev.length, outboundClicks: oc.length, outboundSalts: salts.length, installs: inst.length };
 }

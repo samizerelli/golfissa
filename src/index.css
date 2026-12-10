@@ -668,9 +668,119 @@ h3 {
     opacity: 0;
   }
 }
+/* Animation d'entrée (< 3 s) : la balle arrive grande, fait 4 rebonds en rapetissant progressivement puis disparaît au loin */
+.intro-ball-bounce {
+  opacity: 0;
+  animation: golf-ball-bounce-exit 2.4s linear 0.25s forwards;
+  will-change: transform, opacity;
+}
+.intro-shadow-bounce {
+  opacity: 0;
+  animation: golf-shadow-bounce-exit 2.4s linear 0.25s forwards;
+  will-change: transform, opacity;
+}
+@keyframes golf-ball-bounce-exit {
+  0% {
+    transform: translate3d(-126px, -22px, 0) rotate(-320deg) scale(1.02);
+    opacity: 0;
+    animation-timing-function: ease-out;
+  }
+  8% {
+    transform: translate3d(-102px, -14px, 0) rotate(-240deg) scale(0.98);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.55, 0.06, 0.85, 0.36);
+  }
+  /* Rebond 1 (proche, entièrement dans le cadre 390 px sans rognage) */
+  22% {
+    transform: translate3d(-62px, 14px, 0) rotate(-135deg) scale(0.94, 0.82);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.18, 0.68, 0.42, 1);
+  }
+  36% {
+    transform: translate3d(-18px, -18px, 0) rotate(-30deg) scale(0.8);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.55, 0.06, 0.85, 0.36);
+  }
+  /* Rebond 2 (plus petit) */
+  50% {
+    transform: translate3d(22px, 13px, 0) rotate(75deg) scale(0.7, 0.61);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.18, 0.68, 0.42, 1);
+  }
+  62% {
+    transform: translate3d(56px, -8px, 0) rotate(165deg) scale(0.55);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.55, 0.06, 0.85, 0.36);
+  }
+  /* Rebond 3 (encore plus petit) */
+  73% {
+    transform: translate3d(84px, 11px, 0) rotate(245deg) scale(0.44, 0.39);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.2, 0.65, 0.45, 1);
+  }
+  81% {
+    transform: translate3d(106px, 0px, 0) rotate(310deg) scale(0.34);
+    opacity: 0.92;
+    animation-timing-function: cubic-bezier(0.55, 0.06, 0.85, 0.36);
+  }
+  /* Rebond 4 (tout petit au loin) */
+  89% {
+    transform: translate3d(124px, 9px, 0) rotate(365deg) scale(0.23, 0.2);
+    opacity: 0.62;
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: translate3d(144px, 6px, 0) rotate(430deg) scale(0.08);
+    opacity: 0;
+  }
+}
+@keyframes golf-shadow-bounce-exit {
+  0% {
+    transform: translate3d(-126px, 0, 0) scale(0.46);
+    opacity: 0;
+  }
+  8% {
+    transform: translate3d(-102px, 0, 0) scale(0.68);
+    opacity: 0.28;
+  }
+  22% {
+    transform: translate3d(-62px, 0, 0) scale(0.98);
+    opacity: 0.54;
+  }
+  36% {
+    transform: translate3d(-18px, 0, 0) scale(0.48);
+    opacity: 0.22;
+  }
+  50% {
+    transform: translate3d(22px, 0, 0) scale(0.72);
+    opacity: 0.44;
+  }
+  62% {
+    transform: translate3d(56px, 0, 0) scale(0.38);
+    opacity: 0.18;
+  }
+  73% {
+    transform: translate3d(84px, 0, 0) scale(0.46);
+    opacity: 0.34;
+  }
+  81% {
+    transform: translate3d(106px, 0, 0) scale(0.26);
+    opacity: 0.14;
+  }
+  89% {
+    transform: translate3d(124px, 0, 0) scale(0.22);
+    opacity: 0.2;
+  }
+  100% {
+    transform: translate3d(144px, 0, 0) scale(0.08);
+    opacity: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .intro-ball,
-  .intro-shadow {
+  .intro-shadow,
+  .intro-ball-bounce,
+  .intro-shadow-bounce {
     animation: none !important;
   }
 }

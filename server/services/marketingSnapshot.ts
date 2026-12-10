@@ -24,6 +24,10 @@ import {
   type MarketingZoneId,
   type UnifiedGolfCourse,
 } from '../lib/golfMetrics.ts';
+import {
+  OUTBOUND_CLICKS_RETENTION_DAYS,
+  OUTBOUND_DUPLICATE_WINDOW_MINUTES,
+} from '../lib/outbound.ts';
 import { zoneOf } from './coverage.ts';
 
 export { zonesForCourse, type MarketingZoneId };
@@ -237,7 +241,7 @@ const EXCLUDED_BOOKING_SESSIONS =
   'SELECT booking_session_id FROM analytics_excluded_devices WHERE booking_session_id IS NOT NULL';
 
 const NOT_OWNER_BOOKING = `NOT (b.session_id IN (${EXCLUDED_BOOKING_SESSIONS}) OR (b.user_id IS NOT NULL AND b.user_id IN (SELECT x.user_id FROM booking_events x WHERE x.user_id IS NOT NULL AND x.session_id IN (${EXCLUDED_BOOKING_SESSIONS}))))`;
-const NOT_OWNER_OUTBOUND = `(o.disqualify_reason IS NULL OR o.disqualify_reason <> 'owner') AND (o.install_id IS NULL OR o.install_id NOT IN (${EXCLUDED_INSTALLS})) AND (o.session_id IS NULL OR o.session_id NOT IN (${EXCLUDED_BOOKING_SESSIONS}))`;
+const NOT_OWNER_OUTBOUND = `(o.disqualify_reason IS NULL OR o.disqualify_reason <> 'owner')`;
 
 /** Clés interdites à n'importe quelle profondeur du JSON exporté (garde-fou anti-fuite PII). */
 export const FORBIDDEN_PII_KEYS = new Set([
@@ -250,6 +254,9 @@ export const FORBIDDEN_PII_KEYS = new Set([
   'install_id',
   'sessionid',
   'session_id',
+  'visitorhash',
+  'visitor_hash',
+  'salt',
   'ip',
   'ipaddress',
   'password',
@@ -386,7 +393,7 @@ export interface SnapshotConsistencyInput {
     installs: { total: number; ios: number; android: number; web: number; inWindow: number };
     activeUsers: { last7Days: number; last30Days: number; inWindow: number; sessionsInWindow: number };
     activity: { searches: number; destinationPageViews: number; golfViews: number; bookingClicks: number };
-    outboundClicks?: { total: number; qualified: number };
+    outboundClicks?: { total: number; rawClicks?: number; qualified: number; validClicks?: number; uniqueGolfers?: number };
     bookings: { attempts: number; confirmed: number };
     favorites: { totalActive: number; uniqueGolfs: number };
   }[];
@@ -400,10 +407,19 @@ export interface SnapshotConsistencyInput {
   };
   activeUsers: { last7Days: number; last30Days: number; inWindow: number; sessionsInWindow: number };
   outboundClicks?: {
-    totals: { total: number; qualified: number; disqualified: number };
-    byPartner: { total: number; qualified: number }[];
-    byChannel: { total: number; qualified: number }[];
-    byPlatform: { total: number; qualified: number }[];
+    totals: {
+      total: number;
+      rawClicks?: number;
+      qualified: number;
+      validClicks?: number;
+      uniqueGolfers?: number;
+      disqualified: number;
+    };
+    byDay?: { total: number; rawClicks?: number; qualified: number; validClicks?: number; uniqueGolfers?: number }[];
+    byPartner: { total: number; rawClicks?: number; qualified: number; validClicks?: number; uniqueGolfers?: number }[];
+    byChannel: { total: number; rawClicks?: number; qualified: number; validClicks?: number; uniqueGolfers?: number }[];
+    byPlatform: { total: number; rawClicks?: number; qualified: number; validClicks?: number; uniqueGolfers?: number }[];
+    topGolfs?: { total: number; rawClicks?: number; qualified: number; validClicks?: number; uniqueGolfers?: number }[];
   };
   bookings: {
     totals: { attempts: number; confirmed: number; notBooked: number; pending: number };
@@ -489,7 +505,8 @@ export function assertSnapshotConsistency(s: SnapshotConsistencyInput): void {
     if (s.outboundClicks && monde.outboundClicks) {
       if (
         monde.outboundClicks.total !== s.outboundClicks.totals.total ||
-        monde.outboundClicks.qualified !== s.outboundClicks.totals.qualified
+        monde.outboundClicks.qualified !== s.outboundClicks.totals.qualified ||
+        (monde.outboundClicks.uniqueGolfers ?? 0) !== (s.outboundClicks.totals.uniqueGolfers ?? 0)
       ) {
         throw new Error('Consistency guard: byZone[monde].outboundClicks !== outboundClicks.totals');
       }
@@ -545,7 +562,11 @@ export function assertSnapshotConsistency(s: SnapshotConsistencyInput): void {
         throw new Error(`Consistency guard: ${sub.id}.bookings > ${sup.id}.bookings`);
       }
       if (sub.outboundClicks && sup.outboundClicks) {
-        if (sub.outboundClicks.total > sup.outboundClicks.total || sub.outboundClicks.qualified > sup.outboundClicks.qualified) {
+        if (
+          sub.outboundClicks.total > sup.outboundClicks.total ||
+          sub.outboundClicks.qualified > sup.outboundClicks.qualified ||
+          (sub.outboundClicks.uniqueGolfers ?? 0) > (sup.outboundClicks.uniqueGolfers ?? 0)
+        ) {
           throw new Error(`Consistency guard: ${sub.id}.outboundClicks > ${sup.id}.outboundClicks`);
         }
       }
@@ -566,17 +587,46 @@ export function assertSnapshotConsistency(s: SnapshotConsistencyInput): void {
     throw new Error(`Consistency guard: bookings channel/platform sums (${chSum}/${plSum}) !== attempts (${bk.attempts})`);
   }
 
-  // Cohérence clics sortants côté serveur
+  // Cohérence clics sortants côté serveur (B protégé)
   if (s.outboundClicks) {
     const oc = s.outboundClicks.totals;
     if (oc.qualified + oc.disqualified !== oc.total) {
       throw new Error(`Consistency guard: outboundClicks qualified+disqualified (${oc.qualified + oc.disqualified}) !== total (${oc.total})`);
     }
+    if (oc.rawClicks !== undefined && oc.rawClicks !== oc.total) {
+      throw new Error(`Consistency guard: outboundClicks rawClicks (${oc.rawClicks}) !== total (${oc.total})`);
+    }
+    if (oc.validClicks !== undefined && oc.validClicks !== oc.qualified) {
+      throw new Error(`Consistency guard: outboundClicks validClicks (${oc.validClicks}) !== qualified (${oc.qualified})`);
+    }
+    if (oc.uniqueGolfers !== undefined && (oc.uniqueGolfers < 0 || oc.uniqueGolfers > oc.qualified)) {
+      throw new Error(`Consistency guard: outboundClicks uniqueGolfers (${oc.uniqueGolfers}) > qualified (${oc.qualified})`);
+    }
+    const checkOcRow = (label: string, r: { total: number; rawClicks?: number; qualified: number; validClicks?: number; uniqueGolfers?: number }) => {
+      if (r.rawClicks !== undefined && r.rawClicks !== r.total) throw new Error(`Consistency guard (${label}): rawClicks !== total`);
+      if (r.validClicks !== undefined && r.validClicks !== r.qualified) throw new Error(`Consistency guard (${label}): validClicks !== qualified`);
+      if (r.qualified > r.total) throw new Error(`Consistency guard (${label}): qualified > total`);
+      if (r.uniqueGolfers !== undefined && (r.uniqueGolfers < 0 || r.uniqueGolfers > r.qualified)) {
+        throw new Error(`Consistency guard (${label}): uniqueGolfers (${r.uniqueGolfers}) > qualified (${r.qualified})`);
+      }
+    };
+    for (const r of s.outboundClicks.byPartner) checkOcRow('outboundClicks.byPartner', r);
+    for (const r of s.outboundClicks.byChannel) checkOcRow('outboundClicks.byChannel', r);
+    for (const r of s.outboundClicks.byPlatform) checkOcRow('outboundClicks.byPlatform', r);
+    for (const r of s.outboundClicks.byDay ?? []) checkOcRow('outboundClicks.byDay', r);
+    for (const r of s.outboundClicks.topGolfs ?? []) checkOcRow('outboundClicks.topGolfs', r);
     const ocPartSum = s.outboundClicks.byPartner.reduce((acc, r) => acc + r.total, 0);
     const ocChanSum = s.outboundClicks.byChannel.reduce((acc, r) => acc + r.total, 0);
     const ocPlatSum = s.outboundClicks.byPlatform.reduce((acc, r) => acc + r.total, 0);
     if (ocPartSum !== oc.total || ocChanSum !== oc.total || ocPlatSum !== oc.total) {
       throw new Error(`Consistency guard: outboundClicks breakdown sums (${ocPartSum}/${ocChanSum}/${ocPlatSum}) !== total (${oc.total})`);
+    }
+    if (s.outboundClicks.byDay) {
+      const ocDaySum = s.outboundClicks.byDay.reduce((acc, r) => acc + r.total, 0);
+      const ocDayValSum = s.outboundClicks.byDay.reduce((acc, r) => acc + r.qualified, 0);
+      if (ocDaySum !== oc.total || ocDayValSum !== oc.qualified) {
+        throw new Error(`Consistency guard: outboundClicks byDay sums (${ocDaySum}/${ocDayValSum}) !== totals (${oc.total}/${oc.qualified})`);
+      }
     }
   }
 
@@ -1026,6 +1076,7 @@ export async function buildMarketingSnapshot(
       ...evArgs,
     ),
     db.all<{
+      day: string;
       golfId: string;
       fallbackName: string;
       partner: string;
@@ -1033,19 +1084,22 @@ export async function buildMarketingSnapshot(
       platform: string;
       qualified: boolean;
       disqualifyReason: string | null;
+      golferKey: string | null;
       cnt: number;
     }>(
-      `SELECT o.golf_id AS "golfId",
+      `SELECT to_char(o.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+              o.golf_id AS "golfId",
               MAX(COALESCE(o.golf_name, o.golf_id)) AS "fallbackName",
               o.partner,
               o.channel,
               o.platform,
               o.qualified,
               o.disqualify_reason AS "disqualifyReason",
+              CASE WHEN o.qualified THEN COALESCE(o.visitor_hash, o.id) ELSE NULL END AS "golferKey",
               COUNT(*)::int AS cnt
        FROM outbound_clicks o
        WHERE ${NOT_OWNER_OUTBOUND}${ocSinceSql}
-       GROUP BY o.golf_id, o.partner, o.channel, o.platform, o.qualified, o.disqualify_reason`,
+       GROUP BY 1, o.golf_id, o.partner, o.channel, o.platform, o.qualified, o.disqualify_reason, 9`,
       ...ocArgs,
     ),
   ]);
@@ -1073,7 +1127,7 @@ export async function buildMarketingSnapshot(
           shares: 0,
           favoriteClicks: 0,
         },
-        outboundClicks: { total: 0, qualified: 0 },
+        outboundClicks: { total: 0, rawClicks: 0, qualified: 0, validClicks: 0, uniqueGolfers: 0 },
         bookings: { attempts: 0, confirmed: 0 },
         favorites: { totalActive: 0, uniqueGolfs: 0 },
       },
@@ -1322,20 +1376,27 @@ export async function buildMarketingSnapshot(
   const bookingsByChannel = [...channelMap.values()].sort((a, b) => b.attempts - a.attempts || a.channel.localeCompare(b.channel));
   const bookingsByPlatform = [...platformMap.values()].sort((a, b) => b.attempts - a.attempts || a.platform.localeCompare(b.platform));
 
-  // ── 4b. Clics sortants côté serveur (/go/:offer) agrégés atomiquement ──
+  // ── 4b. Clics sortants côté serveur (/go/:offer, modèle « B protégé ») agrégés atomiquement ──
+  // Les ensembles `Set<string>` dédoublonnent les empreintes journalières HMAC en mémoire uniquement
+  // (aucune empreinte n'est jamais renvoyée dans la sortie JSON).
   let ocTotal = 0;
   let ocQualified = 0;
   let ocDisqualified = 0;
+  const ocTotalGolfers = new Set<string>();
+  const ocZoneGolfers = new Map<MarketingZoneId, Set<string>>(MARKETING_ZONES.map((z) => [z.id, new Set<string>()]));
   const ocByReason = { bot: 0, duplicate_30m: 0, rate_burst: 0 };
-  const ocPartnerMap = new Map<string, { partner: string; total: number; qualified: number }>();
-  const ocChannelMap = new Map<string, { channel: string; total: number; qualified: number }>();
-  const ocPlatformMap = new Map<string, { platform: string; total: number; qualified: number }>();
-  const ocGolfMap = new Map<string, { golfId: string; golfName: string; country: string | null; total: number; qualified: number }>();
+  const ocDayMap = new Map<string, { day: string; total: number; qualified: number; golfers: Set<string> }>();
+  const ocPartnerMap = new Map<string, { partner: string; total: number; qualified: number; golfers: Set<string> }>();
+  const ocChannelMap = new Map<string, { channel: string; total: number; qualified: number; golfers: Set<string> }>();
+  const ocPlatformMap = new Map<string, { platform: string; total: number; qualified: number; golfers: Set<string> }>();
+  const ocGolfMap = new Map<string, { golfId: string; golfName: string; country: string | null; total: number; qualified: number; golfers: Set<string> }>();
 
   for (const r of outboundAggRows) {
     const qCnt = r.qualified ? r.cnt : 0;
+    const gKey = r.qualified && r.golferKey ? `${r.day}:${r.golferKey}` : null;
     ocTotal += r.cnt;
     ocQualified += qCnt;
+    if (gKey) ocTotalGolfers.add(gKey);
     if (!r.qualified) {
       ocDisqualified += r.cnt;
       if (r.disqualifyReason === 'bot') ocByReason.bot += r.cnt;
@@ -1343,50 +1404,118 @@ export async function buildMarketingSnapshot(
       else if (r.disqualifyReason === 'rate_burst') ocByReason.rate_burst += r.cnt;
     }
 
+    let dm = ocDayMap.get(r.day);
+    if (!dm) {
+      dm = { day: r.day, total: 0, qualified: 0, golfers: new Set<string>() };
+      ocDayMap.set(r.day, dm);
+    }
+    dm.total += r.cnt;
+    dm.qualified += qCnt;
+    if (gKey) dm.golfers.add(gKey);
+
     let pm = ocPartnerMap.get(r.partner);
     if (!pm) {
-      pm = { partner: r.partner, total: 0, qualified: 0 };
+      pm = { partner: r.partner, total: 0, qualified: 0, golfers: new Set<string>() };
       ocPartnerMap.set(r.partner, pm);
     }
     pm.total += r.cnt;
     pm.qualified += qCnt;
+    if (gKey) pm.golfers.add(gKey);
 
     let cm = ocChannelMap.get(r.channel);
     if (!cm) {
-      cm = { channel: r.channel, total: 0, qualified: 0 };
+      cm = { channel: r.channel, total: 0, qualified: 0, golfers: new Set<string>() };
       ocChannelMap.set(r.channel, cm);
     }
     cm.total += r.cnt;
     cm.qualified += qCnt;
+    if (gKey) cm.golfers.add(gKey);
 
     let plm = ocPlatformMap.get(r.platform);
     if (!plm) {
-      plm = { platform: r.platform, total: 0, qualified: 0 };
+      plm = { platform: r.platform, total: 0, qualified: 0, golfers: new Set<string>() };
       ocPlatformMap.set(r.platform, plm);
     }
     plm.total += r.cnt;
     plm.qualified += qCnt;
+    if (gKey) plm.golfers.add(gKey);
 
     const meta = resolveCourseMeta(r.golfId, r.fallbackName);
     let gm = ocGolfMap.get(meta.canonicalId);
     if (!gm) {
-      gm = { golfId: meta.canonicalId, golfName: meta.golfName, country: meta.country, total: 0, qualified: 0 };
+      gm = { golfId: meta.canonicalId, golfName: meta.golfName, country: meta.country, total: 0, qualified: 0, golfers: new Set<string>() };
       ocGolfMap.set(meta.canonicalId, gm);
     }
     gm.total += r.cnt;
     gm.qualified += qCnt;
+    if (gKey) gm.golfers.add(gKey);
 
     for (const zid of meta.zones) {
       const z = zoneMap.get(zid)!;
       z.outboundClicks.total += r.cnt;
+      z.outboundClicks.rawClicks += r.cnt;
       z.outboundClicks.qualified += qCnt;
+      z.outboundClicks.validClicks += qCnt;
+      if (gKey) ocZoneGolfers.get(zid)!.add(gKey);
     }
   }
+  for (const z of MARKETING_ZONES) {
+    zoneMap.get(z.id)!.outboundClicks.uniqueGolfers = ocZoneGolfers.get(z.id)!.size;
+  }
 
-  const outboundByPartner = [...ocPartnerMap.values()].sort((a, b) => b.qualified - a.qualified || b.total - a.total || a.partner.localeCompare(b.partner));
-  const outboundByChannel = [...ocChannelMap.values()].sort((a, b) => b.qualified - a.qualified || b.total - a.total || a.channel.localeCompare(b.channel));
-  const outboundByPlatform = [...ocPlatformMap.values()].sort((a, b) => b.qualified - a.qualified || b.total - a.total || a.platform.localeCompare(b.platform));
-  const outboundTopGolfs = [...ocGolfMap.values()].sort((a, b) => b.qualified - a.qualified || b.total - a.total || a.golfName.localeCompare(b.golfName)).slice(0, 100);
+  const outboundByDay = [...ocDayMap.values()]
+    .map(({ day, total, qualified, golfers }) => ({
+      day,
+      total,
+      rawClicks: total,
+      qualified,
+      validClicks: qualified,
+      uniqueGolfers: golfers.size,
+    }))
+    .sort((a, b) => a.day.localeCompare(b.day));
+  const outboundByPartner = [...ocPartnerMap.values()]
+    .map(({ partner, total, qualified, golfers }) => ({
+      partner,
+      total,
+      rawClicks: total,
+      qualified,
+      validClicks: qualified,
+      uniqueGolfers: golfers.size,
+    }))
+    .sort((a, b) => b.qualified - a.qualified || b.total - a.total || a.partner.localeCompare(b.partner));
+  const outboundByChannel = [...ocChannelMap.values()]
+    .map(({ channel, total, qualified, golfers }) => ({
+      channel,
+      total,
+      rawClicks: total,
+      qualified,
+      validClicks: qualified,
+      uniqueGolfers: golfers.size,
+    }))
+    .sort((a, b) => b.qualified - a.qualified || b.total - a.total || a.channel.localeCompare(b.channel));
+  const outboundByPlatform = [...ocPlatformMap.values()]
+    .map(({ platform, total, qualified, golfers }) => ({
+      platform,
+      total,
+      rawClicks: total,
+      qualified,
+      validClicks: qualified,
+      uniqueGolfers: golfers.size,
+    }))
+    .sort((a, b) => b.qualified - a.qualified || b.total - a.total || a.platform.localeCompare(b.platform));
+  const outboundTopGolfs = [...ocGolfMap.values()]
+    .map(({ golfId, golfName, country, total, qualified, golfers }) => ({
+      golfId,
+      golfName,
+      country,
+      total,
+      rawClicks: total,
+      qualified,
+      validClicks: qualified,
+      uniqueGolfers: golfers.size,
+    }))
+    .sort((a, b) => b.qualified - a.qualified || b.total - a.total || a.golfName.localeCompare(b.golfName))
+    .slice(0, 100);
   const zeroResultSearches = Math.max(audienceSummaryRow?.searchNoResultEv ?? 0, audienceSummaryRow?.searchZeroMeta ?? 0);
 
   const topGolfs = [...golfMap.values()]
@@ -1506,14 +1635,28 @@ export async function buildMarketingSnapshot(
     outboundClicks: {
       totals: {
         total: ocTotal,
+        rawClicks: ocTotal,
         qualified: ocQualified,
+        validClicks: ocQualified,
+        uniqueGolfers: ocTotalGolfers.size,
         disqualified: ocDisqualified,
         byReason: ocByReason,
+        countingModel: 'b_protected_daily_hmac_sha256',
+        duplicateWindowMinutes: OUTBOUND_DUPLICATE_WINDOW_MINUTES,
+        retentionDays: OUTBOUND_CLICKS_RETENTION_DAYS,
       },
+      byDay: outboundByDay,
       byPartner: outboundByPartner,
       byChannel: outboundByChannel,
       byPlatform: outboundByPlatform,
-      byZone: allZones.map((z) => ({ id: z.id, total: z.outboundClicks.total, qualified: z.outboundClicks.qualified })),
+      byZone: allZones.map((z) => ({
+        id: z.id,
+        total: z.outboundClicks.total,
+        rawClicks: z.outboundClicks.rawClicks,
+        qualified: z.outboundClicks.qualified,
+        validClicks: z.outboundClicks.validClicks,
+        uniqueGolfers: z.outboundClicks.uniqueGolfers,
+      })),
       topGolfs: outboundTopGolfs,
     },
     activity: {
@@ -1676,9 +1819,9 @@ export function buildMarketingOpenApiSpec(origin = 'https://www.golfissa.com') {
     openapi: '3.1.0',
     info: {
       title: 'GolFissa Marketing Analytics API (Read-Only)',
-      version: '1.3.0',
+      version: '1.4.0',
       description:
-        'API strictement en lecture seule (GET uniquement) exposant des indicateurs marketing agrégés et anonymes de GolFissa issus du catalogue unifié et dédoublonné pour Marbella ⊂ Costa del Sol ⊂ Espagne ⊂ Monde (zones emboîtées : ne jamais les additionner), incluant les clics sortants qualifiés côté serveur (/go/), la source d’acquisition (UTM / domaine), les ouvertures comparateur, les recherches sans résultat et la répartition connecté / sans compte. Aucune donnée personnelle.',
+        'API strictement en lecture seule (GET uniquement) exposant des indicateurs marketing agrégés et anonymes de GolFissa issus du catalogue unifié et dédoublonné pour Marbella ⊂ Costa del Sol ⊂ Espagne ⊂ Monde (zones emboîtées : ne jamais les additionner), incluant les clics sortants côté serveur (/go/, modèle « B protégé » par empreinte journalière HMAC-SHA256 sans IP ni suivi inter-jours : clics bruts, clics valides et golfeurs uniques par jour, golf, partenaire, canal, plateforme et zone), la source d’acquisition (UTM / domaine), les ouvertures comparateur, les recherches sans résultat et la répartition connecté / sans compte. Aucune donnée personnelle.',
     },
     servers: [{ url: cleanOrigin, description: 'Production GolFissa' }],
     security: [{ bearerAuth: [] }],

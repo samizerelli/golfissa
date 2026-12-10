@@ -12,6 +12,7 @@ import { Badge, buttonClass } from '../components/ui';
 import { useI18n } from '../i18n';
 import { api } from '../lib/api';
 import { cheapestGreenFee, formatMonthDay, formatObservedDate } from '../lib/prices';
+import { translatePriceNote } from '../lib/priceNote';
 import { useSeo, useSeoLocale } from '../lib/seo';
 import { useSettings } from '../lib/settings';
 import { useSearch } from '../state/search';
@@ -463,7 +464,7 @@ export function DestinationPage() {
                         {g.address && <span className="truncate">{g.address}</span>}
                       </p>
                       {dest.curatedSet && fee?.note?.trim() && (
-                        <p className="text-xs leading-snug text-muted">{fee.note.trim()}</p>
+                        <p className="text-xs leading-snug text-muted">{translatePriceNote(fee.note, seoLocale)}</p>
                       )}
                     </div>
                     <div className="flex shrink-0 items-center gap-2 text-right">

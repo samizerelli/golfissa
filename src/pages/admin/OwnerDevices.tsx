@@ -21,6 +21,8 @@ export function OwnerDevices() {
     void qc.invalidateQueries({ queryKey: ['admin-devices'] });
     void qc.invalidateQueries({ queryKey: ['admin-analytics-overview'] });
     void qc.invalidateQueries({ queryKey: ['admin-booking-stats'] });
+    void qc.invalidateQueries({ queryKey: ['admin-loyalty'] });
+    void qc.invalidateQueries({ queryKey: ['admin-series'] });
   };
   const toggle = async (installId: string, excluded: boolean) => {
     if (excluded) await api.admin.includeDevice(installId);

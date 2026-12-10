@@ -46,32 +46,48 @@ test('lien de réservation pré-rempli selon le moteur du golf', async () => {
   assert.equal(prefilledBookingUrl('https://reservas72.miraflores-golf.com/', p).filled.date, false);
 });
 
-test('comparatif : du moins cher au plus cher, liens datés, aucun prix inventé', async () => {
+test('comparatif : priorité aux prix valables pour la date, badge « Le moins cher » uniquement entre prix valables', async () => {
   const { bookingChoices, cheaperElsewhere } = await import('../../src/lib/booking.ts');
   const golf = {
     id: 'g', name: 'Golf', lat: 0, lon: 0, holes: 18, par: 72, photo: null, phone: null, website: null,
     bookingUrl: 'https://open.teeone.golf/es/test/disponibilidad', pricingUrl: null, address: null, openingHours: null, rating: null,
     prices: [row({ amount: 139 })], priceReliability: 'indicative' as const, priceUpdatedAt: null, highSeasonMonths: [], services: {}, isDemo: false, curated: true,
     offers: [
-      { platform: 'greenfee365' as const, ref: 'test-golf', amount: 104.38, currency: 'EUR' as const, observedFor: '2026-10-22' },
+      { platform: 'greenfee365' as const, ref: 'test-golf', amount: 104.38, currency: 'EUR' as const, observedFor: '2026-10-22', fromDate: '10-01', toDate: '10-31' },
       { platform: 'greenfee365' as const, ref: 'autre', amount: null, currency: 'EUR' as const, observedFor: null },
       { platform: 'club_online' as const, amount: 130, currency: 'EUR' as const, observedFor: '2026-10-20' },
     ],
   };
   const c = { date: '2026-10-24', timeFrom: '08:00', timeTo: '12:00', holes: 'any' as const, minRating: 0 as const, players: 2, hideUnknown: false };
   const list = bookingChoices(golf, c);
-  assert.deepEqual(list.map((x) => [x.kind, x.amount]), [['platform', 104.38], ['club_online', 130], ['club', 139], ['platform', null]]);
+  // 24 oct. : greenfee365 (période 10-01..10-31 → date) bat le club (139 → date) ; club_online sans période reste indicatif (observed) en 3e position
+  assert.deepEqual(list.map((x) => [x.kind, x.amount, x.basis]), [
+    ['platform', 104.38, 'date'],
+    ['club', 139, 'date'],
+    ['club_online', 130, 'observed'],
+    ['platform', null, 'none'],
+  ]);
   assert.equal(list[0].cheapest, true);
+  assert.equal(list[1].cheapest, false);
+  assert.equal(list[2].cheapest, false);
   assert.equal(list[0].url, 'https://greenfee365.com/golf-course/test-golf?date=2026-10-24');
-  assert.equal(list.find((x) => x.kind === 'club')?.basis, 'date');
   assert.equal(cheaperElsewhere(golf, c)?.amount, 104.38);
-  // Relevé vérifié conservé visible d'emblée comme tarif indicatif (jamais masqué derrière « Voir le prix »)
+
+  // 29 nov. : hors période 10-01..10-31 → greenfee365 redevient indicatif (observed), ne passe plus devant le club, aucun badge « Le moins cher »
   const later = bookingChoices(golf, { ...c, date: '2026-11-29' });
-  assert.equal(later.find((x) => x.name === 'greenfee365')?.amount, 104.38);
-  assert.equal(later.find((x) => x.name === 'greenfee365')?.basis, 'observed');
+  assert.deepEqual(later.map((x) => [x.kind, x.amount, x.basis]), [
+    ['club', 139, 'date'],
+    ['platform', 104.38, 'observed'],
+    ['club_online', 130, 'observed'],
+    ['platform', null, 'none'],
+  ]);
+  assert.ok(later.every((x) => x.cheapest === false), 'Aucun badge « Le moins cher » quand une seule offre couvre la date');
+  assert.equal(cheaperElsewhere(golf, { ...c, date: '2026-11-29' }), null);
+
   // Prix temps réel Golfmanager : prime sur la grille statique
   const live = bookingChoices(golf, { ...c, date: '2026-11-29' }, { status: 'available', source: 'golfmanager', count: 5, first: '08:20', minPrice: 92 });
   assert.equal(live.find((x) => x.kind === 'club')?.amount, 92);
+  assert.equal(live.find((x) => x.kind === 'club')?.basis, 'date');
 });
 
 test('créneau par défaut = après le lever du soleil et jamais avant l’heure actuelle, filtres repris de l’adresse', async () => {
@@ -659,10 +675,8 @@ test('dates hors grille : aucune fuite de tarif hors période (Portmarnock, Dook
 
 test('notes de prix lisibles : choiceNote conserve la note complète + priceUpdatedAt et aides de formatage', async () => {
   const { bookingChoices, choiceNote } = await import('../../src/lib/booking.ts');
-  const t = (
-    k: 'price.observed' | 'price.indicative' | 'price.liveShort' | 'price.verified' | 'price.verifiedOn',
-    v?: { d?: string; date?: string },
-  ) =>
+  type K = Parameters<typeof choiceNote>[3];
+  const t: K = (k, v) =>
     k === 'price.observed'
       ? `Tarif indicatif · relevé le ${v?.d ?? ''}`
       : k === 'price.verifiedOn'
@@ -671,7 +685,13 @@ test('notes de prix lisibles : choiceNote conserve la note complète + priceUpda
           ? 'Tarif vérifié'
           : k === 'price.liveShort'
             ? 'En direct'
-            : 'Tarif indicatif';
+            : k === 'price.unverifiedSlot'
+              ? 'Prix indicatif, non vérifié pour ce créneau — voir le prix exact sur le site'
+              : k === 'price.nearestPeriod'
+                ? `Tarif du ${v?.from ?? ''} au ${v?.to ?? ''}`
+                : k === 'price.forDatePeriod'
+                  ? `Pour votre date (${v?.from ?? ''} – ${v?.to ?? ''})`
+                  : 'Tarif indicatif';
   const note = 'Visiteur international, été (membre Golf Ireland : €60)';
   const out = choiceNote({ amount: 180, live: false, note, observedFor: '2026-12-05' }, 'fr', 'fr-FR', t);
   assert.ok(out.includes(note), `note attendue dans "${out}"`);
@@ -760,4 +780,110 @@ test('temps réel : quand le créneau demandé est complet, nextSlot renvoie le 
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test('fiabilité des prix dans « Réserver » (règles ced6200) : Los Naranjos 9 déc. 08:30, badge « Le moins cher » et traduction des notes', async () => {
+  const { bookingChoices, cheaperElsewhere, choiceNote } = await import('../../src/lib/booking.ts');
+  const { translatePriceNote } = await import('../../src/lib/priceNote.ts');
+  const { fr: FR } = await import('../../src/i18n/fr.ts');
+  const { en: EN } = await import('../../src/i18n/en.ts');
+  const { es: ES } = await import('../../src/i18n/es.ts');
+  const { de: DE } = await import('../../src/i18n/de.ts');
+  const { nl: NL } = await import('../../src/i18n/nl.ts');
+
+  const makeT =
+    (dict: Record<string, string>): Parameters<typeof choiceNote>[3] =>
+    (k, v) =>
+      (dict[k] ?? k).replace(/\{(\w+)\}/g, (_, name: string) => String((v as Record<string, string> | undefined)?.[name] ?? ''));
+
+  const losNaranjos = (await curatedSummaries()).find((g) => g.id === 'osm-r3299800');
+  assert.ok(losNaranjos, 'Los Naranjos doit exister dans CURATED_GOLFS');
+
+  const dec9 = { date: '2026-12-09', timeFrom: '08:30', timeTo: '11:30', holes: '18' as const, minRating: 0 as const, players: 2, hideUnknown: false };
+  const choices = bookingChoices(losNaranjos, dec9);
+
+  // Règle 1 : seul le tarif du club (période 11-16..12-31) couvre le 9 déc. ; greenfee365 et Leading Courses sans période sont indicatifs (observed)
+  assert.equal(choices[0]?.kind, 'club');
+  assert.equal(choices[0]?.amount, 139);
+  assert.equal(choices[0]?.basis, 'date');
+  assert.equal(choices[0]?.fromDate, '11-16');
+  assert.equal(choices[0]?.toDate, '12-31');
+
+  const gf365 = choices.find((x) => x.name === 'greenfee365');
+  const lc = choices.find((x) => x.name === 'Leading Courses');
+  assert.equal(gf365?.basis, 'observed');
+  assert.equal(lc?.basis, 'observed');
+
+  // Règle 3 : badge « Le moins cher » uniquement entre prix valables pour la date → aucun badge ici, ni « moins cher ailleurs »
+  assert.ok(choices.every((x) => x.cheapest === false), 'Aucun badge « Le moins cher » sur Los Naranjos le 9 déc.');
+  assert.equal(cheaperElsewhere(losNaranjos, dec9), null);
+
+  // Règle 2 : libellé explicite pour les offres non vérifiées pour ce créneau (FR + EN) sans fuite de l'ancien montant « 136 € l'après-midi »
+  const gf365NoteFr = choiceNote(gf365!, 'fr', 'fr-FR', makeT(FR));
+  assert.equal(gf365NoteFr, FR['price.unverifiedSlot']);
+  assert.ok(!gf365NoteFr.includes('136'));
+  const gf365NoteEn = choiceNote(gf365!, 'en', 'en-GB', makeT(EN));
+  assert.equal(gf365NoteEn, EN['price.unverifiedSlot']);
+
+  // Règle 3 (cas 2 offres valables pour la date) : si greenfee365 couvre 11-16..12-31 à 129 €, il obtient bien « Le moins cher »
+  const withValidPlatform: GolfSummary = {
+    ...losNaranjos,
+    offers: [
+      { platform: 'greenfee365', ref: 'los-naranjos-golf-club', amount: 129, currency: 'EUR', observedFor: '2026-12-09', fromDate: '11-16', toDate: '12-31' },
+      ...losNaranjos.offers.filter((o) => o.platform !== 'greenfee365'),
+    ],
+  };
+  const validChoices = bookingChoices(withValidPlatform, dec9);
+  assert.equal(validChoices[0]?.name, 'greenfee365');
+  assert.equal(validChoices[0]?.basis, 'date');
+  assert.equal(validChoices[0]?.cheapest, true);
+  assert.equal(validChoices[1]?.kind, 'club');
+  assert.equal(validChoices[1]?.cheapest, false);
+  // Leading Courses (112 €, observed) reste en 3e position et n'obtient PAS « Le moins cher »
+  assert.equal(validChoices[2]?.name, 'Leading Courses');
+  assert.equal(validChoices[2]?.basis, 'observed');
+  assert.equal(validChoices[2]?.cheapest, false);
+
+  // Règle 3 (égalité exacte entre 2 prix valables pour la date) : pas de badge « Le moins cher » arbitraire
+  const tiedPlatform: GolfSummary = {
+    ...losNaranjos,
+    offers: [{ platform: 'greenfee365', ref: 'los-naranjos-golf-club', amount: 139, currency: 'EUR', observedFor: '2026-12-09', fromDate: '11-16', toDate: '12-31' }],
+  };
+  assert.ok(bookingChoices(tiedPlatform, dec9).every((x) => x.cheapest === false));
+
+  // Offre explicitement marquée indicative=true par les données : reste observed même si fromDate/toDate couvre la date
+  const forcedIndicative: GolfSummary = {
+    ...losNaranjos,
+    offers: [{ platform: 'greenfee365', ref: 'los-naranjos-golf-club', amount: 119, currency: 'EUR', observedFor: '2026-12-09', fromDate: '11-16', toDate: '12-31', indicative: true }],
+  };
+  const indChoices = bookingChoices(forcedIndicative, dec9);
+  assert.equal(indChoices[0]?.kind, 'club');
+  assert.equal(indChoices[1]?.basis, 'observed');
+  assert.ok(indChoices.every((x) => x.cheapest === false));
+
+  // Règle 4 : traduction des notes tarifaires dans les 5 langues (FR / EN / ES / DE / NL)
+  const clubNoteEn = choiceNote(choices[0]!, 'en', 'en-GB', makeT(EN));
+  assert.ok(clubNoteEn.includes('Buggy included'), `Attendu "Buggy included" dans "${clubNoteEn}"`);
+  assert.ok(!/Buggy inclus/i.test(clubNoteEn));
+  assert.ok(clubNoteEn.includes('For your date'), `Attendu "For your date" dans "${clubNoteEn}"`);
+
+  assert.equal(translatePriceNote('Buggy inclus', 'en'), 'Buggy included');
+  assert.equal(translatePriceNote('Buggy inclus', 'es'), 'Buggy incluido');
+  assert.equal(translatePriceNote('Buggy inclus', 'de'), 'Buggy inklusive');
+  assert.equal(translatePriceNote('Buggy inclus', 'nl'), 'Buggy inbegrepen');
+  assert.equal(translatePriceNote('Haute saison', 'en'), 'High season');
+  assert.equal(translatePriceNote('Haute saison', 'es'), 'Temporada alta');
+  assert.equal(translatePriceNote('Haute saison', 'de'), 'Hauptsaison');
+  assert.equal(translatePriceNote('Haute saison', 'nl'), 'Hoogseizoen');
+  assert.equal(translatePriceNote('136 € l’après-midi (twilight)', 'en'), '136 € in the afternoon (twilight)');
+  assert.equal(translatePriceNote('136 € l’après-midi (twilight)', 'es'), '136 € por la tarde (twilight)');
+  assert.equal(translatePriceNote('136 € l’après-midi (twilight)', 'de'), '136 € nachmittags (Twilight)');
+  assert.equal(translatePriceNote('136 € l’après-midi (twilight)', 'nl'), '136 € ’s middags (twilight)');
+  assert.equal(translatePriceNote('18 trous non garantis', 'en'), '18 holes not guaranteed');
+  assert.equal(translatePriceNote('Chariot manuel (électrique : 22 €)', 'en'), 'Pull trolley (electric: 22 €)');
+  assert.equal(translatePriceNote('Visiteur international, été', 'en'), 'International visitor, summer');
+  assert.equal(translatePriceNote('Membres uniquement', 'en'), 'Members only');
+  assert.ok(makeT(ES)('price.unverifiedSlot').includes('orientativo'));
+  assert.ok(makeT(DE)('price.unverifiedSlot').includes('Richtpreis'));
+  assert.ok(makeT(NL)('price.unverifiedSlot').includes('Indicatieprijs'));
 });

@@ -105,9 +105,9 @@ export async function initNative() {
     },
   });
 
-  // Masquer le splash natif dès que le trousseau et le premier rendu sont prêts (au lieu d'attendre une durée fixe)
+  // Masquer le splash natif en fondu doux dès que le trousseau et le premier rendu sont prêts (raccord fluide avec l'intro)
   requestAnimationFrame(() => {
-    void SplashScreen.hide({ fadeOutDuration: 200 }).catch(() => undefined);
+    void SplashScreen.hide({ fadeOutDuration: 320 }).catch(() => undefined);
   });
 
   // Barre d'état (+ barre de navigation sur Android) : texte clair sur fond sombre (thème sombre, intro verte), texte foncé sinon

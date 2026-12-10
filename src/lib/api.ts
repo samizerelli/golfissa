@@ -543,18 +543,26 @@ export interface AdminLoyalty {
   visits: { label: string; count: number }[];
 }
 /** Nombre de jours affichés (null = depuis le début) */
-export type SeriesRange = '7' | '30' | '90' | '180' | '365' | 'all';
+export type SeriesRange = '1' | '7' | '30' | '90' | '180' | '365' | 'all';
 export interface AdminSeries {
   metric: SeriesMetric;
   /** cumulative : total atteint chaque jour ; daily : valeur de chaque jour */
   kind: 'cumulative' | 'daily';
   /** Cumulés : total juste avant le premier jour affiché (0 pour « Tout ») */
   base: number;
-  /** value2 : réservations commencées (métrique bookings ; value = confirmées) */
-  points: { day: string; value: number; value2?: number }[];
+  /** value2 : réservations commencées (bookings) ou clics bruts (outboundClicks) ; value3 : golfeurs uniques (outboundClicks) */
+  points: { day: string; value: number; value2?: number; value3?: number }[];
 }
 
 export interface AdminAnalyticsOverview {
+  dataRange?: {
+    periodDays: number | null;
+    periodSince: string | null;
+    firstEventAt: string | null;
+    firstInstallAt: string | null;
+    firstOutboundAt: string | null;
+    firstBookingAt: string | null;
+  };
   kpis: {
     totalInstalls: number;
     iosInstalls: number;
@@ -581,6 +589,7 @@ export interface AdminAnalyticsOverview {
     outboundClicksTotal?: number;
     outboundClicksQualified?: number;
     outboundClicksDisqualified?: number;
+    outboundUniqueGolfers?: number;
     golfViews: number;
     golfClicks: number;
     bookingAttempts: number;
@@ -603,6 +612,7 @@ export interface AdminAnalyticsOverview {
     bookingConfirmed: number;
     outboundTotal?: number;
     outboundQualified?: number;
+    outboundUniqueGolfers?: number;
   }[];
   byCountry: { country: string; installs: number; sessions: number; events: number; searches: number }[];
   byRegion: { country: string; region: string; city: string; installs: number; sessions: number; events: number }[];
@@ -616,11 +626,15 @@ export interface AdminAnalyticsOverview {
     total: number;
     qualified: number;
     disqualified: number;
+    uniqueGolfers: number;
+    duplicateWindowMinutes?: number;
+    retentionDays?: number;
     byReason: { reason: string; count: number }[];
-    byPartner: { partner: string; total: number; qualified: number }[];
-    byChannel: { channel: string; total: number; qualified: number }[];
-    byPlatform: { platform: string; total: number; qualified: number }[];
-    byGolf: { golfId: string; golfName: string; total: number; qualified: number }[];
+    byDay?: { day: string; total: number; qualified: number; uniqueGolfers: number }[];
+    byPartner: { partner: string; total: number; qualified: number; uniqueGolfers: number }[];
+    byChannel: { channel: string; total: number; qualified: number; uniqueGolfers: number }[];
+    byPlatform: { platform: string; total: number; qualified: number; uniqueGolfers: number }[];
+    byGolf: { golfId: string; golfName: string; total: number; qualified: number; uniqueGolfers: number }[];
     recent: {
       id: string;
       createdAt: string;
@@ -966,8 +980,17 @@ export const api = {
           ...(extra?.authenticated && extra.authenticated !== 'all' ? { authenticated: extra.authenticated } : {}),
         })}`,
       ),
-    loyalty: (days: StatsPeriod = '30', platform: StatsPlatform = 'all') =>
-      request<AdminLoyalty>(`/admin/stats/loyalty?${q({ days, ...(platform !== 'all' ? { platform } : {}) })}`),
+    loyalty: (days: StatsPeriod = '30', platform: StatsPlatform = 'all', extra?: AdminStatsQueryFilters) =>
+      request<AdminLoyalty>(
+        `/admin/stats/loyalty?${q({
+          days,
+          ...(platform !== 'all' ? { platform } : {}),
+          ...(extra?.country ? { country: extra.country } : {}),
+          ...(extra?.region ? { region: extra.region } : {}),
+          ...(extra?.golfId ? { golfId: extra.golfId } : {}),
+          ...(extra?.authenticated && extra.authenticated !== 'all' ? { authenticated: extra.authenticated } : {}),
+        })}`,
+      ),
     analyticsOverview: (days: StatsPeriod = '30', platform: StatsPlatform = 'all', extra?: AdminStatsQueryFilters) =>
       request<AdminAnalyticsOverview>(
         `/admin/stats/overview?${q({

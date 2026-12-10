@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { LineChart, UserCheck } from 'lucide-react';
 import { cx } from '../../components/ui';
-import { api, type SeriesMetric, type StatsPeriod, type StatsPlatform } from '../../lib/api';
+import { api, type AdminStatsQueryFilters, type SeriesMetric, type StatsPeriod, type StatsPlatform } from '../../lib/api';
 
 const nf = (n: number) => n.toLocaleString('fr-FR');
 const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)} %` : 'â€”');
@@ -13,15 +13,21 @@ const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)} %` : 'â
 export function Loyalty({
   days,
   platform,
+  filters,
   trend,
   onTrend,
 }: {
   days: StatsPeriod;
   platform: StatsPlatform;
+  filters?: AdminStatsQueryFilters;
   trend: SeriesMetric | null;
   onTrend: (m: SeriesMetric) => void;
 }) {
-  const q = useQuery({ queryKey: ['admin-loyalty', days, platform], queryFn: () => api.admin.loyalty(days, platform), staleTime: 15_000 });
+  const q = useQuery({
+    queryKey: ['admin-loyalty', days, platform, filters],
+    queryFn: () => api.admin.loyalty(days, platform, filters),
+    staleTime: 15_000,
+  });
   const d = q.data;
 
   return (

@@ -23,22 +23,33 @@ export interface RankableOffer {
   amount: number | null;
   currency: Currency;
   cheapest: boolean;
+  /** date = valable pour la date choisie ; observed = indicatif / autre date ; none = sans prix */
+  basis?: 'date' | 'observed' | 'none';
 }
 
 /**
- * Trie les offres d'un parcours exclusivement par prix public croissant (converti en devise commune),
- * puis les canaux sans tarif affiché, et marque `cheapest = true` uniquement sur la moins chère
- * lorsqu'au moins deux offres ont un prix.
+ * Trie les offres d'un parcours de façon strictement neutre :
+ * 1. Offres avec un prix valable pour la date choisie (`basis === 'date'`, ou omis), par prix public croissant ;
+ * 2. Offres indicatives non vérifiées pour ce créneau (`basis === 'observed'`), par montant relevé croissant ;
+ * 3. Canaux sans tarif affiché.
+ *
+ * Le badge `cheapest = true` n'est décerné qu'entre au moins deux offres valables pour la date choisie
+ * (et uniquement si la première est strictement moins chère que la suivante) — jamais à un prix indicatif
+ * relevé à une autre date.
  */
 export function sortBookingChoices<T extends RankableOffer>(
   list: T[],
   toBase?: (amount: number, currency: Currency) => number | null,
 ): T[] {
   const out = list.map((item) => ({ ...item, cheapest: false }));
-  const key = (x: T) => (x.amount == null ? Infinity : (toBase?.(x.amount, x.currency) ?? x.amount));
-  out.sort((a, b) => key(a) - key(b));
-  const priced = out.filter((x) => x.amount != null);
-  if (priced.length > 1) priced[0].cheapest = true;
+  const isDateValid = (x: T) => x.amount != null && (x.basis == null || x.basis === 'date');
+  const tier = (x: T) => (isDateValid(x) ? 0 : x.amount != null && x.basis === 'observed' ? 1 : 2);
+  const priceKey = (x: T) => (x.amount == null ? Infinity : (toBase?.(x.amount, x.currency) ?? x.amount));
+  out.sort((a, b) => tier(a) - tier(b) || priceKey(a) - priceKey(b));
+  const validForDate = out.filter(isDateValid);
+  if (validForDate.length > 1 && priceKey(validForDate[0]) < priceKey(validForDate[1])) {
+    validForDate[0].cheapest = true;
+  }
   return out;
 }
 

@@ -240,7 +240,7 @@ const commonInputSchema = {
 function buildMarketingMcpServer(): McpServer {
   const server = new McpServer({
     name: 'golfissa-marketing',
-    version: '1.1.0',
+    version: '1.2.0',
   });
 
   server.registerTool(
@@ -248,7 +248,7 @@ function buildMarketingMcpServer(): McpServer {
     {
       title: 'GolFissa Marketing Summary (Read-Only)',
       description:
-        'Retourne le résumé marketing agrégé et anonyme de GolFissa en lecture seule (catalogue unifié et dédoublonné, zones strictement emboîtées Marbella ⊂ Costa del Sol ⊂ Espagne ⊂ Monde — ne jamais les additionner) : golfs, installations, utilisateurs actifs, audience enrichie (connecté oui/non, acquisition UTM/domaine, ouvertures comparateur, recherches sans résultat), clics sortants qualifiés côté serveur (/go/, par partenaire/canal/plateforme/zone/club), réservations déclarées, favoris, comptes et top 20 pays. Filtres : days, zone, country, region, golfId, partner, platform, authenticated. Aucune donnée personnelle.',
+        'Retourne le résumé marketing agrégé et anonyme de GolFissa en lecture seule (catalogue unifié et dédoublonné, zones strictement emboîtées Marbella ⊂ Costa del Sol ⊂ Espagne ⊂ Monde — ne jamais les additionner) : golfs, installations, utilisateurs actifs, audience enrichie (connecté oui/non, acquisition UTM/domaine, ouvertures comparateur, recherches sans résultat), clics sortants côté serveur (/go/, modèle « B protégé » HMAC-SHA256 à sel journalier détruit chaque jour, sans IP ni suivi inter-jours : clics bruts `rawClicks`/`total`, clics valides `validClicks`/`qualified` et `uniqueGolfers` par jour, golf, partenaire, canal, plateforme et zone), réservations déclarées, favoris, comptes et top 20 pays. Filtres : days, zone, country, region, golfId, partner, platform, authenticated. Aucune donnée personnelle.',
       inputSchema: commonInputSchema,
       annotations: {
         title: 'GolFissa Marketing Summary',
@@ -275,7 +275,7 @@ function buildMarketingMcpServer(): McpServer {
     {
       title: 'GolFissa Marketing Full Snapshot (Read-Only)',
       description:
-        'Retourne le snapshot marketing complet en lecture seule (catalogue unifié et dédoublonné, zones emboîtées Marbella ⊂ Costa del Sol ⊂ Espagne ⊂ Monde — ne jamais additionner les zones), tous les pays (~191), audience enrichie, clics sortants prouvés côté serveur (/go/), séries quotidiennes et top 100 golfs. Filtres : days, zone, country, region, golfId, partner, platform, authenticated. Préférer getMarketingSummary pour les synthèses rapides. Aucune donnée personnelle.',
+        'Retourne le snapshot marketing complet en lecture seule (catalogue unifié et dédoublonné, zones emboîtées Marbella ⊂ Costa del Sol ⊂ Espagne ⊂ Monde — ne jamais additionner les zones), tous les pays (~191), audience enrichie, clics sortants côté serveur (/go/, modèle « B protégé » : clics bruts, clics valides et golfeurs uniques par jour, golf, partenaire, canal, plateforme et zone), séries quotidiennes et top 100 golfs. Filtres : days, zone, country, region, golfId, partner, platform, authenticated. Préférer getMarketingSummary pour les synthèses rapides. Aucune donnée personnelle.',
       inputSchema: commonInputSchema,
       annotations: {
         title: 'GolFissa Marketing Full Snapshot',

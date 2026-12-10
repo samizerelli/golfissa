@@ -10,6 +10,7 @@ import type { Availability, Currency, GolfSummary } from '../../shared/types';
 import type { Criteria, SortKey } from '../state/search';
 import { bookingChoices } from './booking';
 import { pricePerPerson } from './criteria';
+import { seasonFor } from './prices';
 
 export type GolfStatus = RankingStatus;
 
@@ -55,13 +56,23 @@ export function sortVisibleGolfs(
   const section = (g: GolfSummary) => (isListedFirst(g, criteria, avail?.[g.id]) ? 0 : RANKING_STATUS_ORDER[golfStatus(g, criteria, avail?.[g.id])]);
   const minPriceEur = (g: GolfSummary): number => {
     const a = avail?.[g.id];
-    const vals: number[] = [];
-    if (a?.status === 'available' && a.minPrice != null) vals.push(convert(a.minPrice, a.currency ?? 'EUR') ?? a.minPrice);
+    const searchDate = new Date(`${criteria.date}T12:00:00`);
+    const validVals: number[] = [];
+    const fallbackVals: number[] = [];
+    if (a?.status === 'available' && a.minPrice != null) validVals.push(convert(a.minPrice, a.currency ?? 'EUR') ?? a.minPrice);
     const p = pricePerPerson(g, criteria);
-    if (p) vals.push(convert(p.amount, p.currency) ?? p.amount);
-    for (const ch of bookingChoices(g, criteria, a)) {
-      if (ch.amount != null) vals.push(convert(ch.amount, ch.currency) ?? ch.amount);
+    if (p) {
+      const val = convert(p.amount, p.currency) ?? p.amount;
+      const valid = Boolean(p.fromDate || p.toDate || p.season === 'all' || seasonFor(g.highSeasonMonths, searchDate) === p.season);
+      (valid ? validVals : fallbackVals).push(val);
     }
+    for (const ch of bookingChoices(g, criteria, a)) {
+      if (ch.amount != null) {
+        const val = convert(ch.amount, ch.currency) ?? ch.amount;
+        (ch.basis === 'date' ? validVals : fallbackVals).push(val);
+      }
+    }
+    const vals = validVals.length ? validVals : fallbackVals;
     if (!vals.length && g.communityPrice && (criteria.holes === 'any' || String(g.communityPrice.holes) === criteria.holes)) {
       vals.push(convert(g.communityPrice.amount, g.communityPrice.currency) ?? g.communityPrice.amount);
     }

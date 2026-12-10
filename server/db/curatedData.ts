@@ -1374,7 +1374,7 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 71,
     phone: '+34 952 800 600',
-    website: 'https://www.valleromano.net/',
+    website: undefined,
     bookingUrl: 'https://valleromano.golfmanager.com/consumer/ebookings',
     pricingUrl: 'https://valleromano.golfmanager.com/consumer/ebookings',
     highSeasonMonths: [3, 4, 5, 10, 11],
@@ -1459,7 +1459,7 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 18,
     par: 72,
     phone: '+34 952 89 07 25',
-    website: 'https://www.golfladuquesa.com/en/',
+    website: 'https://www.golfladuquesa.com/',
     bookingUrl: 'https://open.teeone.golf/es/duquesa/disponibilidad',
     pricingUrl: 'https://www.golfladuquesa.com/en/',
     highSeasonMonths: [3, 4, 5, 10, 11],
@@ -1791,7 +1791,7 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 27,
     phone: '+34 952 904 233',
-    website: 'http://www.elcampanarionet.com/',
+    website: undefined,
     services: { restaurant: true },
     priceUpdatedAt: '2026-11-29',
     prices: [
@@ -1806,7 +1806,7 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     holes: 9,
     par: 27,
     phone: '+34 952 933 362',
-    website: 'https://www.lasiestagolf.es/',
+    website: undefined,
     services: { restaurant: true },
     priceUpdatedAt: '2026-11-29',
     prices: [
@@ -1950,7 +1950,7 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     lon: 54.64484,
     holes: 18,
     par: 71,
-    website: 'https://alghazalgolf.ae/',
+    website: undefined,
     services: { drivingRange: true, restaurant: true, proShop: true, clubRental: true },
     priceUpdatedAt: '2026-11-30',
     prices: [
@@ -2930,7 +2930,7 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     lat: 37.154967,
     lon: -7.5657,
     holes: 18,
-    website: 'https://quintadaria.com/quinta-da-ria-golf-course/',
+    website: 'https://quintadaria.com/',
     bookingUrl: 'https://quintadaria.golfmanager.com/consumer/ebookings',
   },
 
@@ -3008,7 +3008,7 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     lon: -8.116586,
     holes: 18,
     phone: '+351 289 310 333',
-    website: 'https://www.dompedrogolf.com/our-courses/the-old-course-golf-club/',
+    website: 'https://www.dompedrogolf.com/',
     bookingUrl: 'https://dompedro.golfmanager.com/consumer/ebookings#rt=2',
   },
   {
@@ -3018,7 +3018,7 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     lon: -8.143992,
     holes: 18,
     phone: '+351 289 310 333',
-    website: 'https://www.dompedrogolf.com/our-courses/victoria-golf-course/',
+    website: 'https://www.dompedrogolf.com/',
     bookingUrl: 'https://dompedro.golfmanager.com/consumer/ebookings#rt=1',
   },
   {
@@ -3028,7 +3028,7 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     lon: -8.130258,
     holes: 18,
     phone: '+351 289 310 333',
-    website: 'https://www.dompedrogolf.com/our-courses/laguna-golf-course/',
+    website: 'https://www.dompedrogolf.com/',
     bookingUrl: 'https://dompedro.golfmanager.com/consumer/ebookings#rt=3',
   },
   {
@@ -3038,7 +3038,7 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     lon: -8.132512,
     holes: 18,
     phone: '+351 289 310 333',
-    website: 'https://www.dompedrogolf.com/our-courses/millennium-golf-course.html',
+    website: 'https://www.dompedrogolf.com/',
     bookingUrl: 'https://dompedro.golfmanager.com/consumer/ebookings#rt=4',
   },
   {
@@ -3048,7 +3048,7 @@ const CORE_CURATED_GOLFS: CuratedGolf[] = [
     lon: -8.108233,
     holes: 18,
     phone: '+351 289 310 333',
-    website: 'https://www.dompedrogolf.com/our-courses/pinhal-golf-course/',
+    website: 'https://www.dompedrogolf.com/',
     bookingUrl: 'https://dompedro.golfmanager.com/consumer/ebookings#rt=5',
   },
 

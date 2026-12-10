@@ -372,7 +372,7 @@ export const CURATED_EU_NORTH: CuratedGolf[] = [
     lon: 16.78837,
     holes: 18,
     phone: '+43 2213 2063',
-    website: 'http://www.gcschoenfeld.at/',
+    website: undefined,
     pricingUrl: 'http://www.gcschoenfeld.at/preise-greenfee,16005',
     priceReliability: 'indicative',
     priceUpdatedAt: '2026-12-05',

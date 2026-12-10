@@ -213,7 +213,7 @@ export const CURATED_IE: CuratedGolf[] = [
     lat: 52.29934,
     lon: -6.39364,
     holes: 12,
-    website: 'https://rosslaregolf.com/the-burrow-links/',
+    website: 'https://rosslaregolf.com/',
     pricingUrl: 'https://rosslaregolf.com/visitors/',
     priceReliability: 'indicative',
     priceUpdatedAt: '2026-12-05',

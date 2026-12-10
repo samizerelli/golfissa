@@ -1,0 +1,116 @@
+name: Veille mensuelle des liens clubs
+
+on:
+  schedule:
+    # 1er de chaque mois à 04h00 UTC (0 € sur dépôt public, 0 crédit Netlify, lecture seule)
+    - cron: '0 4 1 * *'
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: 'Périmètre des liens « site du club » à contrôler'
+        required: false
+        default: 'curated'
+        type: choice
+        options:
+          - curated
+          - priced
+          - all
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  audit-club-links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Récupérer le dépôt (lecture seule)
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Lancer le contrôle des liens « site du club » (sans modifier les données)
+        id: audit
+        env:
+          AUDIT_SCOPE: ${{ github.event.inputs.scope || 'curated' }}
+        run: |
+          MONTH=$(date -u +%Y-%m)
+          echo "month=$MONTH" >> "$GITHUB_OUTPUT"
+          npx tsx scripts/audit-club-links.mts \
+            --scope="$AUDIT_SCOPE" \
+            --concurrency=16 \
+            --out-md="/tmp/rapport-liens-clubs-${MONTH}.md" \
+            --out-json="/tmp/rapport-liens-clubs-${MONTH}.json"
+          cat "/tmp/rapport-liens-clubs-${MONTH}.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publier les rapports Markdown et JSON en artefact (90 jours)
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-liens-clubs-${{ steps.audit.outputs.month }}
+          path: |
+            /tmp/rapport-liens-clubs-${{ steps.audit.outputs.month }}.md
+            /tmp/rapport-liens-clubs-${{ steps.audit.outputs.month }}.json
+          retention-days: 90
+
+      - name: Ouvrir ou mettre à jour le rapport mensuel pour Claude (GitHub Issue)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('node:fs');
+            const month = '${{ steps.audit.outputs.month }}';
+            const report = JSON.parse(fs.readFileSync(`/tmp/rapport-liens-clubs-${month}.json`, 'utf8'));
+            const md = fs.readFileSync(`/tmp/rapport-liens-clubs-${month}.md`, 'utf8');
+            const title = `[Veille liens clubs] Rapport mensuel ${month} (${report.issueCount} anomalie${report.issueCount > 1 ? 's' : ''})`;
+            const maxLen = 62000;
+            const body =
+              (md.length > maxLen
+                ? md.slice(0, maxLen) + '\n\n*(Rapport tronqué — télécharger l’artefact complet dans Actions.)*'
+                : md) +
+              `\n\n---\n*Run Actions : ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}*`;
+
+            // Créer le label si absent
+            try {
+              await github.rest.issues.createLabel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: 'audit-liens',
+                color: '0e6b4e',
+                description: 'Rapport mensuel automatique des liens sites de clubs (lecture seule)',
+              });
+            } catch {
+              // label déjà existant
+            }
+
+            const existing = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'audit-liens',
+              per_page: 20,
+            });
+            const sameMonth = existing.data.find((i) => i.title.includes(`Rapport mensuel ${month}`));
+            if (sameMonth) {
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: sameMonth.number,
+                title,
+                body,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: ['audit-liens'],
+              });
+            }

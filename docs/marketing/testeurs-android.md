@@ -1,70 +1,46 @@
-# Recruter les testeurs Android de GolFissa
+# Plan B pour recruter les testeurs Android de GolFissa
 
-Objectif à **0 €** : 12 volontaires et 3 remplaçants, soit **15 personnes invitées à rejoindre le test dès J0**. Play Console doit confirmer qu'au moins 12 personnes sont toujours inscrites et l'ont été pendant les 14 jours consécutifs qui précèdent la demande d'accès à la production. Une installation, une invitation ou un accord par message ne vaut pas inscription au test. [Règles Google Play](https://support.google.com/googleplay/android-developer/answer/14151465)
+**Objectif : 15 inscriptions effectives au test fermé avant le 16 décembre 2026 (au plus tard le 15 au soir), budget 0 €.** Inviter les 15 dès que le lien fonctionne pour que chacun commence à cumuler ses jours. Pour demander l’accès à la production, Play Console doit confirmer qu’au moins 12 testeurs sont restés inscrits pendant les 14 jours consécutifs qui précèdent la demande. Seule l’acceptation de l’invitation dans Google Play démarre ce délai. [Exigences Google Play](https://support.google.com/googleplay/android-developer/answer/14151465?hl=fr)
 
-## Cibles et recrutement
+## Où recruter
 
-| Cible | Objectif de volontaires | Où les joindre |
-| --- | ---: | --- |
-| Partenaires de partie et amis golfeurs de Sami équipés d'Android | 6 | WhatsApp individuel, en commençant par ceux qui jouent à Marbella |
-| Membres de clubs et organisateurs de parties sur la Costa del Sol | 6 | Demander à deux capitaines de groupe ou responsables de club déjà connus de relayer l'appel à leurs membres FR ou EN |
-| Golfeurs francophones ou anglophones qui jouent ou préparent un séjour sur la Costa del Sol | 3 | Groupes WhatsApp ou Facebook de golfeurs locaux et de voyageurs, avec l'accord de la modération |
+| Canal | Action pour Sami |
+| --- | --- |
+| Facebook et forums de golf et d’expatriés | Demander aux modérateurs de deux groupes Facebook de relayer l’appel, par exemple un groupe de golf trouvé via Golf The Costa ou Ladies Golf Group Marbella, et un groupe d’expatriés comme « Expats in Marbella & Costa del Sol ». Côté forums, viser la rubrique Clubs and groups du Costa del Sol Forum ou la rubrique Espagne de British Expats. Lire les règles sur le recrutement et l’autopromotion, utiliser le fil prévu ou obtenir l’accord de la modération avant de publier. Les règles des groupes privés restent à vérifier. [Golf The Costa](https://golfthecosta.com/) · [Ladies Golf Group Marbella](https://www.physiogolfmarbella.com/wp-content/uploads/2024/01/Terms-and-Conditions-Ladies-Golf-Group-2024.pdf) · [Groupes d’expatriés](https://www.expatmarbella.com/services/expat-groups-social) · [Costa del Sol Forum](https://www.costadelsolforum.com/clubs-and-groups/) · [British Expats](https://britishexpats.com/forum/spain-75/golf-societies-costa-del-sol-871564/) |
+| Clubs et académies | Appeler deux accueils, par exemple Los Naranjos à Marbella et La Cala à Mijas. Demander au responsable de relayer le message à quelques membres ou élèves qui jouent au golf et utilisent Android, via son groupe habituel. Les intéressés répondent directement à Sami. [Los Naranjos Golf Club Academy](https://turismo.marbella.es/vive/golf/academias-y-escuelas-de-golf/academia-los-naranjos-golf-club.html) · [La Cala Golf Academy](https://portal.golfandalucia.com/en/club/AM81-E) |
+| Pros et caddies | Demander à deux pros ou caddies, via l’académie ou le caddie master, s’ils souhaitent tester eux-mêmes sur Android ou transmettre l’appel à un ou deux golfeurs volontaires. Les proches sur iPhone peuvent aussi relayer le message à leurs partenaires de partie. |
+| Reddit et Discord, en renfort | Sur Reddit, utiliser le fil hebdomadaire « Tester Discovery » en cours de r/GooglePlayDeveloper. Le fil consulté est dédié aux tests réels et demande de garder les adresses de compte hors des commentaires publics. Sur Discord, chercher un serveur d’entraide Android via r/AndroidTesting et lire son règlement et ses messages épinglés avant de poster dans le salon autorisé. Les règles internes et l’accès au serveur restent à confirmer. Si un échange est permis, convenir d’un vrai essai réciproque avec des retours privés, idéalement avec des développeurs qui jouent au golf ou préparent une partie. [Exemple de fil Reddit](https://www.reddit.com/r/GooglePlayDeveloper/comments/1x9wypb/weekly_tester_discovery_thread_find_testers_help/) · [Piste Discord sur r/AndroidTesting](https://www.reddit.com/r/AndroidTesting/comments/1uwgrzx/discord_group_to_test_each_other_apps/) |
 
-Compter chaque volontaire une seule fois. Demander un téléphone Android avec le Play Store, la disponibilité pour rester inscrit au moins deux semaines et l'envie d'essayer l'app sur un vrai besoin de golf. Privilégier plusieurs modèles de téléphone et des golfeurs aux habitudes différentes. Recrutement bénévole, sans ferme de testeurs, achat d'inscriptions, échange de tests, comptes multiples ni demande d'avis public.
+Recrutement bénévole, sans service payant de faux testeurs, achat d’inscriptions, comptes multiples, promesse de récompense en argent ni demande de note ou d’avis public. Demander des essais réels et des retours honnêtes en privé.
 
-## Inscription au test
+## Message à publier ou à envoyer par Sami
 
-1. Sami récupère en privé l'adresse du compte Google utilisé dans le Play Store sur le téléphone. Il l'ajoute à la liste du test fermé dans Play Console. Les groupes publics servent à trouver des volontaires qui répondent en privé.
-2. Sami déploie le premier AAB signé (`versionCode 1`) sur le canal fermé et attend que la version soit disponible. Il copie alors le lien « Rejoindre sur le Web ». [Procédure Play Console du dépôt](../android/TESTEURS.md)
-3. Sami transmet le lien en privé aux 15 volontaires. Chacun l'ouvre avec le même compte Google que dans le Play Store, choisit « Devenir testeur », installe GolFissa et confirme en privé qu'il a rejoint le test et installé l'app.
-4. Demander aux testeurs de rester inscrits jusqu'au message de fin, de garder l'app installée et de l'essayer à plusieurs reprises. Si une personne se désinscrit, ses jours précédents ne comptent plus. Un remplaçant déjà inscrit conserve sa propre ancienneté. Si moins de 12 personnes peuvent atteindre 14 jours à la date prévue, prolonger jusqu'à ce que 12 personnes y soient réellement parvenues. [Règles Google Play](https://support.google.com/googleplay/android-developer/answer/14151465)
+**FR** — Tu joues au golf sur la Costa del Sol et tu utilises Android ? Je cherche des volontaires pour essayer GolFissa, une app pour trouver des parcours. Le test Google Play est gratuit. Il suffit de rester inscrit 14 jours d’affilée, d’ouvrir l’app quelques fois et de me dire ce qui marche ou bloque. Intéressé ? Écris-moi en privé. Merci ! — Sami
 
-## Messages prêts à envoyer
+**EN** — Play golf on the Costa del Sol and use Android? I’m looking for volunteers to try GolFissa, an app for finding golf courses. The Google Play test is free. Please stay enrolled for 14 days in a row, open the app a few times and tell me what works or gets in your way. Interested? Send me a private message. Thanks! — Sami
 
-Remplacer `[lien]` par le lien privé une fois le test disponible. Sami envoie lui-même les e-mails depuis sa boîte GolFissa.
+**ES** — ¿Juegas al golf en la Costa del Sol y usas Android? Busco voluntarios para probar GolFissa, una app para encontrar campos de golf. La prueba en Google Play es gratuita. Solo tienes que seguir inscrito 14 días seguidos, abrir la app unas cuantas veces y contarme qué funciona y qué te da problemas. ¿Te apuntas? Escríbeme por privado. ¡Gracias! — Sami
 
-### WhatsApp
+Dans les communautés de développeurs, adapter la première phrase pour inviter les personnes sur Android à chercher un parcours où elles aimeraient jouer. Envoyer les invitations individuelles dès que le test fermé est accessible. [Procédure Play Console du dépôt](../android/TESTEURS.md)
 
-**FR** — Salut ! Tu joues au golf et tu as un Android ? Je cherche des volontaires pour essayer GolFissa, une app pour trouver des parcours et consulter leurs tarifs quand ils sont disponibles. Il faut rester inscrit au test Google Play au moins 14 jours et essayer l'app quelques fois. Ça te dit ? Réponds-moi ici et je t'explique comment rejoindre le test. Merci ! — Sami
+## Consignes à transmettre à chaque testeur
 
-**EN** — Hi! Do you play golf and use Android? I'm looking for volunteers to try GolFissa, an app for finding courses and checking green fees where available. Please stay enrolled in the Google Play test for at least 14 days and try the app a few times. Interested? Reply here and I'll help you join. Thanks! — Sami
+1. Donne-moi en privé l’adresse du compte Google que tu utilises sur le Play Store de ton Android. Je l’ajoute à la liste et je t’envoie le lien d’invitation.
+2. Sur ton Android, ouvre le lien avec ce même compte, choisis « Devenir testeur », puis installe GolFissa depuis Google Play. Dis-moi quand tu as rejoint le test et installé l’app.
+3. Garde l’app installée et reste inscrit au moins **14 jours d’affilée**, jusqu’à mon message de fin.
+4. Ouvre l’app quelques fois, par exemple à l’installation, vers le milieu et vers la fin du test. Cherche un parcours qui t’intéresse et consulte sa fiche. Dis-moi en privé ce qui est clair ou ce qui bloque.
 
-### E-mail aux volontaires déjà ajoutés à la liste
-
-**FR — Objet** « Ton invitation au test Android de GolFissa »
-
-Bonjour, merci de tester GolFissa ! Sur ton Android, ouvre [lien] avec le compte Google que tu utilises dans le Play Store. Choisis « Devenir testeur », puis installe l'app depuis Google Play. Réponds-moi quand c'est fait. Reste inscrit au moins 14 jours et jusqu'à mon message de fin. Essaie de trouver un parcours et de consulter ses tarifs. Si quelque chose bloque, réponds à ce mail. Merci ! — Sami
-
-**EN — Subject** “Your invitation to the GolFissa Android test”
-
-Hi, thanks for testing GolFissa! On your Android phone, open [lien] using the Google account you use in the Play Store. Tap “Become a tester”, then install the app from Google Play. Please reply once you're in. Stay enrolled for at least 14 days and until I confirm the test is over. Try finding a course and checking its green fees. If anything gets in the way, reply to this email. Thanks! — Sami
-
-### Groupes de golfeurs
-
-**FR** — Vous jouez sur la Costa del Sol et utilisez Android ? Je cherche des golfeurs volontaires pour essayer GolFissa. Le test Google Play est gratuit. Il faut rester inscrit au moins 14 jours, essayer l'app quelques fois et me dire ce qui fonctionne ou bloque. Intéressé ? Écrivez-moi en privé. — Sami, GolFissa
-
-**EN** — Play golf on the Costa del Sol and use Android? I'm looking for volunteer golfers to try GolFissa. The Google Play test is free. Please stay enrolled for at least 14 days, try the app a few times and tell me what works or gets in your way. Interested? Send me a private message. — Sami, GolFissa
-
-### Relance individuelle à J+7
-
-**FR** — Salut, merci de tester GolFissa ! Cette semaine, peux-tu retrouver le parcours où tu aimerais jouer et me dire si la fiche et le tarif affiché sont clairs ? Reste inscrit au test Google Play jusqu'à mon message de fin. Si tu as un souci, réponds-moi ici. — Sami
-
-**EN** — Hi, thanks for testing GolFissa! This week, could you look up a course you'd like to play and tell me whether the course details and any listed green fee are clear? Please stay enrolled in the Google Play test until I confirm it's over. If anything goes wrong, reply here. — Sami
-
-## Calendrier du test
+## Calendrier et suivi
 
 | Quand | Action |
 | --- | --- |
-| Avant J0 | Recruter les 15 volontaires, les ajouter à la liste privée et attendre que le lien d'inscription soit utilisable. Envoyer le lien aux 15. |
-| J0 | Prendre comme point de départ le moment où 12 inscriptions effectives sont constatées. Demander aux 15 de confirmer leur inscription et de chercher un parcours près de chez eux ou de leur destination. |
-| J+1 à J+6 | Aider ceux qui n'ont pas réussi à rejoindre le test ou à installer l'app. Vérifier chaque jour le suivi dans Play Console et consigner les abandons signalés, les retours et les bugs. |
-| J+7 | Envoyer la relance individuelle. Vérifier que la cohorte peut toujours atteindre le seuil et ajuster la date de fin en cas de départ. |
-| J+8 à J+13 | Traiter les retours avec Antigravity et, si un correctif est disponible, demander aux personnes concernées de refaire le parcours qui bloquait. Préparer un bilan des usages, des retours et des corrections. |
-| J+14 | Après 14 jours complets, vérifier l'éligibilité dans Play Console. Maintenir les inscriptions jusqu'au dépôt de la demande d'accès à la production par Sami, puis envoyer le message de fin. Si le seuil n'est pas atteint, prolonger le test et communiquer une nouvelle date aux volontaires. |
+| 10–11 décembre | Lancer les demandes de relais auprès des modérateurs, clubs, académies, pros et caddies. Identifier des volontaires équipés d’un Android avec le Play Store. |
+| 12–14 décembre | Relancer une fois les relais qui ont donné leur accord. Si la liste compte moins de 15 volontaires confirmés le 13, activer Reddit et Discord en parallèle. Ajouter les comptes des volontaires à la liste Play Console au fil de l’eau. |
+| Dès que le lien fonctionne, cible le 15 au soir | Inviter les 15 et aider chacun à accepter puis à installer. Vérifier le total des inscriptions dans Play Console. Si le test tarde à être disponible, garder les volontaires prêts, envoyer le lien dès l’ouverture et décaler la date de demande de production selon les inscriptions réelles. |
+| Pendant le test | Vérifier les inscriptions chaque jour. Vers J+7, demander aux volontaires de refaire une recherche de parcours et de signaler un point clair ou un blocage. Transmettre les bugs à Antigravity et, si un correctif est disponible, demander aux personnes concernées de refaire le parcours. |
+| Après 14 jours complets | Vérifier l’éligibilité dans Play Console. Un départ suivi d’une réinscription remet le compteur de cette personne à zéro. Prolonger si nécessaire jusqu’à ce que 12 personnes aient cumulé 14 jours continus. Attendre le dépôt de la demande d’accès à la production par Sami avant d’envoyer le message de fin. |
 
-## Tableau de suivi à dupliquer hors du dépôt
-
-Le tableau ci-dessous reste vide dans Git. Dans la copie privée, utiliser des codes internes pour les 15 volontaires. Conserver les adresses de compte Google dans la liste des testeurs de Play Console. Les retours de bugs peuvent être résumés sans coordonnées ni identifiants.
+Suivre séparément les volontaires confirmés, les invitations envoyées, les inscriptions effectives et les installations. Compter chaque personne une seule fois. Utiliser des codes dans une copie privée du tableau et conserver les adresses des comptes Google dans la liste des testeurs de Play Console.
 
 | Code | Canal / langue | Invitation envoyée | Inscription confirmée le | Installation confirmée | Relance J+7 | Inscription interrompue le | 14 jours atteints le | Retour ou bug anonymisé |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

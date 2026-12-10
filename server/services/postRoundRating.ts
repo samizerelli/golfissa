@@ -227,7 +227,7 @@ export function postRoundRatingEmail(lang: string, params: { golfName: string; p
     : '';
 
   const html = `<div style="font-family:-apple-system,Segoe UI,sans-serif;max-width:520px;margin:auto;padding:24px;color:#0f1a24;background:#ffffff">
-<h1 style="font-size:20px;margin:0 0 12px">⛳ Gol<span style="color:#b9974c">Fissa</span></h1>
+<div style="display:inline-block;background:#034835;border-radius:10px;padding:8px 14px;margin:0 0 14px"><img src="https://www.golfissa.com/logo-golfissa.png" alt="GolFissa" width="160" style="display:block;height:auto;border:0" /></div>
 <p style="margin:0 0 8px">${esc(hello)}</p>
 <p style="font-size:16px;font-weight:600;margin:0 0 12px">${esc(intro)}</p>
 <p style="margin:0 0 14px;color:#475569;font-size:14px">${esc(t.tapHint)}</p>
@@ -288,7 +288,7 @@ export function renderRatingConfirmationHtml(
   return `<!doctype html><html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GolFissa — ${esc(result.golfName)}</title></head>
 <body style="font-family:-apple-system,Segoe UI,sans-serif;background:#eef6f2;color:#0f1a24;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px">
 <div style="max-width:440px;width:100%;background:#fff;border-radius:26px;padding:30px 24px;text-align:center;box-shadow:0 14px 36px rgba(15,26,36,.12)">
-<div style="font-size:14px;font-weight:700;color:#1f5d4a;margin-bottom:8px">⛳ GolFissa</div>
+<div style="display:inline-block;background:#034835;border-radius:10px;padding:7px 14px;margin:0 auto 10px"><img src="https://www.golfissa.com/logo-golfissa.png" alt="GolFissa" width="144" style="display:block;height:auto;border:0" /></div>
 <div style="font-size:36px;letter-spacing:4px;color:#f59e0b;margin:8px 0 12px">${starsVisual}</div>
 <h1 style="font-size:22px;margin:0 0 8px">${esc(t.thanksTitle)}</h1>
 <p style="color:#334155;font-size:15px;line-height:1.5;margin:0 0 20px">${esc(body)}</p>

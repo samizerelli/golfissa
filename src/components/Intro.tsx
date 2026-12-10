@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useI18n } from '../i18n';
 import { isNative, registerBackHandler } from '../lib/platform';
 import { AuthFormCard, SocialAuthButtons, type AuthStep } from './AuthFormCard';
+import { BrandLogo, Logo } from './Logo';
 import { haptic } from './ui';
 
 const SEEN_KEY = 'gf.introSeen';
@@ -31,7 +32,7 @@ export function hadAccount() {
   }
 }
 
-/** Balle de golf en SVG : alvéoles, ombrage et inscription « I wanna play ». */
+/** Balle de golf 3D alvéolée (ivoire / doré champagne, coordonnée au logo officiel GolFissa). */
 export function GolfBall() {
   const dimples: [number, number][] = [];
   for (let y = 18; y <= 182; y += 13) {
@@ -41,17 +42,17 @@ export function GolfBall() {
     }
   }
   return (
-    <svg viewBox="0 0 200 200" className="size-full drop-shadow-[0_18px_28px_rgba(0,0,0,0.4)]" aria-hidden="true">
+    <svg viewBox="0 0 200 200" className="size-full drop-shadow-[0_18px_28px_rgba(0,0,0,0.42)]" aria-hidden="true">
       <defs>
-        <radialGradient id="ball-shade" cx="38%" cy="32%" r="75%">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="0.55" stopColor="#f1f4f2" />
-          <stop offset="0.85" stopColor="#cfd8d3" />
-          <stop offset="1" stopColor="#a9b7af" />
+        <radialGradient id="ball-shade" cx="34%" cy="28%" r="76%">
+          <stop offset="0" stopColor="#fffdf8" />
+          <stop offset="0.48" stopColor="#f6efe0" />
+          <stop offset="0.82" stopColor="#dcb67c" />
+          <stop offset="1" stopColor="#b88848" />
         </radialGradient>
         <radialGradient id="dimple" cx="60%" cy="65%" r="60%">
-          <stop offset="0" stopColor="#ffffff" stopOpacity="0" />
-          <stop offset="1" stopColor="#7c8b83" stopOpacity="0.35" />
+          <stop offset="0" stopColor="#fffdf8" stopOpacity="0" />
+          <stop offset="1" stopColor="#8a622d" stopOpacity="0.34" />
         </radialGradient>
         <clipPath id="ball-clip">
           <circle cx="100" cy="100" r="92" />
@@ -63,16 +64,8 @@ export function GolfBall() {
           <circle key={`${x}-${y}`} cx={x} cy={y} r="4.6" fill="url(#dimple)" />
         ))}
       </g>
-      <ellipse cx="72" cy="58" rx="30" ry="18" fill="#fff" opacity=".75" transform="rotate(-28 72 58)" />
-      <g fontFamily="'SF Pro Display', -apple-system, 'Inter', system-ui, sans-serif" textAnchor="middle" fill="#0f3d2e">
-        <text x="100" y="97" fontSize="26" fontWeight="800" letterSpacing="-0.5">
-          I wanna
-        </text>
-        <text x="100" y="125" fontSize="30" fontWeight="800" letterSpacing="-0.5" fontStyle="italic">
-          play
-        </text>
-      </g>
-      <circle cx="100" cy="100" r="92" fill="none" stroke="#ffffff" strokeOpacity=".5" />
+      <ellipse cx="70" cy="56" rx="30" ry="18" fill="#fffdf8" opacity=".72" transform="rotate(-28 70 56)" />
+      <circle cx="100" cy="100" r="92" fill="none" stroke="#fff7e6" strokeOpacity=".42" />
     </svg>
   );
 }
@@ -233,49 +226,17 @@ export function Intro({ onClose, mode = 'onboarding' }: { onClose: () => void; m
               </div>
 
               <div>
-                <h1 id="intro-title" className="pb-6 text-[34px] leading-none font-bold tracking-tight sm:pb-8 sm:text-[54px]">
-                  <span className="relative inline-block text-white">
-                    Gol
-                    <svg
-                      viewBox="0 0 56 18"
-                      className="pointer-events-none absolute top-[calc(100%+10px)] right-1.5 h-3 w-8 sm:top-[calc(100%+13px)] sm:right-2 sm:h-4 sm:w-11"
-                      aria-hidden="true"
-                    >
-                      <defs>
-                        <linearGradient id="speed-w" x1="0%" y1="0%" x2="100%" y2="0%">
-                          <stop offset="0" stopColor="#ffffff" stopOpacity="0" />
-                          <stop offset="100%" stopColor="#f5f8f6" stopOpacity="0.92" />
-                        </linearGradient>
-                        <linearGradient id="speed-m" x1="0%" y1="0%" x2="100%" y2="0%">
-                          <stop offset="0" stopColor="#ffffff" stopOpacity="0" />
-                          <stop offset="100%" stopColor="#ece8d8" stopOpacity="0.85" />
-                        </linearGradient>
-                        <linearGradient id="speed-g" x1="0%" y1="0%" x2="100%" y2="0%">
-                          <stop offset="0" stopColor="#daaf58" stopOpacity="0" />
-                          <stop offset="100%" stopColor="#daaf58" stopOpacity="0.92" />
-                        </linearGradient>
-                      </defs>
-                      <polygon points="0,3 54,1.8 54,4.2" fill="url(#speed-w)" />
-                      <polygon points="10,9 54,7.9 54,10.1" fill="url(#speed-m)" />
-                      <polygon points="20,15 54,14 54,16" fill="url(#speed-g)" />
-                    </svg>
-                  </span>
-                  <span className="relative inline-block text-gold-400">
-                    Fissa
-                    <span className="pointer-events-none absolute top-[calc(100%+8px)] left-0 whitespace-nowrap text-[13px] font-light italic tracking-wide sm:top-[calc(100%+10px)] sm:text-[18px]">
-                      <span className="text-white/90">Fissa...</span>{' '}
-                      <span className="text-gold-400">Fissa...</span>
-                    </span>
-                  </span>
+                <h1 id="intro-title" className="flex justify-center pb-2 sm:pb-3">
+                  <BrandLogo variant="seamless" size="hero" alt="GolFissa — Fissa… Fissa…" />
                 </h1>
 
                 {taglineParts.length === 2 ? (
-                  <p className="mt-2.5 max-w-[320px] leading-snug sm:mt-4 sm:max-w-[540px]">
-                    <span className="block text-[15px] font-bold tracking-wide text-gold-400 sm:text-[24px]">{taglineParts[0]}</span>
-                    <span className="mt-1 block text-[12.5px] font-medium text-white/90 sm:mt-2 sm:text-[17px]">{taglineParts[1]}</span>
+                  <p className="mt-1.5 max-w-[320px] leading-snug sm:mt-3 sm:max-w-[540px]">
+                    <span className="block text-[15px] font-bold tracking-wide text-[#d4a96a] sm:text-[24px]">{taglineParts[0]}</span>
+                    <span className="mt-1 block text-[12.5px] font-medium text-[#f6efe0]/90 sm:mt-2 sm:text-[17px]">{taglineParts[1]}</span>
                   </p>
                 ) : (
-                  <p className="mt-2.5 max-w-[300px] text-[14px] font-semibold leading-snug text-gold-400 sm:mt-4 sm:max-w-[520px] sm:text-[21px]">
+                  <p className="mt-1.5 max-w-[300px] text-[14px] font-semibold leading-snug text-[#d4a96a] sm:mt-3 sm:max-w-[520px] sm:text-[21px]">
                     {t('intro.tagline')}
                   </p>
                 )}
@@ -350,9 +311,7 @@ export function Intro({ onClose, mode = 'onboarding' }: { onClose: () => void; m
           <div className="my-auto flex w-full flex-col items-center gap-4 py-2">
             {/* Formulaire direct Se connecter ou Créer un compte */}
             <div className="flex w-full items-center gap-3 px-1">
-              <div className="size-11 shrink-0">
-                <GolfBall />
-              </div>
+              <Logo className="size-11 shrink-0" />
               <div className="min-w-0 text-left">
                 <h1 id="intro-title" className="text-[22px] leading-tight font-bold text-white">
                   {subHeading}

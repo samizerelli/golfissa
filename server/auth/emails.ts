@@ -26,7 +26,7 @@ export function verifyEmailMessage(lang: string, name: string, url: string) {
     subject: t.subject,
     text: `${hello}\n\n${t.intro}\n${url}\n\n${t.ignore}`,
     html: `<div style="font-family:-apple-system,Segoe UI,sans-serif;max-width:480px;margin:auto;padding:24px;color:#0f1a24">
-<h1 style="font-size:20px">⛳ GolFissa</h1><p>${esc(hello)}</p><p>${esc(t.intro)}</p>
+<div style="display:inline-block;background:#034835;border-radius:10px;padding:8px 14px;margin:0 0 14px"><img src="https://www.golfissa.com/logo-golfissa.png" alt="GolFissa" width="160" style="display:block;height:auto;border:0" /></div><p>${esc(hello)}</p><p>${esc(t.intro)}</p>
 <p><a href="${esc(url)}" style="display:inline-block;background:#1f5d4a;color:#fff;padding:12px 20px;border-radius:14px;text-decoration:none;font-weight:600">${esc(t.button)}</a></p>
 <p style="color:#5b6670;font-size:13px">${esc(t.ignore)}</p></div>`,
   };
@@ -38,7 +38,7 @@ export function magicLinkEmail(lang: string, url: string) {
     subject: t.subject,
     text: `${t.intro}\n${url}\n\n${t.ignore}`,
     html: `<div style="font-family:-apple-system,Segoe UI,sans-serif;max-width:480px;margin:auto;padding:24px;color:#0f1a24">
-<h1 style="font-size:20px">⛳ GolFissa</h1><p>${esc(t.intro)}</p>
+<div style="display:inline-block;background:#034835;border-radius:10px;padding:8px 14px;margin:0 0 14px"><img src="https://www.golfissa.com/logo-golfissa.png" alt="GolFissa" width="160" style="display:block;height:auto;border:0" /></div><p>${esc(t.intro)}</p>
 <p><a href="${esc(url)}" style="display:inline-block;background:#1f5d4a;color:#fff;padding:12px 20px;border-radius:14px;text-decoration:none;font-weight:600">${esc(t.button)}</a></p>
 <p style="color:#5b6670;font-size:13px">${esc(t.ignore)}</p></div>`,
   };

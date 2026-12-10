@@ -3,7 +3,7 @@ import { CalendarDays, CalendarPlus, Check, Clock, Download, ExternalLink, Flag,
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BackLink, HomeButton } from '../components/BackLink';
-import { Logo } from '../components/Logo';
+import { BrandLogo, Logo } from '../components/Logo';
 import { APP_STORE_URL } from '../components/RailPanels';
 import { downloadIcs, googleCalendarUrl } from '../lib/calendar';
 import { isNative } from '../lib/platform';
@@ -68,11 +68,8 @@ export function InvitationPage() {
     <div className="intro relative min-h-0 flex-1 overflow-y-auto text-white">
       <div className="mx-auto flex min-h-full w-full max-w-md flex-col gap-5 px-5 pt-[max(1.5rem,var(--gf-safe-top))] pb-[max(1.5rem,var(--gf-safe-bottom))]">
         <div className="flex items-center justify-between gap-3">
-          <Link to="/" className="flex items-center gap-2 rounded-full" aria-label="GolFissa">
-            <Logo className="size-9" />
-            <span className="text-lg font-semibold tracking-tight">
-              Gol<span className="text-gold-400">Fissa</span>
-            </span>
+          <Link to="/" className="flex items-center" aria-label="GolFissa">
+            <BrandLogo variant="seamless" size="sm" />
           </Link>
           {/* Retour + Accueil : indispensable dans l'app (ouverte depuis Mes parties, une notification ou un lien) */}
           <div className="flex items-center gap-2">

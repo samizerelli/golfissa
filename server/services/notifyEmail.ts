@@ -65,7 +65,7 @@ export function notificationEmail(type: EmailType, lang: string, p: Record<strin
     subject,
     text: `${line}\n\n${t[type].body}\n${url}\n${t.app} : ${APP_STORE_URL}\n\n${t.footer}`,
     html: `<div style="font-family:-apple-system,Segoe UI,sans-serif;max-width:480px;margin:auto;padding:24px;color:#0f1a24">
-<h1 style="font-size:20px">⛳ GolFissa</h1><p style="font-size:16px;font-weight:600">${esc(line)}</p><p>${esc(t[type].body)}</p>
+<div style="display:inline-block;background:#034835;border-radius:10px;padding:8px 14px;margin:0 0 14px"><img src="https://www.golfissa.com/logo-golfissa.png" alt="GolFissa" width="160" style="display:block;height:auto;border:0" /></div><p style="font-size:16px;font-weight:600">${esc(line)}</p><p>${esc(t[type].body)}</p>
 <p><a href="${esc(url)}" style="display:inline-block;background:#1f5d4a;color:#fff;padding:12px 20px;border-radius:14px;text-decoration:none;font-weight:600">${esc(t.button)}</a>
 <a href="${APP_STORE_URL}" style="display:inline-block;margin-left:8px;background:#0f1a24;color:#fff;padding:12px 20px;border-radius:14px;text-decoration:none;font-weight:600"> ${esc(t.app)}</a></p>
 <p style="color:#5b6670;font-size:13px">${esc(t.footer)}</p></div>`,

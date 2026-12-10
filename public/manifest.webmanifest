@@ -4,8 +4,8 @@
   "description": "Trouve un golf, invite tes amis à jouer.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0e2a20",
-  "theme_color": "#1f5d4a",
+  "background_color": "#034835",
+  "theme_color": "#034835",
   "lang": "fr",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },

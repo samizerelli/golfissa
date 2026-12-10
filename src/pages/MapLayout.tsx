@@ -9,7 +9,7 @@ import { ActionRail, useRail } from '../components/ActionRail';
 import { SectionBoundary } from '../components/ErrorBoundary';
 import { FiltersModal } from '../components/FiltersModal';
 import { InviteForm } from '../components/InviteScreen';
-import { Logo } from '../components/Logo';
+import { BrandLogo } from '../components/Logo';
 import { MapView } from '../components/MapView';
 import { RatingBadge, ResultsList } from '../components/ResultsList';
 import { LocateError, LocateInline, LocationSearch, useLocate } from '../components/SearchControls';
@@ -382,11 +382,8 @@ export function MapLayout() {
     return (
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <header className="relative z-[1100] flex shrink-0 items-center gap-3 border-b border-line bg-white/95 px-5 py-2.5 backdrop-blur-md dark:bg-[#0d1f18]/95">
-          <Link to="/" className="flex shrink-0 items-center gap-2.5">
-            <Logo className="size-9" />
-            <span className="text-xl font-bold tracking-tight">
-              Gol<span className="text-gold-ink">Fissa</span>
-            </span>
+          <Link to="/" className="flex shrink-0 items-center" aria-label="GolFissa">
+            <BrandLogo size="md" />
           </Link>
 
           <div className="mx-auto flex min-w-0 flex-1 max-w-2xl items-center gap-2">
@@ -474,11 +471,8 @@ export function MapLayout() {
       {/* En-tête statique fixe */}
       <header className="relative z-[1100] shrink-0 space-y-2 border-b border-line bg-white/98 px-3 pt-[max(0.5rem,var(--gf-safe-top))] pb-2.5 dark:bg-[#0d1f18]/98">
         <div className="flex items-center justify-between gap-2">
-          <Link to="/" className="flex shrink-0 items-center gap-2">
-            <Logo className="size-8" />
-            <span className="text-lg font-bold tracking-tight">
-              Gol<span className="text-gold-ink">Fissa</span>
-            </span>
+          <Link to="/" className="flex shrink-0 items-center" aria-label="GolFissa">
+            <BrandLogo size="sm" />
           </Link>
           {accountActions}
         </div>

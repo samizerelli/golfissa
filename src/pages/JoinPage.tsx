@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useRail } from '../components/ActionRail';
 import { HomeButton } from '../components/BackLink';
-import { Logo } from '../components/Logo';
+import { BrandLogo } from '../components/Logo';
 import { APP_STORE_URL } from '../components/RailPanels';
 import { buttonClass, Notice } from '../components/ui';
 import { useI18n } from '../i18n';
@@ -50,7 +50,7 @@ export function JoinPage() {
   return (
     <div className="mx-auto w-full max-w-md space-y-5 overflow-y-auto p-5 pt-[max(1.5rem,var(--gf-safe-top))]">
       <div className="flex items-center justify-between gap-2">
-        <Logo />
+        <BrandLogo size="sm" />
         <HomeButton />
       </div>
       {info.isError ? (

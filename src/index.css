@@ -631,15 +631,15 @@ h3 {
   backface-visibility: hidden;
 }
 
-/* ───────────── Intro « I wanna play » ───────────── */
+/* ───────────── Intro officielle GolFissa (#034835 vert profond) ───────────── */
 .intro {
   background:
-    radial-gradient(70% 45% at 50% 42%, rgba(143, 199, 176, 0.28), transparent 70%),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 48px, transparent 48px 96px),
-    linear-gradient(180deg, #0b2a20 0%, #0f3d2e 55%, #0a2219 100%);
+    radial-gradient(68% 46% at 50% 44%, rgba(18, 128, 96, 0.24), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.022) 0 48px, transparent 48px 96px),
+    linear-gradient(180deg, #023e2e 0%, #034835 52%, #023426 100%);
 }
 .web-splash {
-  background: radial-gradient(circle at 50% 46%, #2f7a61 0%, #1f5d4a 42%, #17463a 75%, #12382e 100%);
+  background: radial-gradient(circle at 50% 46%, #055e46 0%, #034835 55%, #023426 100%);
 }
 .intro-ball {
   animation: ball-float 3.2s ease-in-out infinite;

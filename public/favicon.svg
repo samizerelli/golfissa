@@ -1,1 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#69b1ea"/><stop offset="0.55" stop-color="#b4d9f7"/><stop offset="1" stop-color="#eef6fd"/></linearGradient><linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e6f4c"/><stop offset="1" stop-color="#124a33"/></linearGradient><linearGradient id="green" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#359a69"/><stop offset="1" stop-color="#1f6f4b"/></linearGradient><linearGradient id="flag" x1="0" y1="0" x2="1" y2="0.4"><stop offset="0" stop-color="#f22938"/><stop offset="0.65" stop-color="#b91220"/><stop offset="1" stop-color="#e31d2c"/></linearGradient><clipPath id="c"><rect width="64" height="64" rx="16"/></clipPath></defs><g clip-path="url(#c)"><rect width="64" height="64" fill="url(#sky)"/><path d="M-4 35Q14 27 34 34T68 33V64H-4Z" fill="url(#hill)"/><ellipse cx="38" cy="48" rx="28" ry="12" fill="url(#green)"/><ellipse cx="32" cy="48" rx="8.5" ry="2.4" fill="#134e35"/><ellipse cx="32" cy="48.8" rx="7.6" ry="1.8" fill="#f3f6f8"/><path d="M32.5 7.5C41 8.5 46 12.5 52.5 13.5C46 18 40 19.5 32.5 22.5Z" fill="url(#flag)"/><rect x="30.5" y="6" width="3" height="44" rx="1.5" fill="#ffffff"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#045640"/>
+      <stop offset="0.55" stop-color="#034835"/>
+      <stop offset="1" stop-color="#023426"/>
+    </linearGradient>
+    <radialGradient id="ball" cx="35%" cy="30%" r="72%">
+      <stop offset="0" stop-color="#fffdf8"/>
+      <stop offset="0.5" stop-color="#f6efe0"/>
+      <stop offset="0.85" stop-color="#d8b074"/>
+      <stop offset="1" stop-color="#b98a4a"/>
+    </radialGradient>
+    <linearGradient id="fgrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f6efe0"/>
+      <stop offset="0.45" stop-color="#f1dec0"/>
+      <stop offset="1" stop-color="#d4a96a"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#bg)"/>
+  <text x="6.5" y="42" font-family="-apple-system,Inter,Helvetica,Arial,sans-serif" font-size="29" font-weight="800" fill="#f6efe0">G</text>
+  <circle cx="34.5" cy="33.5" r="9.5" fill="url(#ball)"/>
+  <circle cx="32" cy="31" r="1.2" fill="#c89e64" opacity=".45"/>
+  <circle cx="36" cy="30.5" r="1.2" fill="#c89e64" opacity=".45"/>
+  <circle cx="34" cy="34.5" r="1.2" fill="#b7884a" opacity=".5"/>
+  <circle cx="38" cy="35" r="1.2" fill="#b7884a" opacity=".5"/>
+  <circle cx="31.5" cy="36.5" r="1.1" fill="#b7884a" opacity=".45"/>
+  <text x="44" y="42" font-family="-apple-system,Inter,Helvetica,Arial,sans-serif" font-size="29" font-weight="800" fill="url(#fgrad)">F</text>
+  <polygon points="10,50.5 34,49.5 34,51.5" fill="#f6efe0" opacity=".9"/>
+  <polygon points="15,54.5 34,53.6 34,55.4" fill="#d4a96a" opacity=".9"/>
+</svg>

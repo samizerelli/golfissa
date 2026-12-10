@@ -12,7 +12,7 @@ const config: CapacitorConfig = {
   ios: {
     // Les zones sûres (encoche, barre d'accueil) sont gérées en CSS avec env(safe-area-inset-*)
     contentInset: 'never',
-    backgroundColor: '#0b2a20',
+    backgroundColor: '#034835',
     // Défilement élastique désactivé sur la page entière : seuls les panneaux défilent, comme sur le site
     scrollEnabled: false,
     // Comportement d'app, pas de site : ni zoom par pincement, ni aperçu de lien à l'appui long
@@ -22,7 +22,7 @@ const config: CapacitorConfig = {
   // App Android : identifiant définitif com.golfissa.app (fixé dans android/app/build.gradle, voir docs/coordination/ANDROID.md).
   // Pages servies depuis https://localhost : origine à autoriser côté serveur (APP_ORIGINS, lot C d'Antigravity).
   android: {
-    backgroundColor: '#0b2a20',
+    backgroundColor: '#034835',
     allowMixedContent: false,
   },
   plugins: {
@@ -30,7 +30,7 @@ const config: CapacitorConfig = {
       // Plafond court (1,4 s) + fondu doux vers l'écran animé dans src/lib/native.ts dès le 1er rendu
       launchShowDuration: 1400,
       launchAutoHide: true,
-      backgroundColor: '#0b2a20',
+      backgroundColor: '#034835',
       showSpinner: false,
     },
     Keyboard: {

@@ -7,7 +7,7 @@ import { isLiveBookingUrl, realBookingUrl } from '../../shared/engines';
 import { destinationsIndexCopy, destinationTitleCopy, getDestinationCopy, localizedPath } from '../../shared/seoLocales';
 import { GlassCard } from '../components/glass';
 import { HomeButton } from '../components/BackLink';
-import { Logo } from '../components/Logo';
+import { BrandLogo } from '../components/Logo';
 import { Badge, buttonClass } from '../components/ui';
 import { useI18n } from '../i18n';
 import { api } from '../lib/api';
@@ -175,11 +175,8 @@ export function DestinationsIndexPage() {
             </Link>
             <HomeButton to={homePath} />
           </div>
-          <Link to={homePath} className="inline-flex items-center gap-2">
-            <Logo className="size-8" />
-            <span className="font-semibold tracking-tight">
-              Gol<span className="text-gold-ink">Fissa</span>
-            </span>
+          <Link to={homePath} className="inline-flex items-center" aria-label="GolFissa">
+            <BrandLogo size="sm" />
           </Link>
         </header>
 
@@ -314,11 +311,8 @@ export function DestinationPage() {
             </Link>
             <HomeButton to={homePath} />
           </div>
-          <Link to={homePath} className="inline-flex items-center gap-2">
-            <Logo className="size-8" />
-            <span className="font-semibold tracking-tight">
-              Gol<span className="text-gold-ink">Fissa</span>
-            </span>
+          <Link to={homePath} className="inline-flex items-center" aria-label="GolFissa">
+            <BrandLogo size="sm" />
           </Link>
         </header>
 

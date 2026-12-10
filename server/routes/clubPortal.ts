@@ -163,7 +163,7 @@ function clubMagicLinkMail(lang: string, golfName: string, url: string) {
     subject,
     text: `${intro}\n${c.perks}\n\n${url}\n\n${c.expiry}\n${c.ignore}`,
     html: `<div style="font-family:-apple-system,Segoe UI,sans-serif;max-width:500px;margin:auto;padding:24px;color:#0f1a24">
-<h1 style="font-size:20px;margin:0 0 12px">⛳ Gol<span style="color:#b9974c">Fissa</span></h1>
+<div style="display:inline-block;background:#034835;border-radius:10px;padding:8px 14px;margin:0 0 14px"><img src="https://www.golfissa.com/logo-golfissa.png" alt="GolFissa" width="160" style="display:block;height:auto;border:0" /></div>
 <p style="font-size:15px;font-weight:600;margin:0 0 8px">${esc(intro)}</p>
 <p style="color:#1f5d4a;font-size:13px;font-weight:600;margin:0 0 18px">${esc(c.perks)}</p>
 <p style="margin:0 0 18px"><a href="${esc(url)}" style="display:inline-block;background:#1f5d4a;color:#fff;padding:12px 22px;border-radius:14px;text-decoration:none;font-weight:600">${esc(c.button)}</a></p>

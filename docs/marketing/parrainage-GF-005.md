@@ -5,7 +5,7 @@ Programme fixé par Sami et aligné sur la [faisabilité GF-007 v2 du 11/12/2026
 | Palier | Nouveaux utilisateurs validés | Avantage |
 |---|---:|---|
 | Parrain | 10 | 3 mois de Premium offerts |
-| Ambassadeur | 100 | 12 mois de Premium offerts |
+| Ambassadeur | 100 | 12 mois (à confirmer) de Premium offerts |
 
 **Premium est à venir.** Tout droit acquis avant son lancement est automatiquement crédité au compte du parrain et reste en attente d’activation jusqu’au lancement de Premium. Les mois offerts commencent à l’activation de l’avantage.
 
@@ -22,7 +22,7 @@ Programme fixé par Sami et aligné sur la [faisabilité GF-007 v2 du 11/12/2026
 | Attribution | Créditer automatiquement le droit au franchissement du palier sur la base des validations, sans double crédit du même palier. Au lancement de Premium, prévoir l’activation directe sur le web et la mise à disposition du code d’offre d’abonnement sur iOS ou du code promotionnel sur Android. Afficher l’état réel du droit et, le cas échéant, l’action d’utilisation du code. |
 | Confidentialité | Prévoir la mise à jour des textes de confidentialité dans les cinq langues comme indiqué dans GF-007 v2. |
 
-**Point à trancher par Sami avant publication** — GF-007 v2 fixe la durée de chaque palier. Le traitement des 3 mois déjà acquis au passage au palier Ambassadeur reste à confirmer. Les textes indiquent les avantages par palier et laissent le total cumulé ouvert.
+**Point à trancher par Sami avant publication** — Sami doit arbitrer entre 12 et 15 mois au palier Ambassadeur et confirmer le traitement des 3 mois déjà acquis au palier Parrain. Les textes qui promettent une récompense restent en brouillon jusqu’à sa décision.
 
 ## Conditions du programme
 
@@ -32,7 +32,7 @@ Partagez votre lien personnel ou votre QR code GolFissa. Si la personne invitée
 
 Un nouvel utilisateur est comptabilisé s’il crée un nouveau compte GolFissa rattaché à votre code, vérifie son adresse e-mail et effectue au moins une recherche réelle de golf sur GolFissa dans les 30 jours suivant la création du compte. Chaque compte éligible est compté une seule fois et pour un seul parrain. L’auto-parrainage, les doublons et les comptes créés avec une adresse e-mail jetable sont exclus.
 
-Le palier **Parrain** donne droit à **3 mois de Premium offerts** pour **10 nouveaux utilisateurs validés**. Le palier **Ambassadeur** donne droit à **12 mois de Premium offerts** pour **100 nouveaux utilisateurs validés**.
+Le palier **Parrain** donne droit à **3 mois de Premium offerts** pour **10 nouveaux utilisateurs validés**. Au palier **Ambassadeur**, l’avantage proposé est de **12 mois (à confirmer) de Premium offerts** pour **100 nouveaux utilisateurs validés**.
 
 Premium n’est pas encore lancé. Lorsque vous atteignez un palier, votre droit est automatiquement crédité à votre compte. Il est activé à partir du lancement de Premium. Sur iOS et Android, utilisez le code d’offre ou le code promotionnel fourni pour activer votre avantage. La durée offerte commence à l’activation. En cas de fraude, GolFissa peut annuler les parrainages concernés et retirer les avantages obtenus grâce à ces parrainages.
 
@@ -42,7 +42,7 @@ Share your personal GolFissa link or QR code. If someone you invite installs the
 
 A new user counts towards your total if they create a new GolFissa account linked to your code, verify their email address and make at least one genuine golf search on GolFissa within 30 days of creating the account. Each eligible account counts once and can be linked to only one referrer. Self-referrals, duplicate accounts and accounts created with disposable email addresses are excluded.
 
-The **Referrer** tier gives you **3 free months of Premium** for **10 verified new users**. The **Ambassador** tier gives you **12 free months of Premium** for **100 verified new users**.
+The **Referrer** tier gives you **3 free months of Premium** for **10 verified new users**. The proposed **Ambassador** reward is **12 months (to be confirmed) of free Premium** for **100 verified new users**.
 
 Premium has yet to launch. When you reach a tier, the reward is automatically credited to your account. It is activated from the launch of Premium. On iOS and Android, redeem the offer or promo code provided to activate your reward. Your free period starts when the reward is activated. In cases of fraud, GolFissa may invalidate the referrals involved and withdraw any rewards earned through them.
 
@@ -52,7 +52,7 @@ Comparte tu enlace personal o tu código QR de GolFissa. Si la persona invitada 
 
 Un nuevo usuario cuenta si crea una cuenta nueva de GolFissa vinculada a tu código, verifica su correo electrónico y hace al menos una búsqueda real de golf en GolFissa en los 30 días siguientes a la creación de la cuenta. Cada cuenta elegible se contabiliza una sola vez y se atribuye a una sola persona que invita. Se excluyen las invitaciones a uno mismo, las cuentas duplicadas y las creadas con un correo electrónico desechable.
 
-El nivel **Padrino** te da **3 meses gratis de Premium** por **10 nuevos usuarios validados**. El nivel **Embajador** te da **12 meses gratis de Premium** por **100 nuevos usuarios validados**.
+El nivel **Padrino** te da **3 meses gratis de Premium** por **10 nuevos usuarios validados**. La recompensa propuesta para el nivel **Embajador** es de **12 meses (por confirmar) de Premium gratis** por **100 nuevos usuarios validados**.
 
 Premium aún no se ha lanzado. Al alcanzar un nivel, la recompensa se acredita automáticamente en tu cuenta. Se activa a partir del lanzamiento de Premium. En iOS y Android, canjea el código de oferta o el código promocional que te facilitemos para activar tu recompensa. El periodo gratuito empieza al activarla. En caso de fraude, GolFissa puede invalidar las invitaciones afectadas y retirar las recompensas obtenidas a través de ellas.
 
@@ -70,7 +70,7 @@ Les valeurs entre accolades sont renseignées par l’application. Afficher la m
 | Action de partage | Partager mon lien et mon QR code | Share my link and QR code | Compartir mi enlace y mi código QR |
 | Compteurs | Filleuls en attente · {nombre} / Filleuls validés · {nombre} | Pending referrals · {nombre} / Verified referrals · {nombre} | Invitaciones pendientes · {nombre} / Invitaciones validadas · {nombre} |
 | Qualification | Un filleul est validé après avoir créé un compte avec votre code, vérifié son e-mail et effectué une recherche réelle de golf dans les 30 jours suivant l’inscription. | A referral is verified once your invitee signs up with your code, verifies their email and makes a genuine golf search within 30 days of signing up. | Una invitación se valida cuando la persona se registra con tu código, verifica su correo y hace una búsqueda real de golf en los 30 días siguientes al registro. |
-| Paliers | Parrain · 10 validés · 3 mois offerts / Ambassadeur · 100 validés · 12 mois offerts | Referrer · 10 verified · 3 months free / Ambassador · 100 verified · 12 months free | Padrino · 10 validados · 3 meses gratis / Embajador · 100 validados · 12 meses gratis |
+| Paliers | Parrain · 10 validés · 3 mois offerts / Ambassadeur · 100 validés · 12 mois (à confirmer) offerts | Referrer · 10 verified · 3 months free / Ambassador · 100 verified · 12 months (to be confirmed) free | Padrino · 10 validados · 3 meses gratis / Embajador · 100 validados · 12 meses (por confirmar) gratis |
 | Progression | Palier atteint · {palier} / Aucun palier atteint | Tier reached · {palier} / No tier reached yet | Nivel alcanzado · {palier} / Aún no has alcanzado un nivel |
 | Droits | Avantages Premium acquis / Aucun avantage acquis | Premium rewards earned / No rewards earned yet | Recompensas Premium obtenidas / Aún no tienes recompensas |
 | Premium à venir | Premium n’est pas encore lancé. Vos mois offerts sont crédités à votre compte et seront disponibles à partir du lancement. | Premium has yet to launch. Your free months are credited to your account and will be available from launch. | Premium aún no se ha lanzado. Tus meses gratis se acreditan en tu cuenta y estarán disponibles a partir del lanzamiento. |

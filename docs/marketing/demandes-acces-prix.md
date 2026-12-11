@@ -48,11 +48,11 @@ GolFissa · contact@golfissa.com
 
 ### EN
 
-**Subject** — Golfmanager — written approval for a read-only pilot
+**Subject** — Golfmanager — written approval for read-only access
 
 Hi Golfmanager team,
 
-I’m Sami from GolFissa, an independent golf search engine. We’re writing to let you know we’re considering a pilot for clubs around Marbella that use Golfmanager’s public booking pages. Could you confirm which interface we should use and whether the clubs need to provide separate approval?
+I’m Sami from GolFissa, an independent golf search engine. We already display public visitor green fees from Golfmanager’s public booking pages for clubs around Marbella, in compliance with robots.txt. Could you confirm which read-only interface you’d prefer us to use and whether the clubs need to provide separate approval?
 
 Could you authorise us in writing to access and display public visitor green fees and availability for the selected date and tee time, in the club’s currency? We’d use your approved read-only interface on demand and cache results for 15 minutes. Bookings and payments would take place on your booking page or the club’s official page, via a direct link.
 
@@ -64,11 +64,11 @@ GolFissa · contact@golfissa.com
 
 ### ES
 
-**Asunto** — Golfmanager — autorización escrita para un piloto de solo lectura
+**Asunto** — Golfmanager — autorización escrita para el acceso de solo lectura
 
 Hola, equipo de Golfmanager:
 
-Soy Sami, de GolFissa, un buscador independiente de golf. Os escribimos para informaros de que estamos estudiando un piloto con clubes de la zona de Marbella que utilizan vuestras páginas públicas de reserva. ¿Podéis indicarnos qué interfaz debemos utilizar y si hace falta una autorización adicional de cada club?
+Soy Sami, de GolFissa, un buscador independiente de golf. Ya mostramos las tarifas públicas para visitantes que consultamos en vuestras páginas públicas de reserva de clubes de la zona de Marbella, respetando robots.txt. ¿Podéis indicarnos qué interfaz de solo lectura preferís que utilicemos y si hace falta una autorización adicional de cada club?
 
 ¿Podéis autorizarnos por escrito a consultar y mostrar el green fee público para visitantes y la disponibilidad para la fecha y hora de salida elegidas, en la moneda del club? Usaríamos la interfaz de solo lectura que indiquéis, bajo demanda y con una caché de 15 minutos. La reserva y el pago se harían en vuestra página de reservas o en la página oficial del club, mediante un enlace directo.
 

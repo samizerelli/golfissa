@@ -1,0 +1,12 @@
+# GF-008 — Profils des cibles GolFissa
+
+Segmentation par situation et besoin pour le pilote Marbella / Costa del Sol. Les profils guident l’acquisition et la prospection. Leur taille, le poids des pays d’origine, les budgets et la saisonnalité restent à vérifier. [Stratégie](strategie.md) · [Plan V3](plan-v3.md) · [Avis de Claude](AVIS-CLAUDE.md)
+
+| Profil | Besoin et frein | Message, canal et action | Signal à observer |
+|---|---|---|---|
+| Voyageur avec une date de jeu, acquisition prioritaire | Trouver un parcours pendant son séjour. Il connaît mal les clubs et doit vérifier les conditions du prix. | « Trouvez où jouer pendant votre séjour et vérifiez le tarif à la source. » Pages destinations et recherche naturelle, EN puis DE, NL et langues scandinaves selon les pages disponibles. Ouvrir une fiche et suivre un lien pertinent. | Recherches, accès au comparateur et clics qualifiés sur le périmètre pilote. |
+| Golfeur local, réusage prioritaire | Choisir le créneau qui convient, parfois pour un groupe. | « Comparez les options près de chez vous et partagez le parcours. » ES, communautés autorisant le partage et clubs volontaires. Rechercher, revenir ou partager. | Recherches récurrentes et invitations lorsque mesurables. |
+| Club accueillant les visiteurs, prospection prioritaire | Corriger un tarif ou un lien et garder l’accès direct. Freins liés à l’effort demandé et à la crainte d’une commission. | « Vérifiez votre fiche et gardez votre lien direct. » ES, rendez-vous ou mise en relation. Confirmer le lien, la source et les conditions du prix. | Fiches corrigées et validation consignée dans le registre. |
+| Plateforme de réservation locale, partenaire pilote | Recevoir des visites sur les bons parcours et démontrer la valeur du trafic. | Échange de liens gratuit avec Marbella Golf Times. Confirmer le périmètre des liens et les éventuels droits tarifaires par écrit. | Liens validés et clics qualifiés agrégés par périmètre et partenaire. |
+
+Valider les besoins par des retours volontaires sur une recherche réelle et les signaux agrégés disponibles. Vérifier les langues et périodes auprès de sources touristiques officielles avant de les présenter comme des faits de marché. Consigner le périmètre, le champ API et la date de l’export avec chaque mesure. [Dictionnaire des indicateurs](DICTIONNAIRE-INDICATEURS.md) · [Prospection clubs](prospection-clubs.md) · [Partenaire pilote](partenaires-plateformes.md)

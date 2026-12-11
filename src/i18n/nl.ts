@@ -581,6 +581,7 @@ export const nl: Dict = {
   'price.verifiedClubShort': 'Bevestigd door club',
   'price.officialClubShort': 'Officieel clubtarief',
   'price.officialClubObserved': 'Officieel clubtarief · gecontroleerd op {d}',
+  'price.clubOutOfPeriod': 'clubtarief buiten periode',
   'price.verifiedClubTitle': 'Tarieven rechtstreeks bevestigd door de club',
   'price.converted': 'Omgerekend vanuit {c} tegen ECB-koers van {date} — richtbedrag',
   'price.forDate': 'Voor jouw datum',

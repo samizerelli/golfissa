@@ -27,13 +27,15 @@ export function inDateRange(p: Pick<PriceRow, 'fromDate' | 'toDate'>, date: Date
   return a <= b ? d >= a && d <= b : d >= a || d <= b;
 }
 
+const GREEN_FEE_CATEGORIES: ReadonlySet<PriceCategory> = new Set(['green_fee_18', 'green_fee_9', 'twilight']);
+
 /**
- * Vrai lorsque toutes les lignes de prix publiées portent une période datée (fromDate / toDate)
- * et qu'aucune ne couvre la date cherchée (ex. Portmarnock fermé aux visiteurs d'octobre à mars,
- * Dooks réservé aux membres de mi-octobre à fin mars).
+ * Vrai lorsque tous les green fees publiés portent une période datée (fromDate / toDate)
+ * et qu'aucun ne couvre la date cherchée (ex. Portmarnock fermé aux visiteurs d'octobre à mars,
+ * Dooks réservé aux membres de mi-octobre à fin mars ; les options buggy/chariot sans date sont ignorées).
  */
 export function isOutsideDatedPrices(prices: PriceRow[], date: Date): boolean {
-  const positive = prices.filter((p) => p.amount > 0);
+  const positive = prices.filter((p) => p.amount > 0 && GREEN_FEE_CATEGORIES.has(p.category));
   if (!positive.length) return false;
   if (!positive.every((p) => Boolean(p.fromDate || p.toDate))) return false;
   return !positive.some((p) => inDateRange(p, date));
@@ -60,6 +62,7 @@ export function nearestDatedPrice(
   const wanted: PriceCategory = holes === '9' ? 'green_fee_9' : 'green_fee_18';
   let rows = positive.filter((p) => p.category === wanted);
   if (!rows.length) rows = positive.filter((p) => p.category === 'green_fee_18' || p.category === 'green_fee_9');
+  if (!rows.length) rows = positive.filter((p) => p.category === 'twilight');
   if (!rows.length) return null;
   // Année bissextile (2024) pour que le 29 février (02-29) ne bascule pas au 1er mars
   const dayOfYear = (md: string) => {
@@ -148,10 +151,10 @@ export function priceMatrix(prices: PriceRow[], category: PriceCategory) {
 
 /** Ligne de green fee la moins chère (pour « à partir de »), comparée en EUR */
 export function cheapestGreenFee(g: GolfSummary, convert: (a: number, from: Currency, to?: Currency) => number | null) {
-  const cat = mainCategory(g.prices);
+  const cat = mainCategory(g.prices) ?? (g.prices.some((p) => p.category === 'twilight' && p.amount > 0) ? 'twilight' : null);
   if (!cat) return null;
   const eur = (p: PriceRow) => convert(p.amount, p.currency, 'EUR') ?? p.amount;
-  return g.prices.filter((p) => p.category === cat).sort((a, b) => eur(a) - eur(b))[0] ?? null;
+  return g.prices.filter((p) => p.category === cat && p.amount > 0).sort((a, b) => eur(a) - eur(b))[0] ?? null;
 }
 
 /** Formate une date `MM-JJ` en date lisible courte (ex. `04-01` → `1 avr.`, `02-29` → `29 févr.`). */

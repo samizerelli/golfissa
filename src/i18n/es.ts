@@ -581,6 +581,7 @@ export const es: Dict = {
   'price.verifiedClubShort': 'Confirmado por el club',
   'price.officialClubShort': 'Tarifa oficial del club',
   'price.officialClubObserved': 'Tarifa oficial del club · consultada el {d}',
+  'price.clubOutOfPeriod': 'tarifa del club fuera de periodo',
   'price.verifiedClubTitle': 'Tarifas confirmadas directamente por el club',
   'price.converted': 'Convertido desde {c} al tipo del BCE del {date} — importe aproximado',
   'price.forDate': 'Para tu fecha',

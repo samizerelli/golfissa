@@ -661,16 +661,29 @@ test('dates hors grille : aucune fuite de tarif hors période (Portmarnock, Dook
   assert.equal(isOutsideDatedPrices(connemaraPrices, d('2026-12-05')), false);
   assert.equal(isOutsideDatedPrices([row({ amount: 500, season: 'high' })], d('2026-12-05')), false);
 
-  const portmarnock = {
+  const portmarnockClosed = {
     id: 'osm-w28277942', name: 'Portmarnock Golf Club', lat: 53.4, lon: -6.12, holes: 27, par: 72, photo: null, phone: null,
     website: 'https://www.portmarnockgolfclub.ie/', bookingUrl: null, pricingUrl: null, address: null, openingHours: null, rating: null,
     prices: portmarnockPrices, priceReliability: 'indicative' as const, priceUpdatedAt: '2026-12-05', highSeasonMonths: [],
+    visitorClosed: [{ fromDate: '10-01', toDate: '03-31', note: 'Membres uniquement' }],
     services: {}, isDemo: false, curated: true, offers: [],
+  };
+  const dooksOpen = {
+    ...portmarnockClosed,
+    id: 'osm-w28277943', name: 'Dooks Golf Club', prices: dooksPrices, visitorClosed: undefined,
   };
   const winter = { date: '2026-12-05', timeFrom: '09:00', timeTo: '12:00', holes: 'any' as const, minRating: 0 as const, players: 2, hideUnknown: false };
   const summer = { ...winter, date: '2026-06-15' };
-  assert.deepEqual(bookingChoices(portmarnock as never, winter), []);
-  assert.equal(bookingChoices(portmarnock as never, summer).find((x) => x.kind === 'club')?.amount, 480);
+  // Fermé aux visiteurs en hiver : aucun prix proposé
+  assert.deepEqual(bookingChoices(portmarnockClosed as never, winter), []);
+  assert.equal(bookingChoices(portmarnockClosed as never, summer).find((x) => x.kind === 'club')?.amount, 480);
+  assert.equal(bookingChoices(portmarnockClosed as never, summer).find((x) => x.kind === 'club')?.basis, 'date');
+  // Grille officielle hors période (sans fermeture visiteurs) : ligne « Site du club » toujours affichée en gris hors période (jamais `date`)
+  const outOfPeriod = bookingChoices(dooksOpen as never, winter).find((x) => x.kind === 'club');
+  assert.equal(outOfPeriod?.amount, 260);
+  assert.equal(outOfPeriod?.basis, 'observed');
+  assert.equal(outOfPeriod?.clubOutOfPeriod, true);
+  assert.equal(outOfPeriod?.cheapest, false);
 });
 
 test('notes de prix lisibles : choiceNote conserve la note complète + priceUpdatedAt et aides de formatage', async () => {
@@ -979,4 +992,33 @@ test('règle unique liste / fiche / tri Prix / badge (fd074eb) : La Quinta, Los 
   // 5. Règle (3) : club sans aucun prix → null (affiché « Prix sur le site »)
   const noPriceClub: GolfSummary = { ...laQuinta, id: 'test-noprice', prices: [], offers: [], website: 'https://club.example/' };
   assert.equal(resolveDisplayPrice(noPriceClub, dec11Morning, undefined, eur), null);
+
+  // 6. Grilles v24 (Santana, Los Arqueros, Azata) : normal dans la période/plage, gris « tarif du club hors période » sinon
+  const santana = all.find((g) => g.id === 'osm-w171834521');
+  const losArqueros = all.find((g) => g.id === 'osm-w1586170252');
+  const azata = all.find((g) => g.id === 'osm-w1155438104');
+  assert.ok(santana && losArqueros && azata, 'Santana, Los Arqueros et Azata doivent exister dans CURATED_GOLFS');
+  const santanaClubMorning = bookingChoices(santana, dec11Morning, undefined, eur).find((c) => c.kind === 'club');
+  assert.equal(santanaClubMorning?.amount, 95);
+  assert.equal(santanaClubMorning?.basis, 'date');
+  assert.equal(santanaClubMorning?.clubOutOfPeriod, false);
+  const losArquerosClub = bookingChoices(losArqueros, dec11Morning, undefined, eur).find((c) => c.kind === 'club');
+  assert.equal(losArquerosClub?.amount, 90);
+  assert.equal(losArquerosClub?.basis, 'date');
+  const azataMorning = bookingChoices(azata, dec11Morning, undefined, eur).find((c) => c.kind === 'club');
+  assert.equal(azataMorning?.amount, 84);
+  assert.equal(azataMorning?.basis, 'date');
+  // Hors plage horaire (Azata 18:30–20:00, créneaux publiés 08:00–13:50 et 14:00–18:00) → toujours affiché en gris « tarif du club hors période »
+  const azataLate = bookingChoices(azata, { ...dec11Morning, timeFrom: '18:30', timeTo: '20:00' }, undefined, eur).find((c) => c.kind === 'club');
+  assert.equal(azataLate?.amount, 84);
+  assert.equal(azataLate?.basis, 'observed');
+  assert.equal(azataLate?.clubOutOfPeriod, true);
+  assert.equal(azataLate?.cheapest, false);
+  // Hors période datée (Santana 21 mai, carottage, même avec option chariot sans date) → toujours affiché en gris « tarif du club hors période »
+  assert.equal(isOutsideDatedPrices(santana.prices, new Date('2026-05-21T12:00:00')), true);
+  const santanaMay21 = bookingChoices(santana, { ...dec11Morning, date: '2026-05-21' }, undefined, eur).find((c) => c.kind === 'club');
+  assert.ok(santanaMay21 && santanaMay21.amount != null && santanaMay21.amount > 0);
+  assert.equal(santanaMay21?.basis, 'observed');
+  assert.equal(santanaMay21?.clubOutOfPeriod, true);
+  assert.equal(santanaMay21?.cheapest, false);
 });

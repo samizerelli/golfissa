@@ -581,6 +581,7 @@ export const de: Dict = {
   'price.verifiedClubShort': 'Vom Club bestätigt',
   'price.officialClubShort': 'Offizieller Clubtarif',
   'price.officialClubObserved': 'Offizieller Clubtarif · geprüft am {d}',
+  'price.clubOutOfPeriod': 'Clubtarif außerhalb des Zeitraums',
   'price.verifiedClubTitle': 'Tarife direkt vom Club bestätigt',
   'price.converted': 'Umgerechnet aus {c} zum EZB-Kurs vom {date} — Näherungswert',
   'price.forDate': 'Für Ihr Datum',

@@ -235,14 +235,16 @@ export function MapLayout() {
       if (!dp) return null;
       const formatted = money(dp.amount, dp.currency).text;
       if (dp.kind === 'indicative') {
-        const subLabel = dp.observedFor
-          ? t('price.indicativeChecked', { d: formatShortObservedDate(dp.observedFor, locale) })
-          : dp.fromDate && dp.toDate
-            ? `${t('price.indicativeTag')} · ${formatMonthDay(dp.fromDate, locale)}–${formatMonthDay(dp.toDate, locale)}`
-            : t('price.indicativeTag');
+        const subLabel = dp.clubOutOfPeriod
+          ? t('price.clubOutOfPeriod')
+          : dp.observedFor
+            ? t('price.indicativeChecked', { d: formatShortObservedDate(dp.observedFor, locale) })
+            : dp.fromDate && dp.toDate
+              ? `${t('price.indicativeTag')} · ${formatMonthDay(dp.fromDate, locale)}–${formatMonthDay(dp.toDate, locale)}`
+              : t('price.indicativeTag');
         return {
           pinText: `≈ ${formatted}`,
-          cardText: t('price.approxFrom', { p: formatted }),
+          cardText: dp.clubOutOfPeriod ? `≈ ${formatted}` : t('price.approxFrom', { p: formatted }),
           subLabel,
           kind: 'indicative',
           live: false,

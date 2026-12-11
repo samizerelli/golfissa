@@ -428,9 +428,11 @@ function CompareList({
                 const isDateValid = c.amount != null && c.basis === 'date';
                 const isObserved = c.amount != null && c.basis === 'observed';
                 const v = c.amount != null ? money(c.amount, c.currency) : null;
-                const observedTag = c.observedFor
-                  ? t('price.indicativeChecked', { d: formatShortObservedDate(c.observedFor, locale) })
-                  : t('price.indicativeTag');
+                const observedTag = c.clubOutOfPeriod
+                  ? t('price.clubOutOfPeriod')
+                  : c.observedFor
+                    ? t('price.indicativeChecked', { d: formatShortObservedDate(c.observedFor, locale) })
+                    : t('price.indicativeTag');
                 const sub = choiceNote(c, lang, locale, t);
                 return (
                   <li key={c.key}>
@@ -469,7 +471,7 @@ function CompareList({
                         ) : isObserved && v ? (
                           <span className="text-right leading-tight text-muted">
                             <span className="block text-[15px] font-medium whitespace-nowrap tabular-nums">
-                              {t('price.approxFrom', { p: v.text })}
+                              {c.clubOutOfPeriod ? `≈ ${v.text}` : t('price.approxFrom', { p: v.text })}
                             </span>
                             <span className="block text-[10px] font-normal text-muted">{observedTag}</span>
                           </span>

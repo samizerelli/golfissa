@@ -579,6 +579,7 @@ export const fr = {
   'price.verifiedClubShort': 'Confirmé par le club',
   'price.officialClubShort': 'Tarif officiel du club',
   'price.officialClubObserved': 'Tarif officiel du club · relevé le {d}',
+  'price.clubOutOfPeriod': 'tarif du club hors période',
   'price.verifiedClubTitle': 'Tarifs confirmés directement par le club',
   'price.converted': 'Converti depuis {c} au taux BCE du {date} — montant approximatif',
   'price.forDate': 'Pour votre date',

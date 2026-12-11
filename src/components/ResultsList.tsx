@@ -134,14 +134,16 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
     }
     // Règle (2) : prix « dès » de plateforme ou hors période → toujours gris, jamais présenté comme le prix du créneau
     if (best.kind === 'indicative') {
-      const sub = indicativeMetaLabel(best.observedFor, best.fromDate, best.toDate, locale, t);
+      const sub = best.clubOutOfPeriod
+        ? t('price.clubOutOfPeriod')
+        : indicativeMetaLabel(best.observedFor, best.fromDate, best.toDate, locale, t);
       return (
         <span
           className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap text-muted"
           title={t('price.unverifiedSlot')}
         >
           <span className="block text-[15px] font-medium tracking-tight tabular-nums" title={v.converted ? v.original : undefined}>
-            {t('price.approxFrom', { p: v.text })}
+            {best.clubOutOfPeriod ? `≈ ${v.text}` : t('price.approxFrom', { p: v.text })}
           </span>
           <span className="mt-0.5 block text-[10px] font-normal text-muted">{sub}</span>
         </span>
@@ -308,13 +310,17 @@ function CompactPrice({ golf, criteria, avail }: { golf: GolfSummary; criteria: 
     );
   }
   if (shown.kind === 'indicative') {
-    const sub = indicativeMetaLabel(shown.observedFor, shown.fromDate, shown.toDate, locale, t);
+    const sub = shown.clubOutOfPeriod
+      ? t('price.clubOutOfPeriod')
+      : indicativeMetaLabel(shown.observedFor, shown.fromDate, shown.toDate, locale, t);
     return (
       <span
         className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap text-muted"
         title={t('price.unverifiedSlot')}
       >
-        <span className="block text-[13.5px] font-medium tracking-tight tabular-nums">{t('price.approxFrom', { p: v.text })}</span>
+        <span className="block text-[13.5px] font-medium tracking-tight tabular-nums">
+          {shown.clubOutOfPeriod ? `≈ ${v.text}` : t('price.approxFrom', { p: v.text })}
+        </span>
         <span className="mt-0.5 block text-[9.5px] font-normal text-muted">{sub}</span>
       </span>
     );

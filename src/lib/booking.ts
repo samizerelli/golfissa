@@ -5,7 +5,7 @@ import type { Availability, BookingOffer, CommunityPrice, Currency, GolfSummary 
 import type { Criteria } from '../state/search';
 import { pricePerPerson } from './criteria';
 import { extractObservedCourseLabel, translatePriceNote } from './priceNote';
-import { cheapestGreenFee, formatMonthDay, inDateRange, isOutsideDatedPrices, nearestDatedPrice, seasonFor } from './prices';
+import { cheapestGreenFee, formatMonthDay, inDateRange, isOutsideDatedPrices, nearestDatedPrice, seasonFor, visitorClosureOn } from './prices';
 
 export { PLATFORM_NAMES, platformUrl, prefilledBookingUrl, type BookingPrefill, type PrefilledLink };
 
@@ -30,6 +30,8 @@ export interface BookingChoice {
   live: boolean;
   /** True quand la grille tarifaire a été confirmée directement par le club */
   verified?: boolean;
+  /** True quand le montant provient de la grille officielle du club mais hors période ou hors créneau horaire choisi */
+  clubOutOfPeriod?: boolean;
   observedFor: string | null;
   /** Période de validité connue (MM-JJ) sur la ligne de tarif ou l'offre */
   fromDate?: string | null;
@@ -84,11 +86,21 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
       cheapest: false,
     });
   if (club) {
+    const closure = visitorClosureOn(golf.visitorClosed, searchDate);
     const outsideDated = isOutsideDatedPrices(golf.prices, searchDate);
-    const p = pricePerPerson(golf, c);
-    const fallback = !p && liveMin == null && !outsideDated ? cheapestGreenFee(golf, (a) => a) : null;
-    const amount = liveMin ?? p?.amount ?? fallback?.amount ?? null;
-    const currency: Currency = liveMin != null ? liveCurrency : (p?.currency ?? fallback?.currency ?? 'EUR');
+    const p = closure ? null : pricePerPerson(golf, c);
+    // Si le club publie une grille officielle mais hors date ou hors créneau horaire choisi (et pas fermé aux visiteurs),
+    // on affiche quand même son tarif en gris (« ≈ X € · tarif du club hors période »), jamais comme prix du créneau.
+    const nearest =
+      !p && liveMin == null && !closure && outsideDated
+        ? nearestDatedPrice(golf.prices, searchDate, c.holes, c.timeFrom, c.timeTo)
+        : null;
+    const fallback =
+      !p && !nearest && liveMin == null && !closure
+        ? cheapestGreenFee(golf, (a) => a)
+        : null;
+    const amount = liveMin ?? p?.amount ?? nearest?.min ?? fallback?.amount ?? null;
+    const currency: Currency = liveMin != null ? liveCurrency : (p?.currency ?? nearest?.currency ?? fallback?.currency ?? 'EUR');
     // Un tarif statique du club est « pour votre date » s'il couvre la date choisie (période datée, saison connue ou tarif annuel).
     // Si la ligne est saisonnière mais que les mois de haute saison ne sont pas renseignés, elle reste indicative (`observed`).
     const clubRowCoversDate =
@@ -97,6 +109,7 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
         p.season === 'all' ||
         seasonFor(golf.highSeasonMonths, searchDate) === p.season);
     const basis: BookingChoice['basis'] = liveMin != null || clubRowCoversDate ? 'date' : amount != null ? 'observed' : 'none';
+    const clubOutOfPeriod = liveMin == null && basis === 'observed' && amount != null;
     // Ligne « Voir le prix » seulement quand elle apporte quelque chose : jamais à côté d'un prix relevé sur le
     // moteur du club (doublon), ni pour un simple site vitrine sans tarif (le bouton « Site web » de la fiche suffit)
     const clubOnlinePriced = (golf.offers ?? []).some((o) => o.platform === 'club_online' && o.amount != null);
@@ -109,10 +122,11 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
       currency,
       basis,
       live: liveMin != null,
-      verified: liveMin == null && golf.priceReliability === 'verified',
+      verified: liveMin == null && basis === 'date' && golf.priceReliability === 'verified',
+      clubOutOfPeriod,
       observedFor: liveMin != null ? null : (golf.priceUpdatedAt ?? null),
-      fromDate: liveMin != null ? null : (p?.fromDate ?? fallback?.fromDate ?? null),
-      toDate: liveMin != null ? null : (p?.toDate ?? fallback?.toDate ?? null),
+      fromDate: liveMin != null ? null : (p?.fromDate ?? nearest?.fromDate ?? fallback?.fromDate ?? null),
+      toDate: liveMin != null ? null : (p?.toDate ?? nearest?.toDate ?? fallback?.toDate ?? null),
       note: p?.note ?? fallback?.note ?? null,
       prefilled: club.filled.date,
       cheapest: false,
@@ -180,6 +194,7 @@ export interface DisplayPrice {
   currency: Currency;
   live: boolean;
   verified: boolean;
+  clubOutOfPeriod?: boolean;
   observedFor: string | null;
   fromDate?: string | null;
   toDate?: string | null;
@@ -193,6 +208,8 @@ export function resolveDisplayPrice(
   toBase?: ToBase,
 ): DisplayPrice | null {
   const searchDate = new Date(`${c.date}T12:00:00`);
+  const closure = visitorClosureOn(golf.visitorClosed, searchDate);
+  if (closure && !(avail?.status === 'available' && avail.minPrice != null)) return null;
   const val = (amount: number, currency: Currency) => toBase?.(amount, currency) ?? amount;
   const slotCandidates: DisplayPrice[] = [];
   const indicativeCandidates: DisplayPrice[] = [];
@@ -222,6 +239,7 @@ export function resolveDisplayPrice(
       currency: p.currency,
       live: false,
       verified: coversDate && golf.priceReliability === 'verified',
+      clubOutOfPeriod: !coversDate,
       observedFor: golf.priceUpdatedAt ?? null,
       fromDate: p.fromDate ?? null,
       toDate: p.toDate ?? null,
@@ -239,6 +257,7 @@ export function resolveDisplayPrice(
       currency: ch.currency,
       live: ch.live,
       verified: Boolean(isSlot && ch.verified),
+      clubOutOfPeriod: Boolean(!isSlot && ch.clubOutOfPeriod),
       observedFor: ch.observedFor ?? golf.priceUpdatedAt ?? null,
       fromDate: ch.fromDate ?? null,
       toDate: ch.toDate ?? null,
@@ -263,7 +282,7 @@ export function resolveDisplayPrice(
   const bestSlot = pickBest(slotCandidates);
   if (bestSlot) return bestSlot;
 
-  // 4. Repli hors période publiée : tarif connu le plus proche (clairement présenté comme indicatif hors créneau)
+  // 4. Repli hors période publiée (même sans site web/bookingUrl) : tarif du club le plus proche, en gris hors période
   if (!indicativeCandidates.length && isOutsideDatedPrices(golf.prices, searchDate)) {
     const near = nearestDatedPrice(golf.prices, searchDate, c.holes, c.timeFrom, c.timeTo);
     if (near) {
@@ -273,6 +292,7 @@ export function resolveDisplayPrice(
         currency: near.currency,
         live: false,
         verified: false,
+        clubOutOfPeriod: true,
         observedFor: golf.priceUpdatedAt ?? null,
         fromDate: near.fromDate,
         toDate: near.toDate,

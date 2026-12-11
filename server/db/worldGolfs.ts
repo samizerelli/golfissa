@@ -15,7 +15,7 @@ import { parseOsmId, type OsmGolf } from '../services/osm.ts';
 import { db } from './index.ts';
 
 /** Incrémenter à chaque mise à jour majeure de `server/data/world-golfs.ndjson.gz` pour déclencher la resynchro auto en production. */
-export const WORLD_DATA_VERSION = 'world-2026-12-10-v23';
+export const WORLD_DATA_VERSION = 'world-2026-12-11-v24';
 
 export interface WorldGolfRecord {
   id: string;

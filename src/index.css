@@ -668,120 +668,340 @@ h3 {
     opacity: 0;
   }
 }
-/* Animation d'entrée (< 3 s) : la balle arrive grande, fait 4 rebonds en rapetissant progressivement puis disparaît au loin */
-.intro-ball-bounce {
+/* Animation d'ouverture : balle de golf blanche réaliste, rebonds rapides et amples façon route, chute dans le « o » + étincelles magiques */
+.intro-ball-x-into-o {
   opacity: 0;
-  animation: golf-ball-bounce-exit 2.4s linear 0.25s forwards;
+  animation: golf-ball-x-into-o 1.55s linear 0.22s both;
   will-change: transform, opacity;
 }
-.intro-shadow-bounce {
+.intro-ball-y-into-o {
+  animation: golf-ball-y-into-o 1.55s linear 0.22s both;
+  will-change: transform;
+}
+.intro-ball-dimples-spin {
+  transform-origin: 100px 100px;
+  animation: golf-ball-spin-into-o 1.55s cubic-bezier(0.18, 0.7, 0.35, 1) 0.22s both;
+}
+.intro-ball-magic-glow {
+  animation: o-magic-glow 1.15s ease-out 1.68s both;
+  will-change: filter;
+}
+.intro-shadow-into-o {
   opacity: 0;
-  animation: golf-shadow-bounce-exit 2.4s linear 0.25s forwards;
+  animation: golf-shadow-into-o 1.55s linear 0.22s both;
   will-change: transform, opacity;
 }
-@keyframes golf-ball-bounce-exit {
+.intro-sparkle-flash {
+  opacity: 0;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.92) 0%, rgba(255, 232, 166, 0.52) 45%, transparent 72%);
+  animation: o-sparkle-flash 0.65s ease-out 1.68s both;
+  will-change: transform, opacity;
+}
+.intro-sparkle-ring {
+  opacity: 0;
+  box-shadow: 0 0 14px rgba(255, 246, 205, 0.85);
+  animation: o-sparkle-ring 0.68s cubic-bezier(0.16, 0.84, 0.36, 1) 1.68s both;
+  will-change: transform, opacity;
+}
+.intro-sparkle-ring-2 {
+  opacity: 0;
+  box-shadow: 0 0 18px rgba(233, 195, 122, 0.72);
+  animation: o-sparkle-ring-2 0.82s cubic-bezier(0.14, 0.82, 0.32, 1) 1.76s both;
+  will-change: transform, opacity;
+}
+.intro-sparkle-particle {
+  opacity: 0;
+  animation-name: o-sparkle-burst;
+  animation-timing-function: cubic-bezier(0.12, 0.82, 0.32, 1);
+  animation-fill-mode: both;
+  will-change: transform, opacity;
+}
+.intro-o-gleam {
+  animation: o-settled-gleam 1.05s ease-in-out 3.15s 1 both;
+}
+
+/* Trajectoire horizontale fluide (sans arrêt aux sommets) : 680 % → 0 % directement dans le « o » */
+@keyframes golf-ball-x-into-o {
   0% {
-    transform: translate3d(-126px, -22px, 0) rotate(-320deg) scale(1.02);
+    transform: translate3d(680%, 0, 0);
     opacity: 0;
-    animation-timing-function: ease-out;
   }
-  8% {
-    transform: translate3d(-102px, -14px, 0) rotate(-240deg) scale(0.98);
+  5% {
+    transform: translate3d(635%, 0, 0);
     opacity: 1;
-    animation-timing-function: cubic-bezier(0.55, 0.06, 0.85, 0.36);
   }
-  /* Rebond 1 (proche, entièrement dans le cadre 390 px sans rognage) */
-  22% {
-    transform: translate3d(-62px, 14px, 0) rotate(-135deg) scale(0.94, 0.82);
+  14% {
+    transform: translate3d(555%, 0, 0);
     opacity: 1;
-    animation-timing-function: cubic-bezier(0.18, 0.68, 0.42, 1);
   }
-  36% {
-    transform: translate3d(-18px, -18px, 0) rotate(-30deg) scale(0.8);
+  43% {
+    transform: translate3d(330%, 0, 0);
     opacity: 1;
-    animation-timing-function: cubic-bezier(0.55, 0.06, 0.85, 0.36);
   }
-  /* Rebond 2 (plus petit) */
-  50% {
-    transform: translate3d(22px, 13px, 0) rotate(75deg) scale(0.7, 0.61);
+  67% {
+    transform: translate3d(155%, 0, 0);
     opacity: 1;
-    animation-timing-function: cubic-bezier(0.18, 0.68, 0.42, 1);
   }
-  62% {
-    transform: translate3d(56px, -8px, 0) rotate(165deg) scale(0.55);
+  84% {
+    transform: translate3d(56%, 0, 0);
     opacity: 1;
-    animation-timing-function: cubic-bezier(0.55, 0.06, 0.85, 0.36);
   }
-  /* Rebond 3 (encore plus petit) */
-  73% {
-    transform: translate3d(84px, 11px, 0) rotate(245deg) scale(0.44, 0.39);
+  95.5% {
+    transform: translate3d(0%, 0, 0);
     opacity: 1;
-    animation-timing-function: cubic-bezier(0.2, 0.65, 0.45, 1);
-  }
-  81% {
-    transform: translate3d(106px, 0px, 0) rotate(310deg) scale(0.34);
-    opacity: 0.92;
-    animation-timing-function: cubic-bezier(0.55, 0.06, 0.85, 0.36);
-  }
-  /* Rebond 4 (tout petit au loin) */
-  89% {
-    transform: translate3d(124px, 9px, 0) rotate(365deg) scale(0.23, 0.2);
-    opacity: 0.62;
-    animation-timing-function: ease-out;
   }
   100% {
-    transform: translate3d(144px, 6px, 0) rotate(430deg) scale(0.08);
-    opacity: 0;
+    transform: translate3d(0%, 0, 0);
+    opacity: 1;
   }
 }
-@keyframes golf-shadow-bounce-exit {
+
+/* Trajectoire verticale avec vraie gravité (rebonds rapides et amples façon balle de golf sur route) */
+@keyframes golf-ball-y-into-o {
   0% {
-    transform: translate3d(-126px, 0, 0) scale(0.46);
+    transform: translate3d(0, -405%, 0) scale(1.06);
+    animation-timing-function: cubic-bezier(0.55, 0.04, 0.88, 0.42);
+  }
+  /* Impact 1 sur la « route » */
+  14% {
+    transform: translate3d(0, 14%, 0) scale(1.11, 0.89);
+    animation-timing-function: cubic-bezier(0.18, 0.72, 0.35, 1);
+  }
+  /* Sommet 1 — grande amplitude énergique */
+  28% {
+    transform: translate3d(0, -330%, 0) scale(1.04);
+    animation-timing-function: cubic-bezier(0.55, 0.04, 0.88, 0.42);
+  }
+  /* Impact 2 — rebond rapide et sec */
+  43% {
+    transform: translate3d(0, 12%, 0) scale(1.09, 0.91);
+    animation-timing-function: cubic-bezier(0.18, 0.72, 0.35, 1);
+  }
+  /* Sommet 2 */
+  55% {
+    transform: translate3d(0, -220%, 0) scale(1.02);
+    animation-timing-function: cubic-bezier(0.55, 0.04, 0.88, 0.42);
+  }
+  /* Impact 3 — cadence accélérée */
+  67% {
+    transform: translate3d(0, 10%, 0) scale(1.07, 0.93);
+    animation-timing-function: cubic-bezier(0.18, 0.72, 0.35, 1);
+  }
+  /* Sommet 3 */
+  76% {
+    transform: translate3d(0, -130%, 0) scale(1.01);
+    animation-timing-function: cubic-bezier(0.55, 0.04, 0.88, 0.42);
+  }
+  /* Impact 4 juste devant le « l » → dernier bond vers le « o » */
+  84% {
+    transform: translate3d(0, 8%, 0) scale(1.05, 0.95);
+    animation-timing-function: cubic-bezier(0.18, 0.72, 0.35, 1);
+  }
+  /* Sommet du saut final au-dessus du vide du « o » */
+  90% {
+    transform: translate3d(0, -64%, 0) scale(1);
+    animation-timing-function: cubic-bezier(0.55, 0.04, 0.88, 0.42);
+  }
+  /* Chute nette dans l'emplacement du « o » (étincelles déclenchées ici !) */
+  95.5% {
+    transform: translate3d(0, 6%, 0) scale(1.08, 0.92);
+    animation-timing-function: ease-out;
+  }
+  /* Micro-rebond élastique de calage */
+  98% {
+    transform: translate3d(0, -3.5%, 0) scale(0.98, 1.02);
+    animation-timing-function: ease-in-out;
+  }
+  /* Posée définitivement comme le « o » de GolFissa */
+  100% {
+    transform: translate3d(0, 0%, 0) scale(1, 1);
+  }
+}
+
+/* Rotation réaliste des alvéoles seules pendant le vol (la lumière studio reste fixe en haut à gauche) */
+@keyframes golf-ball-spin-into-o {
+  0% {
+    transform: rotate(720deg);
+  }
+  95.5% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+/* Ombre au sol synchronisée avec chaque rebond puis effacée à la pose dans le « o » */
+@keyframes golf-shadow-into-o {
+  0% {
+    transform: translate3d(680%, 0, 0) scale(0.3);
     opacity: 0;
   }
-  8% {
-    transform: translate3d(-102px, 0, 0) scale(0.68);
-    opacity: 0.28;
+  14% {
+    transform: translate3d(555%, 0, 0) scale(1.08);
+    opacity: 0.62;
   }
-  22% {
-    transform: translate3d(-62px, 0, 0) scale(0.98);
-    opacity: 0.54;
-  }
-  36% {
-    transform: translate3d(-18px, 0, 0) scale(0.48);
-    opacity: 0.22;
-  }
-  50% {
-    transform: translate3d(22px, 0, 0) scale(0.72);
-    opacity: 0.44;
-  }
-  62% {
-    transform: translate3d(56px, 0, 0) scale(0.38);
-    opacity: 0.18;
-  }
-  73% {
-    transform: translate3d(84px, 0, 0) scale(0.46);
-    opacity: 0.34;
-  }
-  81% {
-    transform: translate3d(106px, 0, 0) scale(0.26);
+  28% {
+    transform: translate3d(442%, 0, 0) scale(0.32);
     opacity: 0.14;
   }
-  89% {
-    transform: translate3d(124px, 0, 0) scale(0.22);
-    opacity: 0.2;
+  43% {
+    transform: translate3d(330%, 0, 0) scale(1.02);
+    opacity: 0.56;
+  }
+  55% {
+    transform: translate3d(242%, 0, 0) scale(0.42);
+    opacity: 0.18;
+  }
+  67% {
+    transform: translate3d(155%, 0, 0) scale(0.94);
+    opacity: 0.5;
+  }
+  76% {
+    transform: translate3d(105%, 0, 0) scale(0.5);
+    opacity: 0.22;
+  }
+  84% {
+    transform: translate3d(56%, 0, 0) scale(0.86);
+    opacity: 0.44;
+  }
+  90% {
+    transform: translate3d(26%, 0, 0) scale(0.58);
+    opacity: 0.22;
+  }
+  95.5% {
+    transform: translate3d(0%, 0, 0) scale(0.75);
+    opacity: 0.34;
   }
   100% {
-    transform: translate3d(144px, 0, 0) scale(0.08);
+    transform: translate3d(0%, 0, 0) scale(0.4);
     opacity: 0;
   }
 }
+
+/* Halo magique bref sur la balle lorsqu'elle devient le « o » */
+@keyframes o-magic-glow {
+  0% {
+    filter: drop-shadow(0 0 0px rgba(255, 255, 255, 0));
+  }
+  18% {
+    filter: drop-shadow(0 0 18px rgba(255, 252, 232, 0.98)) drop-shadow(0 0 32px rgba(235, 198, 122, 0.85));
+  }
+  55% {
+    filter: drop-shadow(0 0 10px rgba(255, 246, 210, 0.48));
+  }
+  100% {
+    filter: drop-shadow(0 0 0px rgba(255, 255, 255, 0));
+  }
+}
+
+@keyframes o-sparkle-flash {
+  0% {
+    transform: scale(0.35);
+    opacity: 0;
+  }
+  22% {
+    transform: scale(1.18);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(2.05);
+    opacity: 0;
+  }
+}
+
+@keyframes o-sparkle-ring {
+  0% {
+    transform: scale(0.65);
+    opacity: 0;
+  }
+  18% {
+    transform: scale(1.05);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(2.45);
+    opacity: 0;
+  }
+}
+
+@keyframes o-sparkle-ring-2 {
+  0% {
+    transform: scale(0.75);
+    opacity: 0;
+  }
+  20% {
+    transform: scale(1.2);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(2.85);
+    opacity: 0;
+  }
+}
+
+@keyframes o-sparkle-burst {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.15) rotate(0deg);
+    opacity: 0;
+  }
+  18% {
+    transform: translate3d(calc(var(--sx) * 0.42), calc(var(--sy) * 0.42), 0) scale(1.25) rotate(calc(var(--sr) * 0.45));
+    opacity: 1;
+  }
+  65% {
+    transform: translate3d(calc(var(--sx) * 0.92), calc(var(--sy) * 0.92), 0) scale(0.95) rotate(var(--sr));
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(var(--sx), var(--sy), 0) scale(0.05) rotate(calc(var(--sr) * 1.35));
+    opacity: 0;
+  }
+}
+
+@keyframes o-settled-gleam {
+  0% {
+    transform: translateX(-40px);
+    opacity: 0;
+  }
+  28% {
+    opacity: 0.44;
+  }
+  72% {
+    opacity: 0.34;
+  }
+  100% {
+    transform: translateX(300px);
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .intro-ball,
   .intro-shadow,
-  .intro-ball-bounce,
-  .intro-shadow-bounce {
+  .intro-ball-x-into-o,
+  .intro-ball-y-into-o,
+  .intro-ball-dimples-spin,
+  .intro-ball-magic-glow,
+  .intro-shadow-into-o,
+  .intro-sparkle-flash,
+  .intro-sparkle-ring,
+  .intro-sparkle-ring-2,
+  .intro-sparkle-particle,
+  .intro-o-gleam {
     animation: none !important;
+  }
+  .intro-ball-x-into-o {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .intro-shadow-into-o,
+  .intro-sparkle-flash,
+  .intro-sparkle-ring,
+  .intro-sparkle-ring-2,
+  .intro-sparkle-particle,
+  .intro-o-gleam {
+    display: none !important;
   }
 }
 

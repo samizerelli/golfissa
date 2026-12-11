@@ -82,7 +82,8 @@ function once(opts: PositionOptions, watchdogMs: number): Promise<{ lat: number;
 }
 
 /**
- * Localisation automatique à l'ouverture : délai court (5–6 s) pour ne jamais rester bloqué sur « Localisation… ».
+ * Localisation automatique à l'ouverture : tient entièrement dans le splash de 6 s (≤ 4,8 s au pire cas)
+ * afin que la position et les golfs proches soient déjà affichés dès la fin de l'animation.
  * Nouvel essai en précision normale (Wi-Fi / réseau) uniquement si le GPS haute précision est indisponible.
  */
 export async function getPositionAuto(): Promise<{ lat: number; lon: number }> {
@@ -92,11 +93,11 @@ export async function getPositionAuto(): Promise<{ lat: number; lon: number }> {
     if ((await geoPermission()) === 'denied') throw 'denied' satisfies GeoErrorCode;
   }
   try {
-    return await once({ enableHighAccuracy: true, timeout: 4000, maximumAge: 60000 }, 5000);
+    return await once({ enableHighAccuracy: true, timeout: 2400, maximumAge: 60000 }, 2700);
   } catch (e) {
     if (e === 'denied') throw e;
     // Premier lancement ou intérieur : nouvel essai rapide en précision normale (Wi-Fi / réseau)
-    return once({ enableHighAccuracy: false, timeout: 4000, maximumAge: 5 * 60_000 }, 5000);
+    return once({ enableHighAccuracy: false, timeout: 1900, maximumAge: 5 * 60_000 }, 2100);
   }
 }
 

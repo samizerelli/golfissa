@@ -76,7 +76,7 @@ function DevIosPreviewBar({
   };
   const items: { id: 'intro' | 'splash' | 'list' | 'map' | 'filters' | 'auth'; label: string }[] = [
     { id: 'intro', label: '1. Invité' },
-    { id: 'splash', label: '1b. Connecté 3s' },
+    { id: 'splash', label: '1b. Connecté 6s' },
     { id: 'list', label: '2. Liste' },
     { id: 'map', label: '3. Carte' },
     { id: 'filters', label: '4. Filtres' },
@@ -157,7 +157,7 @@ export default function App() {
     if (user && user.lang !== lang) api.updateMe({ lang }).catch(() => undefined);
   }, [user, lang]);
   // Premier écran d'ouverture sur « / » (1 fois par session) :
-  // - Utilisateur connecté : splash animé de 3 s (balle qui rebondit et disparaît) pendant que la géolocalisation tourne en arrière-plan.
+  // - Utilisateur connecté : splash animé de 6 s (balle blanche qui rebondit dans le « o » de GolFissa + étincelles) pendant que la géolocalisation tourne en arrière-plan.
   // - Nouvel utilisateur sans compte (app mobile) : même animation + 3 encadrés blancs qui restent ouverts jusqu'à son choix.
   const [introOpen, setIntroOpen] = useState(() => {
     if (import.meta.env.DEV) {
@@ -176,7 +176,7 @@ export default function App() {
     }
     return 'onboarding';
   });
-  // Site web : écran de démarrage animé 3 s sur l'accueil « / » (jamais sur un lien partagé, une fiche golf ou /admin)
+  // Site web : écran de démarrage animé 6 s sur l'accueil « / » (jamais sur un lien partagé, une fiche golf ou /admin)
   const [splashOpen, setSplashOpen] = useState(() => !isNative() && !devPreviewIos && pathname === '/' && !splashSeen());
   const closeIntro = useCallback(() => setIntroOpen(false), []);
   const closeSplash = useCallback(() => setSplashOpen(false), []);

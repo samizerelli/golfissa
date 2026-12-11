@@ -115,7 +115,7 @@ let autoLocateTried = false;
 
 /**
  * Localisation automatique à l'ouverture (une seule fois par chargement de page) :
- * - Pendant le splash 3 s (utilisateur connecté ou web), elle démarre aussitôt en arrière-plan pour
+ * - Pendant le splash 6 s (utilisateur connecté ou web), elle démarre aussitôt en arrière-plan pour
  *   que la position et les golfs proches soient déjà prêts à la fin de l'animation.
  * - Elle ne patiente que si l'écran d'inscription/connexion (`intro-defer-geo`) est affiché à un nouvel utilisateur sans compte.
  */

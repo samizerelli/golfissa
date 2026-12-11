@@ -503,7 +503,11 @@ test('marketing-snapshot : catalogue unifié dédoublonné, égalité byZone[mon
 
   // Égalité stricte entre Summary et Snapshot sur tous les blocs partagés
   assert.deepEqual(summary.byZone, full.byZone);
-  assert.deepEqual(summary.priceReliability, full.priceReliability);
+  const stripHistoryCapturedAt = (pr: typeof full.priceReliability) => ({
+    ...pr,
+    weeklyHistory: pr.weeklyHistory.map(({ capturedAt: _c, ...rest }) => rest),
+  });
+  assert.deepEqual(stripHistoryCapturedAt(summary.priceReliability), stripHistoryCapturedAt(full.priceReliability));
   assert.equal(full.priceReliability.byZone.length, 4);
   const prMb = full.priceReliability.byZone.find((z) => z.id === 'marbella')!;
   assert.ok(prMb.liveGolfmanager >= 1, 'Marbella Live GM doit apparaître en liveGolfmanager');

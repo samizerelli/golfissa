@@ -1,26 +1,42 @@
-# GF-007 — Faisabilité technique du parrainage (Claude, 11/12/2026)
+# GF-007 — Faisabilité technique du parrainage — v2 (Claude, 11/12/2026)
 
-Référence fonctionnelle : `docs/marketing/plan-v3.md`, section « Parrainage » (parrain avec compte, filleul sans compte, attribution côté serveur du premier clic de réservation éligible).
+Version 2 après la relance de Sami du 11/12 (programme Parrain / Ambassadeur). Remplace la v1 du même jour.
+Cahier des charges fonctionnel : GF-005 (ChatGPT, `docs/marketing/parrainage-GF-005.md`, à aligner sur cette v2).
 
-## Verdict : FAISABLE, sans nouvelle donnée personnelle, en ~3 jours de développement (Antigravity)
+## 1. État d'avancement réel
+Étude **terminée le 11/12/2026** (échéance demandée : 13/12). Reste à obtenir la confirmation des estimations par Antigravity (section 6).
 
-## Ce qui existe déjà dans le code
-- Comptes utilisateurs (parrain) et table `friend_invites` (invitations entre amis).
-- Capture des paramètres d'entrée (`utm_*`) dans `src/lib/analytics.ts`.
-- Clics sortants « B protégé » (`outbound_clicks`) : qualification (robots, doublons 30 min, cadences), conservation 90 jours.
+## 2. Faisabilité, fonction par fonction
+| Fonction | Faisable ? | Comment |
+|---|---|---|
+| Parrain : 10 nouveaux utilisateurs → 3 mois Premium | **Oui, avec réserve** | Compteur et droit acquis enregistrés tout de suite. **Premium n'existe pas encore** (étape 2 du modèle, vers 20 000 utilisateurs) : le droit est crédité au compte et activé au lancement de Premium. Le texte doit le dire clairement (« 3 mois offerts dès le lancement de Premium »), sinon promesse trompeuse. |
+| Ambassadeur : 100 nouveaux utilisateurs → 12 mois Premium | **Oui, même réserve** | Même mécanisme, palier 100. |
+| Lien et QR code personnalisés | **Oui** | Lien `https://www.golfissa.com/r/CODE` ; QR code généré dans l'app (bibliothèque libre, 0 €). |
+| Comptabilisation fiable des nouveaux utilisateurs | **Oui** | « Nouvel utilisateur » = **compte créé avec e-mail vérifié + au moins une recherche réelle dans les 30 jours**. Le code passe par le lien (web) ou est **saisi à l'inscription** (champ « Code parrain »), seule méthode gratuite et fiable après un passage par l'App Store ou Google Play. |
+| Tableau de suivi individuel | **Oui** | Écran « Mon parrainage » : lien, QR, filleuls en attente / validés, palier atteint, droits acquis. Aucun nom de filleul affiché. |
+| Prévention des doublons et fraudes | **Oui** | Un seul parrain par compte ; pas d'auto-parrainage (même compte, même appareil) ; e-mail vérifié ; e-mails jetables refusés ; activité réelle exigée ; plafond quotidien de validations par parrain ; revue manuelle dans l'admin au-delà d'un seuil (ex. ambassadeur). |
+| Attribution automatique des avantages | **Oui, en deux temps** | Aujourd'hui : droit crédité automatiquement au palier. Au lancement de Premium : sur le web, activation directe ; sur iOS, **codes d'offre d'abonnement Apple** (Offer Codes, prévus par Apple pour ce cas) ; sur Android, codes promotionnels Google Play. |
 
-## Ce qu'il faut ajouter
-1. Table `referral_codes` (code court aléatoire ↔ compte du parrain, date de création, actif oui/non).
-2. Lien `https://www.golfissa.com/?ref=CODE` : le code est gardé dans le navigateur ou l'app du filleul (stockage local, 30 jours), **sans compte ni identifiant personnel**.
-3. Colonne `referral_code` sur `outbound_clicks` : le serveur n'attribue que le **premier clic qualifié** du filleul (même règle 30 min / robots). L'empreinte du jour change chaque jour : l'attribution passe donc par le code stocké chez le filleul, pas par un suivi de la personne.
-4. Écran « Mon parrainage » pour le parrain : lien, nombre de filleuls ayant fait un clic qualifié, statut. Aucun nom ni donnée du filleul affiché.
-5. Exclusions : auto-parrainage (même compte ou même appareil que le parrain), clics du propriétaire, robots.
+## 3. Blocages et solutions
+1. **Premium n'existe pas** → crédit de droits maintenant, activation au lancement (voir ci-dessus).
+2. **Le lien ne survit pas à l'installation** de l'app → champ « Code parrain » à l'inscription (+ code rempli automatiquement si le filleul ouvre le lien sur le web).
+3. **Règles Apple** : un programme de parrainage est accepté ; interdit : récompenser une note ou un avis, ou activer Premium hors achat intégré Apple sur iOS → d'où les Offer Codes. (Correction de la v1 : Apple n'interdit pas le parrainage en lui-même.)
+4. **Droit de la consommation** : conditions du programme écrites (paliers, définition du nouvel utilisateur, durée, possibilité de retrait en cas de fraude), validées par Sami avant lancement.
+5. **Confidentialité** : ajouter le parrainage aux textes de confidentialité (5 langues).
 
-## Limites et règles
-- **Installation de l'app** : sans service tiers d'attribution, le code ne survit pas au passage par l'App Store ou Google Play. Phase 1 : le lien ouvre le **site web** (le filleul n'a pas besoin de compte). Les liens universels iOS ne sont pas configurés (pas de `apple-app-site-association`) ; à ajouter plus tard si utile.
-- **Récompenses** : aucune en phase 1. Apple interdit de récompenser le téléchargement de l'app ou les avis ; une récompense liée à une réservation demande une confirmation du partenaire (plan V3) et des conditions écrites validées par Sami.
-- **Confidentialité** : ajouter une ligne aux textes de confidentialité (5 langues) : « code de parrainage conservé 30 jours sur votre appareil ».
+## 4. Ressources et coûts
+- Développement : Antigravity, **~5 jours** (codes, lien, QR, champ code, comptage, anti-fraude, tableau, admin). Contrôle : Claude. Textes et conditions : ChatGPT (GF-005).
+- Coûts externes : **0 €** (pas de service tiers d'attribution ; Offer Codes Apple et codes Google Play gratuits). Un seul déploiement Netlify (~15 crédits), groupé.
 
-## Échéances proposées
-- GF-009 (début du développement, Antigravity) : **après** le connecteur Golfmanager du programme « prix fiables » (priorité de Sami) → nouvelle échéance **19/12/2026** (justification : priorité prix fiables, échéance 18/12).
-- GF-018 (finalisation technique, Antigravity) : 18/12 → **23/12/2026**. GF-020 (fin des tests, Claude + Antigravity) : 20/12 → **27/12/2026**.
+## 5. Calendrier (en parallèle du connecteur Golfmanager)
+| Étape | Responsable | Date |
+|---|---|---|
+| Étude de faisabilité (GF-007) | Claude | **11/12 — faite** |
+| Cahier des charges aligné v2 + conditions du programme (GF-005) | ChatGPT | 13/12 |
+| Développement (GF-009) | Antigravity | 15/12 → 19/12 |
+| Tests (GF-020) | Claude + Antigravity | 20/12 → 21/12 |
+| Mise en production web (déploiement groupé, « OK déploie » de Sami) + build iOS 86 (accord de Sami) | Antigravity | 22/12 |
+| Activation des avantages Premium | — | au lancement de Premium (étape 2) |
+
+## 6. À confirmer par Antigravity (réponse dans le JOURNAL)
+Estimation de ~5 jours et démarrage le 15/12 en parallèle du connecteur Golfmanager (18/12).

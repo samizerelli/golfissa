@@ -8,9 +8,7 @@ import { realBookingUrl } from '../../shared/engines';
 import { RANKING_STATUS_ORDER, sortCoursesByCriteria, type RankingStatus } from '../../shared/ranking';
 import type { Availability, Currency, GolfSummary } from '../../shared/types';
 import type { Criteria, SortKey } from '../state/search';
-import { bookingChoices } from './booking';
-import { pricePerPerson } from './criteria';
-import { seasonFor } from './prices';
+import { resolveDisplayPrice } from './booking';
 
 export type GolfStatus = RankingStatus;
 
@@ -20,13 +18,9 @@ export function hasOnlineBooking(g: GolfSummary) {
   return Boolean(realBookingUrl(g.bookingUrl, g.website) || g.offers?.some((o) => o.platform !== 'club_online' && o.ref));
 }
 
-/** Un club affiche un tarif clair (temps réel, grille club, plateforme ou prix payé récent par un golfeur). */
+/** Un club affiche un tarif (créneau vérifié, indicatif relevé ou prix payé récent par un golfeur). */
 export function hasDisplayPrice(g: GolfSummary, criteria: Criteria, avail?: Availability): boolean {
-  if (avail?.status === 'available' && avail.minPrice != null) return true;
-  if (pricePerPerson(g, criteria) != null) return true;
-  if (bookingChoices(g, criteria, avail).some((c) => c.amount != null)) return true;
-  if (g.communityPrice && (criteria.holes === 'any' || String(g.communityPrice.holes) === criteria.holes)) return true;
-  return false;
+  return resolveDisplayPrice(g, criteria, avail) !== null;
 }
 
 export function golfStatus(g: GolfSummary, criteria: Criteria, avail?: Availability): GolfStatus {
@@ -54,29 +48,12 @@ export function sortVisibleGolfs(
   convert: (amount: number, from: Currency) => number | null,
 ): GolfSummary[] {
   const section = (g: GolfSummary) => (isListedFirst(g, criteria, avail?.[g.id]) ? 0 : RANKING_STATUS_ORDER[golfStatus(g, criteria, avail?.[g.id])]);
+  // Règle unique : le tri « Prix » n'utilise QUE les tarifs valables pour la date et le créneau (`kind === 'slot'`).
+  // Les prix « dès » de plateforme ou hors période (`indicative`) ne passent jamais devant un vrai tarif du créneau.
   const minPriceEur = (g: GolfSummary): number => {
-    const a = avail?.[g.id];
-    const searchDate = new Date(`${criteria.date}T12:00:00`);
-    const validVals: number[] = [];
-    const fallbackVals: number[] = [];
-    if (a?.status === 'available' && a.minPrice != null) validVals.push(convert(a.minPrice, a.currency ?? 'EUR') ?? a.minPrice);
-    const p = pricePerPerson(g, criteria);
-    if (p) {
-      const val = convert(p.amount, p.currency) ?? p.amount;
-      const valid = Boolean(p.fromDate || p.toDate || p.season === 'all' || seasonFor(g.highSeasonMonths, searchDate) === p.season);
-      (valid ? validVals : fallbackVals).push(val);
-    }
-    for (const ch of bookingChoices(g, criteria, a)) {
-      if (ch.amount != null) {
-        const val = convert(ch.amount, ch.currency) ?? ch.amount;
-        (ch.basis === 'date' ? validVals : fallbackVals).push(val);
-      }
-    }
-    const vals = validVals.length ? validVals : fallbackVals;
-    if (!vals.length && g.communityPrice && (criteria.holes === 'any' || String(g.communityPrice.holes) === criteria.holes)) {
-      vals.push(convert(g.communityPrice.amount, g.communityPrice.currency) ?? g.communityPrice.amount);
-    }
-    return vals.length ? Math.min(...vals) : Infinity;
+    const dp = resolveDisplayPrice(g, criteria, avail?.[g.id], convert);
+    if (!dp || dp.kind !== 'slot') return Infinity;
+    return convert(dp.amount, dp.currency) ?? dp.amount;
   };
   return sortCoursesByCriteria(golfs, sort, section, minPriceEur);
 }

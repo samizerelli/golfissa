@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronRight, Globe2, List, Loader2, LocateFixed, Map as MapIcon, MapPin, SlidersHorizontal, User, X } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { Link, Outlet, useMatch, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
-import type { Currency, GolfSummary, RadiusKm } from '../../shared/types';
+import type { GolfSummary, RadiusKm } from '../../shared/types';
 import { RADII_KM } from '../../shared/types';
 import { HOME_SEO_COPY, localizedPath } from '../../shared/seoLocales';
 import { ActionRail, useRail } from '../components/ActionRail';
@@ -19,10 +19,9 @@ import { useI18n } from '../i18n';
 import { trackEvent } from '../lib/analytics';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { pricePerPerson } from '../lib/criteria';
-import { bookingChoices } from '../lib/booking';
+import { resolveDisplayPrice } from '../lib/booking';
 import { isNative, PUBLIC_ORIGIN, registerBackHandler } from '../lib/platform';
-import { cheapestGreenFee, isOutsideDatedPrices, seasonFor } from '../lib/prices';
+import { formatMonthDay, formatShortObservedDate } from '../lib/prices';
 import { useSeo, useSeoLocale } from '../lib/seo';
 import { useSettings } from '../lib/settings';
 import { useMediaQuery } from '../lib/useMediaQuery';
@@ -229,49 +228,39 @@ export function MapLayout() {
   );
 
   const priceBadgeFor = useCallback(
-    (g: GolfSummary): { text: string; live: boolean; verified: boolean } | null => {
-      const searchDate = new Date(`${criteria.date}T12:00:00`);
-      const dateValid: { amount: number; currency: Currency; live: boolean }[] = [];
-      const fallback: { amount: number; currency: Currency; live: boolean }[] = [];
-      const a = avail?.[g.id];
-      if (a?.status === 'available' && a.source !== 'gora' && a.minPrice != null) {
-        dateValid.push({ amount: a.minPrice, currency: a.currency ?? 'EUR', live: true });
-      }
-      const outsideDated = isOutsideDatedPrices(g.prices, searchDate);
-      const p = pricePerPerson(g, criteria);
-      if (p) {
-        const valid = Boolean(p.fromDate || p.toDate || p.season === 'all' || seasonFor(g.highSeasonMonths, searchDate) === p.season);
-        (valid ? dateValid : fallback).push({ amount: p.amount, currency: p.currency, live: false });
-      } else if (!outsideDated) {
-        const cheap = cheapestGreenFee(g, convert);
-        if (cheap) fallback.push({ amount: cheap.amount, currency: cheap.currency, live: false });
-      }
-      for (const ch of bookingChoices(g, criteria, a, convert)) {
-        if (ch.amount != null) (ch.basis === 'date' ? dateValid : fallback).push({ amount: ch.amount, currency: ch.currency, live: ch.live });
-      }
-      const list = dateValid.length ? dateValid : fallback;
-      if (!list.length) {
-        if (g.communityPrice) return { text: money(g.communityPrice.amount, g.communityPrice.currency).text, live: false, verified: false };
-        return null;
-      }
-      let best = list[0];
-      let bestVal = convert(best.amount, best.currency) ?? best.amount;
-      for (let i = 1; i < list.length; i++) {
-        const val = convert(list[i].amount, list[i].currency) ?? list[i].amount;
-        if (val < bestVal || (val === bestVal && list[i].live && !best.live)) {
-          best = list[i];
-          bestVal = val;
-        }
+    (
+      g: GolfSummary,
+    ): { pinText: string; cardText: string; subLabel: string; kind: 'slot' | 'indicative' | 'community'; live: boolean; verified: boolean } | null => {
+      const dp = resolveDisplayPrice(g, criteria, avail?.[g.id], convert);
+      if (!dp) return null;
+      const formatted = money(dp.amount, dp.currency).text;
+      if (dp.kind === 'indicative') {
+        const subLabel = dp.observedFor
+          ? t('price.indicativeChecked', { d: formatShortObservedDate(dp.observedFor, locale) })
+          : dp.fromDate && dp.toDate
+            ? `${t('price.indicativeTag')} · ${formatMonthDay(dp.fromDate, locale)}–${formatMonthDay(dp.toDate, locale)}`
+            : t('price.indicativeTag');
+        return {
+          pinText: `≈ ${formatted}`,
+          cardText: t('price.approxFrom', { p: formatted }),
+          subLabel,
+          kind: 'indicative',
+          live: false,
+          verified: false,
+        };
       }
       return {
-        text: money(best.amount, best.currency).text,
-        live: best.live,
-        verified: !best.live && g.priceReliability === 'verified',
+        pinText: formatted,
+        cardText: formatted,
+        subLabel: dp.live ? t('price.liveShort') : dp.verified ? t('price.verifiedClubShort') : t('price.indicativeTag'),
+        kind: dp.kind,
+        live: dp.live,
+        verified: dp.verified,
       };
     },
-    [money, convert, avail, criteria],
+    [money, convert, avail, criteria, locale, t],
   );
-  const labelFor = useCallback((g: GolfSummary) => priceBadgeFor(g)?.text ?? null, [priceBadgeFor]);
+  const labelFor = useCallback((g: GolfSummary) => priceBadgeFor(g)?.pinText ?? null, [priceBadgeFor]);
 
   const selectFromMap = useCallback(
     (id: string) => {
@@ -615,9 +604,27 @@ export function MapLayout() {
                   <div className="flex shrink-0 items-center gap-2">
                     {selectedPrice && (
                       <span className="text-right leading-tight">
-                        <span className="block text-base font-bold text-fairway-700 tabular-nums dark:text-fairway-300">{selectedPrice.text}</span>
-                        <span className={cx('block text-[10px] font-semibold', selectedPrice.live || selectedPrice.verified ? 'text-fairway-700 dark:text-fairway-300' : 'text-ink/70 dark:text-white/75')}>
-                          {selectedPrice.live ? t('price.liveShort') : selectedPrice.verified ? t('price.verifiedClubShort') : t('price.indicativeTag')}
+                        <span
+                          className={cx(
+                            'block tabular-nums',
+                            selectedPrice.kind === 'indicative'
+                              ? 'text-sm font-medium text-muted'
+                              : 'text-base font-bold text-fairway-700 dark:text-fairway-300',
+                          )}
+                        >
+                          {selectedPrice.cardText}
+                        </span>
+                        <span
+                          className={cx(
+                            'block text-[10px]',
+                            selectedPrice.kind === 'indicative'
+                              ? 'font-normal text-muted'
+                              : selectedPrice.live || selectedPrice.verified
+                                ? 'font-semibold text-fairway-700 dark:text-fairway-300'
+                                : 'font-semibold text-ink/70 dark:text-white/75',
+                          )}
+                        >
+                          {selectedPrice.subLabel}
                         </span>
                       </span>
                     )}

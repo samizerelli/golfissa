@@ -1,11 +1,11 @@
 import { PLATFORM_NAMES, platformUrl, prefilledBookingUrl, type BookingPrefill, type PrefilledLink } from '../../shared/bookingUrl';
 import { realBookingUrl } from '../../shared/engines';
 import { sortBookingChoices } from '../../shared/ranking';
-import type { Availability, BookingOffer, Currency, GolfSummary } from '../../shared/types';
+import type { Availability, BookingOffer, CommunityPrice, Currency, GolfSummary } from '../../shared/types';
 import type { Criteria } from '../state/search';
 import { pricePerPerson } from './criteria';
 import { extractObservedCourseLabel, translatePriceNote } from './priceNote';
-import { cheapestGreenFee, formatMonthDay, inDateRange, isOutsideDatedPrices, seasonFor } from './prices';
+import { cheapestGreenFee, formatMonthDay, inDateRange, isOutsideDatedPrices, nearestDatedPrice, seasonFor } from './prices';
 
 export { PLATFORM_NAMES, platformUrl, prefilledBookingUrl, type BookingPrefill, type PrefilledLink };
 
@@ -162,6 +162,141 @@ export function bookingChoices(golf: GolfSummary, c: Criteria, liveAvail?: Avail
   }
   // Tri neutre : prix valables pour la date croissants, puis indicatifs, puis canaux à consulter
   return sortBookingChoices(list, toBase);
+}
+
+/**
+ * Règle unique de tarif affiché (partagée entre Liste, Carte, Fiche, Modale Réserver et Tri « Prix ») :
+ * 1. `slot` (prix normal) : uniquement si tarif temps réel du moteur OU tarif officiel du club dont la période
+ *    couvre la date ET la plage horaire correspond (ou offre avec période explicite couvrant la date).
+ *    Seul `slot` est utilisé par le tri « Prix » et par le badge « Le moins cher ».
+ * 2. `indicative` (gris, « ≈ dès X € · indicatif · relevé le JJ/MM ») : tout prix « dès » de plateforme ou
+ *    tarif hors période, jamais présenté comme le prix du créneau.
+ * 3. `community` : prix payé partagé par un golfeur (repli sans tarif officiel ni plateforme).
+ * 4. `null` : aucun prix → « Prix sur le site ».
+ */
+export interface DisplayPrice {
+  kind: 'slot' | 'indicative' | 'community';
+  amount: number;
+  currency: Currency;
+  live: boolean;
+  verified: boolean;
+  observedFor: string | null;
+  fromDate?: string | null;
+  toDate?: string | null;
+  community?: CommunityPrice;
+}
+
+export function resolveDisplayPrice(
+  golf: GolfSummary,
+  c: Criteria,
+  avail?: Availability,
+  toBase?: ToBase,
+): DisplayPrice | null {
+  const searchDate = new Date(`${c.date}T12:00:00`);
+  const val = (amount: number, currency: Currency) => toBase?.(amount, currency) ?? amount;
+  const slotCandidates: DisplayPrice[] = [];
+  const indicativeCandidates: DisplayPrice[] = [];
+
+  // 1. Tarif temps réel du moteur du club (hors GORA qui passe par bookingChoices)
+  if (avail?.status === 'available' && avail.source !== 'gora' && avail.minPrice != null) {
+    slotCandidates.push({
+      kind: 'slot',
+      amount: avail.minPrice,
+      currency: avail.currency ?? 'EUR',
+      live: true,
+      verified: false,
+      observedFor: null,
+    });
+  }
+
+  // 2. Tarif officiel du club pour la date et la plage horaire choisies
+  const p = pricePerPerson(golf, c);
+  if (p) {
+    const coversDate =
+      Boolean(p.fromDate || p.toDate) ||
+      p.season === 'all' ||
+      seasonFor(golf.highSeasonMonths, searchDate) === p.season;
+    const entry: DisplayPrice = {
+      kind: coversDate ? 'slot' : 'indicative',
+      amount: p.amount,
+      currency: p.currency,
+      live: false,
+      verified: coversDate && golf.priceReliability === 'verified',
+      observedFor: golf.priceUpdatedAt ?? null,
+      fromDate: p.fromDate ?? null,
+      toDate: p.toDate ?? null,
+    };
+    (coversDate ? slotCandidates : indicativeCandidates).push(entry);
+  }
+
+  // 3. Toutes les options du comparateur (moteur club, GORA temps réel, offres plateformes)
+  for (const ch of bookingChoices(golf, c, avail, toBase)) {
+    if (ch.amount == null) continue;
+    const isSlot = ch.basis === 'date';
+    const entry: DisplayPrice = {
+      kind: isSlot ? 'slot' : 'indicative',
+      amount: ch.amount,
+      currency: ch.currency,
+      live: ch.live,
+      verified: Boolean(isSlot && ch.verified),
+      observedFor: ch.observedFor ?? golf.priceUpdatedAt ?? null,
+      fromDate: ch.fromDate ?? null,
+      toDate: ch.toDate ?? null,
+    };
+    (isSlot ? slotCandidates : indicativeCandidates).push(entry);
+  }
+
+  const pickBest = (list: DisplayPrice[]): DisplayPrice | null => {
+    if (!list.length) return null;
+    let best = list[0];
+    let bestVal = val(best.amount, best.currency);
+    for (let i = 1; i < list.length; i++) {
+      const curVal = val(list[i].amount, list[i].currency);
+      if (curVal < bestVal || (curVal === bestVal && list[i].live && !best.live)) {
+        best = list[i];
+        bestVal = curVal;
+      }
+    }
+    return best;
+  };
+
+  const bestSlot = pickBest(slotCandidates);
+  if (bestSlot) return bestSlot;
+
+  // 4. Repli hors période publiée : tarif connu le plus proche (clairement présenté comme indicatif hors créneau)
+  if (!indicativeCandidates.length && isOutsideDatedPrices(golf.prices, searchDate)) {
+    const near = nearestDatedPrice(golf.prices, searchDate, c.holes, c.timeFrom, c.timeTo);
+    if (near) {
+      indicativeCandidates.push({
+        kind: 'indicative',
+        amount: near.min,
+        currency: near.currency,
+        live: false,
+        verified: false,
+        observedFor: golf.priceUpdatedAt ?? null,
+        fromDate: near.fromDate,
+        toDate: near.toDate,
+      });
+    }
+  }
+
+  const bestIndicative = pickBest(indicativeCandidates);
+  if (bestIndicative) return bestIndicative;
+
+  // 5. Repli communautaire (prix payé partagé par un golfeur)
+  if (golf.communityPrice && (c.holes === 'any' || String(golf.communityPrice.holes) === c.holes)) {
+    return {
+      kind: 'community',
+      amount: golf.communityPrice.amount,
+      currency: golf.communityPrice.currency,
+      live: false,
+      verified: false,
+      observedFor: golf.communityPrice.playedOn,
+      community: golf.communityPrice,
+    };
+  }
+
+  return null;
 }
 
 /** Offre valable pour la date choisie d'une plateforme (ou du club en ligne) qui bat le tarif officiel du jour. */

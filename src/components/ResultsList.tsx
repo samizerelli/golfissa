@@ -3,12 +3,12 @@ import { Fragment, forwardRef, useRef, useState, type CSSProperties, type MouseE
 import { Link, useNavigate } from 'react-router-dom';
 import { isNative } from '../lib/platform';
 import { computeDimReasons, resolveRatingAttribution, type DimReasonCode } from '../../shared/golfDisplay';
-import { RADII_KM, type Availability, type CommunityPrice, type Currency, type GolfSummary, type RadiusKm, type TravelInfo } from '../../shared/types';
+import { RADII_KM, type Availability, type Currency, type GolfSummary, type RadiusKm, type TravelInfo } from '../../shared/types';
 import { useI18n } from '../i18n';
 import type { ApiError } from '../lib/api';
-import { bookingChoices, cheaperElsewhere } from '../lib/booking';
+import { bookingChoices, cheaperElsewhere, resolveDisplayPrice } from '../lib/booking';
 import { pricePerPerson, type GolfMatch } from '../lib/criteria';
-import { isOutsideDatedPrices, seasonFor, visitorClosureOn } from '../lib/prices';
+import { formatMonthDay, formatShortObservedDate, isOutsideDatedPrices, visitorClosureOn } from '../lib/prices';
 import { formatIntervals, intervalsOn, parseHours, useHoursLib } from '../lib/hours';
 import { telHref, whatsappMobile } from '../lib/links';
 import { useSettings } from '../lib/settings';
@@ -88,72 +88,42 @@ function NoPriceLabel({ golf, criteria, compact = false }: { golf: GolfSummary; 
       </span>
     );
   }
+  const hasSite = Boolean(golf.bookingUrl || golf.website || golf.offers?.length);
   return (
     <span className={cx('ml-auto shrink-0 text-right whitespace-nowrap text-muted', compact ? 'text-[11px] leading-none' : 'text-xs leading-tight')}>
-      {hasAnyPrice(golf) ? t('status.full') : golf.phone || golf.email || golf.website || golf.bookingUrl ? t('price.contactClub') : t('price.noInfo')}
+      {hasAnyPrice(golf) ? t('status.full') : hasSite ? t('price.onSite') : golf.phone || golf.email ? t('price.contactClub') : t('price.noInfo')}
     </span>
   );
 }
 
-function lowestCardPrice(
-  golf: GolfSummary,
-  criteria: Criteria,
-  avail: Availability | undefined,
-  convert: (amount: number, from: Currency) => number | null,
-): { amount: number; currency: Currency; live: boolean; community?: CommunityPrice } | null {
-  const searchDate = new Date(`${criteria.date}T12:00:00`);
-  const dateValid: { amount: number; currency: Currency; live: boolean }[] = [];
-  const indicative: { amount: number; currency: Currency; live: boolean }[] = [];
-  // Prix Rakuten GORA : repris via bookingChoices (ligne « Rakuten GORA »), jamais comme prix du club
-  if (avail?.status === 'available' && avail.source !== 'gora' && avail.minPrice != null) {
-    dateValid.push({ amount: avail.minPrice, currency: avail.currency ?? 'EUR', live: true });
-  }
-  const p = pricePerPerson(golf, criteria);
-  if (p) {
-    const valid = Boolean(p.fromDate || p.toDate || p.season === 'all' || seasonFor(golf.highSeasonMonths, searchDate) === p.season);
-    (valid ? dateValid : indicative).push({ amount: p.amount, currency: p.currency, live: false });
-  }
-  for (const c of bookingChoices(golf, criteria, avail, convert)) {
-    if (c.amount != null) {
-      (c.basis === 'date' ? dateValid : indicative).push({ amount: c.amount, currency: c.currency, live: c.live });
-    }
-  }
-  const list = dateValid.length ? dateValid : indicative;
-  if (!list.length) {
-    if (golf.communityPrice && (criteria.holes === 'any' || String(golf.communityPrice.holes) === criteria.holes)) {
-      return { amount: golf.communityPrice.amount, currency: golf.communityPrice.currency, live: false, community: golf.communityPrice };
-    }
-    return null;
-  }
-  let best = list[0];
-  let bestVal = convert(best.amount, best.currency) ?? best.amount;
-  for (let i = 1; i < list.length; i++) {
-    const val = convert(list[i].amount, list[i].currency) ?? list[i].amount;
-    if (val < bestVal || (val === bestVal && list[i].live && !best.live)) {
-      best = list[i];
-      bestVal = val;
-    }
-  }
-  return best;
-}
-
 function shortDayMonth(isoDate: string, locale: string): string {
-  const d = new Date(`${isoDate}T12:00:00`);
-  if (Number.isNaN(d.getTime())) return isoDate;
-  return d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
+  return formatShortObservedDate(isoDate, locale);
 }
 
-/** Prix par personne pour la date et le créneau choisis (toujours le prix le plus bas sur les cartes). */
+/** Sous-ligne grise pour un tarif indicatif hors créneau / plateforme (« indicatif · relevé le JJ/MM » ou période). */
+function indicativeMetaLabel(
+  observedFor: string | null | undefined,
+  fromDate: string | null | undefined,
+  toDate: string | null | undefined,
+  locale: string,
+  t: ReturnType<typeof useI18n>['t'],
+): string {
+  if (observedFor) return t('price.indicativeChecked', { d: formatShortObservedDate(observedFor, locale) });
+  if (fromDate && toDate) return `${t('price.indicativeTag')} · ${formatMonthDay(fromDate, locale)}–${formatMonthDay(toDate, locale)}`;
+  return t('price.indicativeTag');
+}
+
+/** Prix par personne pour la date et le créneau choisis (règle unique : créneau normal, sinon indicatif gris, sinon Prix sur le site). */
 export function PricePerPerson({ golf, criteria, avail, large = false, inCard = false }: { golf: GolfSummary; criteria: Criteria; avail?: Availability; large?: boolean; inCard?: boolean }) {
   const { t, locale } = useI18n();
   const { money, convert } = useSettings();
   if (inCard) {
-    const best = lowestCardPrice(golf, criteria, avail, convert);
+    const best = resolveDisplayPrice(golf, criteria, avail, convert);
     if (!best) {
       return <NoPriceLabel golf={golf} criteria={criteria} />;
     }
     const v = money(best.amount, best.currency);
-    if (best.community) {
+    if (best.kind === 'community' && best.community) {
       const dateStr = shortDayMonth(best.community.playedOn, locale);
       return (
         <span className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap" title={t('paid.cardTitle', { date: dateStr, holes: best.community.holes })}>
@@ -162,7 +132,23 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
         </span>
       );
     }
-    const verifiedClub = !best.live && golf.priceReliability === 'verified';
+    // Règle (2) : prix « dès » de plateforme ou hors période → toujours gris, jamais présenté comme le prix du créneau
+    if (best.kind === 'indicative') {
+      const sub = indicativeMetaLabel(best.observedFor, best.fromDate, best.toDate, locale, t);
+      return (
+        <span
+          className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap text-muted"
+          title={t('price.unverifiedSlot')}
+        >
+          <span className="block text-[15px] font-medium tracking-tight tabular-nums" title={v.converted ? v.original : undefined}>
+            {t('price.approxFrom', { p: v.text })}
+          </span>
+          <span className="mt-0.5 block text-[10px] font-normal text-muted">{sub}</span>
+        </span>
+      );
+    }
+    // Règle (1) : tarif temps réel OU tarif officiel du club couvrant la date et la plage horaire
+    const verifiedClub = !best.live && best.verified;
     return (
       <span
         className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap"
@@ -302,32 +288,45 @@ export function SlotStatus({ golf, match, date, hideUnknown = false }: { golf: G
   );
 }
 
-/** Prix de la version compacte : toujours le tarif le plus bas toutes sources confondues, ou « Tarif non communiqué ». */
+/** Prix de la version compacte : règle unique (créneau normal, indicatif gris ou « Prix sur le site »). */
 function CompactPrice({ golf, criteria, avail }: { golf: GolfSummary; criteria: Criteria; avail?: Availability }) {
   const { t, locale } = useI18n();
   const { money, convert } = useSettings();
-  const shown = lowestCardPrice(golf, criteria, avail, convert);
+  const shown = resolveDisplayPrice(golf, criteria, avail, convert);
   if (!shown) {
-    // Aucun tarif publié : on le dit clairement (jamais de faux prix ni de « €--.-- »)
+    // Aucun tarif publié : « Prix sur le site » ou contact club (jamais de faux prix ni de « €--.-- »)
     return <NoPriceLabel golf={golf} criteria={criteria} compact />;
   }
-  if (shown.community) {
+  const v = money(shown.amount, shown.currency);
+  if (shown.kind === 'community' && shown.community) {
     const dateStr = shortDayMonth(shown.community.playedOn, locale);
     return (
       <span className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap" title={t('paid.cardTitle', { date: dateStr, holes: shown.community.holes })}>
-        <span className="text-[15px] font-semibold tracking-tight tabular-nums">{money(shown.amount, shown.currency).text}</span>
+        <span className="text-[15px] font-semibold tracking-tight tabular-nums">{v.text}</span>
         <span className="block text-[9px] font-medium text-muted">{t('paid.cardTag', { date: dateStr })}</span>
       </span>
     );
   }
-  const verifiedClub = !shown.live && golf.priceReliability === 'verified';
+  if (shown.kind === 'indicative') {
+    const sub = indicativeMetaLabel(shown.observedFor, shown.fromDate, shown.toDate, locale, t);
+    return (
+      <span
+        className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap text-muted"
+        title={t('price.unverifiedSlot')}
+      >
+        <span className="block text-[13.5px] font-medium tracking-tight tabular-nums">{t('price.approxFrom', { p: v.text })}</span>
+        <span className="mt-0.5 block text-[9.5px] font-normal text-muted">{sub}</span>
+      </span>
+    );
+  }
+  const verifiedClub = !shown.live && shown.verified;
   return (
     <span
       className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap"
       title={shown.live ? undefined : verifiedClub ? t('price.verifiedClubTitle') : t('price.indicative')}
     >
       <span className="text-[10px] text-muted">{t('s2.from')} </span>
-      <span className="text-[15px] font-semibold tracking-tight tabular-nums">{money(shown.amount, shown.currency).text}</span>
+      <span className="text-[15px] font-semibold tracking-tight tabular-nums">{v.text}</span>
       <span className="text-[10px] text-muted"> {t('s2.perPerson')}</span>
       <span className={cx('mt-0.5 block text-[10px] font-semibold', shown.live || verifiedClub ? 'text-fairway-700 dark:text-fairway-300' : 'text-ink/70 dark:text-white/75')}>
         {shown.live ? (
@@ -469,7 +468,7 @@ const ResultCard = forwardRef<
     );
   // Complet sur le créneau : pastille « Complet » (+ prochain créneau libre du jour si connu) + prix indicatif quand le club en a un
   const nextSlot = avail?.status === 'full' ? avail.nextSlot : undefined;
-  const fullPrice = status === 'full' && lowestCardPrice(golf, criteria, avail, convert) != null;
+  const fullPrice = status === 'full' && resolveDisplayPrice(golf, criteria, avail, convert) != null;
   // Complet / club privé : pastille (cadenas, calendrier) + conseil, une seule fois, en face de la distance
   const priceSlot = (c: boolean) =>
     fullPrice ? (

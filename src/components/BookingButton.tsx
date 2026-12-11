@@ -11,6 +11,7 @@ import { startBookingAttempt } from '../lib/bookingTrack';
 import { cheaperLater } from '../lib/criteria';
 import { internationalDigits as whatsappNumber, telHref } from '../lib/links';
 import { buildChoiceOutboundHref, buildOutboundHref } from '../lib/outbound';
+import { formatShortObservedDate } from '../lib/prices';
 import { useSearch } from '../state/search';
 import { useSettings } from '../lib/settings';
 import { Badge, buttonClass, cx, Dialog, haptic } from './ui';
@@ -425,8 +426,11 @@ function CompareList({
             <>
               {main.map((c) => {
                 const isDateValid = c.amount != null && c.basis === 'date';
-                const hasObservedPeriod = c.amount != null && c.basis === 'observed' && Boolean(c.fromDate && c.toDate);
+                const isObserved = c.amount != null && c.basis === 'observed';
                 const v = c.amount != null ? money(c.amount, c.currency) : null;
+                const observedTag = c.observedFor
+                  ? t('price.indicativeChecked', { d: formatShortObservedDate(c.observedFor, locale) })
+                  : t('price.indicativeTag');
                 const sub = choiceNote(c, lang, locale, t);
                 return (
                   <li key={c.key}>
@@ -462,13 +466,15 @@ function CompareList({
                             <span className={cx('block text-[11px]', c.cheapest ? 'opacity-80' : 'text-muted')}>{t('s2.from')}</span>
                             <span className="text-lg font-semibold tabular-nums">{v.text}</span>
                           </span>
-                        ) : hasObservedPeriod && v ? (
-                          <span className="text-right leading-none">
-                            <span className="block text-[11px] text-muted">{t('price.indicativeTag')}</span>
-                            <span className="text-base font-semibold whitespace-nowrap text-muted tabular-nums">≈ {v.text}</span>
+                        ) : isObserved && v ? (
+                          <span className="text-right leading-tight text-muted">
+                            <span className="block text-[15px] font-medium whitespace-nowrap tabular-nums">
+                              {t('price.approxFrom', { p: v.text })}
+                            </span>
+                            <span className="block text-[10px] font-normal text-muted">{observedTag}</span>
                           </span>
                         ) : (
-                          <span className="text-sm font-medium text-muted">{t('cmp.seePrice')}</span>
+                          <span className="text-sm font-medium text-muted">{t('price.onSite')}</span>
                         )}
                         <ExternalLink className="size-4 opacity-70" aria-hidden />
                       </span>

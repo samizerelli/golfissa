@@ -887,3 +887,86 @@ test('fiabilité des prix dans « Réserver » (règles ced6200) : Los Naranjos 
   assert.ok(makeT(DE)('price.unverifiedSlot').includes('Richtpreis'));
   assert.ok(makeT(NL)('price.unverifiedSlot').includes('Indicatieprijs'));
 });
+
+test('règle unique liste / fiche / tri Prix / badge (fd074eb) : La Quinta, Los Naranjos, Marbella Club', async () => {
+  const { bookingChoices, resolveDisplayPrice } = await import('../../src/lib/booking.ts');
+  const { formatShortObservedDate } = await import('../../src/lib/prices.ts');
+  const { sortVisibleGolfs } = await import('../../src/lib/ranking.ts');
+
+  const all = await curatedSummaries();
+  const laQuinta = all.find((g) => g.id === 'osm-r3301126');
+  const losNaranjos = all.find((g) => g.id === 'osm-r3299800');
+  const marbellaClub = all.find((g) => g.id === 'osm-w139728266');
+  const santaMaria = all.find((g) => g.name.includes('Santa María'));
+  assert.ok(laQuinta && losNaranjos && marbellaClub && santaMaria, 'Les 4 clubs Costa del Sol doivent exister dans CURATED_GOLFS');
+
+  const dec11Morning = {
+    date: '2026-12-11',
+    timeFrom: '08:30',
+    timeTo: '11:30',
+    holes: '18' as const,
+    minRating: 0 as const,
+    players: 2,
+    hideUnknown: false,
+  };
+  const dec11Twilight = { ...dec11Morning, timeFrom: '15:00', timeTo: '18:00', twilight: true };
+  const dec11Nine = { ...dec11Morning, holes: '9' as const };
+  const eur = (a: number) => a;
+
+  // 1. La Quinta : uniquement des offres « dès » de plateforme sans période → règle (2) indicatif gris en liste ET sur la fiche, jamais en prix du créneau
+  const lqDisplay = resolveDisplayPrice(laQuinta, dec11Morning, undefined, eur);
+  assert.equal(lqDisplay?.kind, 'indicative');
+  assert.equal(lqDisplay?.amount, 98);
+  assert.equal(lqDisplay?.observedFor, '2026-12-01');
+  const lqChoices = bookingChoices(laQuinta, dec11Morning, undefined, eur);
+  assert.equal(lqChoices.length, 2);
+  assert.ok(lqChoices.every((c) => c.basis === 'observed' && c.cheapest === false));
+  assert.equal(lqChoices[0]?.amount, 98);
+  assert.equal(lqChoices[0]?.observedFor, '2026-12-01');
+  assert.equal(formatShortObservedDate('2026-12-01', 'fr-FR'), '01/12');
+
+  // 2. Marbella Club : uniquement des offres « dès » de plateforme (90 € greenfee365, 128 € Leading Courses) → règle (2) indicatif gris partout, aucun badge
+  const mcDisplay = resolveDisplayPrice(marbellaClub, dec11Morning, undefined, eur);
+  assert.equal(mcDisplay?.kind, 'indicative');
+  assert.equal(mcDisplay?.amount, 90);
+  assert.equal(mcDisplay?.observedFor, '2026-12-01');
+  const mcChoices = bookingChoices(marbellaClub, dec11Morning, undefined, eur);
+  assert.equal(mcChoices.length, 2);
+  assert.ok(mcChoices.every((c) => c.basis === 'observed' && c.cheapest === false));
+  assert.equal(mcChoices[0]?.amount, 90);
+
+  // 3. Los Naranjos : tarif officiel du club couvrant 11-16..12-31 → règle (1) prix normal (139 € matin, 112 € twilight, 80 € 9 trous)
+  const lnMorning = resolveDisplayPrice(losNaranjos, dec11Morning, undefined, eur);
+  assert.equal(lnMorning?.kind, 'slot');
+  assert.equal(lnMorning?.amount, 139);
+  const lnTwilight = resolveDisplayPrice(losNaranjos, dec11Twilight, undefined, eur);
+  assert.equal(lnTwilight?.kind, 'slot');
+  assert.equal(lnTwilight?.amount, 112);
+  const lnNine = resolveDisplayPrice(losNaranjos, dec11Nine, undefined, eur);
+  assert.equal(lnNine?.kind, 'slot');
+  assert.equal(lnNine?.amount, 80);
+  const lnChoices = bookingChoices(losNaranjos, dec11Morning, undefined, eur);
+  assert.equal(lnChoices[0]?.kind, 'club');
+  assert.equal(lnChoices[0]?.basis, 'date');
+  assert.equal(lnChoices[0]?.amount, 139);
+  assert.ok(lnChoices.every((c) => c.cheapest === false), 'Aucun badge « Le moins cher » face à des prix plateforme indicatifs');
+
+  // 4. Tri « Prix » : n'utilise QUE la règle (1). Santa Maria (75 € Early bird 08:00-09:00) et Los Naranjos (139 €)
+  //    passent STRICTEMENT devant Marbella Club (≈ 90 € indicatif) et La Quinta (≈ 98 € indicatif), même plus proches !
+  const pool: GolfSummary[] = [
+    { ...marbellaClub, distanceKm: 1.0 },
+    { ...laQuinta, distanceKm: 2.0 },
+    { ...losNaranjos, distanceKm: 5.0 },
+    { ...santaMaria, distanceKm: 12.0 },
+  ];
+  const byPrice = sortVisibleGolfs(pool, dec11Morning, 'price', undefined, eur);
+  assert.deepEqual(
+    byPrice.map((g) => g.id),
+    [santaMaria.id, losNaranjos.id, marbellaClub.id, laQuinta.id],
+    'Le tri Prix classe d’abord les tarifs officiels/temps réel du créneau (75 €, 139 €), jamais les prix « dès » de plateforme devant eux',
+  );
+
+  // 5. Règle (3) : club sans aucun prix → null (affiché « Prix sur le site »)
+  const noPriceClub: GolfSummary = { ...laQuinta, id: 'test-noprice', prices: [], offers: [], website: 'https://club.example/' };
+  assert.equal(resolveDisplayPrice(noPriceClub, dec11Morning, undefined, eur), null);
+});

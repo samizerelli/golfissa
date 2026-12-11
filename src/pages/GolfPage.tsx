@@ -19,7 +19,7 @@ import { haversineKm } from '../lib/geo';
 import { golfName, vtName } from '../lib/golf';
 import { directionsUrl, internationalDigits as whatsappNumber, telHref } from '../lib/links';
 import { buildChoiceOutboundHref, buildOutboundHref } from '../lib/outbound';
-import { formatMonthDay, formatObservedDate, isOutsideDatedPrices, nearestDatedPrice, visitorClosureOn, priceRowMatchesDate } from '../lib/prices';
+import { formatMonthDay, formatObservedDate, formatShortObservedDate, isOutsideDatedPrices, nearestDatedPrice, visitorClosureOn, priceRowMatchesDate } from '../lib/prices';
 import { translatePriceNote } from '../lib/priceNote';
 import { golfSeoCopy, localizedPath } from '../../shared/seoLocales';
 import { useSeo, useSeoLocale } from '../lib/seo';
@@ -180,13 +180,16 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
               <>
                 {main.map((c) => {
                   const isDateValid = c.amount != null && c.basis === 'date';
-                  const hasObservedPeriod = c.amount != null && c.basis === 'observed' && Boolean(c.fromDate && c.toDate);
+                  const isObserved = c.amount != null && c.basis === 'observed';
                   const v = c.amount != null ? money(c.amount, c.currency) : null;
                   const approx = c.key === nearestKey && nearest ? nearest : null;
                   const approxHolesMismatch =
                     approx &&
                     ((criteria.holes === '9' && approx.category === 'green_fee_18') ||
                       (criteria.holes === '18' && approx.category === 'green_fee_9'));
+                  const observedTag = c.observedFor
+                    ? t('price.indicativeChecked', { d: formatShortObservedDate(c.observedFor, locale) })
+                    : t('price.indicativeTag');
                   const sub = approx
                     ? `${t('price.nearestPeriod', { from: md(approx.fromDate), to: md(approx.toDate) })}${approxHolesMismatch ? ` · ${t(approx.category === 'green_fee_9' ? 'filters.holes9' : 'filters.holes18')}` : ''} · ${t('price.unverifiedSlot')}`
                     : choiceNote(c, lang, locale, t);
@@ -226,23 +229,28 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
                               <span className="block text-[11px] text-muted">{t('s2.from')}</span>
                               <span className={cx('text-xl font-semibold tabular-nums', c.cheapest && 'text-fairway-700 dark:text-fairway-300')}>{v.text}</span>
                             </span>
-                          ) : hasObservedPeriod && v ? (
-                            <span className="text-right leading-none">
-                              <span className="block text-[11px] text-muted">{t('price.indicativeTag')}</span>
-                              <span className="text-lg font-semibold whitespace-nowrap text-muted tabular-nums">≈ {v.text}</span>
+                          ) : isObserved && v ? (
+                            <span className="text-right leading-tight text-muted">
+                              <span className="block text-base font-medium whitespace-nowrap tabular-nums">
+                                {t('price.approxFrom', { p: v.text })}
+                              </span>
+                              <span className="block text-[10.5px] font-normal text-muted">{observedTag}</span>
                             </span>
                           ) : approx ? (
-                            <span className="text-right leading-none">
-                              <span className="block text-[11px] text-muted">{t('price.indicativeTag')}</span>
-                              <span className="text-xl font-semibold whitespace-nowrap text-muted tabular-nums">
-                                ≈{' '}
+                            <span className="text-right leading-tight text-muted">
+                              <span className="block text-base font-medium whitespace-nowrap tabular-nums">
                                 {approx.min === approx.max
-                                  ? money(approx.min, approx.currency).text
-                                  : `${money(approx.min, approx.currency).text}–${money(approx.max, approx.currency).text}`}
+                                  ? t('price.approxFrom', { p: money(approx.min, approx.currency).text })
+                                  : `≈ ${money(approx.min, approx.currency).text}–${money(approx.max, approx.currency).text}`}
+                              </span>
+                              <span className="block text-[10.5px] font-normal text-muted">
+                                {golf.priceUpdatedAt
+                                  ? t('price.indicativeChecked', { d: formatShortObservedDate(golf.priceUpdatedAt, locale) })
+                                  : t('price.indicativeTag')}
                               </span>
                             </span>
                           ) : (
-                            <span className="text-sm font-medium text-muted">{t('cmp.seePrice')}</span>
+                            <span className="text-sm font-medium text-muted">{t('price.onSite')}</span>
                           )}
                           <ExternalLink className="size-4 text-muted" aria-hidden />
                         </span>

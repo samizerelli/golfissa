@@ -170,6 +170,13 @@ export function formatObservedDate(isoDate: string, locale: string): string {
   return d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
+/** Formate une date ISO `AAAA-MM-JJ` en format court `JJ/MM` selon la locale (ex. `01/12`). */
+export function formatShortObservedDate(isoDate: string, locale: string): string {
+  const d = new Date(`${isoDate.slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(d.getTime())) return isoDate.slice(5, 10);
+  return d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
+}
+
 /** Vrai si une ligne de prix correspond à la date cherchée (période datée, type de jour, saison). */
 export function priceRowMatchesDate(p: PriceRow, highSeasonMonths: number[], date: Date): boolean {
   if (!inDateRange(p, date)) return false;

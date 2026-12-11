@@ -50,12 +50,19 @@ const toMin = (hhmm: string) => {
 };
 
 /**
- * Tarif par personne pour la date et la plage de départ choisies (saison, semaine/week-end, tranche horaire).
- * Les tarifs à tranche horaire (early bird, twilight…) ne comptent que si la tranche croise la plage choisie.
+ * Tarif officiel du club par personne pour la date et la plage de départ choisies (saison, semaine/week-end, tranche horaire).
+ * Les tarifs à tranche horaire (early bird, twilight…) ne comptent que si la tranche croise la plage choisie
+ * (ou si le filtre Twilight est activé pour une ligne `twilight` sans heure fixe).
  * Renvoie le moins cher applicable ; `varies` = plusieurs tarifs possibles dans la plage (affiché « dès »).
  */
-export function pricePerPerson(g: GolfSummary, c: Pick<Criteria, 'date' | 'timeFrom'> & Partial<Pick<Criteria, 'timeTo'>>) {
-  const cat = mainCategory(g.prices);
+export function pricePerPerson(
+  g: GolfSummary,
+  c: Pick<Criteria, 'date' | 'timeFrom'> & Partial<Pick<Criteria, 'timeTo' | 'holes' | 'twilight'>>,
+) {
+  const cat =
+    c.holes === '9' && g.prices.some((p) => p.category === 'green_fee_9')
+      ? ('green_fee_9' as const)
+      : mainCategory(g.prices);
   if (!cat) return null;
   const date = at(c.date, c.timeFrom);
   const s = toMin(c.timeFrom);
@@ -64,17 +71,22 @@ export function pricePerPerson(g: GolfSummary, c: Pick<Criteria, 'date' | 'timeF
     if (!p.fromTime && !p.toTime) return true;
     const a = p.fromTime ? toMin(p.fromTime) : 0;
     const b = p.toTime ? toMin(p.toTime) : 24 * 60;
-    return a <= Math.max(s, e) && b > s;
+    return e > s ? a < e && b > s : a <= s && b > s;
   };
-  // Lignes de la catégorie principale + twilight (seulement si son heure de début est connue)
-  const rows = g.prices.filter((p) => (p.category === cat || (p.category === 'twilight' && p.fromTime)) && inSlot(p));
-  const options = [cat, 'twilight' as const]
-    .flatMap((k) => {
-      // Par tranche horaire distincte : le tarif le plus spécifique pour la saison et le jour
-      const windows = new Map<string, PriceRow[]>();
-      for (const p of rows.filter((r) => r.category === k)) windows.set(`${p.fromTime}-${p.toTime}`, [...(windows.get(`${p.fromTime}-${p.toTime}`) ?? []), p]);
-      return [...windows.values()].flatMap((list) => applicablePrices(list, k, g.highSeasonMonths, date));
-    });
+  // Lignes de la catégorie principale + twilight (si son heure de début recoupe la plage, ou si le filtre Twilight est coché)
+  const rows = g.prices.filter(
+    (p) =>
+      (p.category === cat && inSlot(p)) ||
+      (p.category === 'twilight' && (p.fromTime ? inSlot(p) : Boolean(c.twilight))),
+  );
+  const options = [cat, 'twilight' as const].flatMap((k) => {
+    // Par tranche horaire distincte : le tarif le plus spécifique pour la saison et le jour
+    const windows = new Map<string, PriceRow[]>();
+    for (const p of rows.filter((r) => r.category === k)) {
+      windows.set(`${p.fromTime}-${p.toTime}`, [...(windows.get(`${p.fromTime}-${p.toTime}`) ?? []), p]);
+    }
+    return [...windows.values()].flatMap((list) => applicablePrices(list, k, g.highSeasonMonths, date));
+  });
   if (!options.length) return null;
   const sorted = options.sort((a, b) => a.amount - b.amount);
   return Object.assign({}, sorted[0], { varies: new Set(sorted.map((p) => p.amount)).size > 1 });

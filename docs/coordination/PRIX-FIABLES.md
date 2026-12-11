@@ -78,3 +78,18 @@ Constats :
 | La Resina Golf & Country Club | `osm-r3299682` | 17.9 km | aucun lien de réservation connu |
 | Azata Golf | `osm-w1155438104` | 30.1 km | Golfmanager |
 | La Zagaleta — Old Course | `osm-w244158078` | 13.3 km | aucun lien de réservation connu |
+
+## Inventaire mondial (Claude, 11/12/2026) — 1 712 fiches vérifiées, 913 avec lien de réservation
+| Moteur | Golfs | robots.txt pour `GolFissa/1.0` | Décision |
+|---|---|---|---|
+| TeeItUp (Kenna / GolfNow), `*.teeitup.com` + `*.teeitup.golf` | 484 | autorise tout (`search=yes`) | Connecteur n° 2 après Golfmanager. Vérifier aussi le robots.txt de l'hôte d'API appelé par la page (autre domaine) et les conditions d'utilisation |
+| club V1 (`*.clubv1.com`) | 89 | pas de robots.txt lisible | à examiner (souvent des sites de club, pas un moteur) |
+| Golfmanager | 73 | pas de robots.txt | **Connecteur n° 1** (prix exact par créneau, sans compte) |
+| TeeOne (`open.teeone.golf`) | 51 | interdit les pages profondes | **Sur accord uniquement** (chantier 2) |
+| Chronogolf / Lightspeed | 44 | interdit `/reservations/` et `/private_api/` | **Sur accord uniquement** (chantier 2) |
+| CPS Golf (`*.cps.golf`) | 16 | autorise tout | à examiner |
+| Teesnap | 13 | à vérifier | à examiner |
+| BRS Golf | 12 | autorise tout | à examiner |
+| Autres (moteurs propres) | ~60 | au cas par cas | plus tard |
+
+Priorité : Golfmanager (73) → TeeItUp (484) → accords TeeOne et Chronogolf (95). Ensemble : ~700 golfs potentiellement 🟢.

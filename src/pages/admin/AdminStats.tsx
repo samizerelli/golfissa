@@ -136,6 +136,7 @@ const TABS: { id: TabKey; family: Family; label: string; icon: typeof BarChart3 
   { id: 'recherches', family: 'visiteurs', label: 'Recherches et clubs', icon: Search },
   { id: 'reservations', family: 'visiteurs', label: 'Réservations', icon: Ticket },
   { id: 'tarifs', family: 'golfs', label: 'Tarifs par région', icon: MapIcon },
+  { id: 'evolution', family: 'golfs', label: 'Évolution', icon: LineChart },
   { id: 'sources', family: 'golfs', label: 'Origine des tarifs', icon: Plug },
   { id: 'monde', family: 'golfs', label: 'Golfs dans le monde', icon: Globe },
   { id: 'a-jour', family: 'golfs', label: 'Tarifs à mettre à jour', icon: CalendarClock },

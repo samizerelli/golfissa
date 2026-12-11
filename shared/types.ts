@@ -114,6 +114,8 @@ export type Availability =
       firstApprox?: boolean;
       minPrice: number | null;
       currency?: Currency;
+      /** Horodatage ISO de la vérification en direct sur le moteur du club (affiché « vérifié à HH:MM ») */
+      checkedAt?: string;
       /** Page de réservation de la plateforme (Rakuten GORA) : seul lien proposé pour ce prix */
       bookUrl?: string;
     }

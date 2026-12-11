@@ -28,6 +28,11 @@ import {
   OUTBOUND_CLICKS_RETENTION_DAYS,
   OUTBOUND_DUPLICATE_WINDOW_MINUTES,
 } from '../lib/outbound.ts';
+import {
+  assertPriceReliabilityInvariants,
+  buildPriceReliabilityReport,
+  type PriceReliabilityReport,
+} from '../lib/priceReliability.ts';
 import { zoneOf } from './coverage.ts';
 
 export { zonesForCourse, type MarketingZoneId };
@@ -1578,6 +1583,17 @@ export async function buildMarketingSnapshot(
 
   const allZones = MARKETING_ZONES.map((z) => zoneMap.get(z.id)!);
   const byZone = zoneFilter ? allZones.filter((z) => z.id === zoneFilter) : allZones;
+  const priceReliabilityFull: PriceReliabilityReport = await buildPriceReliabilityReport(catalog.courses, {
+    now: new Date(nowMs),
+    persist: false,
+  });
+  const priceReliability: PriceReliabilityReport = zoneFilter
+    ? {
+        ...priceReliabilityFull,
+        byZone: priceReliabilityFull.byZone.filter((z) => z.id === zoneFilter),
+        weeklyHistory: priceReliabilityFull.weeklyHistory.filter((r) => r.zone === zoneFilter),
+      }
+    : priceReliabilityFull;
 
   const fullSnapshot = {
     schemaVersion: 1,
@@ -1587,6 +1603,7 @@ export async function buildMarketingSnapshot(
     ...(Object.keys(activeFilters).length ? { filters: activeFilters } : {}),
     privacy: 'Aggregated anonymous metrics only. Owner/test devices excluded. No emails, names, IPs, device IDs, or message contents.',
     byZone: allZones,
+    priceReliability: priceReliabilityFull,
     golfs: {
       totals: {
         totalGolfs: worldZone.golfs.totalGolfs,
@@ -1698,8 +1715,9 @@ export async function buildMarketingSnapshot(
 
   // Contrôle systématique de cohérence interne avant retour (sur les 4 zones complètes)
   assertSnapshotConsistency(fullSnapshot);
+  assertPriceReliabilityInvariants(priceReliabilityFull.byZone);
 
-  const snapshot = zoneFilter ? { ...fullSnapshot, byZone } : fullSnapshot;
+  const snapshot = zoneFilter ? { ...fullSnapshot, byZone, priceReliability } : fullSnapshot;
   assertNoPiiInSnapshot(snapshot);
   return snapshot;
 }
@@ -1720,6 +1738,7 @@ export async function buildMarketingSnapshotSummary(
     ...('filters' in full && full.filters ? { filters: full.filters } : {}),
     privacy: full.privacy,
     byZone: full.byZone,
+    priceReliability: full.priceReliability,
     golfs: {
       totals: full.golfs.totals,
       topCountries: full.golfs.byCountry.slice(0, 20),
@@ -1946,6 +1965,7 @@ export function buildMarketingOpenApiSpec(origin = 'https://www.golfissa.com') {
             windowDays: { type: ['integer', 'null'] },
             privacy: { type: 'string' },
             byZone: { type: 'array', items: { $ref: '#/components/schemas/ZoneMetrics' } },
+            priceReliability: { type: 'object', description: 'KPI hebdomadaire « prix fiables » (🟢 en direct + ⚪ tarif officiel du club par zone et historique hebdomadaire)' },
             golfs: { type: 'object' },
             installs: { type: 'object' },
             activeUsers: { type: 'object' },
@@ -1963,6 +1983,7 @@ export function buildMarketingOpenApiSpec(origin = 'https://www.golfissa.com') {
             windowDays: { type: ['integer', 'null'] },
             privacy: { type: 'string' },
             byZone: { type: 'array', items: { $ref: '#/components/schemas/ZoneMetrics' } },
+            priceReliability: { type: 'object', description: 'KPI hebdomadaire « prix fiables » (🟢 en direct + ⚪ tarif officiel du club par zone et historique hebdomadaire)' },
             golfs: { type: 'object' },
             installs: { type: 'object' },
             activeUsers: { type: 'object' },

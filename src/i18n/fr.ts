@@ -575,6 +575,8 @@ export const fr = {
   'price.unverifiedSlot': 'Prix indicatif, non vérifié pour ce créneau — voir le prix exact sur le site',
   'price.forDatePeriod': 'Pour votre date ({from} – {to})',
   'price.liveShort': 'En direct',
+  'price.liveShortAt': 'En direct · {t}',
+  'price.liveCheckedAt': 'vérifié à {t} sur le site du club',
   'price.verified': 'Tarif vérifié',
   'price.verifiedOn': 'Tarif vérifié le {date}',
   'price.verifiedClubShort': 'Confirmé par le club',

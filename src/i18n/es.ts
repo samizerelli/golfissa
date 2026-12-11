@@ -577,6 +577,8 @@ export const es: Dict = {
   'price.unverifiedSlot': 'Precio orientativo, no verificado para esta franja — consulta el precio exacto en el sitio',
   'price.forDatePeriod': 'Para tu fecha ({from} – {to})',
   'price.liveShort': 'En directo',
+  'price.liveShortAt': 'En directo · {t}',
+  'price.liveCheckedAt': 'verificado a las {t} en la web del club',
   'price.verified': 'Precio verificado',
   'price.verifiedOn': 'Precio verificado el {date}',
   'price.verifiedClubShort': 'Confirmado por el club',

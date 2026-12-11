@@ -18,9 +18,83 @@
  *    - `withPrice` : `curatedWithPrice` OU green fee > 0 dans `world_golfs.prices` OU `withLiveAvailability`.
  *    - `verifiedByClub` : fiche vérifiée confirmée par le club (`price_reliability = 'verified'`).
  */
-import { isLiveBookingUrl, realBookingUrl } from '../../shared/engines.ts';
+import { isLiveBookingUrl, isLiveGolfmanagerHost, realBookingUrl } from '../../shared/engines.ts';
 import { db } from '../db/index.ts';
 import { haversineKm } from './geo.ts';
+
+export type PriceReliabilityTier = 'members' | 'live' | 'official' | 'indicative' | 'none';
+
+export interface GreenFeeDateWindow {
+  fromDate?: string | null;
+  toDate?: string | null;
+  season?: string | null;
+}
+
+function isLiveGolfmanagerUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  try {
+    return isLiveGolfmanagerHost(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+function inDateRangeMd(fromDate: string | null | undefined, toDate: string | null | undefined, mmdd: string): boolean {
+  if (!fromDate && !toDate) return true;
+  const a = fromDate ?? '01-01';
+  const b = toDate ?? '12-31';
+  return a <= b ? mmdd >= a && mmdd <= b : mmdd >= a || mmdd <= b;
+}
+
+/** True si au moins une ligne de green fee officielle couvre la date donnée (période datée, saison connue ou tarif annuel). */
+export function hasOfficialGridCoveringDate(
+  rows: GreenFeeDateWindow[],
+  highSeasonMonths: number[],
+  date: Date,
+): boolean {
+  if (!rows.length) return false;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const mmdd = `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const month = date.getMonth() + 1;
+  const currentSeason = highSeasonMonths.length ? (highSeasonMonths.includes(month) ? 'high' : 'low') : null;
+  return rows.some((r) => {
+    if (r.fromDate || r.toDate) return inDateRangeMd(r.fromDate, r.toDate, mmdd);
+    const s = (r.season ?? 'all').toLowerCase();
+    return s === 'all' || (currentSeason !== null && s === currentSeason);
+  });
+}
+
+function parseWorldGreenFeeWindows(raw: string | null | undefined): GreenFeeDateWindow[] {
+  if (!raw || raw === '[]') return [];
+  try {
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    const out: GreenFeeDateWindow[] = [];
+    for (const p of arr) {
+      if (!p || typeof p !== 'object') continue;
+      const obj = p as { category?: unknown; amount?: unknown; fromDate?: unknown; toDate?: unknown; season?: unknown };
+      if (!GREEN_FEE_CATEGORIES.has(String(obj.category ?? '')) || !(Number(obj.amount) > 0)) continue;
+      out.push({
+        fromDate: typeof obj.fromDate === 'string' ? obj.fromDate : null,
+        toDate: typeof obj.toDate === 'string' ? obj.toDate : null,
+        season: typeof obj.season === 'string' ? obj.season : 'all',
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+function parseNumberArrayJson(raw: string | null | undefined): number[] {
+  if (!raw || raw === '[]') return [];
+  try {
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 12) : [];
+  } catch {
+    return [];
+  }
+}
 
 export type MarketingZoneId = 'marbella' | 'costa-del-sol' | 'espagne' | 'monde';
 
@@ -198,6 +272,9 @@ export interface CuratedGolfMetricRow {
   offersJson: string | null;
   priceReliability: string | null;
   hasGreenFeePrice: boolean;
+  access?: string | null;
+  highSeasonMonthsJson?: string | null;
+  greenFeeRows?: GreenFeeDateWindow[];
 }
 
 export interface UnifiedGolfCourse {
@@ -213,10 +290,14 @@ export interface UnifiedGolfCourse {
   withBookingUrl: boolean;
   withDirectBooking: boolean;
   withLiveAvailability: boolean;
+  withLiveGolfmanager: boolean;
   withPrice: boolean;
   isCurated: boolean;
   curatedWithPrice: boolean;
   verifiedByClub: boolean;
+  isMembersOnly: boolean;
+  /** Niveau d'affichage « prix fiables » (🟢 live, ⚪ official, 🔘 indicative, NA none, ou members) */
+  priceTier: PriceReliabilityTier;
 }
 
 export interface GolfMetricsBucket {
@@ -287,6 +368,12 @@ interface MutableEntry {
   worldBookingUrl: string | null;
   curatedBookingUrl: string | null;
   hasWorldGreenFee: boolean;
+  worldGreenFeeRows: GreenFeeDateWindow[];
+  curatedGreenFeeRows: GreenFeeDateWindow[];
+  curatedHasGreenFee: boolean;
+  curatedHasPricedOffer: boolean;
+  curatedHighSeasonMonths: number[];
+  isMembersOnly: boolean;
   isCurated: boolean;
   curatedWithPrice: boolean;
   verifiedByClub: boolean;
@@ -319,6 +406,7 @@ export function buildUnifiedGolfCatalogFromRows(
   worldRows: WorldGolfMetricRow[],
   curatedRows: CuratedGolfMetricRow[],
   fallbackCountry?: CountryFallbackResolver,
+  asOfDate: Date = new Date(),
 ): UnifiedGolfCatalog {
   const entries: MutableEntry[] = [];
   const byId = new Map<string, MutableEntry>();
@@ -354,6 +442,12 @@ export function buildUnifiedGolfCatalogFromRows(
       worldBookingUrl: cleanNonEmpty(w.bookingUrl),
       curatedBookingUrl: null,
       hasWorldGreenFee: hasGreenFeeInJson(w.pricesJson),
+      worldGreenFeeRows: parseWorldGreenFeeWindows(w.pricesJson),
+      curatedGreenFeeRows: [],
+      curatedHasGreenFee: false,
+      curatedHasPricedOffer: false,
+      curatedHighSeasonMonths: [],
+      isMembersOnly: false,
       isCurated: false,
       curatedWithPrice: false,
       verifiedByClub: false,
@@ -368,8 +462,13 @@ export function buildUnifiedGolfCatalogFromRows(
     const cEmail = cleanNonEmpty(c.email);
     const cWebsite = cleanNonEmpty(c.website);
     const cBooking = cleanNonEmpty(c.bookingUrl);
-    const cHasPrice = Boolean(c.hasGreenFeePrice) || hasPricedOfferInJson(c.offersJson);
+    const cHasOffer = hasPricedOfferInJson(c.offersJson);
+    const cHasGreenFee = Boolean(c.hasGreenFeePrice) || Boolean(c.greenFeeRows?.length);
+    const cHasPrice = cHasGreenFee || cHasOffer;
     const cVerified = c.priceReliability === 'verified';
+    const cMembers = c.access === 'members';
+    const cHighSeason = parseNumberArrayJson(c.highSeasonMonthsJson);
+    const cRows = c.greenFeeRows ?? (c.hasGreenFeePrice ? [{ fromDate: null, toDate: null, season: 'all' }] : []);
 
     if (isAlias && c.id !== target.id) {
       target.aliasIds.push(c.id);
@@ -397,6 +496,11 @@ export function buildUnifiedGolfCatalogFromRows(
     }
     target.isCurated = true;
     target.curatedWithPrice = target.curatedWithPrice || cHasPrice;
+    target.curatedHasGreenFee = target.curatedHasGreenFee || cHasGreenFee;
+    target.curatedHasPricedOffer = target.curatedHasPricedOffer || cHasOffer;
+    if (cRows.length) target.curatedGreenFeeRows.push(...cRows);
+    if (cHighSeason.length && !target.curatedHighSeasonMonths.length) target.curatedHighSeasonMonths = cHighSeason;
+    target.isMembersOnly = target.isMembersOnly || cMembers;
     target.verifiedByClub = target.verifiedByClub || cVerified;
   };
 
@@ -515,6 +619,12 @@ export function buildUnifiedGolfCatalogFromRows(
       worldBookingUrl: null,
       curatedBookingUrl: cleanNonEmpty(c.bookingUrl),
       hasWorldGreenFee: false,
+      worldGreenFeeRows: [],
+      curatedGreenFeeRows: c.greenFeeRows ?? (c.hasGreenFeePrice ? [{ fromDate: null, toDate: null, season: 'all' }] : []),
+      curatedHasGreenFee: Boolean(c.hasGreenFeePrice) || Boolean(c.greenFeeRows?.length),
+      curatedHasPricedOffer: hasPricedOfferInJson(c.offersJson),
+      curatedHighSeasonMonths: parseNumberArrayJson(c.highSeasonMonthsJson),
+      isMembersOnly: c.access === 'members',
       isCurated: true,
       curatedWithPrice: Boolean(c.hasGreenFeePrice) || hasPricedOfferInJson(c.offersJson),
       verifiedByClub: c.priceReliability === 'verified',
@@ -542,6 +652,7 @@ export function buildUnifiedGolfCatalogFromRows(
     const effectiveBookingUrl = directBookingUrl ?? e.curatedBookingUrl ?? e.worldBookingUrl ?? null;
     const withBookingUrl = Boolean(effectiveBookingUrl);
     const withLiveAvailability = isLiveBookingUrl(effectiveBookingUrl);
+    const withLiveGolfmanager = isLiveGolfmanagerUrl(effectiveBookingUrl);
     const withDirectBooking = withLiveAvailability || directBookingUrl !== null;
     const contactable = isContactableCourse({
       phone: e.phone,
@@ -552,6 +663,18 @@ export function buildUnifiedGolfCatalogFromRows(
     const curatedWithPrice = e.isCurated && e.curatedWithPrice;
     const withPrice = curatedWithPrice || e.hasWorldGreenFee || withLiveAvailability;
     const verifiedByClub = e.isCurated && e.verifiedByClub;
+    const officialGridRows = e.curatedGreenFeeRows.length ? e.curatedGreenFeeRows : e.worldGreenFeeRows;
+    const hasOfficialForDate = hasOfficialGridCoveringDate(officialGridRows, e.curatedHighSeasonMonths, asOfDate);
+    const hasAnyOfficialGrid = officialGridRows.length > 0 || e.curatedHasGreenFee || e.hasWorldGreenFee;
+    const priceTier: PriceReliabilityTier = e.isMembersOnly
+      ? 'members'
+      : withLiveAvailability
+        ? 'live'
+        : hasOfficialForDate
+          ? 'official'
+          : hasAnyOfficialGrid || e.curatedHasPricedOffer
+            ? 'indicative'
+            : 'none';
 
     const course: UnifiedGolfCourse = {
       id: e.id,
@@ -566,10 +689,13 @@ export function buildUnifiedGolfCatalogFromRows(
       withBookingUrl,
       withDirectBooking,
       withLiveAvailability,
+      withLiveGolfmanager,
       withPrice,
       isCurated: e.isCurated,
       curatedWithPrice,
       verifiedByClub,
+      isMembersOnly: e.isMembersOnly,
+      priceTier,
     };
     courses.push(course);
     finalById.set(course.id, course);
@@ -592,9 +718,12 @@ export function buildUnifiedGolfCatalogFromRows(
   };
 }
 
-/** Charge et construit le catalogue unifié en lecture seule (2 SELECT légers). */
-export async function loadUnifiedGolfCatalog(fallbackCountry?: CountryFallbackResolver): Promise<UnifiedGolfCatalog> {
-  const [worldRows, curatedRows] = await Promise.all([
+/** Charge et construit le catalogue unifié en lecture seule (3 SELECT légers). */
+export async function loadUnifiedGolfCatalog(
+  fallbackCountry?: CountryFallbackResolver,
+  asOfDate: Date = new Date(),
+): Promise<UnifiedGolfCatalog> {
+  const [worldRows, curatedRows, greenFeeRows] = await Promise.all([
     db.all<WorldGolfMetricRow>(
       `SELECT w.id, w.name, w.lat, w.lon, w.country,
               NULLIF(TRIM(COALESCE(w.phone, '')), '') AS phone,
@@ -612,6 +741,8 @@ export async function loadUnifiedGolfCatalog(fallbackCountry?: CountryFallbackRe
               NULLIF(TRIM(COALESCE(g.booking_url, '')), '') AS "bookingUrl",
               CASE WHEN g.offers IS NOT NULL AND g.offers <> '' AND g.offers <> '[]' THEN g.offers ELSE NULL END AS "offersJson",
               g.price_reliability AS "priceReliability",
+              g.access AS access,
+              g.high_season_months AS "highSeasonMonthsJson",
               EXISTS (
                 SELECT 1 FROM prices p
                 WHERE p.golf_id = g.id
@@ -621,6 +752,25 @@ export async function loadUnifiedGolfCatalog(fallbackCountry?: CountryFallbackRe
        FROM golfs g
        WHERE g.is_demo = 0`,
     ),
+    db.all<{ golfId: string; fromDate: string | null; toDate: string | null; season: string | null }>(
+      `SELECT golf_id AS "golfId", from_date AS "fromDate", to_date AS "toDate", season
+       FROM prices
+       WHERE category IN ('green_fee_18', 'green_fee_9', 'twilight')
+         AND amount > 0`,
+    ),
   ]);
-  return buildUnifiedGolfCatalogFromRows(worldRows, curatedRows, fallbackCountry);
+  const rowsByGolf = new Map<string, GreenFeeDateWindow[]>();
+  for (const r of greenFeeRows) {
+    let arr = rowsByGolf.get(r.golfId);
+    if (!arr) {
+      arr = [];
+      rowsByGolf.set(r.golfId, arr);
+    }
+    arr.push({ fromDate: r.fromDate, toDate: r.toDate, season: r.season });
+  }
+  const enrichedCurated = curatedRows.map((c) => ({
+    ...c,
+    greenFeeRows: rowsByGolf.get(c.id) ?? [],
+  }));
+  return buildUnifiedGolfCatalogFromRows(worldRows, enrichedCurated, fallbackCountry, asOfDate);
 }

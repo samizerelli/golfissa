@@ -180,6 +180,14 @@ export function formatShortObservedDate(isoDate: string, locale: string): string
   return d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit' });
 }
 
+/** Formate un horodatage ISO de vérification temps réel en heure locale `HH:MM` (ex. `09:42`). */
+export function formatCheckedTime(iso: string | null | undefined, locale: string): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+}
+
 /** Vrai si une ligne de prix correspond à la date cherchée (période datée, type de jour, saison). */
 export function priceRowMatchesDate(p: PriceRow, highSeasonMonths: number[], date: Date): boolean {
   if (!inDateRange(p, date)) return false;

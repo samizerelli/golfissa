@@ -8,7 +8,7 @@ import { useI18n } from '../i18n';
 import type { ApiError } from '../lib/api';
 import { bookingChoices, cheaperElsewhere, resolveDisplayPrice } from '../lib/booking';
 import { pricePerPerson, type GolfMatch } from '../lib/criteria';
-import { formatMonthDay, formatShortObservedDate, isOutsideDatedPrices, visitorClosureOn } from '../lib/prices';
+import { formatCheckedTime, formatMonthDay, formatShortObservedDate, isOutsideDatedPrices, visitorClosureOn } from '../lib/prices';
 import { formatIntervals, intervalsOn, parseHours, useHoursLib } from '../lib/hours';
 import { telHref, whatsappMobile } from '../lib/links';
 import { useSettings } from '../lib/settings';
@@ -160,10 +160,12 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
     }
     // Règle (1) : tarif temps réel OU tarif officiel du club couvrant la date et la plage horaire
     const verifiedClub = !best.live && best.verified;
+    const liveTime = best.live ? formatCheckedTime(best.checkedAt, locale) : null;
+    const liveFullTitle = liveTime ? t('price.liveCheckedAt', { t: liveTime }) : undefined;
     return (
       <span
         className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap"
-        title={best.live ? undefined : verifiedClub ? t('price.verifiedClubTitle') : t('price.indicativeForDateTitle')}
+        title={best.live ? liveFullTitle : verifiedClub ? t('price.verifiedClubTitle') : t('price.indicativeForDateTitle')}
       >
         <span className="text-xs text-muted">{t('s2.from')} </span>
         <span className="text-lg font-semibold tracking-tight tabular-nums" title={v.converted ? v.original : undefined}>
@@ -172,7 +174,10 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
         <span className="text-xs text-muted"> {t('s2.perPerson')}</span>
         <span className={cx('mt-0.5 block text-[11px] font-semibold', best.live || verifiedClub ? 'text-fairway-700 dark:text-fairway-300' : 'text-ink/70 dark:text-white/75')}>
           {best.live ? (
-            t('price.liveShort')
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block size-1.5 rounded-full bg-emerald-500" aria-hidden />
+              {liveTime ? t('price.liveCheckedAt', { t: liveTime }) : t('price.liveShort')}
+            </span>
           ) : verifiedClub ? (
             <span className="inline-flex items-center gap-0.5">
               <ShieldCheck className="size-3" aria-hidden />
@@ -335,17 +340,22 @@ function CompactPrice({ golf, criteria, avail }: { golf: GolfSummary; criteria: 
     );
   }
   const verifiedClub = !shown.live && shown.verified;
+  const liveTime = shown.live ? formatCheckedTime(shown.checkedAt, locale) : null;
+  const liveFullTitle = liveTime ? t('price.liveCheckedAt', { t: liveTime }) : undefined;
   return (
     <span
       className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap"
-      title={shown.live ? undefined : verifiedClub ? t('price.verifiedClubTitle') : t('price.indicativeForDateTitle')}
+      title={shown.live ? liveFullTitle : verifiedClub ? t('price.verifiedClubTitle') : t('price.indicativeForDateTitle')}
     >
       <span className="text-[10px] text-muted">{t('s2.from')} </span>
       <span className="text-[15px] font-semibold tracking-tight tabular-nums">{v.text}</span>
       <span className="text-[10px] text-muted"> {t('s2.perPerson')}</span>
       <span className={cx('mt-0.5 block text-[10px] font-semibold', shown.live || verifiedClub ? 'text-fairway-700 dark:text-fairway-300' : 'text-ink/70 dark:text-white/75')}>
         {shown.live ? (
-          t('price.liveShort')
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block size-1.5 rounded-full bg-emerald-500" aria-hidden />
+            {liveTime ? t('price.liveShortAt', { t: liveTime }) : t('price.liveShort')}
+          </span>
         ) : verifiedClub ? (
           <span className="inline-flex items-center gap-0.5">
             <ShieldCheck className="size-2.5" aria-hidden />

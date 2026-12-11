@@ -463,6 +463,77 @@ export interface AdminCoverageCountry {
   live: number;
 }
 
+export interface AdminPriceReliabilityZone {
+  id: 'marbella' | 'costa-del-sol' | 'espagne' | 'monde';
+  label: string;
+  scope: string;
+  totalGolfs: number;
+  publicGolfs: number;
+  membersOnly: number;
+  curatedPublic: number;
+  curatedReliable: number;
+  pricedGolfs: number;
+  live: number;
+  liveGolfmanager: number;
+  official: number;
+  indicative: number;
+  none: number;
+  reliable: number;
+  reliablePctOfPriced: number;
+  reliablePctOfCurated: number;
+  reliablePctOfPublic: number;
+}
+
+export interface AdminPriceReliabilityWeeklyRow {
+  weekStart: string;
+  zone: 'marbella' | 'costa-del-sol' | 'espagne' | 'monde';
+  totalGolfs: number;
+  publicGolfs: number;
+  membersOnly: number;
+  curatedPublic: number;
+  curatedReliable: number;
+  pricedGolfs: number;
+  live: number;
+  liveGolfmanager: number;
+  official: number;
+  indicative: number;
+  none: number;
+  reliable: number;
+  reliablePctOfPriced: number;
+  reliablePctOfCurated: number;
+  reliablePctOfPublic: number;
+  capturedAt: string;
+}
+
+export interface AdminPriceReliability {
+  asOfDate: string;
+  currentWeek: string;
+  definition: string;
+  byZone: AdminPriceReliabilityZone[];
+  weeklyHistory: AdminPriceReliabilityWeeklyRow[];
+}
+
+export interface AdminFunnelPoint {
+  capturedAt: string;
+  knownGolfs: number;
+  contactable: number;
+  bookableOrPriced: number;
+  withPrice: number;
+  bookingLink: number;
+  live: number;
+  reliableCount: number | null;
+  reliablePriced: number | null;
+  reliablePct: number | null;
+}
+
+export interface AdminFunnelHistory {
+  region: string;
+  days: number | null;
+  regions: string[];
+  firstCapturedAt: string | null;
+  points: AdminFunnelPoint[];
+}
+
 export interface AdminCoverage {
   generatedAt: string;
   totals: { golfs: number; withPrice: number; bookingLink: number; live: number; regions: number; stale: number };
@@ -475,6 +546,7 @@ export interface AdminCoverage {
   platformDefs: { id: string; label: string }[];
   autoScans: { scanned: number; withPrice: number };
   priceGaps?: { id: string; name: string; url: string | null; priceUpdatedAt: string | null; firstGap: string; gapDays: number }[];
+  priceReliability?: AdminPriceReliability;
 }
 
 /** Appareil anonyme (identifiant d'installation) pour exclure ceux du propriétaire des statistiques */
@@ -1032,7 +1104,9 @@ export const api = {
           ...(extra?.authenticated && extra.authenticated !== 'all' ? { authenticated: extra.authenticated } : {}),
         })}`,
       ),
-    coverage: () => request<AdminCoverage>('/admin/stats/coverage'),
+    coverage: (recalc = false) => request<AdminCoverage>(recalc ? '/admin/stats/coverage?recalc=1' : '/admin/stats/coverage'),
+    funnelHistory: (range: SeriesRange = '30', region = '__all__') =>
+      request<AdminFunnelHistory>(`/admin/stats/funnel-history?${q({ days: range, region })}`),
     syncWorldChunk: (offset: number, limit = 4000) =>
       request<{
         total: number;

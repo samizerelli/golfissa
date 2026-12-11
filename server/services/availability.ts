@@ -66,9 +66,68 @@ interface BrsFee {
   package_name?: string | null;
 }
 
-const TTL = 10 * 60_000;
+export const AVAILABILITY_CACHE_TTL_MS = 15 * 60_000;
+export const GOLFMANAGER_TIMEOUT_MS = 3000;
 const FACILITY_TTL = 24 * 3600_000;
+const DEFAULT_HOST_GAP_MS = 350;
 const KNOWN_CURRENCIES = new Set<Currency>(CURRENCIES);
+
+/** Délai minimal entre deux appels sortants vers un même hôte (jamais d'aspiration en masse, aucun délai en cache). */
+const hostChains = new Map<string, Promise<void>>();
+const hostLastCallAt = new Map<string, number>();
+
+export function paceHost(host: string, minGapMs = DEFAULT_HOST_GAP_MS): Promise<void> {
+  if (minGapMs <= 0) return Promise.resolve();
+  const key = host.toLowerCase();
+  const prev = hostChains.get(key) ?? Promise.resolve();
+  const next = prev.then(async () => {
+    const last = hostLastCallAt.get(key) ?? 0;
+    const wait = last + minGapMs - Date.now();
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    hostLastCallAt.set(key, Date.now());
+  });
+  hostChains.set(key, next.catch(() => undefined));
+  return next;
+}
+
+const COUNTRY_CURRENCIES: Record<string, Currency> = {
+  GB: 'GBP',
+  CH: 'CHF',
+  US: 'USD',
+  CA: 'CAD',
+  AU: 'AUD',
+  AE: 'AED',
+  MA: 'MAD',
+  TH: 'THB',
+  SE: 'SEK',
+  DK: 'DKK',
+  NO: 'NOK',
+  ZA: 'ZAR',
+  JP: 'JPY',
+  MX: 'MXN',
+  CZ: 'CZK',
+  PL: 'PLN',
+  NZ: 'NZD',
+  MY: 'MYR',
+  ID: 'IDR',
+  MU: 'MUR',
+};
+
+/** Devise native du club d'après son pays ou ses coordonnées (jamais de conversion silencieuse). */
+export function currencyForClub(country: string | null | undefined, lat: number | null, lon: number | null): Currency | undefined {
+  const cc = country?.trim().toUpperCase();
+  if (cc && COUNTRY_CURRENCIES[cc]) return COUNTRY_CURRENCIES[cc];
+  if (cc && /^(ES|PT|FR|IT|DE|NL|BE|AT|IE|FI|GR|CY|HR|SI|SK|LT|LV|EE|LU|MT)$/.test(cc)) return 'EUR';
+  if (lat != null && lon != null) {
+    const tz = timeZoneAt(lat, lon);
+    if (tz === 'Europe/London') return 'GBP';
+    if (tz === 'Australia/Melbourne') return 'AUD';
+    if (tz === 'Europe/Madrid' || tz === 'Europe/Lisbon' || tz === 'Atlantic/Canary' || tz === 'Atlantic/Madeira' || tz === 'Europe/Paris' || tz === 'Europe/Rome' || tz === 'Europe/Dublin') {
+      return 'EUR';
+    }
+  }
+  return undefined;
+}
 
 const minutes = (hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number);
@@ -101,28 +160,52 @@ function localNow(zone: string | null): { date: string; minutes: number } | null
 
 // ───────────── Golfmanager ─────────────
 
-async function golfmanagerDay(host: string, date: string, resourceType = 1): Promise<GmSlot[]> {
+interface GmCachedDay {
+  slots: GmSlot[];
+  currency?: Currency;
+  checkedAt: string;
+}
+
+async function golfmanagerDay(
+  host: string,
+  date: string,
+  resourceType = 1,
+  timeoutMs = GOLFMANAGER_TIMEOUT_MS,
+  hostGapMs = DEFAULT_HOST_GAP_MS,
+): Promise<GmCachedDay> {
   const endpoint = new URL(`https://${host}/ebookings/searchAvailability.api?idResourceType=${resourceType}&start=${date}`);
   if (!(await robotsAllows(endpoint))) throw new Error('robots.txt disallow');
-  const { value } = await cached(
-    `avail:gm4:${host}:${resourceType}:${date}`,
+  const { value } = await cached<GmCachedDay>(
+    `avail:gm5:${host}:${resourceType}:${date}`,
     async () => {
+      await paceHost(host, hostGapMs);
       const res = await fetch(endpoint, {
         headers: { 'User-Agent': config.userAgent, Accept: 'application/json' },
-        // 8,5 s : laisse le temps aux moteurs lents (ex. La Cala ~7 s) tout en restant sous le timeout 10 s de Netlify
-        signal: AbortSignal.timeout(8500),
+        // PRIX-FIABLES.md : délai maximal 3 s pour ne jamais bloquer la page (repli silencieux sur ⚪ ou 🔘)
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as { availability?: GmSlot[] | { nextDate?: string }; error?: string };
+      const data = (await res.json()) as {
+        availability?: GmSlot[] | { nextDate?: string };
+        currency?: string;
+        config?: { currency?: string };
+        club?: { currency?: string };
+        error?: string;
+      };
       // « Parcours non disponible » ou réservations pas encore ouvertes ce jour-là : on ne sait pas, le golf reste proposé
       if (data.error || !Array.isArray(data.availability)) throw new Error(data.error ?? 'pas de créneaux publiés');
-      return data.availability.map((s) => ({
-        date: s.date,
-        slots: s.slots,
-        types: (s.types ?? []).map((t) => ({ name: t.name, tags: t.tags, price: t.price, onlyMembers: t.onlyMembers, onlyPackage: t.onlyPackage, min: t.min, max: t.max })),
-      }));
+      const currency = toCurrency(data.currency ?? data.config?.currency ?? data.club?.currency);
+      return {
+        checkedAt: new Date().toISOString(),
+        ...(currency ? { currency } : {}),
+        slots: data.availability.map((s) => ({
+          date: s.date,
+          slots: s.slots,
+          types: (s.types ?? []).map((t) => ({ name: t.name, tags: t.tags, price: t.price, onlyMembers: t.onlyMembers, onlyPackage: t.onlyPackage, min: t.min, max: t.max })),
+        })),
+      };
     },
-    TTL,
+    AVAILABILITY_CACHE_TTL_MS,
   );
   return value;
 }
@@ -160,11 +243,11 @@ async function teeitupFacilities(alias: string): Promise<TiuFacility[]> {
   return value;
 }
 
-async function teeitupDay(alias: string, facilityId: number, date: string): Promise<TiuSlot[]> {
+async function teeitupDay(alias: string, facilityId: number, date: string): Promise<{ slots: TiuSlot[]; checkedAt: string }> {
   const endpoint = new URL(`${KENNA_BASE}/v2/tee-times?date=${encodeURIComponent(date)}&facilityIds=${facilityId}`);
   if (!(await robotsAllows(endpoint))) throw new Error('robots.txt disallow');
   const { value } = await cached(
-    `avail:tiu1:${alias}:${facilityId}:${date}`,
+    `avail:tiu2:${alias}:${facilityId}:${date}`,
     async () => {
       const res = await fetch(endpoint, {
         headers: { 'User-Agent': config.userAgent, Accept: 'application/json', 'x-be-alias': alias },
@@ -174,22 +257,25 @@ async function teeitupDay(alias: string, facilityId: number, date: string): Prom
       const data = (await res.json()) as { teetimes?: TiuSlot[] }[];
       if (!Array.isArray(data)) throw new Error('réponse TeeItUp invalide');
       const list = data.flatMap((d) => (Array.isArray(d.teetimes) ? d.teetimes : []));
-      return list.map((t) => ({
-        teetime: t.teetime,
-        minPlayers: t.minPlayers,
-        maxPlayers: t.maxPlayers,
-        rates: (t.rates ?? []).map((r) => ({
-          name: r.name,
-          holes: r.holes,
-          allowedPlayers: r.allowedPlayers,
-          isSimulator: r.isSimulator,
-          greenFeeWalking: r.greenFeeWalking,
-          greenFeeCart: r.greenFeeCart,
-          promotion: r.promotion ? { greenFeeWalking: r.promotion.greenFeeWalking, greenFeeCart: r.promotion.greenFeeCart } : null,
+      return {
+        checkedAt: new Date().toISOString(),
+        slots: list.map((t) => ({
+          teetime: t.teetime,
+          minPlayers: t.minPlayers,
+          maxPlayers: t.maxPlayers,
+          rates: (t.rates ?? []).map((r) => ({
+            name: r.name,
+            holes: r.holes,
+            allowedPlayers: r.allowedPlayers,
+            isSimulator: r.isSimulator,
+            greenFeeWalking: r.greenFeeWalking,
+            greenFeeCart: r.greenFeeCart,
+            promotion: r.promotion ? { greenFeeWalking: r.promotion.greenFeeWalking, greenFeeCart: r.promotion.greenFeeCart } : null,
+          })),
         })),
-      }));
+      };
     },
-    TTL,
+    AVAILABILITY_CACHE_TTL_MS,
   );
   return value;
 }
@@ -340,8 +426,12 @@ async function fetchClubV1Raw(slug: string, courseId: number | null, date: strin
   return parseClubV1Html(await r.text());
 }
 
-async function clubV1Day(slug: string, courseId: number | null, date: string): Promise<ClubV1Day> {
-  const { value } = await cached(`avail:cv1:${slug}:${courseId ?? 'default'}:${date}`, () => fetchClubV1Raw(slug, courseId, date), TTL);
+async function clubV1Day(slug: string, courseId: number | null, date: string): Promise<ClubV1Day & { checkedAt: string }> {
+  const { value } = await cached(
+    `avail:cv2:${slug}:${courseId ?? 'default'}:${date}`,
+    async () => ({ ...(await fetchClubV1Raw(slug, courseId, date)), checkedAt: new Date().toISOString() }),
+    AVAILABILITY_CACHE_TTL_MS,
+  );
   return value;
 }
 
@@ -379,6 +469,10 @@ export interface AvailabilityQuery {
   players: number;
   /** 9 ou 18 trous (facultatif) : un départ ne compte que si un tarif correspond, et seul ce tarif sert de prix affiché */
   holes?: 9 | 18 | null;
+  /** Délai maximal (ms) pour les appels Golfmanager (défaut : 3 000 ms) */
+  timeoutMs?: number;
+  /** Délai minimal (ms) entre deux appels sortants vers le même hôte (défaut : 350 ms) */
+  hostGapMs?: number;
 }
 
 export async function availability(q: AvailabilityQuery): Promise<Record<string, Availability>> {
@@ -387,8 +481,8 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
   const placeholders = q.ids.map(() => '?').join(',');
   const [rows, worldRows, autoRows] = await Promise.all([
     db.all<{ id: string; booking_url: string | null; lat: number | null; lon: number | null }>(`SELECT id, booking_url, lat, lon FROM golfs WHERE id IN (${placeholders})`, ...q.ids),
-    db.all<{ id: string; booking_url: string | null; lat: number | null; lon: number | null }>(
-      `SELECT id, booking_url, lat, lon FROM world_golfs WHERE id IN (${placeholders}) AND booking_url IS NOT NULL`,
+    db.all<{ id: string; booking_url: string | null; lat: number | null; lon: number | null; country: string | null }>(
+      `SELECT id, booking_url, lat, lon, country FROM world_golfs WHERE id IN (${placeholders})`,
       ...q.ids,
     ),
     db.all<{ key: string; value: string }>(
@@ -399,6 +493,8 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
   ]);
   const urls = new Map<string, string | null>();
   const zones = new Map<string, string | null>();
+  const countries = new Map<string, string | null>();
+  const coords = new Map<string, { lat: number | null; lon: number | null }>();
   for (const r of autoRows) {
     try {
       const parsed = JSON.parse(r.value) as { bookingUrl?: string | null };
@@ -409,11 +505,16 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
   }
   for (const r of worldRows) {
     if (r.booking_url) urls.set(r.id, r.booking_url);
-    if (r.lat != null && r.lon != null) zones.set(r.id, timeZoneAt(r.lat, r.lon));
+    if (r.country) countries.set(r.id, r.country);
+    if (r.lat != null && r.lon != null) {
+      zones.set(r.id, timeZoneAt(r.lat, r.lon));
+      coords.set(r.id, { lat: Number(r.lat), lon: Number(r.lon) });
+    }
   }
   for (const r of rows) {
     if (r.booking_url) urls.set(r.id, r.booking_url);
     zones.set(r.id, r.lat != null && r.lon != null ? timeZoneAt(r.lat, r.lon) : zones.get(r.id) ?? null);
+    if (r.lat != null && r.lon != null) coords.set(r.id, { lat: Number(r.lat), lon: Number(r.lon) });
   }
   // Un départ accueille 4 joueurs : au-delà, il faut plusieurs départs libres dans le créneau
   const perTee = Math.min(4, q.players);
@@ -472,10 +573,18 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
       }
       if (isLiveGolfmanagerHost(host)) {
         try {
-          const day = await golfmanagerDay(host, q.date, golfmanagerResourceType(raw));
+          const gm = await golfmanagerDay(
+            host,
+            q.date,
+            golfmanagerResourceType(raw),
+            q.timeoutMs ?? GOLFMANAGER_TIMEOUT_MS,
+            q.hostGapMs ?? DEFAULT_HOST_GAP_MS,
+          );
           const nowMs = Date.now();
           const tz = zones.get(id) ?? null;
-          const dayValid = day
+          const pos = coords.get(id);
+          const currency = gm.currency ?? currencyForClub(countries.get(id), pos?.lat ?? null, pos?.lon ?? null);
+          const dayValid = gm.slots
             .map((s) => {
               const ts = Date.parse(s.date);
               if (Number.isFinite(ts) && ts < nowMs) return null;
@@ -486,11 +595,23 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
             })
             .filter((x): x is { s: GmSlot; time: string; min: number } => x != null);
           const fits = dayValid.filter((x) => x.min >= a && x.min < b);
-          const prices = gmPriceFor(fits.flatMap((x) => (x.s.types ?? []).filter((t) => fitsGmRate(t) && typeof t.price === 'number')));
+          const prices = gmPriceFor(
+            fits.flatMap((x) =>
+              (x.s.types ?? []).filter((t) => fitsGmRate(t) && typeof t.price === 'number' && Number.isFinite(t.price) && t.price > 0),
+            ),
+          );
           const nextSlot = fits.length < teesNeeded ? pickNextSlot(dayValid) : undefined;
           out[id] =
             fits.length >= teesNeeded
-              ? { status: 'available', source: 'golfmanager', count: fits.length, first: fits[0].time, minPrice: prices.length ? Math.min(...prices) : null }
+              ? {
+                  status: 'available',
+                  source: 'golfmanager',
+                  count: fits.length,
+                  first: fits[0].time,
+                  minPrice: prices.length ? Math.min(...prices) : null,
+                  ...(currency ? { currency } : {}),
+                  checkedAt: gm.checkedAt,
+                }
               : { status: 'full', source: 'golfmanager', count: fits.length, ...(nextSlot ? { nextSlot } : {}) };
         } catch {
           out[id] = { status: 'unknown', source: null };
@@ -505,8 +626,8 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
           const facilities = await teeitupFacilities(alias);
           const prefId = teeitupFacilityId(raw);
           const fac = (prefId != null ? facilities.find((f) => f.id === prefId) : null) ?? facilities.find((f) => !f.isSimulator) ?? facilities[0];
-          const day = await teeitupDay(alias, fac.id, q.date);
-          if (!day.length) {
+          const tiu = await teeitupDay(alias, fac.id, q.date);
+          if (!tiu.slots.length) {
             out[id] = { status: 'unknown', source: null };
             return;
           }
@@ -518,7 +639,7 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
             if (Array.isArray(r.allowedPlayers) && r.allowedPlayers.length > 0) return r.allowedPlayers.includes(perTee);
             return (tt.minPlayers ?? 1) <= perTee && (tt.maxPlayers ?? 4) >= perTee;
           };
-          const dayValid = day
+          const dayValid = tiu.slots
             .map((tt) => {
               const ts = Date.parse(tt.teetime);
               if (Number.isFinite(ts) && ts < nowMs) return null;
@@ -542,6 +663,7 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
                   first: fits[0].time,
                   minPrice: prices.length ? Math.min(...prices) : null,
                   ...(currency ? { currency } : {}),
+                  checkedAt: tiu.checkedAt,
                 }
               : { status: 'full', source: 'teeitup', count: fits.length, ...(nextSlot ? { nextSlot } : {}) };
         } catch {
@@ -587,6 +709,7 @@ export async function availability(q: AvailabilityQuery): Promise<Record<string,
                   first: fits[0].time,
                   minPrice: prices.length ? Math.min(...prices) : null,
                   currency,
+                  checkedAt: day.checkedAt,
                 }
               : { status: 'full', source: 'clubv1', count: fits.length, ...(nextSlot ? { nextSlot } : {}) };
         } catch {

@@ -671,6 +671,56 @@ ALTER TABLE outbound_clicks DROP COLUMN IF EXISTS session_id;
 ALTER TABLE outbound_clicks DROP COLUMN IF EXISTS install_id;
 `,
   },
+  {
+    id: 32,
+    name: 'KPI hebdomadaire « prix fiables » (part 🟢 en direct + ⚪ tarif officiel du club par zone)',
+    sql: `
+CREATE TABLE IF NOT EXISTS price_reliability_weekly (
+  week_start TEXT NOT NULL,
+  zone TEXT NOT NULL,
+  total_golfs INTEGER NOT NULL,
+  public_golfs INTEGER NOT NULL,
+  members_only INTEGER NOT NULL,
+  curated_public INTEGER NOT NULL,
+  curated_reliable INTEGER NOT NULL,
+  live_count INTEGER NOT NULL,
+  live_golfmanager INTEGER NOT NULL,
+  official_count INTEGER NOT NULL,
+  indicative_count INTEGER NOT NULL,
+  none_count INTEGER NOT NULL,
+  reliable_count INTEGER NOT NULL,
+  reliable_pct_priced DOUBLE PRECISION NOT NULL,
+  reliable_pct_public DOUBLE PRECISION NOT NULL,
+  reliable_pct_curated DOUBLE PRECISION NOT NULL,
+  captured_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (week_start, zone)
+);
+CREATE INDEX IF NOT EXISTS price_reliability_weekly_zone ON price_reliability_weekly (zone, week_start DESC);
+`,
+  },
+  {
+    id: 33,
+    name: 'historique horodaté de l’entonnoir golfs et tarifs (onglet Admin Évolution)',
+    sql: `
+CREATE TABLE IF NOT EXISTS funnel_snapshots (
+  captured_at TIMESTAMPTZ NOT NULL,
+  hour_bucket TEXT NOT NULL,
+  region TEXT NOT NULL,
+  known_golfs INTEGER NOT NULL,
+  contactable INTEGER NOT NULL,
+  bookable_or_priced INTEGER NOT NULL,
+  with_price INTEGER NOT NULL,
+  booking_link INTEGER NOT NULL,
+  live INTEGER NOT NULL,
+  reliable_count INTEGER,
+  reliable_priced INTEGER,
+  reliable_pct DOUBLE PRECISION,
+  source TEXT NOT NULL DEFAULT 'auto',
+  PRIMARY KEY (hour_bucket, region)
+);
+CREATE INDEX IF NOT EXISTS funnel_snapshots_region_time ON funnel_snapshots (region, captured_at ASC);
+`,
+  },
 ];
 
 interface MigDriver {

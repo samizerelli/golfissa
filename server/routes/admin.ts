@@ -657,7 +657,28 @@ function buildFilter(
   return { where: conds.length ? `WHERE ${conds.join(' AND ')}` : '', args };
 }
 
-adminRouter.get('/stats/coverage', async (_req, res) => res.json(await coverageReport()));
+adminRouter.get('/stats/coverage', async (req, res) => {
+  const source = req.query.recalc === '1' ? 'recalculate' : 'auto';
+  res.set('Cache-Control', 'no-store').json(await coverageReport({ recordSnapshot: source }));
+});
+
+/** Historique horodaté réel de l'entonnoir « Les golfs et les tarifs » (onglet Admin › Évolution). */
+adminRouter.get('/stats/funnel-history', async (req, res) => {
+  const { FUNNEL_ALL_REGION, getFunnelHistory } = await import('../lib/funnelHistory.ts');
+  const rawDays = String(req.query.days ?? '30');
+  const n = Number(rawDays);
+  const days = rawDays === 'all' ? null : [1, 7, 30, 90, 180, 365].includes(n) ? n : 30;
+  const rawRegion = typeof req.query.region === 'string' ? req.query.region.trim() : '';
+  const region = rawRegion || FUNNEL_ALL_REGION;
+
+  // S'il n'existe encore aucune photo en base, on capture la première photo réelle maintenant (jamais de faux historique avant)
+  const existing = await db.get<{ ok: number }>('SELECT 1 AS ok FROM funnel_snapshots LIMIT 1');
+  if (!existing) {
+    await coverageReport({ recordSnapshot: 'auto' });
+  }
+  const history = await getFunnelHistory({ days, region });
+  res.set('Cache-Control', 'no-store').json(history);
+});
 
 /** Appareils récents (anonymes) pour choisir les siens, et appareils déjà exclus des statistiques */
 adminRouter.get('/stats/devices', async (_req, res) => {
@@ -726,6 +747,7 @@ adminRouter.post('/world/sync', async (req, res) => {
         WORLD_DATA_VERSION,
         Number.MAX_SAFE_INTEGER,
       );
+      await coverageReport({ recordSnapshot: 'world_sync' }).catch(() => undefined);
     }
     const summary = done ? await worldSummary() : null;
     res.json({ total: all.length, imported, removed: prune?.removed ?? 0, prune, nextOffset, done, summary });

@@ -5,8 +5,10 @@
  */
 import { db } from '../db/index.ts';
 import { haversineKm } from '../lib/geo.ts';
-import { hasGreenFeeInJson } from '../lib/golfMetrics.ts';
+import { hasGreenFeeInJson, loadUnifiedGolfCatalog } from '../lib/golfMetrics.ts';
 import { priceGaps, type PriceGap } from '../lib/priceGaps.ts';
+import { recordFunnelSnapshot } from '../lib/funnelHistory.ts';
+import { buildPriceReliabilityReport, type PriceReliabilityReport } from '../lib/priceReliability.ts';
 import { worldSummary } from '../db/worldGolfs.ts';
 import { AUTO_KEY_PREFIX } from './golfs.ts';
 import { isLiveBookingUrl, isLiveGolfmanagerHost } from './availability.ts';
@@ -311,12 +313,16 @@ export interface CoverageReport {
   autoScans: { scanned: number; withPrice: number };
   /** Clubs vérifiés sans tarif ni fermeture connue pour un jour des 60 prochains jours (à relever chaque mois) */
   priceGaps: PriceGap[];
+  /** KPI hebdomadaire « prix fiables » (🟢 en direct + ⚪ tarif officiel du club par zone et par niveau) */
+  priceReliability: PriceReliabilityReport;
 }
 
 const STALE_DAYS = 183;
 
-export async function coverageReport(): Promise<CoverageReport> {
-  const [golfs, worldEnriched, worldRows, world] = await Promise.all([
+export async function coverageReport(opts?: {
+  recordSnapshot?: 'recalculate' | 'world_sync' | 'scheduled' | 'auto' | false;
+}): Promise<CoverageReport> {
+  const [golfs, worldEnriched, worldRows, world, unifiedCatalog] = await Promise.all([
     db.all<{ id: string; lat: number | null; lon: number | null; booking_url: string | null; offers: string; price_updated_at: string | null; grid: number; world_country: string | null}>(
       `SELECT g.id, g.lat, g.lon, g.booking_url, g.offers, g.price_updated_at, w.country AS world_country,
               (SELECT COUNT(*)::int FROM prices p WHERE p.golf_id = g.id AND p.category IN ('green_fee_18', 'green_fee_9', 'twilight') AND p.amount > 0) AS grid
@@ -335,7 +341,9 @@ export async function coverageReport(): Promise<CoverageReport> {
        FROM world_golfs WHERE country IS NOT NULL GROUP BY country`,
     ),
     worldSummary(),
+    loadUnifiedGolfCatalog((lat, lon) => zoneOf(lat, lon, null)?.country ?? null),
   ]);
+  const priceReliability = await buildPriceReliabilityReport(unifiedCatalog.courses, { persist: true });
   const staleBefore = new Date(Date.now() - STALE_DAYS * 86_400_000).toISOString().slice(0, 10);
   const byName = new Map<string, CoverageRegion>();
   const byCountry = new Map<string, CoverageCountry>();
@@ -508,7 +516,7 @@ export async function coverageReport(): Promise<CoverageReport> {
     Date.now(),
   );
 
-  return {
+  const report: CoverageReport = {
     generatedAt: new Date().toISOString(),
     totals: { golfs: sum('golfs'), withPrice: sum('withPrice'), bookingLink: sum('bookingLink'), live: sum('live'), stale: sum('stale'), regions: regions.filter((r) => r.country && r.golfs > 0).length },
     world,
@@ -520,5 +528,17 @@ export async function coverageReport(): Promise<CoverageReport> {
     regions,
     autoScans: { scanned: auto?.scanned ?? 0, withPrice: auto?.priced ?? 0 },
     priceGaps: priceGaps(),
+    priceReliability,
   };
+
+  if (opts?.recordSnapshot !== false) {
+    await recordFunnelSnapshot(
+      report,
+      unifiedCatalog.courses,
+      (lat, lon, cc) => zoneOf(lat, lon, cc)?.name ?? 'Autres (hors zones suivies)',
+      opts?.recordSnapshot || 'auto',
+    ).catch(() => undefined);
+  }
+
+  return report;
 }

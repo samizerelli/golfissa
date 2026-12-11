@@ -21,7 +21,7 @@ import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { resolveDisplayPrice } from '../lib/booking';
 import { isNative, PUBLIC_ORIGIN, registerBackHandler } from '../lib/platform';
-import { formatMonthDay, formatShortObservedDate, visitorClosureOn } from '../lib/prices';
+import { formatCheckedTime, formatMonthDay, formatShortObservedDate, visitorClosureOn } from '../lib/prices';
 import { useSeo, useSeoLocale } from '../lib/seo';
 import { useSettings } from '../lib/settings';
 import { useMediaQuery } from '../lib/useMediaQuery';
@@ -251,10 +251,17 @@ export function MapLayout() {
           verified: false,
         };
       }
+      const liveTime = dp.live ? formatCheckedTime(dp.checkedAt, locale) : null;
       return {
         pinText: formatted,
         cardText: formatted,
-        subLabel: dp.live ? t('price.liveShort') : dp.verified ? t('price.verifiedClubShort') : t('price.officialClubShort'),
+        subLabel: dp.live
+          ? liveTime
+            ? t('price.liveShortAt', { t: liveTime })
+            : t('price.liveShort')
+          : dp.verified
+            ? t('price.verifiedClubShort')
+            : t('price.officialClubShort'),
         kind: dp.kind,
         live: dp.live,
         verified: dp.verified,

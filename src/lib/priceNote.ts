@@ -110,6 +110,60 @@ const PHRASE_RULES: readonly [RegExp, TransMap][] = [
     },
   ],
   [
+    /buggy\s+partag[ée]/gi,
+    {
+      en: 'shared buggy',
+      es: 'buggy compartido',
+      de: 'geteilter Buggy',
+      nl: 'gedeelde buggy',
+    },
+  ],
+  [
+    /sans\s+buggy/gi,
+    {
+      en: 'without buggy',
+      es: 'sin buggy',
+      de: 'ohne Buggy',
+      nl: 'zonder buggy',
+    },
+  ],
+  [
+    /r[ée]servation\s+le\s+jour\s+m[êe]me/gi,
+    {
+      en: 'same-day booking',
+      es: 'reserva el mismo día',
+      de: 'Buchung am selben Tag',
+      nl: 'boeking op dezelfde dag',
+    },
+  ],
+  [
+    /toute\s+la\s+journ[ée]e/gi,
+    {
+      en: 'all day',
+      es: 'todo el día',
+      de: 'ganztägig',
+      nl: 'hele dag',
+    },
+  ],
+  [
+    /jusqu[’']à\s+(-\d+\s*%)\s+en\s+ligne/gi,
+    {
+      en: 'up to $1 online',
+      es: 'hasta $1 online',
+      de: 'bis zu $1 online',
+      nl: 'tot $1 online',
+    },
+  ],
+  [
+    /(-\d+\s*%)\s+en\s+ligne/gi,
+    {
+      en: '$1 online',
+      es: '$1 online',
+      de: '$1 online',
+      nl: '$1 online',
+    },
+  ],
+  [
     /voiturette\s+GPS\s+incluse/gi,
     {
       en: 'GPS buggy included',
@@ -316,6 +370,24 @@ const PHRASE_RULES: readonly [RegExp, TransMap][] = [
       es: 'temporada alta de otoño',
       de: 'Herbst-Hauptsaison',
       nl: 'hoogseizoen najaar',
+    },
+  ],
+  [
+    /[ée]t[ée]\s+et\s+no[ëe]l/gi,
+    {
+      en: 'summer & Christmas',
+      es: 'verano y Navidad',
+      de: 'Sommer & Weihnachten',
+      nl: 'zomer & Kerst',
+    },
+  ],
+  [
+    /saison\s+moyenne/gi,
+    {
+      en: 'mid season',
+      es: 'temporada media',
+      de: 'Mittelsaison',
+      nl: 'middenseizoen',
     },
   ],
   [

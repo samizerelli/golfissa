@@ -61,6 +61,35 @@ test('couverture : rapport calculé sur la base (fiches relevées importées)', 
   for (let i = 1; i < tracked.length; i++) {
     assert.ok((tracked[i - 1].osmGolfs ?? 0) >= (tracked[i].osmGolfs ?? 0));
   }
+  // KPI hebdomadaire « prix fiables » (🟢 en direct + ⚪ tarif officiel du club) par zone emboîtée + persistance hebdo
+  const { assertPriceReliabilityInvariants, isoWeekStartUtc } = await import('../lib/priceReliability.ts');
+  assert.ok(r.priceReliability, 'priceReliability doit être inclus dans coverageReport');
+  assert.deepEqual(
+    r.priceReliability.byZone.map((z) => z.id),
+    ['marbella', 'costa-del-sol', 'espagne', 'monde'],
+  );
+  assertPriceReliabilityInvariants(r.priceReliability.byZone);
+  const mb = r.priceReliability.byZone.find((z) => z.id === 'marbella')!;
+  assert.ok(mb.liveGolfmanager >= 5, `Attendu ≥ 5 clubs Golfmanager à Marbella, reçu ${mb.liveGolfmanager}`);
+  assert.ok(mb.official >= 1, 'Attendu des grilles officielles valables à Marbella');
+  assert.equal(r.priceReliability.currentWeek, isoWeekStartUtc());
+  assert.ok(
+    r.priceReliability.weeklyHistory.some((h) => h.weekStart === r.priceReliability.currentWeek && h.zone === 'marbella'),
+    'La semaine en cours doit être persistée dans weeklyHistory',
+  );
+
+  // Onglet Évolution : photo horodatée réelle enregistrée dans funnel_snapshots (zéro historique inventé avant)
+  const { FUNNEL_ALL_REGION, getFunnelHistory } = await import('../lib/funnelHistory.ts');
+  const histAll = await getFunnelHistory({ days: 1, region: FUNNEL_ALL_REGION });
+  assert.equal(histAll.points.length, 1, 'Une seule photo réelle enregistrée, aucun point inventé avant');
+  assert.equal(histAll.points[0].knownGolfs, Math.max(r.world.golfs, r.contactable, r.totals.golfs));
+  assert.equal(histAll.points[0].bookableOrPriced, r.totals.golfs);
+  assert.equal(histAll.points[0].live, r.totals.live);
+  assert.ok(histAll.points[0].reliablePct != null);
+  assert.ok(histAll.regions.includes('Costa del Sol / Andalousie'));
+  const histCds = await getFunnelHistory({ days: 30, region: 'Costa del Sol / Andalousie' });
+  assert.equal(histCds.points.length, 1);
+  assert.ok(histCds.points[0].bookableOrPriced >= 20);
 });
 
 test('zones pays entiers : Japon, Afrique du Sud, Corée… suivis, et un rectangle ne déborde pas sur le pays voisin', async () => {

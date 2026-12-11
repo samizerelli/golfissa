@@ -314,7 +314,16 @@ test('temps réel Golfmanager : un départ ne compte que si un tarif correspond 
   try {
     const at = (holes: 9 | 18 | null) => availability({ ids: ['osm-w999009001'], date: '2099-01-10', from: '08:00', to: '12:00', players: 2, holes });
     // 18 trous : seul le départ de 11:00 a un tarif sans nombre de trous (Twilight) → 1 départ, jamais un tarif 9 trous
-    assert.deepEqual((await at(18))['osm-w999009001'], { status: 'available', source: 'golfmanager', count: 1, first: '11:00', minPrice: 50 });
+    const r18gm = (await at(18))['osm-w999009001'];
+    assert.equal(r18gm.status, 'available');
+    if (r18gm.status === 'available') {
+      assert.equal(r18gm.source, 'golfmanager');
+      assert.equal(r18gm.count, 1);
+      assert.equal(r18gm.first, '11:00');
+      assert.equal(r18gm.minPrice, 50);
+      assert.equal(r18gm.currency, 'EUR');
+      assert.ok(r18gm.checkedAt && !Number.isNaN(Date.parse(r18gm.checkedAt)));
+    }
     assert.equal(((await at(9))['osm-w999009001'] as { count: number }).count, 3);
     assert.equal(((await at(null))['osm-w999009001'] as { count: number }).count, 3);
   } finally {
@@ -358,7 +367,16 @@ test('temps réel Golfmanager : « GF 09 Internet » est un 9 trous, heures UTC 
   }) as typeof fetch;
   try {
     const r = await availability({ ids: ['osm-w999000222', 'osm-w999000333'], date: '2099-07-10', from: '09:00', to: '12:00', players: 2 });
-    assert.deepEqual(r['osm-w999000222'], { status: 'available', source: 'golfmanager', count: 1, first: '09:00', minPrice: 73 });
+    const pt = r['osm-w999000222'];
+    assert.equal(pt.status, 'available');
+    if (pt.status === 'available') {
+      assert.equal(pt.source, 'golfmanager');
+      assert.equal(pt.count, 1);
+      assert.equal(pt.first, '09:00');
+      assert.equal(pt.minPrice, 73);
+      assert.equal(pt.currency, 'EUR');
+      assert.ok(pt.checkedAt && !Number.isNaN(Date.parse(pt.checkedAt)));
+    }
     assert.equal(r['osm-w999000333'].status, 'unknown');
     assert.ok(calls.every((u) => !u.includes('eu.golfmanager.com')));
   } finally {
@@ -441,9 +459,22 @@ test('temps réel TeeItUp : devise native (CHF/USD), promotion prioritaire sur r
   }) as typeof fetch;
   try {
     const r18 = await availability({ ids: ['osm-w999000444'], date: '2099-07-10', from: '09:00', to: '12:00', players: 2, holes: 18 });
-    assert.deepEqual(r18['osm-w999000444'], { status: 'available', source: 'teeitup', count: 1, first: '10:00', minPrice: 50, currency: 'CHF' });
+    assert.equal(r18['osm-w999000444'].status, 'available');
+    if (r18['osm-w999000444'].status === 'available') {
+      assert.equal(r18['osm-w999000444'].source, 'teeitup');
+      assert.equal(r18['osm-w999000444'].count, 1);
+      assert.equal(r18['osm-w999000444'].first, '10:00');
+      assert.equal(r18['osm-w999000444'].minPrice, 50);
+      assert.equal(r18['osm-w999000444'].currency, 'CHF');
+      assert.ok(r18['osm-w999000444'].checkedAt);
+    }
     const r9 = await availability({ ids: ['osm-w999000444'], date: '2099-07-10', from: '09:00', to: '12:00', players: 2, holes: 9 });
-    assert.deepEqual(r9['osm-w999000444'], { status: 'available', source: 'teeitup', count: 1, first: '10:00', minPrice: 30, currency: 'CHF' });
+    assert.equal(r9['osm-w999000444'].status, 'available');
+    if (r9['osm-w999000444'].status === 'available') {
+      assert.equal(r9['osm-w999000444'].minPrice, 30);
+      assert.equal(r9['osm-w999000444'].currency, 'CHF');
+      assert.ok(r9['osm-w999000444'].checkedAt);
+    }
   } finally {
     globalThis.fetch = realFetch;
   }
@@ -589,10 +620,25 @@ test('temps réel ClubV1 (5e moteur) : parsing créneaux, prix ball-1..4, exclus
   }) as typeof fetch;
   try {
     const r2 = await availability({ ids: ['osm-w999000777', 'osm-w999000778'], date: '2099-07-10', from: '09:00', to: '12:00', players: 2, holes: 18 });
-    assert.deepEqual(r2['osm-w999000777'], { status: 'available', source: 'clubv1', count: 2, first: '09:20', minPrice: 33, currency: 'GBP' });
-    assert.deepEqual(r2['osm-w999000778'], { status: 'available', source: 'clubv1', count: 2, first: '09:20', minPrice: 33, currency: 'EUR' });
+    assert.equal(r2['osm-w999000777'].status, 'available');
+    if (r2['osm-w999000777'].status === 'available') {
+      const { checkedAt, ...rest } = r2['osm-w999000777'];
+      assert.ok(checkedAt);
+      assert.deepEqual(rest, { status: 'available', source: 'clubv1', count: 2, first: '09:20', minPrice: 33, currency: 'GBP' });
+    }
+    assert.equal(r2['osm-w999000778'].status, 'available');
+    if (r2['osm-w999000778'].status === 'available') {
+      const { checkedAt, ...rest } = r2['osm-w999000778'];
+      assert.ok(checkedAt);
+      assert.deepEqual(rest, { status: 'available', source: 'clubv1', count: 2, first: '09:20', minPrice: 33, currency: 'EUR' });
+    }
     const r4 = await availability({ ids: ['osm-w999000777'], date: '2099-07-10', from: '09:00', to: '12:00', players: 4, holes: 18 });
-    assert.deepEqual(r4['osm-w999000777'], { status: 'available', source: 'clubv1', count: 1, first: '10:00', minPrice: 30, currency: 'GBP' });
+    assert.equal(r4['osm-w999000777'].status, 'available');
+    if (r4['osm-w999000777'].status === 'available') {
+      const { checkedAt, ...rest } = r4['osm-w999000777'];
+      assert.ok(checkedAt);
+      assert.deepEqual(rest, { status: 'available', source: 'clubv1', count: 1, first: '10:00', minPrice: 30, currency: 'GBP' });
+    }
   } finally {
     globalThis.fetch = realFetch;
   }
@@ -1027,4 +1073,134 @@ test('règle unique liste / fiche / tri Prix / badge (fd074eb) : La Quinta, Los 
   assert.equal(santanaMay21?.basis, 'observed');
   assert.equal(santanaMay21?.clubOutOfPeriod, true);
   assert.equal(santanaMay21?.cheapest, false);
+
+  // Dédoublonnage club_online : sur Santana & Los Arqueros, une seule ligne « Site du club » quand la grille officielle couvre la date
+  assert.equal(bookingChoices(santana, dec11Morning, undefined, eur).filter((c) => c.kind !== 'platform').length, 1);
+  assert.equal(bookingChoices(losArqueros, dec11Morning, undefined, eur).filter((c) => c.kind !== 'platform').length, 1);
+
+  // Traductions enrichies v24 (Santana / Los Arqueros)
+  const { translatePriceNote } = await import('../../src/lib/priceNote.ts');
+  assert.equal(
+    translatePriceNote('Été et Noël — toute la journée, sans buggy (buggy partagé 30 €)', 'en'),
+    'Summer & Christmas — all day, without buggy (shared buggy 30 €)',
+  );
+  assert.equal(
+    translatePriceNote('Saison moyenne — sans buggy (jusqu’à -20 % en ligne)', 'en'),
+    'Mid season — without buggy (up to -20 % online)',
+  );
+});
+
+test('connecteur Golfmanager PRIX-FIABLES : exclusion onlyMembers/onlyPackage/0 €, cache 15 min, délai > 3 s, devise club, espacement hôte et libellé HH:MM', async () => {
+  const { availability, AVAILABILITY_CACHE_TTL_MS, GOLFMANAGER_TIMEOUT_MS } = await import('../services/availability.ts');
+  const { choiceNote } = await import('../../src/lib/booking.ts');
+  const { fr: FR } = await import('../../src/i18n/fr.ts');
+  const { en: EN } = await import('../../src/i18n/en.ts');
+  const { db } = await import('../db/index.ts');
+
+  assert.equal(AVAILABILITY_CACHE_TTL_MS, 15 * 60_000);
+  assert.equal(GOLFMANAGER_TIMEOUT_MS, 3000);
+
+  await db.run(
+    `INSERT INTO world_golfs (id, name, lat, lon, country, booking_url, prices) VALUES
+     ('osm-w999100001', 'UK GM Club', 51.3, -0.4, 'GB', 'https://ukgmtest.golfmanager.com/consumer/ebookings#rt=1', '[]'),
+     ('osm-w999100002', 'UK GM Course 2', 51.3, -0.4, 'GB', 'https://ukgmtest.golfmanager.com/consumer/ebookings#rt=2', '[]'),
+     ('osm-w999100003', 'Slow GM Club', 36.5, -4.8, 'ES', 'https://slowgmtest.golfmanager.com/consumer/ebookings', '[]')
+     ON CONFLICT (id) DO NOTHING`,
+  );
+
+  let gmHits = 0;
+  const hitTimes: number[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (u: string | URL, init?: RequestInit) => {
+    const s = String(u);
+    if (s.endsWith('/robots.txt')) return new Response('', { status: 404 });
+    if (s.includes('slowgmtest.golfmanager.com')) {
+      return await new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('Timeout', 'TimeoutError')));
+      });
+    }
+    gmHits += 1;
+    hitTimes.push(Date.now());
+    const slot = {
+      date: '2099-05-10T09:00:00+01:00',
+      slots: 4,
+      types: [
+        { name: 'Member Rate 18H', price: 0, onlyMembers: true, min: 1, max: 4 },
+        { name: 'Member Paid 18H', price: 25, onlyMembers: true, min: 1, max: 4 },
+        { name: 'Hotel Package 18H', price: 40, onlyPackage: true, min: 1, max: 4 },
+        { name: 'Zero Glitch 18H', price: 0, min: 1, max: 4 },
+        { name: 'Visitor 18 Holes', price: 65, min: 1, max: 4 },
+      ],
+    };
+    return new Response(JSON.stringify({ availability: [slot] }));
+  }) as typeof fetch;
+
+  try {
+    // 1. Deux parcours sur le même hôte : espacés (hostGapMs), devise native GBP, onlyMembers/onlyPackage/0 € exclus
+    const res1 = await availability({
+      ids: ['osm-w999100001', 'osm-w999100002'],
+      date: '2099-05-10',
+      from: '08:00',
+      to: '12:00',
+      players: 2,
+      hostGapMs: 60,
+    });
+    const c1 = res1['osm-w999100001'];
+    assert.equal(c1.status, 'available');
+    if (c1.status === 'available') {
+      assert.equal(c1.minPrice, 65, 'onlyMembers (0/25), onlyPackage (40) et 0 € doivent être strictement exclus');
+      assert.equal(c1.currency, 'GBP', 'Devise native du club (GB → GBP), jamais EUR');
+      assert.ok(c1.checkedAt);
+    }
+    assert.equal(gmHits, 2);
+    assert.ok(hitTimes[1] - hitTimes[0] >= 45, `Appels sur même hôte doivent être espacés (${hitTimes[1] - hitTimes[0]} ms)`);
+
+    // 2. Cache 15 min : second appel → 0 requête réseau supplémentaire et même checkedAt
+    const res2 = await availability({
+      ids: ['osm-w999100001'],
+      date: '2099-05-10',
+      from: '08:00',
+      to: '12:00',
+      players: 2,
+      hostGapMs: 60,
+    });
+    assert.equal(gmHits, 2, 'Le cache 15 min doit absorber le second appel');
+    if (c1.status === 'available' && res2['osm-w999100001'].status === 'available') {
+      assert.equal(res2['osm-w999100001'].checkedAt, c1.checkedAt);
+    }
+
+    // 3. Délai dépassé (> timeout) : repli silencieux vers unknown sans bloquer
+    const slow = await availability({
+      ids: ['osm-w999100003'],
+      date: '2099-05-10',
+      from: '08:00',
+      to: '12:00',
+      players: 2,
+      timeoutMs: 60,
+      hostGapMs: 0,
+    });
+    assert.deepEqual(slow['osm-w999100003'], { status: 'unknown', source: null });
+
+    // 4. Libellé « vérifié à HH:MM sur le site du club » en FR et EN
+    const makeT =
+      (dict: Record<string, string>): Parameters<typeof choiceNote>[3] =>
+      (k, v) =>
+        (dict[k] ?? k).replace(/\{(\w+)\}/g, (_, name: string) => String((v as Record<string, string> | undefined)?.[name] ?? ''));
+    const liveFr = choiceNote(
+      { amount: 72, live: true, checkedAt: '2026-12-11T08:42:00.000Z', kind: 'club', verified: false, note: null, observedFor: null },
+      'fr',
+      'fr-FR',
+      makeT(FR),
+    );
+    assert.match(liveFr, /^vérifié à \d{2}:\d{2} sur le site du club$/);
+    const liveEn = choiceNote(
+      { amount: 72, live: true, checkedAt: '2026-12-11T08:42:00.000Z', kind: 'club', verified: false, note: null, observedFor: null },
+      'en',
+      'en-GB',
+      makeT(EN),
+    );
+    assert.match(liveEn, /^verified at \d{2}:\d{2} on club site$/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

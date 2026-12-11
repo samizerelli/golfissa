@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Globe, RefreshCw } from 'lucide-react';
 import { Button, cx, Notice } from '../../components/ui';
 import { api, type AdminCoverage as CoverageData } from '../../lib/api';
+import { FunnelEvolution } from './FunnelEvolution';
 import { SortTable } from './SortTable';
 
 function flag(code: string) {
@@ -109,11 +110,152 @@ function Funnel({ c }: { c: CoverageData }) {
   );
 }
 
-export type CoverageView = 'tarifs' | 'sources' | 'monde' | 'a-jour';
+function pct1(v: number) {
+  return `${(Number.isInteger(v) ? v : v).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
+}
+
+/** KPI hebdomadaire « Prix fiables » : part des prix 🟢 en direct + ⚪ tarif officiel du club par zone emboîtée */
+function PriceReliabilitySection({ pr }: { pr: NonNullable<CoverageData['priceReliability']> }) {
+  const [showHistory, setShowHistory] = useState(false);
+  const weeks = [...new Set(pr.weeklyHistory.map((r) => r.weekStart))].sort((a, b) => b.localeCompare(a));
+  const zoneLabels: Record<string, string> = {
+    marbella: 'Marbella',
+    'costa-del-sol': 'Costa del Sol',
+    espagne: 'Espagne',
+    monde: 'Monde',
+  };
+  return (
+    <section className="glass glass-rounded space-y-3 p-5" aria-label="KPI hebdomadaire Prix fiables">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <ReportTitle title="KPI « Prix fiables » — Part des prix 🟢 en direct ou ⚪ officiels du club">
+          Zones strictement emboîtées (Marbella ⊂ Costa del Sol ⊂ Espagne ⊂ Monde · ne pas additionner). Semaine du{' '}
+          <strong>{fmtDate(pr.currentWeek)}</strong> (photo au {fmtDate(pr.asOfDate)}).
+        </ReportTitle>
+        {weeks.length > 0 && (
+          <Button size="sm" variant="secondary" onClick={() => setShowHistory((v) => !v)}>
+            {showHistory ? 'Masquer le suivi hebdo' : `Suivi hebdo (${weeks.length} sem.)`}
+          </Button>
+        )}
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm tabular-nums">
+          <thead className="border-b border-line text-left text-xs text-muted">
+            <tr>
+              <th className="py-1.5 pr-3">Zone</th>
+              <th className="px-2 py-1.5 text-right">
+                Part 🟢 ou ⚪<span className="block text-[9.5px] font-normal text-muted">÷ prix affichés</span>
+              </th>
+              <th className="px-2 py-1.5 text-right">
+                Part 🟢 ou ⚪<span className="block text-[9.5px] font-normal text-muted">÷ fiches vérifiées</span>
+              </th>
+              <th className="border-l border-line/50 px-2 py-1.5 text-right">🟢 En direct</th>
+              <th className="px-2 py-1.5 text-right">⚪ Officiel club</th>
+              <th className="px-2 py-1.5 text-right">🔘 Indicatif</th>
+              <th className="px-2 py-1.5 text-right">NA</th>
+              <th className="w-36 pl-3 py-1.5">Répartition (prix affichés)</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {pr.byZone.map((z) => {
+              const pLive = z.pricedGolfs ? (z.live / z.pricedGolfs) * 100 : 0;
+              const pOff = z.pricedGolfs ? (z.official / z.pricedGolfs) * 100 : 0;
+              const pInd = z.pricedGolfs ? (z.indicative / z.pricedGolfs) * 100 : 0;
+              return (
+                <tr key={z.id}>
+                  <td className="py-2 pr-3 font-medium">
+                    {z.label}
+                    <span className="block text-[10.5px] font-normal text-muted">
+                      {nf(z.publicGolfs)} publics{z.membersOnly > 0 ? ` · ${nf(z.membersOnly)} privés` : ''}
+                    </span>
+                  </td>
+                  <td className="px-2 py-2 text-right whitespace-nowrap">
+                    <span className="font-bold text-fairway-700 dark:text-fairway-300">{pct1(z.reliablePctOfPriced)}</span>
+                    <span className="block text-[10.5px] text-muted">
+                      {nf(z.reliable)} / {nf(z.pricedGolfs)}
+                    </span>
+                  </td>
+                  <td className="px-2 py-2 text-right whitespace-nowrap">
+                    <span className="font-semibold">{pct1(z.reliablePctOfCurated)}</span>
+                    <span className="block text-[10.5px] text-muted">
+                      {nf(z.curatedReliable)} / {nf(z.curatedPublic)}
+                    </span>
+                  </td>
+                  <td className="border-l border-line/50 px-2 py-2 text-right whitespace-nowrap font-semibold text-emerald-700 dark:text-emerald-300">
+                    {nf(z.live)}
+                    {z.liveGolfmanager > 0 && (
+                      <span className="block text-[10px] font-normal text-muted">dont {nf(z.liveGolfmanager)} Golfmanager</span>
+                    )}
+                  </td>
+                  <td className="px-2 py-2 text-right whitespace-nowrap font-medium">{nf(z.official)}</td>
+                  <td className="px-2 py-2 text-right whitespace-nowrap text-muted">{nf(z.indicative)}</td>
+                  <td className="px-2 py-2 text-right whitespace-nowrap text-muted">{nf(z.none)}</td>
+                  <td className="py-2 pl-3">
+                    <div
+                      className="flex h-2.5 w-full overflow-hidden rounded-full bg-black/[0.06] dark:bg-white/10"
+                      title={`🟢 ${nf(z.live)} · ⚪ ${nf(z.official)} · 🔘 ${nf(z.indicative)}`}
+                    >
+                      {pLive > 0 && <div className="bg-emerald-600" style={{ width: `${pLive}%` }} />}
+                      {pOff > 0 && <div className="bg-slate-600 dark:bg-slate-300" style={{ width: `${pOff}%` }} />}
+                      {pInd > 0 && <div className="bg-slate-300 dark:bg-slate-600" style={{ width: `${pInd}%` }} />}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {showHistory && weeks.length > 0 && (
+        <div className="overflow-x-auto border-t border-line pt-3">
+          <table className="w-full text-xs tabular-nums">
+            <thead className="border-b border-line text-left text-muted">
+              <tr>
+                <th className="py-1 pr-3">Semaine (lundi)</th>
+                {(['marbella', 'costa-del-sol', 'espagne', 'monde'] as const).map((zid) => (
+                  <th key={zid} className="px-2 py-1 text-right">
+                    {zoneLabels[zid]} (% 🟢+⚪)
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {weeks.map((wk) => (
+                <tr key={wk}>
+                  <td className="py-1.5 pr-3 font-medium">{fmtDate(wk)}</td>
+                  {(['marbella', 'costa-del-sol', 'espagne', 'monde'] as const).map((zid) => {
+                    const row = pr.weeklyHistory.find((r) => r.weekStart === wk && r.zone === zid);
+                    return (
+                      <td key={zid} className="px-2 py-1.5 text-right whitespace-nowrap">
+                        {row ? (
+                          <>
+                            <span className="font-semibold text-fairway-700 dark:text-fairway-300">{pct1(row.reliablePctOfPriced)}</span>{' '}
+                            <span className="text-muted">({nf(row.live)}🟢+{nf(row.official)}⚪)</span>
+                          </>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export type CoverageView = 'tarifs' | 'sources' | 'monde' | 'a-jour' | 'evolution';
 
 /** Rapports « Les golfs et les tarifs » : un rapport par onglet, calculés sur la base en ligne */
 export function AdminCoverage({ view }: { view: CoverageView }) {
+  const qc = useQueryClient();
   const q = useQuery({ queryKey: ['admin-coverage'], queryFn: () => api.admin.coverage(), staleTime: 60_000 });
+  const [recalcBusy, setRecalcBusy] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
   const [showAllCountries, setShowAllCountries] = useState(false);
   const [syncState, setSyncState] = useState<{
@@ -148,6 +290,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
         });
       }
       await q.refetch();
+      await qc.invalidateQueries({ queryKey: ['admin-funnel-history'] });
     } catch (e) {
       setSyncState((s) => ({ ...s, running: false, error: (e as Error).message || 'Erreur de synchronisation' }));
     }
@@ -225,8 +368,22 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
                 ? 'Mettre à jour les golfs du monde'
                 : 'Importer les golfs du monde'}
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => void q.refetch()} disabled={q.isFetching}>
-            <RefreshCw className={cx('size-4', q.isFetching && 'animate-spin')} aria-hidden /> Recalculer
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={async () => {
+              setRecalcBusy(true);
+              try {
+                const fresh = await api.admin.coverage(true);
+                qc.setQueryData(['admin-coverage'], fresh);
+                await qc.invalidateQueries({ queryKey: ['admin-funnel-history'] });
+              } finally {
+                setRecalcBusy(false);
+              }
+            }}
+            disabled={q.isFetching || recalcBusy}
+          >
+            <RefreshCw className={cx('size-4', (q.isFetching || recalcBusy) && 'animate-spin')} aria-hidden /> Recalculer
           </Button>
         </div>
       </div>
@@ -245,6 +402,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
       {view === 'tarifs' && (
         <>
           <Funnel c={c} />
+          {c.priceReliability && <PriceReliabilitySection pr={c.priceReliability} />}
           <section className="glass glass-rounded space-y-3 p-5">
             <ReportTitle title="Pour combien de golfs nous affichons un tarif, région par région">
               Chaque ligne suit l’entonnoir : des golfs connus de la région jusqu’à ceux dont le tarif du jour est lu en direct. Cliquez sur un titre de colonne (nombre ou %) pour trier.
@@ -573,7 +731,7 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
             <h3 className="text-base font-semibold">Clubs sans tarif pour les 60 prochains jours ({(c.priceGaps ?? []).length})</h3>
             <p className="text-xs text-muted">
               Clubs vérifiés dont les tarifs publiés ne couvrent pas certains jours à venir (ex. tarifs d’été seulement), sans fermeture aux visiteurs connue. La fiche
-              affiche alors le tarif connu le plus proche, en gris et marqué « Indicatif ». Liste revue chaque mois : les nouveaux tarifs sont relevés sur le site du club.
+              affiche alors le tarif connu le plus proche, en gris et marqué « tarif du club hors période ». Liste revue chaque mois : les nouveaux tarifs sont relevés sur le site du club.
             </p>
             {!(c.priceGaps ?? []).length ? (
               <p className="text-sm text-muted">Aucun : tous les clubs vérifiés ont un tarif ou une fermeture connue pour les 60 prochains jours.</p>
@@ -618,6 +776,9 @@ export function AdminCoverage({ view }: { view: CoverageView }) {
           </div>
         </section>
       )}
+
+      {/* ───────── ÉVOLUTION DE L'ENTONNOIR ───────── */}
+      {view === 'evolution' && <FunnelEvolution tableRegions={regionRows.map((r) => r.name)} />}
     </div>
   );
 }

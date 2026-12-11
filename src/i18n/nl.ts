@@ -577,6 +577,8 @@ export const nl: Dict = {
   'price.unverifiedSlot': 'Indicatieprijs, niet gecontroleerd voor dit tijdslot — bekijk de exacte prijs op de site',
   'price.forDatePeriod': 'Voor jouw datum ({from} – {to})',
   'price.liveShort': 'Live',
+  'price.liveShortAt': 'Live · {t}',
+  'price.liveCheckedAt': 'gecontroleerd om {t} op de clubsite',
   'price.verified': 'Geverifieerd tarief',
   'price.verifiedOn': 'Tarief geverifieerd op {date}',
   'price.verifiedClubShort': 'Bevestigd door club',

@@ -49,6 +49,8 @@ export default async (req: Request) => {
     Number.MAX_SAFE_INTEGER,
   );
   const after = await worldSummary();
+  const { coverageReport } = await import('../../server/services/coverage.ts');
+  await coverageReport({ recordSnapshot: 'world_sync' }).catch(() => undefined);
   console.log(`🌍 Répertoire mondial importé en ${((Date.now() - t0) / 1000).toFixed(1)} s : ${after.golfs} parcours dans ${after.countries} pays`);
 };
 

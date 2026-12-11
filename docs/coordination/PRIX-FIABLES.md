@@ -26,11 +26,11 @@ Objectif : afficher le maximum de prix corrects pour la date et l'horaire choisi
 - Prix dans la devise du club, jamais converti.
 
 ## Inventaire Marbella (Claude, 11/12/2026) — 42 golfs à moins de 35 km
-Résumé : **TeeOne 18**, **Golfmanager 6**, moteur propre 2 (Miraflores, Río Real), sans lien de réservation connu 16 (dont La Quinta, sur `open.imaster.golf`).
+Résumé : **TeeOne 18 lignes = 17 golfs distincts (El Chaparral en double, à dédoublonner par Claude)**, **Golfmanager 6**, moteur propre 2 (Miraflores, Río Real), sans lien de réservation connu 16 (dont La Quinta, sur `open.imaster.golf`).
 
 Constats :
 - **Golfmanager** (`*.golfmanager.com/consumer/ebookings`) : pas de robots.txt (aucune restriction), page publique sans compte. Le navigateur appelle `/ebookings/init.api?idResourceType=1&start=AAAA-MM-JJTHH:MM:SS`, qui renvoie pour chaque créneau le prix exact, le nombre de places et les drapeaux `onlyMembers` / `onlyPackage`. Exemple La Cala, 11/12 08:20 : Campo Asia 72 €, buggy partagé inclus (tarif dynamique 08:00–08:59). → **Connecteur possible tout de suite** (sous réserve des mentions légales de Golfmanager).
-- **TeeOne** (`open.teeone.golf`) : robots.txt interdit `/en/*/*` (sauf portal, calendario, torneos). Les pages `/es/.../disponibilidad` ne sont pas citées, mais l'intention de l'éditeur est claire : **on ne lit pas sans accord**. → Demande d'accès officielle à TeeOne (chantier 2) : un seul accord débloquerait 18 golfs ici.
+- **TeeOne** (`open.teeone.golf`) : robots.txt interdit `/en/*/*` (sauf portal, calendario, torneos). Les pages `/es/.../disponibilidad` ne sont pas citées, mais l'intention de l'éditeur est claire : **on ne lit pas sans accord**. → Demande d'accès officielle à TeeOne (chantier 2) : un seul accord débloquerait 17 golfs ici (+ La Quinta via iMaster, ancienne marque de TeeOne).
 - **open.imaster.golf** (La Quinta) : robots.txt autorise tout (`search=yes`). À examiner.
 - Miraflores, Río Real : pas de robots.txt ; à examiner.
 

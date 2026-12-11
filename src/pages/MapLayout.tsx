@@ -33,6 +33,8 @@ interface Ctx {
   cardRefs: MutableRefObject<Map<string, HTMLElement>>;
   desktop: boolean;
   inviteGolf: GolfSummary | null;
+  locating: boolean;
+  geoError: boolean;
 }
 const useLayout = () => useOutletContext<Ctx>();
 
@@ -62,7 +64,7 @@ function useFiltersInUrl() {
 
 /** Écran d'accueil (route « / » ou « /:lang ») : liste claire et lisible des golfs disponibles. */
 export function HomeScreen() {
-  const { cardRefs } = useLayout();
+  const { cardRefs, locating, geoError } = useLayout();
   const seoLocale = useSeoLocale();
   const seo = HOME_SEO_COPY[seoLocale];
   const canonicalPath = localizedPath(seoLocale, '/');
@@ -87,7 +89,7 @@ export function HomeScreen() {
   useFiltersInUrl();
   return (
     <div className="flex min-h-full flex-col">
-      <ResultsList cardRefs={cardRefs} />
+      <ResultsList cardRefs={cardRefs} locating={locating} geoError={geoError} />
     </div>
   );
 }
@@ -283,7 +285,8 @@ export function MapLayout() {
     [desktop, golfsOnMap, inviteId, setSelectedId],
   );
 
-  const ctx: Ctx = { cardRefs, desktop, inviteGolf };
+  const locating = !origin && !loc.error && !loc.autoFailed;
+  const ctx: Ctx = { cardRefs, desktop, inviteGolf, locating, geoError: Boolean(loc.error) };
   const outlet = (
     <Suspense fallback={<div className="skeleton mt-2 h-40 w-full rounded-[24px]" aria-hidden />}>
       <Outlet context={ctx} />
@@ -331,10 +334,13 @@ export function MapLayout() {
     </Link>
   );
 
-  const geoStatusBanner = !inviteId && (loc.error || (loc.busy && !origin) || loc.autoFailed) ? (
+  // Sur la vue Liste (mobile et ordinateur), ResultsList affiche déjà le chargement pendant la localisation :
+  // on n'affiche la pastille séparée « Localisation… » que sur la vue Carte mobile pour éviter tout doublon.
+  const showLocatingBanner = !loc.error && loc.busy && !origin && !desktop && mobileView === 'map';
+  const geoStatusBanner = !inviteId && (loc.error || showLocatingBanner || loc.autoFailed) ? (
     <div className="mb-3 space-y-2">
       <LocateError loc={loc} />
-      {!loc.error && loc.busy && !origin && (
+      {showLocatingBanner && (
         <div role="status" className="flex items-center gap-2 rounded-2xl border border-line bg-white/95 px-3.5 py-2.5 text-sm text-muted dark:bg-white/10">
           <Loader2 className="size-4 shrink-0 animate-spin text-fairway-700 dark:text-fairway-300" aria-hidden />
           <span>{t('search.locating')}</span>

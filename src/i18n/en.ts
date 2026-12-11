@@ -149,6 +149,7 @@ export const en: Dict = {
   's1.radius': 'Radius',
   's2.pickPlace': 'Pick a place',
   's2.pickPlaceBody': 'Available courses will show up here as soon as you say where to play.',
+  's2.searchPlaceHint': 'Enter a city or golf course in the search box above.',
   's2.from': 'from',
   's2.twilightFrom': 'Twilight from {t}',
   's2.window': 'Tee off {a}–{b}',

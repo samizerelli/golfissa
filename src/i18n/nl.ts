@@ -149,6 +149,7 @@ export const nl: Dict = {
   's1.radius': 'Straal',
   's2.pickPlace': 'Kies een plaats',
   's2.pickPlaceBody': 'Beschikbare golfbanen verschijnen hier zodra je aangeeft waar je wilt spelen.',
+  's2.searchPlaceHint': 'Voer hierboven een stad of golfbaan in het zoekveld in.',
   's2.from': 'vanaf',
   's2.twilightFrom': 'Twilight vanaf {t}',
   's2.window': 'Afslag {a}–{b}',

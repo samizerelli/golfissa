@@ -1,4 +1,4 @@
-import { CalendarClock, Car, ChevronRight, CircleHelp, Compass, Heart, Lock, Mail, MapPin, MessageCircle, Phone, PhoneCall, Search, ShieldCheck, Star, X } from 'lucide-react';
+import { CalendarClock, Car, ChevronRight, CircleHelp, Compass, Heart, Loader2, Lock, Mail, MapPin, MessageCircle, Phone, PhoneCall, Search, ShieldCheck, Star, X } from 'lucide-react';
 import { Fragment, forwardRef, useRef, useState, type CSSProperties, type MouseEvent, type MutableRefObject } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { isNative } from '../lib/platform';
@@ -598,10 +598,20 @@ const ResultCard = forwardRef<
 });
 
 /** Golfs disponibles selon les filtres, recalculés à chaque changement. */
-export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRefObject<Map<string, HTMLElement>>; compact?: boolean }) {
+export function ResultsList({
+  cardRefs,
+  compact = false,
+  locating = false,
+  geoError = false,
+}: {
+  cardRefs: MutableRefObject<Map<string, HTMLElement>>;
+  compact?: boolean;
+  locating?: boolean;
+  geoError?: boolean;
+}) {
   const { t, tp, locale } = useI18n();
   const navigate = useNavigate();
-  const { criteria: c, setCriteria, origin, setOrigin, radius, setRadius, viewport, selectedId, setSelectedId, hoverId, setHoverId, sort, setSort } = useSearch();
+  const { criteria: c, setCriteria, origin, radius, setRadius, viewport, selectedId, setSelectedId, hoverId, setHoverId, sort, setSort } = useSearch();
   const { golfsQ, all, visible: listed, matches, travel, avail, availLoading, availKnown, confirmed, confirmedCount, hiddenFull, refreshing } = useResults();
   // Recherche d'un parcours par son nom (loupe) : parmi tous les golfs du rayon, sans les autres filtres
   const [searchOpen, setSearchOpen] = useState(false);
@@ -667,13 +677,17 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
 
   return (
     <div className={compact ? 'space-y-2' : 'space-y-3'} ref={topRef}>
-      <div className="@container flex items-center gap-1 @min-[26rem]:gap-2">
-        <h2 className={cx('min-w-0 flex-1 leading-tight font-semibold', 'truncate text-[13px] whitespace-nowrap @max-[22.5rem]:text-[12px] @min-[24rem]:text-[15px] @min-[26rem]:text-[16px]')}
-          aria-live="polite"
-        >
-          {!origin
-            ? t('s2.pickPlace')
-            : !golfsQ.data
+      {(origin || locating) && (
+        <div className="@container flex items-center gap-1 @min-[26rem]:gap-2">
+          <h2 className={cx('min-w-0 flex-1 leading-tight font-semibold', 'truncate text-[13px] whitespace-nowrap @max-[22.5rem]:text-[12px] @min-[24rem]:text-[15px] @min-[26rem]:text-[16px]')}
+            aria-live="polite"
+          >
+            {!origin ? (
+              <span className="inline-flex items-center gap-2 text-muted">
+                <Loader2 className="size-4 shrink-0 animate-spin text-fairway-700 dark:text-fairway-300" aria-hidden />
+                <span className="truncate">{t('search.locating')}</span>
+              </span>
+            ) : !golfsQ.data
               ? t('results.loading')
               : searching
                 ? tp('s2.searchCount', visible.length, { q: query.trim() })
@@ -682,44 +696,45 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
                   : noneOnline
                     ? tp('s2.toConfirmTitle', visible.length)
                     : tp('s2.count', visible.length)}
-        </h2>
-        {sortGroup}
-        {origin && golfsQ.data && all.length > 0 && (
-          <div className="flex shrink-0 items-center gap-0.5 @min-[26rem]:gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                haptic();
-                setCriteria({ onlyFavorites: !c.onlyFavorites });
-              }}
-              aria-pressed={!!c.onlyFavorites}
-              aria-label={t('s1.favoritesOnly')}
-              title={t('s1.favoritesOnly')}
-              className={cx(
-                'grid shrink-0 place-items-center rounded-full border shadow-xs transition-transform active:scale-95',
-                'size-7 @min-[26rem]:size-8',
-                c.onlyFavorites
-                  ? 'border-rose-500/40 bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
-                  : 'border-line bg-white text-muted hover:text-ink dark:bg-white/10',
-              )}
-            >
-              <Heart className={cx('size-4', c.onlyFavorites && 'fill-rose-500 text-rose-500')} aria-hidden />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSearchOpen((o) => !o);
-                setQuery('');
-              }}
-              className={cx('grid shrink-0 place-items-center rounded-full border border-line bg-white text-ink shadow-xs transition-transform active:scale-95 dark:bg-white/10', 'size-7 @min-[26rem]:size-8', searchOpen && 'bg-fairway-50 border-fairway-600/30')}
-              aria-label={t('s2.searchOpen')}
-              aria-expanded={searchOpen}
-            >
-              {searchOpen ? <X className="size-4" aria-hidden /> : <Search className="size-4" aria-hidden />}
-            </button>
-          </div>
-        )}
-      </div>
+          </h2>
+          {sortGroup}
+          {origin && golfsQ.data && all.length > 0 && (
+            <div className="flex shrink-0 items-center gap-0.5 @min-[26rem]:gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  haptic();
+                  setCriteria({ onlyFavorites: !c.onlyFavorites });
+                }}
+                aria-pressed={!!c.onlyFavorites}
+                aria-label={t('s1.favoritesOnly')}
+                title={t('s1.favoritesOnly')}
+                className={cx(
+                  'grid shrink-0 place-items-center rounded-full border shadow-xs transition-transform active:scale-95',
+                  'size-7 @min-[26rem]:size-8',
+                  c.onlyFavorites
+                    ? 'border-rose-500/40 bg-rose-50 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
+                    : 'border-line bg-white text-muted hover:text-ink dark:bg-white/10',
+                )}
+              >
+                <Heart className={cx('size-4', c.onlyFavorites && 'fill-rose-500 text-rose-500')} aria-hidden />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchOpen((o) => !o);
+                  setQuery('');
+                }}
+                className={cx('grid shrink-0 place-items-center rounded-full border border-line bg-white text-ink shadow-xs transition-transform active:scale-95 dark:bg-white/10', 'size-7 @min-[26rem]:size-8', searchOpen && 'bg-fairway-50 border-fairway-600/30')}
+                aria-label={t('s2.searchOpen')}
+                aria-expanded={searchOpen}
+              >
+                {searchOpen ? <X className="size-4" aria-hidden /> : <Search className="size-4" aria-hidden />}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       {viewport && origin && golfsQ.data && !searching && (
         <p className="text-xs text-muted">{t('s2.inMapArea')}</p>
       )}
@@ -749,51 +764,24 @@ export function ResultsList({ cardRefs, compact = false }: { cardRefs: MutableRe
         </p>
       )}
 
-      {!origin && (
-        <div className="frost space-y-4 rounded-[24px] p-5">
-          <div className="space-y-1">
-            <p className="text-sm font-medium text-ink">{t('s2.welcomePitch')}</p>
-            <p className="text-xs text-muted">{t('s2.pickPlaceBody')}</p>
-          </div>
-          <div className="space-y-2">
-            <p className="text-xs font-semibold tracking-wide text-muted uppercase">{t('s2.quickCities')}</p>
-            <div className="flex flex-wrap gap-2">
-              {[
-                { label: 'Marbella', lat: 36.51, lon: -4.88 },
-                { label: 'Paris', lat: 48.8566, lon: 2.3522 },
-                { label: 'Algarve', lat: 37.08, lon: -8.12 },
-                { label: 'Genève', lat: 46.2044, lon: 6.1432 },
-                { label: 'Londres', lat: 51.5072, lon: -0.1276 },
-                { label: 'Lisbonne', lat: 38.7223, lon: -9.1393 },
-                { label: 'Dubaï', lat: 25.2048, lon: 55.2708 },
-                { label: 'Belek', lat: 36.8628, lon: 31.0556 },
-              ].map((city) => (
-                <button
-                  key={city.label}
-                  type="button"
-                  onClick={() => {
-                    haptic();
-                    setOrigin({ lat: city.lat, lon: city.lon, label: city.label, source: 'search' });
-                  }}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-white px-3.5 text-sm font-semibold text-ink shadow-xs transition-colors hover:border-fairway-600/40 hover:bg-fairway-50 dark:bg-white/10"
-                >
-                  <MapPin className="size-3.5 text-fairway-700 dark:text-fairway-300" aria-hidden />
-                  {city.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+      {!origin && !locating && !geoError && (
+        <p className="px-1 py-2 text-sm text-muted" role="status">
+          {t('s2.searchPlaceHint')}
+        </p>
       )}
 
-      {golfsQ.isFetching && !golfsQ.data && (
-        <ul className="space-y-2" aria-busy="true">
-          {[0, 1, 2].map((i) => (
-            <li key={i} className="frost flex gap-3 rounded-[24px] px-3.5 py-3">
+      {(locating || (golfsQ.isFetching && !golfsQ.data)) && (
+        <ul className="space-y-2" aria-busy="true" aria-label={locating ? t('search.locating') : t('results.loading')}>
+          {[0, 1, 2, 3].map((i) => (
+            <li key={i} className="frost flex gap-3 rounded-[24px] px-3.5 py-3.5">
               <div className="flex-1 space-y-2">
                 <div className="skeleton h-4 w-3/4" />
                 <div className="skeleton h-3 w-1/2" />
                 <div className="skeleton h-3 w-2/3" />
+              </div>
+              <div className="flex flex-col items-end justify-center gap-1.5">
+                <div className="skeleton h-5 w-14" />
+                <div className="skeleton h-3 w-10" />
               </div>
             </li>
           ))}

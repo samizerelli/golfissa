@@ -147,6 +147,7 @@ export const fr = {
   's1.radius': 'Rayon',
   's2.pickPlace': 'Choisis un lieu',
   's2.pickPlaceBody': "Les golfs disponibles s'afficheront ici dès que tu auras indiqué où jouer.",
+  's2.searchPlaceHint': 'Saisissez une ville ou un golf dans le champ de recherche ci-dessus.',
   's2.from': 'dès',
   's2.twilightFrom': 'Twilight dès {t}',
   's2.window': 'Départ {a}–{b}',

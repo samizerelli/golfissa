@@ -149,6 +149,7 @@ export const de: Dict = {
   's1.radius': 'Umkreis',
   's2.pickPlace': 'Ort wählen',
   's2.pickPlaceBody': 'Verfügbare Golfplätze erscheinen hier, sobald Sie angegeben haben, wo Sie spielen möchten.',
+  's2.searchPlaceHint': 'Geben Sie oben im Suchfeld eine Stadt oder einen Golfplatz ein.',
   's2.from': 'ab',
   's2.twilightFrom': 'Twilight ab {t}',
   's2.window': 'Abschlag {a}–{b}',

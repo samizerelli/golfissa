@@ -149,6 +149,7 @@ export const es: Dict = {
   's1.radius': 'Radio',
   's2.pickPlace': 'Elige un lugar',
   's2.pickPlaceBody': 'Los campos disponibles aparecerán aquí en cuanto indiques dónde jugar.',
+  's2.searchPlaceHint': 'Escribe una ciudad o un campo en el buscador de arriba.',
   's2.from': 'desde',
   's2.twilightFrom': 'Twilight desde {t}',
   's2.window': 'Salida {a}–{b}',

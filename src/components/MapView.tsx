@@ -298,6 +298,7 @@ function GolfMarkers({
   programmaticRef: MutableRefObject<boolean>;
 }) {
   const map = useMap();
+  const { t } = useI18n();
   const group = useRef<L.MarkerClusterGroup | null>(null);
   const markers = useRef(new Map<string, { m: L.Marker; g: GolfSummary; label: string | null }>());
   const onSelectRef = useRef(onSelect);
@@ -351,7 +352,11 @@ function GolfMarkers({
       const label = labelFor(golf);
       const m = L.marker([golf.lat, golf.lon], {
         icon: pillIcon(label, golf.id === selectedRef.current, golf.isDemo),
-        title: label ? `${name} · ${label}` : name,
+        title: label
+          ? `${name} · ${label}`
+          : golf.access === 'members'
+            ? name
+            : `${name} · ${t('price.onSite')} (${t('price.notPublishedByClub')})`,
         alt: name,
         keyboard: true,
         riseOnHover: true,
@@ -369,7 +374,7 @@ function GolfMarkers({
       cancelled = true;
       map.off('zoomend', apply);
     };
-  }, [golfs, labelFor, unnamedLabel, map]);
+  }, [golfs, labelFor, unnamedLabel, map, t]);
 
   useEffect(() => {
     const prev = selectedRef.current;

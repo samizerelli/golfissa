@@ -89,8 +89,17 @@ function NoPriceLabel({ golf, criteria, compact = false }: { golf: GolfSummary; 
     );
   }
   const hasSite = Boolean(golf.bookingUrl || golf.website || golf.offers?.length);
+  const isNA = !hasAnyPrice(golf) && hasSite;
   return (
-    <span className={cx('ml-auto shrink-0 text-right whitespace-nowrap text-muted', compact ? 'text-[11px] leading-none' : 'text-xs leading-tight')}>
+    <span
+      className={cx(
+        'ml-auto shrink-0 text-right whitespace-nowrap text-muted',
+        compact ? 'text-[11px] leading-none' : 'text-xs leading-tight',
+        isNA && 'font-semibold',
+      )}
+      title={isNA ? t('price.notPublishedByClub') : undefined}
+      aria-label={isNA ? t('price.notPublishedByClub') : undefined}
+    >
       {hasAnyPrice(golf) ? t('status.full') : hasSite ? t('price.onSite') : golf.phone || golf.email ? t('price.contactClub') : t('price.noInfo')}
     </span>
   );

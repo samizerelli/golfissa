@@ -21,7 +21,7 @@ import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { resolveDisplayPrice } from '../lib/booking';
 import { isNative, PUBLIC_ORIGIN, registerBackHandler } from '../lib/platform';
-import { formatMonthDay, formatShortObservedDate } from '../lib/prices';
+import { formatMonthDay, formatShortObservedDate, visitorClosureOn } from '../lib/prices';
 import { useSeo, useSeoLocale } from '../lib/seo';
 import { useSettings } from '../lib/settings';
 import { useMediaQuery } from '../lib/useMediaQuery';
@@ -604,7 +604,7 @@ export function MapLayout() {
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    {selectedPrice && (
+                    {selectedPrice ? (
                       <span className="text-right leading-tight">
                         <span
                           className={cx(
@@ -629,7 +629,16 @@ export function MapLayout() {
                           {selectedPrice.subLabel}
                         </span>
                       </span>
-                    )}
+                    ) : selectedMapGolf.access !== 'members' &&
+                      !visitorClosureOn(selectedMapGolf.visitorClosed, new Date(`${criteria.date}T12:00:00`)) ? (
+                      <span
+                        className="rounded-full bg-black/[0.05] px-2 py-0.5 text-xs font-semibold text-muted dark:bg-white/10"
+                        title={t('price.notPublishedByClub')}
+                        aria-label={t('price.notPublishedByClub')}
+                      >
+                        {t('price.onSite')}
+                      </span>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() => setSelectedId(null)}

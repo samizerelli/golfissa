@@ -420,8 +420,9 @@ function CompareList({
       <ul className="space-y-2">
         {(() => {
           const priced = choices.filter((x) => x.amount != null);
-          const unpriced = choices.filter((x) => x.amount == null);
-          const main = priced.length > 0 ? priced : choices;
+          const clubUnpriced = choices.filter((x) => x.amount == null && x.kind !== 'platform');
+          const unpriced = choices.filter((x) => x.amount == null && x.kind === 'platform');
+          const main = priced.length > 0 || clubUnpriced.length > 0 ? [...priced, ...clubUnpriced] : choices;
           return (
             <>
               {main.map((c) => {
@@ -476,7 +477,13 @@ function CompareList({
                             <span className="block text-[10px] font-normal text-muted">{observedTag}</span>
                           </span>
                         ) : (
-                          <span className="text-sm font-medium text-muted">{t('price.onSite')}</span>
+                          <span
+                            className="text-sm font-semibold text-muted"
+                            title={t('price.notPublishedByClub')}
+                            aria-label={t('price.notPublishedByClub')}
+                          >
+                            {t('price.onSite')}
+                          </span>
                         )}
                         <ExternalLink className="size-4 opacity-70" aria-hidden />
                       </span>

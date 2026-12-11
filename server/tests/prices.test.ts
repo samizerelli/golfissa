@@ -909,6 +909,12 @@ test('fiabilité des prix dans « Réserver » (règles ced6200) : Los Naranjos 
   assert.ok(makeT(ES)('price.unverifiedSlot').includes('orientativo'));
   assert.ok(makeT(DE)('price.unverifiedSlot').includes('Richtpreis'));
   assert.ok(makeT(NL)('price.unverifiedSlot').includes('Indicatieprijs'));
+
+  // Décision Sami (ccc760f) : « NA » dans les 5 langues quand aucun tarif n'est publié par le club + infobulle d'accessibilité
+  for (const dict of [FR, EN, ES, DE, NL]) {
+    assert.equal(dict['price.onSite'], 'NA');
+    assert.ok(dict['price.notPublishedByClub'].length >= 15);
+  }
 });
 
 test('règle unique liste / fiche / tri Prix / badge (fd074eb) : La Quinta, Los Naranjos, Marbella Club', async () => {

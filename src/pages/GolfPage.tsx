@@ -227,7 +227,13 @@ function BookPricesSection({ golf }: { golf: GolfDetail }) {
                               <span className="block text-[10.5px] font-normal text-muted">{observedTag}</span>
                             </span>
                           ) : (
-                            <span className="text-sm font-medium text-muted">{t('price.onSite')}</span>
+                            <span
+                              className="text-sm font-semibold text-muted"
+                              title={t('price.notPublishedByClub')}
+                              aria-label={t('price.notPublishedByClub')}
+                            >
+                              {t('price.onSite')}
+                            </span>
                           )}
                           <ExternalLink className="size-4 text-muted" aria-hidden />
                         </span>

@@ -809,6 +809,6 @@ export const en: Dict = {
   'auth.newAccountIntro': 'New to GolFissa? Complete these details to create your free account.',
   'auth.welcomeBack': 'Welcome back! Enter your password.',
   'auth.socialOnlyHint': 'This account was created with Apple, Google or an email link (no password set). Sign in below.',
-  'filters.twilight': 'Late afternoon (Twilight)',
+  'filters.twilight': 'Twilight',
   'filters.twilightHint': 'Late afternoon',
 };

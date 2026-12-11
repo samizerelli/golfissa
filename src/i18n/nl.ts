@@ -809,6 +809,6 @@ export const nl: Dict = {
   'auth.newAccountIntro': 'Nieuw bij GolFissa? Vul deze gegevens in om je gratis account aan te maken.',
   'auth.welcomeBack': 'Welkom terug! Vul je wachtwoord in.',
   'auth.socialOnlyHint': 'Dit account is aangemaakt met Apple, Google of een e-maillink (zonder wachtwoord). Log hieronder in.',
-  'filters.twilight': 'Namiddag (Twilight)',
+  'filters.twilight': 'Twilight',
   'filters.twilightHint': 'Namiddag',
 };

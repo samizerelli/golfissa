@@ -807,7 +807,7 @@ export const fr = {
   'auth.newAccountIntro': 'Nouveau sur GolFissa ? Complétez ces informations pour créer votre compte gratuit.',
   'auth.welcomeBack': 'Ravi de vous revoir ! Saisissez votre mot de passe.',
   'auth.socialOnlyHint': 'Ce compte a été créé avec Apple, Google ou un lien par e-mail (sans mot de passe). Connectez-vous ci-dessous.',
-  'filters.twilight': 'Fin d’après-midi (Twilight)',
+  'filters.twilight': 'Twilight',
   'filters.twilightHint': 'Fin d’après-midi',
 } as const;
 

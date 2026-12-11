@@ -809,6 +809,6 @@ export const de: Dict = {
   'auth.newAccountIntro': 'Neu bei GolFissa? Ergänzen Sie diese Angaben für Ihr kostenloses Konto.',
   'auth.welcomeBack': 'Willkommen zurück! Geben Sie Ihr Passwort ein.',
   'auth.socialOnlyHint': 'Dieses Konto wurde mit Apple, Google oder E-Mail-Link erstellt (ohne Passwort). Melden Sie sich unten an.',
-  'filters.twilight': 'Spätnachmittag (Twilight)',
+  'filters.twilight': 'Twilight',
   'filters.twilightHint': 'Spätnachmittag',
 };

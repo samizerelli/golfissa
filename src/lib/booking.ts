@@ -316,6 +316,8 @@ export type ChoiceNoteKey =
   | 'price.liveShort'
   | 'price.verified'
   | 'price.verifiedOn'
+  | 'price.officialClubShort'
+  | 'price.officialClubObserved'
   | 'price.unverifiedSlot'
   | 'price.nearestPeriod'
   | 'price.forDatePeriod';
@@ -325,11 +327,11 @@ export type ChoiceNoteKey =
  * - « En direct » quand le prix provient du moteur temps réel ;
  * - « Prix indicatif, non vérifié pour ce créneau — voir le prix exact sur le site » (précédé de sa période si
  *   connue) dès qu'un prix ne couvre pas la date choisie (`basis === 'observed'`) ;
- * - Note traduite + période / date de relevé ou « Tarif vérifié le … » pour un prix valable pour la date choisie.
+ * - Note traduite + période / date de relevé (« Tarif officiel du club » ou « Tarif vérifié le … ») pour un prix valable pour la date choisie.
  */
 export function choiceNote(
   c: Pick<BookingChoice, 'amount' | 'live' | 'verified' | 'note' | 'observedFor'> &
-    Partial<Pick<BookingChoice, 'basis' | 'fromDate' | 'toDate'>>,
+    Partial<Pick<BookingChoice, 'basis' | 'fromDate' | 'toDate' | 'kind'>>,
   lang: string,
   locale: string,
   t: (k: ChoiceNoteKey, v?: { d?: string; date?: string; from?: string; to?: string }) => string,
@@ -362,13 +364,16 @@ export function choiceNote(
           to: formatMonthDay(c.toDate, locale),
         })} · `
       : '';
+  const isOfficialClub = c.kind !== 'platform';
+  const observedKey: ChoiceNoteKey = isOfficialClub ? 'price.officialClubObserved' : 'price.observed';
+  const fallbackKey: ChoiceNoteKey = isOfficialClub ? 'price.officialClubShort' : 'price.indicative';
   const m = rawNote.match(/relevé le (\d{2}\/\d{2}\/\d{4})/);
   if (m) {
     const head = rawNote.split(/ — |, relevé le /)[0].trim();
     const translatedHead = head && !head.startsWith('Prix') && !head.includes('relevé') ? `${translatePriceNote(head, lang)} · ` : '';
     return c.verified
       ? `${translatedHead}${periodPrefix}${t('price.verifiedOn', { date: m[1] })}`
-      : `${translatedHead}${periodPrefix}${t('price.observed', { d: m[1] })}`;
+      : `${translatedHead}${periodPrefix}${t(observedKey, { d: m[1] })}`;
   }
   const cleanNote = rawNote && !rawNote.startsWith('Prix ') && !rawNote.includes('relevé') ? `${translatePriceNote(rawNote, lang)} · ` : '';
   if (c.observedFor) {
@@ -376,7 +381,7 @@ export function choiceNote(
     const dateStr = Number.isNaN(d.getTime()) ? c.observedFor.slice(0, 10) : d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
     return c.verified
       ? `${cleanNote}${periodPrefix}${t('price.verifiedOn', { date: dateStr })}`
-      : `${cleanNote}${periodPrefix}${t('price.observed', { d: dateStr })}`;
+      : `${cleanNote}${periodPrefix}${t(observedKey, { d: dateStr })}`;
   }
-  return c.verified ? `${cleanNote}${periodPrefix}${t('price.verified')}` : `${cleanNote}${periodPrefix}${t('price.indicative')}`;
+  return c.verified ? `${cleanNote}${periodPrefix}${t('price.verified')}` : `${cleanNote}${periodPrefix}${t(fallbackKey)}`;
 }

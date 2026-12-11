@@ -252,7 +252,7 @@ export function MapLayout() {
       return {
         pinText: formatted,
         cardText: formatted,
-        subLabel: dp.live ? t('price.liveShort') : dp.verified ? t('price.verifiedClubShort') : t('price.indicativeTag'),
+        subLabel: dp.live ? t('price.liveShort') : dp.verified ? t('price.verifiedClubShort') : t('price.officialClubShort'),
         kind: dp.kind,
         live: dp.live,
         verified: dp.verified,

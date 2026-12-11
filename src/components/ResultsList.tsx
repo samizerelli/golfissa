@@ -152,7 +152,7 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
     return (
       <span
         className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap"
-        title={best.live ? undefined : verifiedClub ? t('price.verifiedClubTitle') : t('price.indicative')}
+        title={best.live ? undefined : verifiedClub ? t('price.verifiedClubTitle') : t('price.indicativeForDateTitle')}
       >
         <span className="text-xs text-muted">{t('s2.from')} </span>
         <span className="text-lg font-semibold tracking-tight tabular-nums" title={v.converted ? v.original : undefined}>
@@ -169,7 +169,7 @@ export function PricePerPerson({ golf, criteria, avail, large = false, inCard = 
             </span>
           ) : (
             <span className="inline-block rounded-full bg-black/[0.05] px-1.5 py-0.5 text-[10.5px] leading-none dark:bg-white/10">
-              {t('price.indicativeTag')}
+              {t('price.officialClubShort')}
             </span>
           )}
         </span>
@@ -323,7 +323,7 @@ function CompactPrice({ golf, criteria, avail }: { golf: GolfSummary; criteria: 
   return (
     <span
       className="ml-auto shrink-0 text-right leading-tight whitespace-nowrap"
-      title={shown.live ? undefined : verifiedClub ? t('price.verifiedClubTitle') : t('price.indicative')}
+      title={shown.live ? undefined : verifiedClub ? t('price.verifiedClubTitle') : t('price.indicativeForDateTitle')}
     >
       <span className="text-[10px] text-muted">{t('s2.from')} </span>
       <span className="text-[15px] font-semibold tracking-tight tabular-nums">{v.text}</span>
@@ -338,7 +338,7 @@ function CompactPrice({ golf, criteria, avail }: { golf: GolfSummary; criteria: 
           </span>
         ) : (
           <span className="inline-block rounded-full bg-black/[0.05] px-1.5 py-0.5 text-[9.5px] leading-none dark:bg-white/10">
-            {t('price.indicativeTag')}
+            {t('price.officialClubShort')}
           </span>
         )}
       </span>

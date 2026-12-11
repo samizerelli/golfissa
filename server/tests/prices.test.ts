@@ -679,23 +679,28 @@ test('notes de prix lisibles : choiceNote conserve la note complète + priceUpda
   const t: K = (k, v) =>
     k === 'price.observed'
       ? `Tarif indicatif · relevé le ${v?.d ?? ''}`
-      : k === 'price.verifiedOn'
-        ? `Tarif vérifié le ${v?.date ?? ''}`
-        : k === 'price.verified'
-          ? 'Tarif vérifié'
-          : k === 'price.liveShort'
-            ? 'En direct'
-            : k === 'price.unverifiedSlot'
-              ? 'Prix indicatif, non vérifié pour ce créneau — voir le prix exact sur le site'
-              : k === 'price.nearestPeriod'
-                ? `Tarif du ${v?.from ?? ''} au ${v?.to ?? ''}`
-                : k === 'price.forDatePeriod'
-                  ? `Pour votre date (${v?.from ?? ''} – ${v?.to ?? ''})`
-                  : 'Tarif indicatif';
+      : k === 'price.officialClubObserved'
+        ? `Tarif officiel du club · relevé le ${v?.d ?? ''}`
+        : k === 'price.officialClubShort'
+          ? 'Tarif officiel du club'
+          : k === 'price.verifiedOn'
+            ? `Tarif vérifié le ${v?.date ?? ''}`
+            : k === 'price.verified'
+              ? 'Tarif vérifié'
+              : k === 'price.liveShort'
+                ? 'En direct'
+                : k === 'price.unverifiedSlot'
+                  ? 'Prix indicatif, non vérifié pour ce créneau — voir le prix exact sur le site'
+                  : k === 'price.nearestPeriod'
+                    ? `Tarif du ${v?.from ?? ''} au ${v?.to ?? ''}`
+                    : k === 'price.forDatePeriod'
+                      ? `Pour votre date (${v?.from ?? ''} – ${v?.to ?? ''})`
+                      : 'Tarif indicatif';
   const note = 'Visiteur international, été (membre Golf Ireland : €60)';
   const out = choiceNote({ amount: 180, live: false, note, observedFor: '2026-12-05' }, 'fr', 'fr-FR', t);
   assert.ok(out.includes(note), `note attendue dans "${out}"`);
   assert.ok(out.includes('05/12/2026'), `date de relevé attendue dans "${out}"`);
+  assert.ok(out.includes('Tarif officiel du club'), `libellé officiel attendu dans "${out}"`);
   const verifiedOut = choiceNote({ amount: 140, live: false, verified: true, note: 'Tarif 2027', observedFor: '2026-12-05' }, 'fr', 'fr-FR', t);
   assert.equal(verifiedOut, 'Tarif 2027 · Tarif vérifié le 05/12/2026');
   const verifiedGolf = {
@@ -861,11 +866,16 @@ test('fiabilité des prix dans « Réserver » (règles ced6200) : Los Naranjos 
   assert.equal(indChoices[1]?.basis, 'observed');
   assert.ok(indChoices.every((x) => x.cheapest === false));
 
-  // Règle 4 : traduction des notes tarifaires dans les 5 langues (FR / EN / ES / DE / NL)
+  // Règle 4 : traduction des notes tarifaires dans les 5 langues (FR / EN / ES / DE / NL) et niveau ⚪ « Tarif officiel du club » (jamais « Indicatif »)
   const clubNoteEn = choiceNote(choices[0]!, 'en', 'en-GB', makeT(EN));
   assert.ok(clubNoteEn.includes('Buggy included'), `Attendu "Buggy included" dans "${clubNoteEn}"`);
   assert.ok(!/Buggy inclus/i.test(clubNoteEn));
   assert.ok(clubNoteEn.includes('For your date'), `Attendu "For your date" dans "${clubNoteEn}"`);
+  assert.ok(clubNoteEn.includes('Official club rate'), `Attendu "Official club rate" dans "${clubNoteEn}"`);
+  assert.ok(!/Indicative/i.test(clubNoteEn), `Ne doit plus afficher "Indicative" sur un tarif officiel valable : "${clubNoteEn}"`);
+  const clubNoteFr = choiceNote(choices[0]!, 'fr', 'fr-FR', makeT(FR));
+  assert.ok(clubNoteFr.includes('Tarif officiel du club'), `Attendu "Tarif officiel du club" dans "${clubNoteFr}"`);
+  assert.ok(!/Indicatif/i.test(clubNoteFr), `Ne doit plus afficher "Indicatif" sur un tarif officiel valable : "${clubNoteFr}"`);
 
   assert.equal(translatePriceNote('Buggy inclus', 'en'), 'Buggy included');
   assert.equal(translatePriceNote('Buggy inclus', 'es'), 'Buggy incluido');

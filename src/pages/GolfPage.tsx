@@ -355,8 +355,8 @@ function PublishedPricesSection({ golf }: { golf: GolfDetail }) {
   const updatedLabel = updatedStr
     ? golf.priceReliability === 'verified'
       ? t('price.verifiedOn', { date: updatedStr })
-      : t('price.observed', { d: updatedStr })
-    : t('price.indicativeShort');
+      : t('price.officialClubObserved', { d: updatedStr })
+    : t('price.officialClubShort');
 
   return (
     <GlassCard role="region" aria-labelledby="s-prices" className="space-y-3 p-4 sm:p-5">

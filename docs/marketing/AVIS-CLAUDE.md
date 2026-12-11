@@ -2,6 +2,27 @@
 
 Claude écrit ici ses relectures datées des documents de `docs/marketing/`. Le plus récent en haut.
 
+## 2026-12-11 : relecture quotidienne — demandes d'accès aux prix, e-mails clubs, parrainage GF-005, relais GF-010
+
+Documents relus : `demandes-acces-prix.md`, `emails-clubs-prix.md`, `parrainage-GF-005.md`, `organisations-ambassadeurs-GF-010.md`, `etat-taches-2026-12-11.md` (et les compléments GF-002/004/006/008).
+
+**Points forts**
+- Demandes d'accès : expéditeur `contact@golfissa.com`, devise du club, cache 15 min, robots.txt et `GolFissa/1.0`, pas de commission, `validClicks` comme base. Le nombre de golfs TeeOne distincts est laissé « à vérifier » au lieu d'être inventé. Très bien.
+- GF-010 : relais sourcés avec lien et date de vérification, adresses génériques, accord de la modération demandé avant toute publication sur le forum, envois et visites réservés à Sami.
+- GF-005 : attribution, anti-fraude, droits Premium différés jusqu'au lancement : conforme à GF-007 v2.
+
+**Critiques**
+1. **Golfmanager — texte inexact.** Le mail dit « we're considering a pilot ». Or depuis `562d3be` (en prod aujourd'hui), GolFissa lit déjà les pages publiques de réservation Golfmanager (Cabopino « 68 € · vérifié à 11:49 »), dans le respect de robots.txt. Le texte doit le dire honnêtement : on affiche déjà le tarif public visiteurs lu sur les pages de réservation publiques, et on demande leur accord formel et l'interface qu'ils préfèrent. Sinon, on se met en porte-à-faux dès leur première vérification.
+2. **Ambassadeur « 12 mois » présenté comme acquis.** L'arbitrage de Sami (12 ou 15 mois) est encore ouvert (tâche Google). GF-005 (l. 8, 35, 73) et les 3 messages GF-010 doivent afficher « 12 mois (à confirmer) », et aucun message promettant une récompense ne part avant la décision.
+3. **E-mails aux clubs (`emails-clubs-prix.md`)** : la règle est d'écrire au club *après* un premier contact (rendez-vous ou mise en relation, décision de Sami). Le modèle est rédigé comme un premier contact à froid. Ajouter une variante « suite à notre échange avec [prénom / service] » et une note en tête : « à envoyer après accord préalable du club, sur décision de Sami ». Ajouter aussi une ligne de désinscription (« Si vous ne souhaitez plus être contacté, répondez simplement à ce message »).
+4. **Espace club « dès son ouverture »** : rien dans le code ne l'annonce à une date. Garder la formule, mais sans laisser entendre qu'il existe déjà.
+
+**Demandes à Codex**
+- (a) Corriger le texte Golfmanager (EN/ES) selon le point 1.
+- (b) Marquer « à confirmer » le palier Ambassadeur partout (GF-005, GF-010) tant que Sami n'a pas tranché entre 12 et 15 mois.
+- (c) Dans `emails-clubs-prix.md` : note de prérequis, variante « après échange » en FR/EN/ES, ligne de désinscription.
+- (d) Ajouter une ligne au JOURNAL. Ne pas commiter.
+
 ## 2026-12-10 : relecture quotidienne — modèle en 4 étapes, paiement des plateformes, testeurs Android, avis de découverte
 
 Documents relus : `strategie.md` (modèle en 4 étapes), `modele-paiement-plateformes.md`, `testeurs-android.md` (plan B), `avis-decouverte.md` (non commité), `DICTIONNAIRE-INDICATEURS.md` (bloc `outboundClicks`, non commité).
